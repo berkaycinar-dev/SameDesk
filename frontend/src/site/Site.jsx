@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { SIGNED_OUT_EVENT, errorText } from './api'
 import { currentUser, logout } from './auth'
 import AccountPage from './AccountPage'
-import { LoginPage, RegisterPage } from './AuthPages'
+import SettingsPage from './SettingsPage'
+import HelpPage from './HelpPage'
+import { ForgotPasswordPage, LoginPage, RegisterPage } from './AuthPages'
 import AvatarPage from './AvatarPage'
 import Icon from './AvatarIcons'
 import { loadAvatar, saveAvatar } from './avatarStore'
@@ -19,6 +21,9 @@ import SoloRoomPage from './SoloRoomPage'
 import useColorMode from './useColorMode'
 import useDaypart from './useDaypart'
 import usePomodoro from './usePomodoro'
+import useStopwatch from './useStopwatch'
+import { useGoals } from './goals'
+import { useTimerMode } from './timerMode'
 import './theme.css'
 import './site.css'
 import './pages.css'
@@ -37,13 +42,13 @@ const PAGES = [
   { id: 'lobi', label: 'Lobi' },
 ]
 // Oturum isteyen sayfalar: menüdekiler, Lobi'nin alt sayfaları (oda oluştur, girilen oda) ve hesap.
-const APP_PAGES = new Set([...PAGES.map((p) => p.id), 'olustur', 'oda', 'hesap'])
+const APP_PAGES = new Set([...PAGES.map((p) => p.id), 'olustur', 'oda', 'hesap', 'ayarlar', 'yardim'])
 // Menüde hangi sekmenin seçili görüneceği: oda oluşturma Lobi'nin alt sayfası. Girilen ortak oda (#oda)
 // menüdeki hiçbir sekme değildir; orada hiçbiri seçili görünmez ("Lobi" ya da "Odam" sanılmasın).
 const NAV_OF = { olustur: 'lobi' }
 // Eski adresler: Odaya katıl sayfası Lobi'ye taşındı.
 const MOVED = { katil: 'lobi' }
-const GUEST_PAGES = new Set(['giris', 'kayit'])
+const GUEST_PAGES = new Set(['giris', 'kayit', 'sifremi-unuttum'])
 // Oturum olsun olmasın herkesin açabildiği sayfalar.
 const PUBLIC_PAGES = new Set(['anasayfa', 'kosullar', 'gizlilik'])
 
@@ -122,6 +127,22 @@ export default function Site() {
   const { pref: modePref, isDark, setPref: setModePref } = useColorMode()
   useDaypart()
   const timer = usePomodoro()
+  // günlük / haftalık odak hedefi: Odam'da seçilir, Sayfam okur
+  const [goals, setGoals] = useGoals(user)
+  // Odam'daki kronometre: pomodoro gibi sayfadan bağımsız sayar; her tam dakika bugünkü odağa eklenir.
+  // İkisi aynı anda çalışmaz: kronometre başlarken pomodoro duraklar, pomodoro başlarken kronometre.
+  const stopwatch = useStopwatch({
+    onMinutes: timer.addFocus,
+    onStart: () => timer.running && timer.toggle(),
+  })
+  const { running: stopwatchRunning, pause: pauseStopwatch } = stopwatch
+  // sayaç türü (Pomodoro / Kronometre): bütün odalarda ortak
+  const [timerMode, setTimerMode] = useTimerMode(timer, stopwatch)
+  useEffect(() => {
+    if (timer.running && stopwatchRunning) pauseStopwatch()
+    // yalnızca pomodoro başlayınca bakılır; kronometrenin başlaması onStart'ta pomodoroyu durdurur
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timer.running])
   const page = resolvePage(requested, user)
   // Eski kayıtta avatar hâlâ varsayılan adı ("Sen") taşıyorsa sayfalarda hesabın görünen adı görünür:
   // Sayfam, Avatarım ve odalarda aynı ad.
@@ -295,7 +316,7 @@ export default function Site() {
   }
 
   const roomPage = page === 'odam' || (page === 'oda' && current)
-  const baseClass = roomPage ? 'site-stage-main' : page === 'anasayfa' ? 'site-landing-main' : page === 'giris' || page === 'kayit' ? 'site-main site-main--auth' : 'site-main'
+  const baseClass = roomPage ? 'site-stage-main' : page === 'anasayfa' ? 'site-landing-main' : GUEST_PAGES.has(page) ? 'site-main site-main--auth' : 'site-main'
   const mainClass = navTarget ? `${baseClass} site-enter` : baseClass
   // Odaya bir gezinmeyle gelindiyse varış anı oynar (yenilemede oynamaz).
   const arriving = navTarget === page
@@ -335,8 +356,9 @@ export default function Site() {
         {page === 'anasayfa' && <LandingPage user={user} avatar={myAvatar} rooms={rooms} onGo={go} onEnter={enter} />}
         {page === 'giris' && <LoginPage onDone={signedIn} onGo={go} />}
         {page === 'kayit' && <RegisterPage onDone={signedIn} onGo={go} />}
-        {page === 'sayfam' && <HomePage user={user} avatar={myAvatar} timer={timer} rooms={rooms} joined={joined} onGo={go} onEnter={enter} />}
-        {page === 'odam' && <SoloRoomPage user={user} avatar={myAvatar} timer={timer} focusMode={focusMode} onFocusModeChange={setFocusMode} arriving={arriving} />}
+        {page === 'sifremi-unuttum' && <ForgotPasswordPage onGo={go} />}
+        {page === 'sayfam' && <HomePage user={user} avatar={myAvatar} timer={timer} goals={goals} rooms={rooms} joined={joined} onGo={go} onEnter={enter} />}
+        {page === 'odam' && <SoloRoomPage user={user} avatar={myAvatar} timer={timer} stopwatch={stopwatch} timerMode={timerMode} onTimerModeChange={setTimerMode} goals={goals} onGoalsChange={setGoals} focusMode={focusMode} onFocusModeChange={setFocusMode} arriving={arriving} />}
         {page === 'oda' && (
           <MyRoomPage
             room={current}
@@ -344,6 +366,9 @@ export default function Site() {
             username={user?.username}
             avatar={myAvatar}
             timer={timer}
+            stopwatch={stopwatch}
+            timerMode={timerMode}
+            onTimerModeChange={setTimerMode}
             focusMode={focusMode}
             onFocusModeChange={setFocusMode}
             arriving={arriving}
@@ -390,6 +415,18 @@ export default function Site() {
             }}
           />
         )}
+        {page === 'ayarlar' && (
+          <SettingsPage
+            modePref={modePref}
+            onModeChange={setModePref}
+            timer={timer}
+            timerMode={timerMode}
+            onTimerModeChange={setTimerMode}
+            goals={goals}
+            onGoalsChange={setGoals}
+          />
+        )}
+        {page === 'yardim' && <HelpPage onGo={go} />}
         {(page === 'kosullar' || page === 'gizlilik') && <LegalPage kind={page} onGo={go} />}
         {page === NOT_FOUND && <NotFoundPage path={requested} user={user} onGo={go} />}
       </main>

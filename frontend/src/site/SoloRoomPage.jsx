@@ -5,7 +5,10 @@ import { LISTED_THEMES, THEMES } from '../rooms/themes'
 import { loadMyRoom, saveMyRoom } from './myRoom'
 import { SOUNDS, playAmbient, setAmbientVolume, stopAmbient } from './ambient'
 import RoomStage, { FocusModeButton, FocusModeNote, ShortcutHelp } from './RoomStage'
-import TimerCard from './TimerCard'
+import { TimerArea, TimerModePicker } from './TimerModePicker'
+import { focusStateOf, stageTimerOf } from './timerMode'
+import { GoalDialog, GoalSummary } from './GoalPanel'
+import { weekOf } from './weekStats'
 import { swatchOf } from './themeLook'
 import Dotted from './Dotted'
 import ThemeLabel from './ThemeLabel'
@@ -16,21 +19,24 @@ import { revealEl } from './scroll'
 // Varış levhasının metni (bkz. RoomStage).
 const ARRIVE_LEAD = 'Odana girdin'
 
-export default function SoloRoomPage({ user, avatar, timer, focusMode, onFocusModeChange, arriving }) {
+export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode, onTimerModeChange, goals, onGoalsChange, focusMode, onFocusModeChange, arriving }) {
+  const [goalsOpen, setGoalsOpen] = useState(false)
+  const weekMinutes = weekOf(timer.history ?? {}).total
   const [settings, setSettings] = useState(() => loadMyRoom(user))
   const [settingsOpen, setSettingsOpen] = useState(false)
   const { label, Room } = THEMES[settings.theme]
   const { occupants, setMyStatus } = useRoomPeople({ capacity: 1, seed: 7, me: avatar, cheer: timer.completed })
-  // Sayaç durmuşken (odak aşamasında) ad etiketi "Masada" okur; avatar yine masada oturur.
-  const idle = timer.phase === 'focus' && !timer.running
+  // Sayaç türü bütün odalarda ortak (timerMode.js). Sayaç durmuşken (odak aşamasında) ad etiketi "Masada"
+  // okur; avatar yine masada oturur.
+  const { phase, idle, focusing } = focusStateOf(timerMode, timer, stopwatch)
   const crowd = useMemo(() => occupants.map((o) => (o.me && idle ? { ...o, shown: 'idle' } : o)), [occupants, idle])
 
   useEffect(() => saveMyRoom(user, settings), [settings, user])
 
-  // Sayaç avatarı yönetir: odakta masada, molada mola yerinde.
+  // Sayaç avatarı yönetir: odakta masada, molada mola yerinde. Kronometrede mola yok: hep masada.
   useEffect(() => {
-    setMyStatus(timer.phase === 'break' ? 'break' : 'focus')
-  }, [timer.phase, timer.running, setMyStatus])
+    setMyStatus(phase === 'break' ? 'break' : 'focus')
+  }, [phase, setMyStatus])
 
   // Ortam sesi bu sayfadayken çalar; sayfadan çıkınca susar.
   useEffect(() => {
@@ -57,7 +63,9 @@ export default function SoloRoomPage({ user, avatar, timer, focusMode, onFocusMo
 
   // Yardım satırları (Atla, odak modu, sahne ipucu) yalnızca ilk ziyarette görünür.
   const hints = useFirstVisit('odam')
-  const timerCard = <TimerCard timer={timer} title="Odak sayacı" compact={focusMode} hints={hints} />
+  const timerCard = <TimerArea mode={timerMode} timer={timer} stopwatch={stopwatch} compact={focusMode} hints={hints} />
+  // telefondaki alt çubuk: kronometrede geçen süre ve kronometrenin Başlat / Duraklat'ı
+  const stageTimer = stageTimerOf(timerMode, timer, stopwatch)
 
   // Çok kişili odadakiyle aynı masa: ad ince ceviz levhada, sayaç ve tam genişlik Başlat, altta odak
   // modu. Durum çipi yok (tek kişilik odada durum sayaçtan gelir). Masanın altında oda ayarları.
@@ -70,6 +78,7 @@ export default function SoloRoomPage({ user, avatar, timer, focusMode, onFocusMo
             {label}
           </h1>
         </div>
+        <TimerModePicker mode={timerMode} onPick={onTimerModeChange} presetInfo={timer.presetInfo} />
         <div className="desk__info">
           <p className="site-muted">
             Tek kişilik, yalnızca sana ait.{' '}
@@ -80,6 +89,8 @@ export default function SoloRoomPage({ user, avatar, timer, focusMode, onFocusMo
           </p>
         </div>
         {timerCard}
+        {/* hedefler: bugün ve bu hafta; düzenleme penceresi açılır (Sayfam aynı hedefleri okur) */}
+        <GoalSummary today={timer.stats.minutes} week={weekMinutes} goals={goals} onEdit={() => setGoalsOpen(true)} />
         <div className="desk__foot">
           <div className="desk__foot-row">
             <FocusModeButton onClick={() => onFocusModeChange(true)} hints={hints} />
@@ -157,6 +168,7 @@ export default function SoloRoomPage({ user, avatar, timer, focusMode, onFocusMo
           </fieldset>
         </div>
       </section>
+      <GoalDialog open={goalsOpen} goals={goals} onSave={onGoalsChange} onClose={() => setGoalsOpen(false)} />
     </>
   )
 
@@ -164,10 +176,10 @@ export default function SoloRoomPage({ user, avatar, timer, focusMode, onFocusMo
     <RoomStage
       focusMode={focusMode}
       onFocusModeChange={onFocusModeChange}
-      timer={timer}
+      timer={stageTimer}
       arrival={arriving ? { lead: ARRIVE_LEAD, name: label } : null}
       renderRoom={(canvasStyle) => (
-        <Room capacity={1} canvasStyle={canvasStyle} arrive={arriving} lampBoost={timer.running && timer.phase === 'focus'} hint={hints ? undefined : false}>
+        <Room capacity={1} canvasStyle={canvasStyle} arrive={arriving} lampBoost={focusing} hint={hints ? undefined : false}>
           <AvatarCrowd occupants={crowd} theme={settings.theme} />
         </Room>
       )}

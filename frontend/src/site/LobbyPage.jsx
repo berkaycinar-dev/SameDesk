@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { THEMES } from '../rooms/themes'
-import { accessLabel, membersLabel } from './access'
 import WorkingOnField from './WorkingOnField'
 import { codeMatches } from './roomStore'
 import useShortcut from './useShortcut'
-import RoomShot from './RoomShot'
+import { ThemeShot } from './RoomShot'
 import Dotted from './Dotted'
 import ThemeLabel from './ThemeLabel'
+import { revealEl } from './scroll'
 
 const LockIcon = () => (
   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
@@ -22,49 +22,6 @@ function sinceText(at) {
   const h = Math.floor(min / 60)
   if (h < 24) return `${h} sa önce`
   return new Date(at).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })
-}
-
-// Oda kartı: temanın oda görseli, ad, kapasite ve giriş düğmesi. Davetli odada "Davetli" etiketi ve kilitli
-// "Kodla gir" düğmesi; tıklayınca kod sorulur. Etiket erişimi söylediği için bilgi satırı onu tekrarlamaz.
-function RoomCard({ room, onAction }) {
-  const locked = room.access === 'invite'
-  return (
-    <li className="room-card">
-      <span className="room-card__shot">
-        <RoomShot theme={room.theme} />
-      </span>
-      <div className="room-card__body">
-        <div className="room-card__top">
-          <ThemeLabel theme={room.theme} className="room-card__theme" />
-          {/* açık oda rozet taşımaz (bölüm başlığı zaten "Aktif odalar"); yalnızca davetli oda işaretlenir */}
-          {locked && (
-            <span className="tag tag--lock">
-              <LockIcon />
-              {accessLabel('invite')}
-            </span>
-          )}
-        </div>
-        <h3>
-          <Dotted text={room.name} />
-        </h3>
-        <p className="site-muted">
-          <Dotted parts={[`${room.capacity} kişilik`, membersLabel(room), !locked && accessLabel(room.access)].filter(Boolean)} keep />
-        </p>
-        <div className="room-card__actions">
-          {locked ? (
-            <button type="button" className="site-btn" onClick={onAction}>
-              <LockIcon />
-              Kodla gir
-            </button>
-          ) : (
-            <button type="button" className="site-btn" onClick={onAction}>
-              Gir
-            </button>
-          )}
-        </div>
-      </div>
-    </li>
-  )
 }
 
 // Davetli oda için davet kodu penceresi.
@@ -134,7 +91,7 @@ function CodeDialog({ room, onClose, onSuccess }) {
                 setCode(e.target.value)
                 setError('')
               }}
-              placeholder="ör. ORMAN-2741"
+              placeholder="Davet kodu"
               autoComplete="off"
               spellCheck={false}
               aria-invalid={error ? true : undefined}
@@ -162,9 +119,9 @@ function CodeDialog({ room, onClose, onSuccess }) {
 
 // Davet kodu metinleri: hatalar kodun biçimini de söyler (kelime, tire, dört rakam).
 const CODE_COPY = {
-  format: 'Kod bir kelime, tire ve dört rakamdır; ör. ORMAN-2741. Büyük/küçük harf fark etmez.',
-  wrong: 'Kod bu odaya ait değil. Biçim: kelime, tire, dört rakam (ör. ORMAN-2741).',
-  notFound: 'Bu kodla bir oda bulunamadı. Biçim: kelime, tire, dört rakam (ör. ORMAN-2741).',
+  format: 'Kod bir kelime, tire ve dört rakamdır. Büyük/küçük harf fark etmez.',
+  wrong: 'Kod bu odaya ait değil. Biçim: kelime, tire, dört rakam.',
+  notFound: 'Bu kodla bir oda bulunamadı. Biçim: kelime, tire, dört rakam.',
 }
 
 // Kodla doğrudan katılma: kod hangi davetli odaya aitse ona girer.
@@ -194,7 +151,7 @@ function CodeJoin({ rooms, onEnter }) {
           setCode(e.target.value)
           setError('')
         }}
-        placeholder="Davet kodu (ör. ORMAN-2741)"
+        placeholder="Davet kodu"
         autoComplete="off"
         spellCheck={false}
         aria-invalid={error ? true : undefined}
@@ -215,6 +172,13 @@ function CodeJoin({ rooms, onEnter }) {
 const BoltIcon = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M13 2L4 14h7l-1 8 9-12h-7z" />
+  </svg>
+)
+
+const KeyIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="8" cy="15" r="4" />
+    <path d="M11 12l9-9M17 6l3 3M15 8l2 2" />
   </svg>
 )
 
@@ -366,42 +330,168 @@ function LeaveReceipt({ receipt, onEnter, onClose }) {
   )
 }
 
-// Lobi: odalarla ilgili her şey tek sayfada. Üstte hızlı katılma ve oda oluşturma; ortada
-// aranabilir aktif odalar ve altında davetli odalar; yanda kodla katılma ve son katıldıkların.
-// Davetli odaya listeden girerken kod sorulur; daha önce katıldığın odaya geçmişten kodsuz girilir.
+const PICK_COPY = {
+  key: 'Anahtarın var mı?',
+  recent: 'Son girdiğin odalar',
+  doors: 'Odalar',
+  doorsHint: 'Bir odaya bas, önizlemesi açılsın',
+  lampHint: 'Lamba yanıyorsa odada üye var',
+  invite: 'Davetli',
+  enter: (name) => `${name} odasına gir`,
+  enterCode: 'Kodla gir',
+  codeLabel: (name) => `${name} odasına davet koduyla gir`,
+  pickLabel: (name) => `${name} odasını seç`,
+  members: (n, cap) => `${n} üye · ${cap} kişilik`,
+  capacity: (cap) => `${cap} kişilik`,
+  preview: 'Seçili oda',
+}
+
+const isLocked = (room) => room.access === 'invite' && !room.myRole
+const isLit = (room) => Number.isFinite(room.memberCount) && room.memberCount > 0
+
+// Kapı ızgarasındaki tek kapı: bütün kapı bir düğme; basınca önizlemede aralanır, çift tıklayınca girer.
+function PickDoor({ room, picked, onPick, onOpen }) {
+  const locked = isLocked(room)
+  return (
+    <li>
+      <button
+        type="button"
+        className="lobby-pick"
+        aria-pressed={picked}
+        aria-label={PICK_COPY.pickLabel(room.name)}
+        onClick={() => onPick(room)}
+        onDoubleClick={() => onOpen(room)}
+      >
+        <span className="lp-doors__lamp" data-off={isLit(room) ? undefined : ''} aria-hidden="true" />
+        <span className={`lp-doors__door${locked ? ' lp-doors__door--locked' : ''}`} aria-hidden="true">
+          {locked ? <BigLock size={30} /> : <ThemeShot theme={room.theme} dark className="lp-doors__img" />}
+        </span>
+        <span className="lp-doors__plate lobby-pick__plate">
+          <Dotted text={room.name} />
+        </span>
+        <span className="lobby-pick__meta">
+          {room.access === 'invite' ? PICK_COPY.invite : Number.isFinite(room.memberCount) ? PICK_COPY.members(room.memberCount, room.capacity) : PICK_COPY.capacity(room.capacity)}
+        </span>
+      </button>
+    </li>
+  )
+}
+
+const BigLock = ({ size }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+    <rect x="5" y="11" width="14" height="10" rx="2" />
+    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+  </svg>
+)
+
+// Önizleme: seçili odanın kemerli kapısı aralık (kilitliyse kapalı ve kilitli), ardında oda akşam ışığında;
+// altında ceviz levhada ad, tema ve açıklaması, doluluk ve tek büyük eylem.
+function DoorPreview({ room, onOpen }) {
+  const locked = isLocked(room)
+  const members = Number.isFinite(room.memberCount) ? Math.min(room.memberCount, room.capacity) : null
+  const theme = THEMES[room.theme]
+  return (
+    <div className="lobby-preview" aria-label={PICK_COPY.preview}>
+      <div className="lobby-preview__arch" data-locked={locked || undefined} aria-hidden="true">
+        <ThemeShot key={room.theme} theme={room.theme} dark className="lobby-preview__room" />
+        <span className="lobby-preview__leaf">{locked && <BigLock size={56} />}</span>
+      </div>
+      <span className="lobby-preview__sill" aria-hidden="true" />
+      <div className="lobby-preview__info material-sign" aria-live="polite">
+        <h2 className="lp-doors__plate lobby-preview__name">
+          <Dotted text={room.name} />
+        </h2>
+        <p className="lobby-preview__desc">
+          {room.access === 'invite' && `${PICK_COPY.invite} · `}
+          {theme?.label}
+          {theme?.description && ` · ${theme.description}`}
+        </p>
+        <p className="lobby-preview__fill">
+          {members !== null && (
+            <span className="lobby-preview__seats" aria-hidden="true">
+              {Array.from({ length: room.capacity }, (_, i) => (
+                <span key={i} data-on={i < members || undefined} />
+              ))}
+            </span>
+          )}
+          {members !== null ? PICK_COPY.members(room.memberCount, room.capacity) : PICK_COPY.capacity(room.capacity)}
+        </p>
+        <button type="button" className="site-btn site-btn--primary site-btn--lg lobby-preview__go" onClick={() => onOpen(room)}>
+          {locked && <LockIcon />}
+          {locked ? PICK_COPY.codeLabel(room.name) : PICK_COPY.enter(room.name)}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// Lobi: koridordaki kapılar ve seçili kapının önizlemesi. Üstte tabela, hızlı katılma ve oda oluşturma,
+// arama. Solda önizleme (seçili oda aralık kapının ardında; ad, açıklama, doluluk, Gir), davet koduyla giriş
+// (anahtar) ve son açılan kapılar; sağda gece koridoru: kapıya basınca önizlemede aralanır, çift tıklayınca
+// girer. Açık odalar önce, davetli (kilitli) kapılar sonda. Davetli odaya kodla girilir; üyesi olunan
+// davetli oda kodsuz açılır. Bina her modda gece (koyu token'lar, material-sign).
 export default function LobbyPage({ rooms, joined, username, receipt, onCloseReceipt, onEnter, onForget, onCreate }) {
   const [asking, setAsking] = useState(null)
   const [query, setQuery] = useState('')
+  const [pickedId, setPickedId] = useState(null)
+  const previewRef = useRef(null)
   // "/": aramaya atla
   const searchRef = useRef(null)
   useShortcut('/', () => searchRef.current?.focus())
   const open = rooms.filter((r) => r.access === 'public')
-  const hidden = rooms.filter((r) => r.access === 'invite')
   const byId = new Map(rooms.map((r) => [r.id, r]))
   const history = joined.map((j) => ({ ...j, room: byId.get(j.id) })).filter((j) => j.room)
 
   const q = trLower(query.trim())
-  const matches = (r) => !q || trLower(r.name).includes(q) || trLower(THEMES[r.theme].label).includes(q)
-  const shown = open.filter(matches)
-  const shownHidden = hidden.filter(matches)
+  const matches = (r) => !q || trLower(r.name).includes(q) || trLower(THEMES[r.theme]?.label ?? '').includes(q)
+  // açık odalar önce, davetli kapılar sonda
+  const shown = [...rooms.filter((r) => r.access !== 'invite'), ...rooms.filter((r) => r.access === 'invite')].filter(matches)
   const searching = Boolean(q)
-  const noMatchAtAll = searching && shown.length === 0 && shownHidden.length === 0
-  // temizleyince odak aramaya döner: yeni bir şey yazmak bir tuş uzakta
+  // seçili oda: seçilen hâlâ listedeyse o; değilse en çok üyesi olan açık oda (yoksa listenin ilki)
+  const busiest = shown.filter((r) => !isLocked(r)).reduce((best, r) => ((r.memberCount ?? 0) > (best?.memberCount ?? -1) ? r : best), null)
+  const picked = shown.find((r) => r.id === pickedId) ?? busiest ?? shown[0] ?? null
+
   const clearSearch = () => {
     setQuery('')
     searchRef.current?.focus()
+  }
+  const openRoom = (room) => (isLocked(room) ? setAsking(room) : onEnter(room))
+  // dar ekranda önizleme kapıların üstünde: seçince görünür alana gelir
+  const pick = (room) => {
+    setPickedId(room.id)
+    if (window.matchMedia?.('(max-width: 900px)').matches) requestAnimationFrame(() => revealEl(previewRef.current, 'start'))
   }
 
   return (
     <>
       {receipt && <LeaveReceipt receipt={receipt} onEnter={onEnter} onClose={onCloseReceipt} />}
-      {/* sayfanın başı yalnızca başlık ve iki eylem: kart, zemin süsü ve sayı hapları yok; odalar sayfanın kendisi */}
       <header className="lobby-head">
         <div className="lobby-head__title">
-          <h1 id="lobiBaslik">Birlikte çalışacak bir oda seç</h1>
+          <div className="lobby-sign material-sign">
+            <h1 id="lobiBaslik">Birlikte çalışacak bir oda seç</h1>
+          </div>
           <WorkingOnField username={username} className="lobby-head__working" />
         </div>
         <div className="lobby-head__actions">
+          <div className="lobby-search">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-4-4" />
+            </svg>
+            <label className="sr-only" htmlFor="lobbySearch">
+              Oda ara
+            </label>
+            <input
+              ref={searchRef}
+              id="lobbySearch"
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={SEARCH_COPY.placeholder}
+              aria-keyshortcuts="/"
+              title={SEARCH_COPY.key}
+            />
+          </div>
           <QuickJoin rooms={open} onEnter={onEnter} />
           <button type="button" className="site-btn site-btn--lg" onClick={onCreate}>
             <PlusIcon />
@@ -410,123 +500,78 @@ export default function LobbyPage({ rooms, joined, username, receipt, onCloseRec
         </div>
       </header>
 
-      <div className="lobby">
-        <section className="lobby__main" aria-labelledby="aktifBaslik">
-          <div className="section-head section-head--row">
-            <div>
-              <h2 id="aktifBaslik">Aktif odalar</h2>
-            </div>
-            <div className="lobby-search">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="7" />
-                <path d="M20 20l-4-4" />
-              </svg>
-              <label className="sr-only" htmlFor="lobbySearch">
-                Oda ara
-              </label>
-              <input
-                ref={searchRef}
-                id="lobbySearch"
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={SEARCH_COPY.placeholder}
-                aria-keyshortcuts="/"
-                title={SEARCH_COPY.key}
-              />
-            </div>
-          </div>
-          {shown.length === 0 && searching ? (
-            <div className="empty-note">
-              <p>{noMatchAtAll ? SEARCH_COPY.noMatch(query.trim()) : SEARCH_COPY.noOpenMatch(query.trim())}</p>
-              <button type="button" className="site-btn" onClick={clearSearch}>
-                {SEARCH_COPY.clear}
-              </button>
-            </div>
-          ) : shown.length === 0 ? (
-            <div className="empty-note">
-              <p>Şu an açık oda yok.</p>
-              <button type="button" className="site-btn" onClick={onCreate}>
-                <PlusIcon />
-                Yeni oda oluştur
-              </button>
-            </div>
-          ) : (
-            <ul className="site-rooms">
-              {shown.map((room) => (
-                <RoomCard key={room.id} room={room} onAction={() => onEnter(room)} />
-              ))}
-            </ul>
-          )}
+      <div className="lobby-pickrow">
+        <aside className="lobby-side" ref={previewRef}>
+          {picked && <DoorPreview room={picked} onOpen={openRoom} />}
 
-          {/* hiçbir oda eşleşmezse yukarıdaki tek not yeter; davetli odalar bölümü çıkmaz */}
-          {!noMatchAtAll && (
-            <>
-              <div className="section-head lobby__hidden-head">
-                <h2 id="gizliBaslik">Davetli odalar</h2>
-              </div>
-              {shownHidden.length === 0 ? (
-                <p className="site-muted">{searching ? SEARCH_COPY.noHiddenMatch(query.trim()) : 'Şu an davetli oda yok.'}</p>
-              ) : (
-                <ul className="site-rooms" aria-labelledby="gizliBaslik">
-                  {shownHidden.map((room) => (
-                    <RoomCard key={room.id} room={room} onAction={() => (room.myRole ? onEnter(room) : setAsking(room))} />
-                  ))}
-                </ul>
-              )}
-            </>
-          )}
-        </section>
-
-        <aside className="lobby__side" aria-label="Davet kodu ve geçmiş">
-          <section className="site-card lobby-panel" aria-labelledby="kodBaslik">
-            <h2 id="kodBaslik">Kodla gir</h2>
-            <p className="site-muted">Davetli bir odanın kodunu aldıysan buraya yaz. {CODE_COPY.format}</p>
+          <section className="lobby-key material-sign" aria-labelledby="kodBaslik">
+            <h2 id="kodBaslik" className="lobby-key__title" title={CODE_COPY.format}>
+              <KeyIcon />
+              {PICK_COPY.key}
+            </h2>
             <CodeJoin rooms={rooms} onEnter={onEnter} />
           </section>
 
-          <section className={`site-card lobby-panel${history.length === 0 ? ' lobby-panel--empty' : ''}`} aria-labelledby="katildigimBaslik">
-            <h2 id="katildigimBaslik">Son girdiğin odalar</h2>
-            {history.length === 0 ? (
-              <div className="empty-note">
-                <p>Girdiğin odalar burada listelenir; tekrar girmek tek tık.</p>
-              </div>
-            ) : (
-              <ul className="lobby-list">
+          {history.length > 0 && (
+            <section className="lobby-recent" aria-labelledby="katildigimBaslik">
+              <h2 id="katildigimBaslik" className="lobby-recent__title">
+                {PICK_COPY.recent}
+              </h2>
+              <ul className="lobby-recent__list">
                 {history.map(({ room, at }) => (
-                  <li key={room.id}>
-                    <RoomShot theme={room.theme} className="lobby-list__shot" />
-                    <span className="lobby-list__text">
-                      <strong>
-                        <span className="lobby-list__name" title={room.name}>
-                          <Dotted text={room.name} />
-                        </span>
-                        {room.access === 'invite' && (
-                          <span className="lobby-list__lock" title="Davetli oda">
-                            <LockIcon />
-                          </span>
-                        )}
-                      </strong>
-                      <span className="site-muted">{sinceText(at)}</span>
-                    </span>
-                    <button type="button" className="site-btn site-btn--small" onClick={() => onEnter(room)}>
-                      Gir
+                  <li key={room.id} className="lobby-recent__item">
+                    <button type="button" className="lobby-recent__go" onClick={() => onEnter(room)} aria-label={PICK_COPY.enter(room.name)}>
+                      {room.access === 'invite' && <LockIcon />}
+                      <span className="lobby-recent__name" title={room.name}>
+                        <Dotted text={room.name} />
+                      </span>
+                      <span className="lobby-recent__when">{sinceText(at)}</span>
                     </button>
-                    <button
-                      type="button"
-                      className="lobby-list__remove"
-                      aria-label={`${room.name} odasını listeden kaldır`}
-                      title="Listeden kaldır"
-                      onClick={() => onForget(room.id)}
-                    >
+                    <button type="button" className="lobby-recent__remove" aria-label={`${room.name} odasını listeden kaldır`} title="Listeden kaldır" onClick={() => onForget(room.id)}>
                       ×
                     </button>
                   </li>
                 ))}
               </ul>
-            )}
-          </section>
+            </section>
+          )}
         </aside>
+
+        <section className="lobby-corridor material-sign" aria-labelledby="odalarBaslik">
+          <div className="lobby-corridor__head">
+            <h2 id="odalarBaslik">{PICK_COPY.doors}</h2>
+            <span>{shown.length > 0 ? PICK_COPY.doorsHint : ''}</span>
+          </div>
+          {shown.length === 0 ? (
+            <div className="empty-note lobby-corridor__empty">
+              {searching ? (
+                <>
+                  <p>{SEARCH_COPY.noMatch(query.trim())}</p>
+                  <button type="button" className="site-btn" onClick={clearSearch}>
+                    {SEARCH_COPY.clear}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p>Şu an açık oda yok.</p>
+                  <button type="button" className="site-btn" onClick={onCreate}>
+                    <PlusIcon />
+                    Yeni oda oluştur
+                  </button>
+                </>
+              )}
+            </div>
+          ) : (
+            <>
+              <ul className="lobby-corridor__doors">
+                {shown.map((room) => (
+                  <PickDoor key={room.id} room={room} picked={picked?.id === room.id} onPick={pick} onOpen={openRoom} />
+                ))}
+              </ul>
+              <p className="lobby-corridor__hint">{PICK_COPY.lampHint}</p>
+            </>
+          )}
+        </section>
       </div>
 
       <CodeDialog room={asking} onClose={() => setAsking(null)} onSuccess={onEnter} />
