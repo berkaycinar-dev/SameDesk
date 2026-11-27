@@ -1,6 +1,8 @@
 import { DEFAULT_AVATAR, sanitizeAvatar } from '../avatars/options'
+import { api, readSession, writeSession } from './api'
 
-// Kullanıcının avatarı bu tarayıcıda saklanır (yalnızca kolaylık; erişilemezse varsayılan kullanılır).
+// Kullanıcının avatarı bu tarayıcıda saklanır; giriş yapılmışsa sunucuya da yazılır (PUT
+// /api/v1/users/me/avatar), böylece odadaki herkes aynı avatarı görür.
 const KEY = 'samedesk.avatar'
 
 export function loadAvatar() {
@@ -20,6 +22,44 @@ export function saveAvatar(avatar) {
   } catch {
     return false
   }
+}
+
+// ---------- sunucu ----------
+// Ad sunucuya gitmez: odada kullanıcı adı görünür, görünen ad bu tarayıcıda kalır.
+const forServer = (avatar) => {
+  const look = { ...avatar }
+  delete look.name
+  return look
+}
+
+/** İki avatar aynı görünüyor mu (ad sayılmaz). b null ise (sunucuda hiç yok) false. */
+export function sameLook(a, b) {
+  if (!a || !b) return false
+  return JSON.stringify(forServer(sanitizeAvatar(a))) === JSON.stringify(forServer(sanitizeAvatar(b)))
+}
+
+/**
+ * Avatar sayfasındaki Kaydet: avatarı sunucuya yazar; odadakiler bu görünümü görür.
+ * Dönüş: sunucuda artık kayıtlı görünüm. Hata: ApiError.
+ */
+export async function saveAvatarToServer(avatar) {
+  const user = await api('/api/v1/users/me/avatar', { method: 'PUT', body: forServer(avatar) })
+  const session = readSession()
+  if (session && session.user.id === user.id) writeSession({ ...session, user })
+  return sanitizeAvatar({ ...user.avatar, name: avatar.name })
+}
+
+/**
+ * Girişte bir kez: sunucudaki avatarı döner (bu tarayıcıya da yazılır). Hesabın sunucuda hiç avatarı
+ * yoksa (yeni hesap) bu tarayıcıdaki görünüm (ilk kez gelende varsayılan kostüm) ilk kayıt olarak
+ * sunucuya yazılır ve o döner: odadakiler baştan aynı avatarı görür, sayfada "kaydedilmemiş" görünmez.
+ */
+export async function syncAvatar(local) {
+  const me = await api('/api/v1/auth/me')
+  if (!me.avatar) return saveAvatarToServer(local)
+  const next = sanitizeAvatar({ ...me.avatar, name: local.name })
+  saveAvatar(next)
+  return next
 }
 
 // Kombin slotları (gardırop): üç kayıtlı görünüm; boş slot null. Ad kaydedilmez (yüklenince mevcut

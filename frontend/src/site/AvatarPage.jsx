@@ -131,7 +131,6 @@ function Wardrobe({ avatar, onLoad }) {
           </button>
         )}
       </div>
-      <p className="wardrobe__hint">Kaydet simgesi şu anki görünümü bir kombine saklar. Kombini seçince hepsini birden giyersin.</p>
       <p className="form-error wardrobe__error" role="alert">
         {notice?.kind === 'error' && noticeText(notice)}
       </p>
@@ -183,14 +182,13 @@ function PoseSheet({ open, onClose, mode, setMode, activity, setActivity, childr
   }, [open])
   const seated = SEATED.includes(mode)
   return (
-    <dialog ref={ref} className="sheet" aria-labelledby="pose-sheet-title" aria-describedby="pose-sheet-note" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
+    <dialog ref={ref} className="sheet" aria-labelledby="pose-sheet-title" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
       <div className="sheet__head">
         <h2 id="pose-sheet-title" className="sheet__title">Poz ve kombinler</h2>
         <button type="button" className="sheet__close" onClick={onClose} aria-label="Kapat">
           <Icon name="close" />
         </button>
       </div>
-      <p id="pose-sheet-note" className="sheet__note">Önizleme pozu: odadaki durumunu değiştirmez</p>
       <div className="segmented segmented--fill" role="group" aria-label="Poz" style={{ '--count': MODES.length }}>
         {MODES.map((m) => (
           <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>
@@ -274,12 +272,77 @@ function useSaveAnnouncer() {
   return [message, announce, stamp]
 }
 
+// Sunucuya kaydet düğmesi (yalnızca giriş yapılmışken). Değişiklik varken birincil "Kaydet"; kaydederken
+// dönen halka; kayıtlıyken yeşil "Kaydedildi" (basılamaz); hata olursa nedeni ve "Tekrar dene".
+const CLOUD_TEXT = {
+  dirty: 'Kaydedilmemiş değişiklik var',
+  save: 'Kaydet',
+  saving: 'Kaydediliyor…',
+  saved: 'Kaydedildi',
+  retry: 'Tekrar dene',
+  savedLive: 'Avatar kaydedildi. Odadakiler bu görünümü görecek.',
+}
+function CloudSave({ cloud }) {
+  const { loading, dirty, saving, error, onSave } = cloud
+  const state = saving ? 'saving' : error ? 'error' : dirty ? 'dirty' : 'saved'
+  // ekran okuyucu: yalnızca kayıt bitince ve hata olunca konuşur (her seçimde değil)
+  const [live, setLive] = useState('')
+  const wasSaving = useRef(false)
+  useEffect(() => {
+    if (wasSaving.current && !saving) setLive(error || CLOUD_TEXT.savedLive)
+    wasSaving.current = saving
+  }, [saving, error])
+  const canSave = !loading && !saving && (dirty || !!error)
+  // Ctrl+S / Cmd+S: tarayıcının "sayfayı kaydet"i yerine avatarı kaydeder
+  const keys = useRef(null)
+  useEffect(() => {
+    keys.current = { canSave, onSave }
+  })
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== 's') return
+      e.preventDefault()
+      if (keys.current.canSave) keys.current.onSave()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+  return (
+    <div className="cloud-save" data-state={state}>
+      {(state === 'dirty' || state === 'error') && !loading && (
+        <span className="cloud-save__note" data-error={state === 'error' || undefined}>
+          {state === 'error' ? error : CLOUD_TEXT.dirty}
+        </span>
+      )}
+      <button
+        type="button"
+        className={`site-btn cloud-save__btn${state === 'saved' ? '' : ' site-btn--primary'}`}
+        onClick={onSave}
+        disabled={!canSave}
+        aria-busy={saving || undefined}
+        aria-keyshortcuts="Control+S"
+        title={canSave ? 'Kaydet (Ctrl+S)' : undefined}
+      >
+        {state === 'saving' ? (
+          <span className="cloud-save__spinner" aria-hidden="true" />
+        ) : (
+          <Icon name={state === 'saved' ? 'check' : 'save'} size={18} />
+        )}
+        {state === 'saving' ? CLOUD_TEXT.saving : state === 'saved' ? CLOUD_TEXT.saved : state === 'error' ? CLOUD_TEXT.retry : CLOUD_TEXT.save}
+      </button>
+      <span className="visually-hidden" role="status" aria-live="polite">
+        {live}
+      </span>
+    </div>
+  )
+}
+
 // Avatarım: avatar atölyesi. Solda canlı 3D önizleme (poz ve çalışma türü seçilir; kamera seçilen
 // bölgeye yaklaşır), geri al / ileri al ve kombin slotları; sağda karakter menüsü (CharacterMenu). Her
-// değişiklik hemen kaydedilir; odalarda "Sen" olarak bu avatar oturur.
-// fallbackName: boş ad bırakılınca kullanılan ad (hesabın görünen adı).
+// değişiklik bu tarayıcıda hemen saklanır; giriş yapılmışsa Kaydet ile sunucuya gider (cloud) ve
+// odadakiler o görünümü görür. Odalarda "Sen" olarak bu avatar oturur.
 // Avatarın adı ayrı tutulmaz: hesabın görünen adıdır (Hesap > Profil'den değişir).
-export default function AvatarPage({ avatar, onChange, onEnterRoom }) {
+export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null }) {
   const [mode, setMode] = useState('focus')
   const [activity, setActivity] = useState('read')
   const [zone, setZone] = useState('full')
@@ -306,8 +369,12 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom }) {
   const [history, setHistory] = useState({ past: [], future: [] })
 
   const [saveMessage, announceSave, saveStamp] = useSaveAnnouncer()
-  // onChange kaydeder; false dönerse depolama yazılamadı
-  const save = (next) => announceSave(onChange(next))
+  // onChange bu tarayıcıya yazar; false dönerse depolama yazılamadı. Giriş yapılmışsa "Kaydedildi"
+  // damgası yalnızca Kaydet düğmesinde görünür; burada yalnızca depolama hatası duyurulur.
+  const save = (next) => {
+    const ok = onChange(next)
+    if (!cloud || ok === false) announceSave(ok)
+  }
   const commit = (next) => {
     if (JSON.stringify(next) === JSON.stringify(avatar)) return
     setHistory((h) => ({ past: [...h.past, avatar].slice(-HISTORY_LIMIT), future: [] }))
@@ -393,7 +460,6 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom }) {
         <div>
           <h1>Avatar atölyesi</h1>
           <p className="site-muted">
-            Burada yaptığın avatar odalarda “Sen” olarak oturur. Değişiklikler hemen kaydedilir.
             {saveStamp && (
               <span key={saveStamp.id} className="save-stamp" data-ok={saveStamp.ok ? '' : undefined} aria-hidden="true">
                 {saveStamp.ok && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5L20 7" /></svg>}
@@ -406,6 +472,7 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom }) {
           </p>
         </div>
         <div className="avatar-workshop__tools">
+          {cloud && <CloudSave cloud={cloud} />}
           {onEnterRoom && (
             <button type="button" className="site-btn avatar-workshop__enter" onClick={onEnterRoom}>
               Bu hâliyle odama gir

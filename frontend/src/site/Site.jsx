@@ -6,8 +6,9 @@ import SettingsPage from './SettingsPage'
 import HelpPage from './HelpPage'
 import { ForgotPasswordPage, LoginPage, RegisterPage } from './AuthPages'
 import AvatarPage from './AvatarPage'
+import UnsavedAvatarDialog from './UnsavedAvatarDialog'
 import Icon from './AvatarIcons'
-import { loadAvatar, saveAvatar } from './avatarStore'
+import { loadAvatar, sameLook, saveAvatar, saveAvatarToServer, syncAvatar } from './avatarStore'
 import CreateRoomPage from './CreateRoomPage'
 import HomePage from './HomePage'
 import LandingPage from './LandingPage'
@@ -15,7 +16,7 @@ import LobbyPage from './LobbyPage'
 import { LegalPage } from './LegalPages'
 import MyRoomPage from './MyRoomPage'
 import NotFoundPage from './NotFoundPage'
-import { HEARTBEAT_MS, createRoom, enterRoom, exitRoom, fetchRooms, forgetJoin, heartbeat, joinRoom, loadJoined, recordJoin } from './roomStore'
+import { HEARTBEAT_MS, createRoom, enterRoom, exitRoom, fetchRooms, forgetJoin, heartbeat, joinRoom, joinRoomByCode, loadJoined, recordJoin } from './roomStore'
 import { SiteFooter, SiteHeader } from './SiteChrome'
 import SoloRoomPage from './SoloRoomPage'
 import useColorMode from './useColorMode'
@@ -105,6 +106,13 @@ export default function Site() {
   const [joined, setJoined] = useState(() => (user ? loadJoined(user) : []))
   const [currentId, setCurrentId] = useState(() => (user ? loadCurrentId() : null))
   const [avatar, setAvatar] = useState(loadAvatar)
+  // Sunucuda kayıtlı avatar: undefined = henüz okunmadı, null = hiç kaydedilmemiş.
+  const [serverAvatar, setServerAvatar] = useState(undefined)
+  const [avatarCloud, setAvatarCloud] = useState({ saving: false, error: '' })
+  // Avatar sayfasından kaydetmeden çıkılmak istenen hedef sayfa (uyarı penceresi açık) ya da null.
+  const [leaving, setLeaving] = useState(null)
+  // true: avatar sayfasında kaydedilmemiş değişiklik var, çıkışta sorulur. go ve adres dinleyicisi okur.
+  const leaveGuard = useRef(false)
   const [focusMode, setFocusMode] = useState(false)
   // Kullanıcının gezinerek geldiği sayfa. Açılışta (yenileme) null: sayfa geçiş hareketi, varış
   // levhası ve odak taşıma yalnızca bir gezinmeden sonra olur.
@@ -190,6 +198,26 @@ export default function Site() {
     }
   }, [listsRooms, page])
 
+  // Girişte sunucudaki avatar okunur: varsa o gösterilir. Odadaki başkaları avatarı sunucudan okur;
+  // değişiklikler avatar sayfasındaki Kaydet ile sunucuya gider.
+  const userId = user?.id
+  useEffect(() => {
+    if (!userId) return undefined
+    let stale = false
+    syncAvatar(loadAvatar())
+      .then((next) => {
+        if (stale) return
+        if (next) setAvatar(next)
+        setServerAvatar(next)
+      })
+      .catch(() => {
+        if (!stale) setServerAvatar(null)
+      })
+    return () => {
+      stale = true
+    }
+  }, [userId])
+
   // Token yenilenemezse (oturum sunucuda bitti) giriş sayfasına dönülür.
   useEffect(() => {
     const out = () => {
@@ -205,19 +233,40 @@ export default function Site() {
   // Ortak odadayken sunucuda oturum açık tutulur: girişte açılır, düzenli sinyal gider, çıkınca kapanır.
   // Böylece odadaki gerçek kişiler (aktif üyeler) listelenebilir.
   const inRoomId = user && page === 'oda' && current ? current.id : null
+  // Arka plandaki sekmede tarayıcı zamanlayıcıları yavaşlatır; sinyal gecikip sunucu oturumu kapatırsa
+  // (SESSION_NOT_FOUND) odaya yeniden girilir (sunucu boşsa eski koltuğu geri verir). Sekme öne gelince
+  // hemen sinyal gider.
   useEffect(() => {
     if (!inRoomId) return undefined
+    let stopped = false
     enterRoom(inRoomId).catch((e) => setNotice(errorText(e, 'Odaya girilemedi.')))
-    const beat = setInterval(() => heartbeat(inRoomId).catch(() => {}), HEARTBEAT_MS)
+    const beatNow = () =>
+      heartbeat(inRoomId).catch((e) => {
+        if (!stopped && e.code === 'SESSION_NOT_FOUND') enterRoom(inRoomId).catch(() => {})
+      })
+    const beat = setInterval(beatNow, HEARTBEAT_MS)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') beatNow()
+    }
+    document.addEventListener('visibilitychange', onVisible)
     return () => {
+      stopped = true
       clearInterval(beat)
+      document.removeEventListener('visibilitychange', onVisible)
       exitRoom(inRoomId).catch(() => {})
     }
   }, [inRoomId])
 
-  // Geri / ileri düğmeleri ve elle değiştirilen adres.
+  // Geri / ileri düğmeleri ve elle değiştirilen adres. Avatar sayfasında kaydedilmemiş değişiklik varsa
+  // adres avatar sayfasında tutulur ve önce sorulur (UnsavedAvatarDialog).
   useEffect(() => {
     const sync = () => {
+      const next = hashPage()
+      if (leaveGuard.current && next !== 'avatar') {
+        window.history.pushState(null, '', '#avatar')
+        setLeaving(next)
+        return
+      }
       setRequested(hashPage())
       setNavTarget(hashPage())
       setReceipt(null)
@@ -255,7 +304,12 @@ export default function Site() {
     if (navTarget && heading) setAnnounce(heading)
   }, [page, navTarget, currentId, currentName])
 
-  const go = (id) => {
+  // force: kaydedilmemiş avatar uyarısını atla (uyarıda karar verildi ya da çıkış yapılıyor).
+  const go = (id, { force = false } = {}) => {
+    if (!force && leaveGuard.current && id !== 'avatar') {
+      setLeaving(id)
+      return
+    }
     if (window.location.hash !== `#${id}`) window.history.pushState(null, '', `#${id}`)
     setRequested(id)
     setNavTarget(id)
@@ -283,6 +337,23 @@ export default function Site() {
     setCurrentId(room.id)
     go('oda')
   }
+  // Davet koduyla giriş: oda sunucuda koddan bulunur, üye olunur ve girilir. Başarısızsa hata metni
+  // (lobideki kod kutusunda görünür), başarılıysa null.
+  const enterByCode = async (code) => {
+    let room
+    try {
+      room = await joinRoomByCode(code)
+    } catch (e) {
+      if (e.code === 'ROOM_NOT_FOUND') return 'Bu kodla bir oda bulunamadı. Kodu kontrol et.'
+      if (e.code === 'ROOM_FULL') return 'Oda dolu.'
+      return errorText(e, 'Odaya girilemedi.')
+    }
+    setRooms((list) => [room, ...list.filter((r) => r.id !== room.id)])
+    setJoined(recordJoin(user, room.id))
+    setCurrentId(room.id)
+    go('oda')
+    return null
+  }
   // Oda sunucuda oluşturulur; başarısızsa hata metni oluşturma sayfasına döner, başarılıysa null.
   const create = async (draft) => {
     try {
@@ -300,6 +371,56 @@ export default function Site() {
     setAvatar(next)
     return saveAvatar(next)
   }
+  // Kaydet: avatar sunucuya gider. Kaydederken avatar yine değişirse düğme tekrar "Kaydet" olur.
+  // Dönüş: kaydedildiyse true.
+  const saveAvatarCloud = async () => {
+    setAvatarCloud({ saving: true, error: '' })
+    try {
+      setServerAvatar(await saveAvatarToServer(avatar))
+      setAvatarCloud({ saving: false, error: '' })
+      return true
+    } catch (e) {
+      setAvatarCloud({ saving: false, error: errorText(e, 'Kaydedilemedi. Tekrar dene.') })
+      return false
+    }
+  }
+  const avatarCloudState = user
+    ? {
+        loading: serverAvatar === undefined,
+        dirty: !sameLook(avatar, serverAvatar),
+        saving: avatarCloud.saving,
+        error: avatarCloud.error,
+        onSave: saveAvatarCloud,
+      }
+    : null
+  const unsavedAvatar = page === 'avatar' && !!avatarCloudState && !avatarCloudState.loading && avatarCloudState.dirty
+  useEffect(() => {
+    leaveGuard.current = unsavedAvatar
+  })
+  // Sekmeyi kapatma / yenileme: tarayıcının kendi uyarısı (metni tarayıcı belirler).
+  useEffect(() => {
+    if (!unsavedAvatar) return undefined
+    const warn = (e) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [unsavedAvatar])
+  // Uyarı penceresi kararları: kaydedip çık, atıp çık (avatar son kaydedilen hâline döner), kal.
+  const leaveTo = (to) => {
+    setLeaving(null)
+    go(to, { force: true })
+  }
+  const leaveAfterSave = async () => {
+    const to = leaving
+    if (await saveAvatarCloud()) leaveTo(to)
+  }
+  const leaveDiscarding = () => {
+    if (serverAvatar) changeAvatar({ ...serverAvatar })
+    setAvatarCloud({ saving: false, error: '' })
+    leaveTo(leaving)
+  }
   const signedIn = (u) => {
     setUser(u)
     setJoined(loadJoined(u))
@@ -312,7 +433,8 @@ export default function Site() {
     setJoined([])
     setCurrentId(null)
     setRooms([])
-    go('anasayfa')
+    setServerAvatar(undefined)
+    go('anasayfa', { force: true })
   }
 
   const roomPage = page === 'odam' || (page === 'oda' && current)
@@ -388,12 +510,21 @@ export default function Site() {
             receipt={receipt}
             onCloseReceipt={() => setReceipt(null)}
             onEnter={enter}
+            onEnterByCode={enterByCode}
             onForget={(id) => setJoined(forgetJoin(user, id))}
             onCreate={() => go('olustur')}
           />
         )}
         {page === 'olustur' && <CreateRoomPage onCreate={create} onBack={() => go('lobi')} isDark={isDark} />}
-        {page === 'avatar' && <AvatarPage avatar={myAvatar} onChange={changeAvatar} onEnterRoom={() => go('odam')} />}
+        {page === 'avatar' && <AvatarPage avatar={myAvatar} onChange={changeAvatar} cloud={avatarCloudState} onEnterRoom={() => go('odam')} />}
+        <UnsavedAvatarDialog
+          open={!!leaving}
+          saving={avatarCloud.saving}
+          error={leaving ? avatarCloud.error : ''}
+          onStay={() => setLeaving(null)}
+          onDiscard={leaveDiscarding}
+          onSave={leaveAfterSave}
+        />
         {page === 'hesap' && (
           <AccountPage
             user={user}

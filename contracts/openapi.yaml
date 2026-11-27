@@ -69,6 +69,17 @@ tags:
       Every session is kept as a row; time spent and points are computed from them.
       `RoomAccessChecker.hasActiveSession` tells D's real-time side whether a user is inside a room.
 
+  - name: users
+    description: |
+      The signed-in user's profile.
+
+      **Avatar.** A flat JSON object of option ids (text) and switches (true/false), e.g.
+      `{"body":"female","hairStyle":"bun","bangs":true}`. The frontend owns the option lists, so the
+      server does not check which ids exist; it only keeps the object small and flat (1 to 64 fields,
+      names are letters and digits up to 32 characters, text up to 40 characters). Everyone in a room
+      sees it: `avatar` is part of `UserResponse` and `ActiveMemberResponse` (also in presence snapshots).
+      `null` means the user never saved one; the frontend then draws a default.
+
   - name: timer
     description: |
       The signed-in user's personal Pomodoro timer. The server is the source of truth; clients show it and
@@ -281,6 +292,40 @@ paths:
         "429":
           $ref: "#/components/responses/RateLimited"
 
+  /api/v1/users/me/avatar:
+    put:
+      tags: [users]
+      operationId: changeAvatar
+      summary: Replace the signed-in user's avatar
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Avatar"
+      responses:
+        "200":
+          description: Avatar saved; the updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          description: Avatar is not a small flat object (`code` is INVALID_AVATAR).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 409
+                title: Business rule violated
+                detail: Avatar values are text (at most 40 characters) or true/false.
+                code: INVALID_AVATAR
+
   /api/v1/rooms:
     get:
       tags: [rooms]
@@ -399,6 +444,52 @@ paths:
                 detail: Room is full
                 code: ROOM_FULL
 
+  /api/v1/rooms/join-by-code:
+    post:
+      tags: [rooms]
+      operationId: joinRoomByCode
+      summary: Join a private room with only its invite code
+      description: |
+        For people who got an invite code but cannot see the room (a private room is hidden from
+        non-members). The server finds the room the code belongs to and joins it with the same rules as
+        `joinRoom`: already a member changes nothing (200), a full room gives 409 `ROOM_FULL`. Spaces and
+        letter case are ignored. An unknown code gives 404 `ROOM_NOT_FOUND`. Rate limited per IP
+        (default 10 per minute) to slow down guessing.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JoinByCodeRequest"
+      responses:
+        "200":
+          description: The caller is now a member; use the returned room id to enter it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/RoomNotFound"
+        "409":
+          description: Room is full (`code` is ROOM_FULL).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 409
+                title: Business rule violated
+                detail: Room is full
+                code: ROOM_FULL
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
   /api/v1/rooms/{roomId}/leave:
     post:
       tags: [rooms]
@@ -496,6 +587,64 @@ paths:
                 title: Not found
                 detail: No open session in this room.
                 code: SESSION_NOT_FOUND
+
+  /api/v1/rooms/{roomId}/sessions/current/status:
+    put:
+      tags: [rooms]
+      operationId: changeSessionStatus
+      summary: Tell the room what you are doing (and where you are on a break)
+      description: |
+        Sets the caller's status in the room: `IDLE` (at the desk, timer stopped), `FOCUS`, `BREAK` or
+        `AWAY`. On `BREAK` the client sends the break spot it walked to (`spot`, the room furniture id)
+        and how many people fit there (`spotCapacity`, default 2; the frontend knows the room layout),
+        and may say which place it would like (`slot`). The server gives the place: the asked one if free,
+        otherwise the lowest free one, and returns it; the client moves the avatar there. So every screen
+        shows each person at the same place. Everyone in the room sees it in `ActiveMemberResponse`
+        (REST and presence snapshots).
+
+        **Full spot.** If the other people on a break at that spot already fill it, the answer is 409
+        `SPOT_TAKEN` and nothing changes; the client picks another spot and sends again. The room row is
+        locked while counting, so when two people pick the last place at the same moment only the first
+        gets it. A spot is kept only on `BREAK` (any other status clears it). `statusSince` moves only
+        when the status changes. Counts as a heartbeat.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeStatusRequest"
+      responses:
+        "200":
+          description: Status saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionStatusResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          description: The room does not exist or the caller has no open session in it (`code` is ROOM_NOT_FOUND or SESSION_NOT_FOUND).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: The break spot is full (`code` is SPOT_TAKEN).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 409
+                title: Business rule violated
+                detail: This break spot is full. Pick another one.
+                code: SPOT_TAKEN
 
   /api/v1/rooms/{roomId}/sessions/current:
     delete:
@@ -711,7 +860,7 @@ components:
     RateLimited:
       description: |
         Too many requests from this IP to this endpoint (`code` is RATE_LIMITED). Wait `Retry-After`
-        seconds. Default limits per minute: login 10, register 5, refresh 30, logout 30.
+        seconds. Default limits per minute: login 10, register 5, refresh 30, logout 30, join-by-code 10.
       headers:
         Retry-After:
           description: Seconds until the limit resets
@@ -836,6 +985,27 @@ components:
         createdAt:
           type: string
           format: date-time
+        avatar:
+          allOf:
+            - $ref: "#/components/schemas/Avatar"
+          nullable: true
+          description: The saved avatar, or null if never saved.
+
+    Avatar:
+      type: object
+      minProperties: 1
+      maxProperties: 64
+      description: Flat object of avatar option ids (see tag "users"). Field names match `^[A-Za-z][A-Za-z0-9]{0,31}$`.
+      additionalProperties:
+        oneOf:
+          - type: string
+            maxLength: 40
+          - type: boolean
+      example:
+        body: female
+        hairStyle: bun
+        hairColor: brown
+        bangs: true
 
     AuthResponse:
       type: object
@@ -892,6 +1062,15 @@ components:
         inviteCode:
           type: string
           description: Needed only for private rooms.
+
+    JoinByCodeRequest:
+      type: object
+      required: [inviteCode]
+      properties:
+        inviteCode:
+          type: string
+          maxLength: 32
+          description: The private room's invite code (8 characters, e.g. K7MP3QXA). Spaces and case are ignored.
 
     RoomResponse:
       type: object
@@ -960,6 +1139,77 @@ components:
           type: string
           format: date-time
           description: When this person entered the room.
+        avatar:
+          allOf:
+            - $ref: "#/components/schemas/Avatar"
+          nullable: true
+          description: This person's saved avatar, or null if they never saved one.
+        seat:
+          type: integer
+          nullable: true
+          description: |
+            Desk seat (0-based), given on enter (lowest free seat) and kept for the whole visit, so every
+            screen shows the person at the same desk. Null only for sessions opened before seats existed.
+        status:
+          $ref: "#/components/schemas/PresenceStatus"
+        spot:
+          type: string
+          nullable: true
+          description: Break spot id while on BREAK, otherwise null.
+        slot:
+          type: integer
+          nullable: true
+          description: Which place of the break spot (0-based) the server gave; set together with spot.
+        statusSince:
+          type: string
+          format: date-time
+          description: When the current status started.
+
+    PresenceStatus:
+      type: string
+      enum: [IDLE, FOCUS, BREAK, AWAY]
+      description: "What a person inside a room is doing. IDLE: at the desk, timer stopped."
+
+    ChangeStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          $ref: "#/components/schemas/PresenceStatus"
+        spot:
+          type: string
+          nullable: true
+          pattern: "^[A-Za-z0-9_-]{1,40}$"
+          description: Break spot id (room furniture, e.g. sofa or sofa-2). Used only with BREAK.
+        spotCapacity:
+          type: integer
+          minimum: 1
+          maximum: 8
+          nullable: true
+          description: How many people fit at the spot. Default 2.
+        slot:
+          type: integer
+          minimum: 0
+          maximum: 7
+          nullable: true
+          description: The place the client would like (0-based). The server gives it if free, otherwise the lowest free place.
+
+    SessionStatusResponse:
+      type: object
+      required: [status, statusSince]
+      properties:
+        status:
+          $ref: "#/components/schemas/PresenceStatus"
+        spot:
+          type: string
+          nullable: true
+        slot:
+          type: integer
+          nullable: true
+          description: The place of the spot the server gave (may differ from the one asked for). Move the avatar there.
+        statusSince:
+          type: string
+          format: date-time
 
     TimerPhase:
       type: string
