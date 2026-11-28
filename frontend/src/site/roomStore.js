@@ -125,6 +125,27 @@ function write(key, value) {
   }
 }
 
+// Son başarılı oda listesi, kullanıcı başına: sunucu uyurken ya da yanıt gelene kadar Lobi bununla açılır.
+//   samedesk.rooms.<kullanıcı id>  sitenin oda biçimi, [{ id, name, ... }]
+const ROOMS_PREFIX = 'samedesk.rooms.'
+
+/** Kayıtlı son oda listesi. İçerideki kişi sayısı eskidir, 0 gelir; sunucudan tazelenince doğrusu gelir. */
+export function loadRoomsCache(userId) {
+  return read(ROOMS_PREFIX + userId, [])
+    .filter((r) => r && typeof r.id === 'string' && typeof r.name === 'string')
+    .map((r) => ({ ...r, insideCount: 0 }))
+}
+
+export const saveRoomsCache = (userId, rooms) => write(ROOMS_PREFIX + userId, rooms)
+
+export function clearRoomsCache(userId) {
+  try {
+    localStorage.removeItem(ROOMS_PREFIX + userId)
+  } catch {
+    /* yok say */
+  }
+}
+
 export function loadJoined(user) {
   return read(JOINED_PREFIX + user.username, [])
 }
