@@ -12,8 +12,13 @@ COPY mvnw pom.xml ./
 RUN sed -i 's/\r$//' mvnw && chmod +x mvnw && ./mvnw -B -q dependency:go-offline
 
 COPY src/ src/
+# Render supplies its commit as a build argument; other builders can pass SOURCE_REVISION.
+# Keep identity in the jar, so an older image reports its own revision after rollback.
+ARG SOURCE_REVISION=unknown
+ARG RENDER_GIT_COMMIT
 # Tests run in CI and before merge; the image build only packages.
-RUN ./mvnw -B -q -DskipTests package && cp target/backend-*.jar /src/app.jar
+RUN revision="${RENDER_GIT_COMMIT:-$SOURCE_REVISION}" && \
+    ./mvnw -B -q -DskipTests "-Dbuild.revision=$revision" package && cp target/backend-*.jar /src/app.jar
 
 # ---- 2) Run ----
 FROM eclipse-temurin:21-jre

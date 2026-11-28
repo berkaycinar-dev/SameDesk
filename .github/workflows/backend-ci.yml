@@ -85,7 +85,7 @@ jobs:
           node-version: '24'
 
       - name: Run tests and package backend
-        run: ./mvnw --batch-mode --no-transfer-progress verify
+        run: ./mvnw --batch-mode --no-transfer-progress "-Dbuild.revision=$GITHUB_SHA" verify
 
       - name: Verify PostgreSQL backup and restore with application data
         run: node scripts/backup-restore-smoke.mjs
@@ -99,7 +99,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Verify production request logging and request IDs
+      - name: Verify production logging, request IDs and release identity
         env:
           CORS_ORIGINS: https://observability.example.test
         run: |
@@ -113,6 +113,7 @@ jobs:
             if curl --fail --silent --max-time 2 "http://127.0.0.1:$PORT/actuator/health" \
               | jq -e '.status == "UP"'; then
               node scripts/observability-smoke.mjs "http://127.0.0.1:$PORT" target/backend-observability.log
+              node scripts/release-smoke.mjs "http://127.0.0.1:$PORT" "$GITHUB_SHA"
               exit 0
             fi
             if ! kill -0 "$backend_pid" 2>/dev/null; then
