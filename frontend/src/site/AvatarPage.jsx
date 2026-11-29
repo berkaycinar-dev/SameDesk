@@ -16,7 +16,7 @@ import CharacterMenu from './CharacterMenu'
 import { loadPresets, savePresets } from './avatarStore'
 import useImageState from './useImageState'
 
-// icon: AvatarIcons adı; poz ve çalışma türü önizlemenin üstündeki HUD'da ikon + görünür etiketli segmentle seçilir
+// icon: AvatarIcons adı; poz ve çalışma türü önizlemenin üstündeki HUD'da simge düğmesiyle seçilir (ad ipucu balonunda)
 const MODES = [
   { id: 'focus', label: 'Odakta', icon: 'focus' },
   { id: 'break', label: 'Molada', icon: 'break' },
@@ -492,22 +492,26 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
           <div className="room-frame avatar-page__preview" data-scrolling={scrolling || undefined}>
             <AvatarPreview avatar={roll?.look ?? avatar} shuffle={roll?.shuffle ?? null} mode={mode} activity={activity} focus={zone} hideHeadwear={hideHeadwear} hint={false} resetKey={resetKey} />
             {/* yüzen kontrol barları. Sol üst: poz ve altında çalışma türü (oturmayan pozda yeri korunur,
-                gizlenir). Sağ üst: geri al / ileri al ve saç satırında başlık gizle. Alt: ipuçları. */}
+                gizlenir). Sağ üst: geri al / ileri al ve saç satırında başlık gizle. Alt: görünümü sıfırla. */}
             {!compact && (
             <div className="hud-stack hud-stack--start">
               <div className="hud" role="group" aria-label="Poz">
                 {MODES.map((m) => (
-                  <button key={m.id} type="button" className="hud__text hud__opt" aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>
-                    <Icon name={m.icon} size={16} />
-                    {m.label}
+                  <button key={m.id} type="button" className="hud__icon hud__opt" aria-pressed={mode === m.id} aria-label={m.label} onClick={() => setMode(m.id)}>
+                    <Icon name={m.icon} />
+                    <span className="hud__label" aria-hidden="true">
+                      {m.label}
+                    </span>
                   </button>
                 ))}
               </div>
               <div className="hud hud--sub" role="group" aria-label="Çalışma türü" data-off={!seated || undefined} inert={!seated} aria-hidden={!seated || undefined}>
                 {ACTIVITIES.map((a) => (
-                  <button key={a.id} type="button" className="hud__text hud__opt" aria-pressed={activity === a.id} onClick={() => setActivity(a.id)}>
-                    <Icon name={a.icon} size={16} />
-                    {a.label}
+                  <button key={a.id} type="button" className="hud__icon hud__opt" aria-pressed={activity === a.id} aria-label={a.label} onClick={() => setActivity(a.id)}>
+                    <Icon name={a.icon} />
+                    <span className="hud__label" aria-hidden="true">
+                      {a.label}
+                    </span>
                   </button>
                 ))}
               </div>
@@ -562,15 +566,6 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
               )}
             </div>
             <div className="hud hud--bottom">
-              <span className="hud__tip">
-                <Icon name="drag" size={16} />
-                Sürükle: döndür
-              </span>
-              <span className="hud__tip">
-                <Icon name="tap" size={16} />
-                Tıkla: selam
-              </span>
-              <span className="hud__divider" aria-hidden="true" />
               <button type="button" className="hud__icon" onClick={() => setResetKey((k) => k + 1)} aria-label="Görünümü sıfırla">
                 <Icon name="reset" />
                 <span className="hud__label" aria-hidden="true">

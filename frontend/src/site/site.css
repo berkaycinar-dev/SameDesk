@@ -1027,7 +1027,6 @@ html:has(.site-stage-main) {
   bottom: 10px;
   left: 50%;
   max-width: calc(100% - 20px);
-  padding-left: 12px;
   transform: translateX(-50%);
   font-size: var(--text-label);
   white-space: nowrap;
@@ -1217,10 +1216,12 @@ html:has(.site-stage-main) {
   font-weight: 600;
 }
 
-/* poz ve çalışma türü seçeneği: ikon + görünür ad (etiketli segment). Seçili: dolgu ve ince kenar; ikon
+/* poz ve çalışma türü seçeneği: simge düğmesi, adı ipucu balonunda. Seçili: dolgu ve ince kenar; ikon
    soluktan yazı rengine döner, renk tek işaret değil. */
-.hud__opt {
-  font-size: var(--text-label);
+/* sol yığının balonu sola hizalı: önizlemenin dışına taşmasın */
+.hud-stack--start .hud__label {
+  right: auto;
+  left: 0;
 }
 
 .hud__opt .icon {
@@ -1239,14 +1240,6 @@ html:has(.site-stage-main) {
   transform: translateY(3px);
 }
 
-/* çok dar önizleme: "Tıkla: selam" ipucu düşer, Sıfırla sığar */
-@container (max-width: 360px) {
-  .hud__tip + .hud__tip {
-    display: none;
-  }
-
-}
-
 /* seçili seçenek hover'da da seçili dolgusunu korur (Raised Selection) */
 .hud button:hover:not(:disabled, [aria-pressed='true']) {
   background: var(--surface-2);
@@ -1262,25 +1255,6 @@ html:has(.site-stage-main) {
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--sel-ring), var(--voxel-face);
   color: var(--text);
-}
-
-.hud__tip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding-right: 10px;
-  color: var(--text-2);
-}
-
-.hud__tip .icon {
-  color: var(--muted);
-}
-
-.hud__divider {
-  width: 1px;
-  height: 18px;
-  margin: 0 3px;
-  background: var(--line-strong);
 }
 
 /* bitişik seçim şeridi: az ve kısa seçenekler (poz, beden, kahkül, kaş) */
@@ -1887,11 +1861,6 @@ html:has(.site-stage-main) {
     width: 44px;
   }
 
-  .hud--bottom {
-    padding-left: 10px;
-    font-size: var(--text-label);
-  }
-
   .segmented button {
     min-height: 44px;
   }
@@ -2111,10 +2080,6 @@ html:has(.site-stage-main) {
 .sheet .segmented button:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
-}
-
-.hud__opt[aria-pressed='true'] {
-  font-weight: 600;
 }
 
 .wardrobe__slot[data-worn] {
@@ -3262,7 +3227,7 @@ html:has(.site-stage-main) {
 }
 
 /* ---------- Atölye dengesi (masaüstü): düzenleyici sol sütunla (önizleme + kombinler) aynı yükseklikte
-   biter; uzun sekme kartın içinde kayar. Sekmeler üstte, "Varsayılana dön" altta sabit kalır; sayfa
+   biter, alt kenarı kombinlerin altıyla hizalı; uzun sekme kartın içinde kayar. Sekmeler üstte, "Varsayılana dön" altta sabit kalır; sayfa
    önizlemenin altında 900 px'lik boşluk bırakmaz. contain: size kartın kendi içerik yüksekliğini satıra
    katmaz, satırı sol sütun belirler; kart o yüksekliğe uzar. */
 @media (min-width: 901px) {
@@ -3274,8 +3239,8 @@ html:has(.site-stage-main) {
     align-self: start;
   }
 
-  /* önizleme ekranın altına doğru büyür (1440×900'de 570, 1080'de 720); menü kartı aynı boyda biter:
-     iki kartın alt kenarı hizalı, kombinler önizlemenin altında */
+  /* önizleme ekranın altına doğru büyür (1440×900'de 570, 1080'de 720); menü kartı satır boyunca uzar:
+     alt kenarı kombinlerin alt kenarıyla hizalı */
   .avatar-page {
     --pv-desk-h: clamp(446px, calc(100svh - 330px), 720px);
   }
@@ -3285,8 +3250,7 @@ html:has(.site-stage-main) {
   }
 
   .avatar-page__editor {
-    align-self: start;
-    height: var(--pv-desk-h);
+    align-self: stretch;
     display: flex;
     flex-direction: column;
     min-height: 0;
