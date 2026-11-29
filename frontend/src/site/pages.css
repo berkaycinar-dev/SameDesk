@@ -5151,7 +5151,8 @@
    Sayaç ve odadakiler masa çekmecesidir: kâğıt iç, ahşap çerçeve, üst kenarda tutamak yuvası.
    Odak modunda panel şeffaf kalır (odanın rengini alır); malzeme yalnızca normal panelde. */
 
-.material-sign {
+.material-sign:not(.material-sign--adaptive),
+:root[data-mode='dark'] .material-sign--adaptive {
   /* levha üstünde ayırıcı ve alan kenarları ahşaptan seçilecek kadar açık (alan kenarı ≥ 3:1) */
   --line: #5e4a3a;
   --line-strong: #8a7563;
@@ -5159,6 +5160,14 @@
   --surface: #3a2c21;
   --surface-2: #5a4534;
   --card-edge: inset 0 0 0 1px #5e4a3a;
+}
+
+/* açık meşe levha (açık mod): yazı ve bileşenler açık modun token'larıyla; çerçeve çekmece ahşabıyla aynı */
+:root:not([data-mode='dark']) .material-sign--adaptive {
+  --sign-wood: #e2cba9;
+  --sign-edge: #b08a62;
+  --sign-ink: #3a2a1c;
+  --sign-ink-2: #6b5440;
 }
 
 /* levha: masanın üstünde ince ceviz şerit; çerçevenin (5 px) içine oturur, üst köşeleri kartla aynı */

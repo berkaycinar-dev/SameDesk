@@ -370,7 +370,7 @@ export default function CharacterMenu({ avatar, set, notes, kit, onRow }) {
       </p>
       {/* bölüm çubuğu: yapışkan; uzun menüde (telefonda ~3700 px) bölüme tek dokunuşla gidilir, kaydırırken
           görünen bölüm işaretlenir (aria-current + yükselen blok + koyu yazı) */}
-      <nav ref={barRef} className="cmenu__jumps material-sign"aria-label="Menü bölümleri" style={{ '--count': sections.length, '--at': spy }}>
+      <nav ref={barRef} className="cmenu__jumps material-sign material-sign--adaptive" aria-label="Menü bölümleri" style={{ '--count': sections.length, '--at': spy }}>
         {sections.map((s, i) => (
           <button key={s.title} type="button" onClick={() => jumpTo(i)} aria-current={spy === i ? 'true' : undefined}>
             <Icon name={s.icon} />

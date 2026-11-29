@@ -598,7 +598,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
   const panel = (
     <>
       <div className="stage-card desk">
-        <div className="desk__sign material-sign">
+        <div className="desk__sign material-sign material-sign--adaptive">
           <RoomTitle name={room.name} />
         </div>
         <div className="desk__info">
