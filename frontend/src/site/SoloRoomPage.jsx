@@ -62,7 +62,7 @@ export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode
   const panel = (
     <>
       <div className="stage-card desk">
-        <div className="desk__sign material-sign">
+        <div className="desk__sign material-sign material-sign--adaptive">
           <h1 className="stage-card__title">
             {label}
           </h1>

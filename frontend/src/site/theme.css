@@ -205,9 +205,10 @@
 }
 
 /* tabela malzemesi (.material-sign): koyu ceviz levha her iki modda aynı; içindeki her bileşen koyu modun
-   token'larını kullanır, ayrıca kural gerekmez (bkz. pages.css oda paneli) */
+   token'larını kullanır, ayrıca kural gerekmez (bkz. pages.css oda paneli). --adaptive levha (oda masası,
+   avatar menü çubuğu) açık modda açık meşedir ve açık modun token'larını kullanır. */
 :root[data-mode='dark'],
-.material-sign {
+.material-sign:not(.material-sign--adaptive) {
   color-scheme: dark;
   /* orta alan: sıcak kömür; kartlar bir ton açık, ikincil yüzey ahşap */
   --material-clay: #2a2622;
@@ -349,43 +350,43 @@
 }
 
 :root[data-mode='dark'] [data-room-theme='library'],
-.material-sign [data-room-theme='library'] {
+.material-sign:not(.material-sign--adaptive) [data-room-theme='library'] {
   --room-accent: #89d298;
 }
 :root[data-mode='dark'] [data-room-theme='cabin'],
-.material-sign [data-room-theme='cabin'] {
+.material-sign:not(.material-sign--adaptive) [data-room-theme='cabin'] {
   --room-accent: #deb866;
 }
 :root[data-mode='dark'] [data-room-theme='office'],
-.material-sign [data-room-theme='office'] {
+.material-sign:not(.material-sign--adaptive) [data-room-theme='office'] {
   --room-accent: #9bbeff;
 }
 :root[data-mode='dark'] [data-room-theme='teagarden'],
-.material-sign [data-room-theme='teagarden'] {
+.material-sign:not(.material-sign--adaptive) [data-room-theme='teagarden'] {
   --room-accent: #68ccf5;
 }
 :root[data-mode='dark'] [data-room-theme='camp'],
-.material-sign [data-room-theme='camp'] {
+.material-sign:not(.material-sign--adaptive) [data-room-theme='camp'] {
   --room-accent: #a6cc80;
 }
 :root[data-mode='dark'] [data-room-theme='space'],
-.material-sign [data-room-theme='space'] {
+.material-sign:not(.material-sign--adaptive) [data-room-theme='space'] {
   --room-accent: #bcb2ff;
 }
 :root[data-mode='dark'] [data-room-theme='underwater'],
-.material-sign [data-room-theme='underwater'] {
+.material-sign:not(.material-sign--adaptive) [data-room-theme='underwater'] {
   --room-accent: #57d4d4;
 }
 :root[data-mode='dark'] [data-room-theme='bar'],
-.material-sign [data-room-theme='bar'] {
+.material-sign:not(.material-sign--adaptive) [data-room-theme='bar'] {
   --room-accent: #f4a0c8;
 }
 :root[data-mode='dark'] [data-room-theme='treehouse'],
-.material-sign [data-room-theme='treehouse'] {
+.material-sign:not(.material-sign--adaptive) [data-room-theme='treehouse'] {
   --room-accent: #c4c36c;
 }
 :root[data-mode='dark'] [data-room-theme='cyber'],
-.material-sign [data-room-theme='cyber'] {
+.material-sign:not(.material-sign--adaptive) [data-room-theme='cyber'] {
   --room-accent: #dca7ec;
 }
 

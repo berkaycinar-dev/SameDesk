@@ -114,6 +114,11 @@
   box-shadow: inset 0 0 0 2px var(--sel-ring), var(--voxel-face);
 }
 
+/* açık meşe levhada blok ahşaptan açılmış ton: beyaz kart gibi levhadan kopmaz */
+:root:not([data-mode='dark']) .cmenu__jumps .cmenu__mark::before {
+  background: color-mix(in srgb, var(--sign-wood) 35%, var(--surface));
+}
+
 .cmenu__jumps button {
   position: relative;
   z-index: 1;
