@@ -118,14 +118,6 @@ html:has(.site-stage-main) {
   box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.18);
 }
 
-/* başlığın önündeki tek blok: piksel yazının ızgarasına oturur (33 px yazıda 18 px) */
-.theme-label__mark--lead {
-  display: inline-block;
-  margin-right: 0.3em;
-  vertical-align: 0.05em;
-  color: var(--room-accent);
-}
-
 .site-muted {
   color: var(--muted);
   font-size: var(--text-label);

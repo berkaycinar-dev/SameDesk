@@ -9,9 +9,7 @@ import { TimerArea, TimerModePicker } from './TimerModePicker'
 import { focusStateOf, stageTimerOf } from './timerMode'
 import { GoalDialog, GoalSummary } from './GoalPanel'
 import { weekOf } from './weekStats'
-import { swatchOf } from './themeLook'
 import Dotted from './Dotted'
-import ThemeLabel from './ThemeLabel'
 import useFirstVisit from './useFirstVisit'
 import { revealEl } from './scroll'
 
@@ -74,7 +72,6 @@ export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode
       <div className="stage-card desk">
         <div className="desk__sign material-sign">
           <h1 className="stage-card__title">
-            <ThemeLabel theme={settings.theme} markOnly />
             {label}
           </h1>
         </div>
@@ -125,7 +122,6 @@ export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode
             <div className="design-grid">
               {LISTED_THEMES.map(([key, t]) => (
                 <button key={key} type="button" className="design-option" aria-pressed={settings.theme === key} onClick={() => update({ theme: key })}>
-                  <span className="design-option__swatch" style={{ background: swatchOf(key) }} aria-hidden="true" />
                   {t.label}
                 </button>
               ))}

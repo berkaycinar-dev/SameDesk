@@ -2252,9 +2252,9 @@
 .design-option {
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: center;
   min-height: 44px;
-  padding: 6px 10px 6px 6px;
+  padding: 6px 10px;
   border: 2px solid transparent;
   border-radius: var(--radius-control);
   background: var(--surface-2);
@@ -2262,7 +2262,7 @@
   font: inherit;
   font-size: var(--text-label);
   font-weight: 600;
-  text-align: left;
+  text-align: center;
   cursor: pointer;
 }
 
@@ -2274,13 +2274,6 @@
   border-color: var(--sel-ring);
   background: var(--chip-on-bg);
   color: var(--chip-on-fg);
-}
-
-.design-option__swatch {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-sm);
 }
 
 .volume {
@@ -5231,6 +5224,7 @@
 
 .site .desk__sign .stage-card__title {
   margin: 0;
+  text-align: center;
 }
 
 /* çekmece / masa: kâğıt iç, ahşap çerçeve, üstte tutamak yuvası (levhalı masada levha yuvayı örter) */
