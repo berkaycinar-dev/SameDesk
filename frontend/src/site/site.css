@@ -118,14 +118,6 @@ html:has(.site-stage-main) {
   box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.18);
 }
 
-/* başlığın önündeki tek blok: piksel yazının ızgarasına oturur (33 px yazıda 18 px) */
-.theme-label__mark--lead {
-  display: inline-block;
-  margin-right: 0.3em;
-  vertical-align: 0.05em;
-  color: var(--room-accent);
-}
-
 .site-muted {
   color: var(--muted);
   font-size: var(--text-label);
@@ -582,14 +574,6 @@ html:has(.site-stage-main) {
   transform: scale(1.12);
 }
 
-.theme-option[aria-pressed='true'] .theme-option__shot {
-  box-shadow: inset 0 0 0 3px var(--primary), var(--voxel-face);
-}
-
-.theme-option[aria-pressed='true'] .theme-option__name {
-  color: var(--primary);
-}
-
 /* halka düğmede değil görselde; saydam çizgi Windows yüksek karşıtlık modunda yine görünür */
 .site .theme-option:focus-visible {
   outline: 2px solid transparent;
@@ -775,9 +759,9 @@ html:has(.site-stage-main) {
 
 .choice-row button[aria-pressed='true'],
 .choice-row button[aria-selected='true'] {
-  border-color: var(--chip-on-edge);
-  background: var(--chip-on-bg);
-  color: var(--chip-on-fg);
+  border-color: var(--sel-ring);
+  background: var(--surface);
+  color: var(--text);
   font-weight: 600;
 }
 
@@ -829,10 +813,10 @@ html:has(.site-stage-main) {
 }
 
 .access-choice__opt[aria-pressed='true'] {
-  border-color: var(--chip-on-edge);
-  background: var(--chip-on-bg);
-  box-shadow: inset 0 0 0 1px var(--chip-on-edge), var(--voxel-face);
-  color: var(--chip-on-fg);
+  border-color: var(--sel-ring);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--sel-ring), var(--voxel-face);
+  color: var(--text);
 }
 
 .access-choice__opt[aria-pressed='true'] svg {
@@ -850,6 +834,16 @@ html:has(.site-stage-main) {
   font-size: var(--text-label);
   font-weight: 700;
   line-height: 1.25;
+}
+.access-choice__note {
+  color: var(--muted);
+  font-size: var(--text-micro);
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+.access-choice__opt[aria-pressed='true'] .access-choice__note {
+  color: inherit;
 }
 
 /* çok dar ekranda kartlar alt alta */
@@ -1223,8 +1217,12 @@ html:has(.site-stage-main) {
   font-weight: 600;
 }
 
-/* poz ve çalışma türü seçeneği: yalnızca ikon, adı balonda (dokunmatikte ikonun altında). Seçili: dolgu,
-   ince kenar ve ikonun altında nokta; renk tek işaret değil. */
+/* poz ve çalışma türü seçeneği: ikon + görünür ad (etiketli segment). Seçili: dolgu ve ince kenar; ikon
+   soluktan yazı rengine döner, renk tek işaret değil. */
+.hud__opt {
+  font-size: var(--text-label);
+}
+
 .hud__opt .icon {
   flex: none;
   color: var(--muted);
@@ -1234,38 +1232,7 @@ html:has(.site-stage-main) {
   color: currentColor;
 }
 
-@media (hover: hover) {
-  .hud__opt[aria-pressed='true']::after {
-    position: absolute;
-    bottom: 4px;
-    left: 50%;
-    width: 4px;
-    height: 4px;
-    border-radius: 50%;
-    background: currentColor;
-    content: '';
-    transform: translateX(-50%);
-  }
-
-  .hud__opt .icon {
-    margin-top: -3px;
-  }
-}
-
-@media (hover: none) {
-  .hud__opt[aria-pressed='true'] .hud__label {
-    text-decoration: underline;
-    text-decoration-thickness: 2px;
-    text-underline-offset: 2px;
-  }
-}
-
-/* sol yığının balonu sola, alt çubuğunki üste açılır: önizlemenin dışına taşmasın */
-.hud-stack--start .hud__label {
-  right: auto;
-  left: 0;
-}
-
+/* alt çubuğun balonu üste açılır: önizlemenin dışına taşmasın */
 .hud--bottom .hud__label {
   top: auto;
   bottom: calc(100% + 8px);
@@ -1292,9 +1259,9 @@ html:has(.site-stage-main) {
 }
 
 .hud button[aria-pressed='true'] {
-  background: var(--chip-on-bg);
-  box-shadow: inset 0 0 0 1px var(--chip-on-edge);
-  color: var(--chip-on-fg);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--sel-ring), var(--voxel-face);
+  color: var(--text);
 }
 
 .hud__tip {
@@ -1344,10 +1311,11 @@ html:has(.site-stage-main) {
   color: var(--text);
 }
 
+/* seçili: çökük yataktan kart zemini bir blok yükselir; 2 px terracotta halka + voxel yüzü (Raised Selection) */
 .segmented button[aria-pressed='true'] {
-  background: var(--chip-on-bg);
-  box-shadow: inset 0 0 0 1px var(--chip-on-edge), var(--voxel-face);
-  color: var(--chip-on-fg);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--sel-ring), var(--voxel-face);
+  color: var(--text);
   font-weight: 600;
 }
 
@@ -1402,12 +1370,10 @@ html:has(.site-stage-main) {
   background: var(--primary-soft);
 }
 
+/* boş slot zemine gömülü bir yuvadır (çökük şerit gölgesi); dolu slot ondan bir blok yükselir */
 .wardrobe__slot[data-empty] {
-  /* boş durum kenarı (.empty-note) 1 px; 1 px iç boşluk dolu yuvanın 2 px kenarıyla aynı ölçüyü korur */
-  padding: 1px;
-  border: 1px dashed var(--line-strong);
   background: transparent;
-  box-shadow: none;
+  box-shadow: inset 0 0 0 1px var(--line), inset 0 2px 0 rgba(60, 40, 20, 0.06);
 }
 
 .wardrobe__wear {
@@ -1434,23 +1400,47 @@ html:has(.site-stage-main) {
   cursor: default;
 }
 
-.portrait,
-.wardrobe__ghost {
+.portrait {
   flex: none;
   width: 40px;
   height: 40px;
   border-radius: var(--radius-block);
-}
-
-.portrait {
   background: var(--scene-base, var(--surface-sunken));
 }
 
+/* soluk silüet: şu anki avatarın voxel büstü tek tona iner; yan yüz gölgesi (opacity) blok hissini korur */
 .wardrobe__ghost {
-  display: grid;
-  place-items: center;
+  display: flex;
+  color: var(--line-strong);
+}
+
+.wardrobe__ghost .portrait {
   background: var(--surface-sunken);
+}
+
+.wardrobe__ghost .portrait rect:not([opacity]) {
+  fill: currentColor;
+}
+
+.wardrobe__ghost .portrait path {
+  stroke: var(--surface-sunken);
+}
+
+.wardrobe__slot:not([data-first]) .wardrobe__ghost {
+  opacity: 0.55;
+}
+
+.wardrobe__slot[data-first] .wardrobe__wear:hover .wardrobe__ghost {
   color: var(--muted);
+}
+
+/* ilk boş slotun köşe ikonu yok: davet metni o alanı kullanır, dar slotta satır kırar */
+.wardrobe .wardrobe__slot[data-first] .wardrobe__wear {
+  padding-right: 8px;
+}
+
+.wardrobe__slot[data-first] .wardrobe__name small {
+  white-space: normal;
 }
 
 .wardrobe__name {
@@ -2093,9 +2083,9 @@ html:has(.site-stage-main) {
   }
 }
 
-/* ---------- seçim dili: tek biçim ----------
-   Seçili denetim: dolgu --chip-on-bg, yazı --chip-on-fg, 2 px --sel-ring halkası (koyu modda --primary).
-   Görsel seçenekler (tema kartı, renk yuvarlağı) yalnızca halkayı alır. Seçilince yazı ağırlığı
+/* ---------- seçim dili: tek biçim (Raised Selection) ----------
+   Seçili denetim: kart zemini --surface bir blok yükselir (--voxel-face), 2 px --sel-ring halkası, yazı --text.
+   Pembe dolgu (--chip-on-bg) seçim için kullanılmaz. Görsel seçenekler (tema kartı, renk yuvarlağı) yalnızca halkayı alır. Seçilince yazı ağırlığı
    değişmez (genişlik oynamasın); renkli zeminde ikincil yazı --text-2. */
 .choice-row button[aria-pressed='true'],
 .choice-row button[aria-selected='true'] {
@@ -2110,11 +2100,11 @@ html:has(.site-stage-main) {
   font-weight: inherit;
 }
 
-/* poz denetimleri (HUD ve telefon alt sayfası): seçili yalnızca dolgu + ince kenar. Böylece klavye
+/* poz denetimleri (HUD ve telefon alt sayfası): seçili blok + ince kenar. Böylece klavye
    odağının dışta boşluklu 2 px halkası seçili kenarla aynı tonda üst üste binmez, ayrı okunur. */
 .hud button[aria-pressed='true'],
 .sheet .segmented button[aria-pressed='true'] {
-  box-shadow: inset 0 0 0 1px var(--chip-on-edge);
+  box-shadow: inset 0 0 0 1px var(--sel-ring), var(--voxel-face);
 }
 
 .hud button:focus-visible,
@@ -2129,11 +2119,12 @@ html:has(.site-stage-main) {
 
 .wardrobe__slot[data-worn] {
   border-color: var(--sel-ring);
-  background: var(--chip-on-bg);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--sel-ring), var(--voxel-face);
 }
 
 .wardrobe__slot[data-worn] .wardrobe__wear {
-  color: var(--chip-on-fg);
+  color: var(--text);
 }
 
 .wardrobe__slot[data-worn] .wardrobe__name small,
@@ -2362,8 +2353,9 @@ html:has(.site-stage-main) {
   margin: 0;
 }
 
-/* raf sahneyle aynı hizada başlar ve biter; düğme sahnenin alt kenarına oturur. Sahne raftan uzunsa
-   artan yükseklik düğmenin üstünde tek boşluk olarak birikmez: ayar grupları arasına eşit dağılır. */
+/* raf sahneyle aynı hizada başlar ve biter; düğme sahnenin alt kenarına oturur. Ayar grupları sabit 24 px
+   arayla üstte toplanır; sahne raftan uzunsa artan yükseklik düğmenin üstünde kalır. Malzeme (kâğıt iç,
+   ahşap çerçeve) Odam masasıyla ortak: pages.css oda paneli. */
 .create-room__rail {
   grid-area: rail;
   align-self: stretch;
@@ -2382,8 +2374,7 @@ html:has(.site-stage-main) {
     display: flex;
     flex: 1;
     flex-direction: column;
-    justify-content: space-evenly;
-    gap: 16px;
+    gap: 24px;
   }
 
   /* en az aralık gap'te; kenar boşluğu dağılımı aşağı kaydırmasın */
@@ -2567,12 +2558,8 @@ html:has(.site-stage-main) {
 }
 
 /* tema kartı: seçili = 2 px terracotta halka (diğer kontrollerle aynı) + köşede onay rozeti */
-.create-room-page .theme-option__shot {
+.theme-option__shot {
   position: relative;
-}
-
-.create-room-page .theme-option[aria-pressed='true'] .theme-option__name {
-  color: var(--text);
 }
 
 .theme-option__check {
@@ -3287,13 +3274,19 @@ html:has(.site-stage-main) {
     align-self: start;
   }
 
-  /* sol sütun ekranın altına kadar: önizleme büyür, düzenleyicinin görünen alanı da onunla uzar
-     (1440×900'de 570, 1080'de 720) */
+  /* önizleme ekranın altına doğru büyür (1440×900'de 570, 1080'de 720); menü kartı aynı boyda biter:
+     iki kartın alt kenarı hizalı, kombinler önizlemenin altında */
+  .avatar-page {
+    --pv-desk-h: clamp(446px, calc(100svh - 330px), 720px);
+  }
+
   .avatar-page__preview {
-    height: clamp(446px, calc(100svh - 330px), 720px);
+    height: var(--pv-desk-h);
   }
 
   .avatar-page__editor {
+    align-self: start;
+    height: var(--pv-desk-h);
     display: flex;
     flex-direction: column;
     min-height: 0;
@@ -3301,9 +3294,10 @@ html:has(.site-stage-main) {
     contain: size;
   }
 
+  /* ayırıcı çizgi 5 px'lik ahşap çerçevenin içinde biter */
   .avatar-page__editor .avatar-page__actions {
     flex: none;
-    margin: 0 -24px;
-    padding: 10px 24px 14px;
+    margin: 0 -19px;
+    padding: 10px 19px 14px;
   }
 }

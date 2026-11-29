@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { chime } from './ambient'
+import { notifyPhase } from './notify'
 import { pausePomodoroAt, siteLeftAt } from './siteAlive'
 
 // Pomodoro sayacı. Bitiş zamanı (endAt) tutulur; sekme arka planda kalsa da süre kaymaz.
@@ -126,6 +127,12 @@ const PHASE_TEXT = {
   focus: (p) => `Mola bitti. ${p.focus} dakikalık odak bloku başladı.`,
 }
 
+// Sekme arka plandayken gösterilen tarayıcı bildirimi (bkz. notify.js).
+const NOTIFY_TEXT = {
+  break: { title: 'Mola zamanı', body: (p) => `Odak bloku bitti. ${p.break} dakika mola.` },
+  focus: { title: 'Odak zamanı', body: (p) => `Mola bitti. ${p.focus} dakikalık odak bloku başladı.` },
+}
+
 /**
  * track: true ise sayaç kalıcıdır (localStorage, sekme başlığı, ekran uyanık kalır) ve biten odak
  *   blokları bugünkü istatistiğe yazılır.
@@ -213,7 +220,10 @@ export default function usePomodoro({ track = true } = {}) {
     if (endAt > now) {
       setTimer({ ...t, phase, remaining: leftOf({ running: true, endAt }, now), endAt })
       if (late) note(t.phase === 'focus' ? 'Sen yokken odak bloku bitti; mola sürüyor.' : 'Sen yokken mola bitti; odak bloku sürüyor.')
-      else chime()
+      else {
+        chime()
+        if (track) notifyPhase(NOTIFY_TEXT[phase].title, NOTIFY_TEXT[phase].body(tp))
+      }
       say(PHASE_TEXT[phase](tp))
       return
     }

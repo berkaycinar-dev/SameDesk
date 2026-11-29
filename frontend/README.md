@@ -54,9 +54,10 @@ VITE_API_URL=http://localhost:8080
 
 | Sunucudan gelir | Bu tarayıcıda kalır |
 |---|---|
-| Kayıt, giriş, çıkış, oturum yenileme | Görünen ad, avatar |
-| Oda listesi, oda oluşturma, odaya katılma | Sayaç, odak istatistikleri, katılım geçmişi |
-| Odadaki oturum ve şu an odada olanlar | Kişisel oda (`/odam`) |
+| Kayıt, giriş, çıkış, oturum yenileme | Görünen ad |
+| Avatar (bu tarayıcıda da saklanır, girişliyken sunucuya yazılır) | Sayaç, odak istatistikleri, hedefler |
+| Oda listesi, oda oluşturma, odaya katılma, davet koduyla katılma, silme, ayrılma | Katılım geçmişi |
+| Odadaki oturum, durum / mola noktası / koltuk ve şu an odada olanlar | Kişisel oda (`/odam`), bildirim tercihi |
 
 - Giriş e-postayla yapılır. Kullanıcı adında nokta kullanılamaz (backend kuralı).
 - Oda teması backend'de ayrı bir alan değil. Prototipte odanın açıklamasında `theme:<ad>` olarak taşınır.

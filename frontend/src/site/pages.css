@@ -1615,52 +1615,55 @@
   gap: 6px;
 }
 
-/* Odam: sayaç türü (Pomodoro / Kronometre); levhanın altında yan yana iki kutu, seçim dili tasarım
-   seçenekleriyle aynı (kil dolgu + terakota halka) */
+/* Sayaç türü (Pomodoro / Kronometre): levhanın altında tam genişlik çökük şerit (.segmented ile aynı
+   zemin). Seçili nötr kâğıt blok olarak yükselir; terakota masada yalnızca Başlat'ta ve halkada. */
 .timer-mode {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 2px;
+  padding: 3px;
+  border-radius: calc(var(--radius-block) + 3px);
+  background: var(--surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--line), inset 0 2px 0 rgba(60, 40, 20, 0.06);
 }
 
 .timer-mode__opt {
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: center;
+  gap: 8px;
   min-width: 0;
-  min-height: 56px;
-  padding: 8px 12px;
-  border: 2px solid transparent;
-  border-radius: var(--radius-control);
-  background: var(--surface-2);
-  color: var(--text);
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-block);
+  background: transparent;
+  color: var(--text-2);
   font: inherit;
-  text-align: left;
   cursor: pointer;
-  transition: border-color var(--dur-fast) var(--ease-standard), background-color var(--dur-fast) var(--ease-standard);
+  transition: background-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard),
+    box-shadow var(--dur-fast) var(--ease-standard), transform var(--dur-press) var(--ease-out);
 }
 
 .timer-mode__opt svg {
   flex: none;
-  color: var(--muted);
+  width: 18px;
+  height: 18px;
 }
 
 .timer-mode__opt:hover {
-  border-color: var(--line-strong);
+  color: var(--text);
 }
 
 .timer-mode__opt:active {
   transform: var(--press-shrink);
 }
 
-.timer-mode__opt[aria-pressed='true'] {
-  border-color: var(--sel-ring);
-  background: var(--chip-on-bg);
-  color: var(--chip-on-fg);
-}
-
-.timer-mode__opt[aria-pressed='true'] svg {
-  color: var(--primary);
+.timer-mode__opt[aria-pressed='true'],
+.desk .segmented button[aria-pressed='true'] {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--sel-ring), var(--voxel-face);
+  color: var(--text);
 }
 
 .timer-mode__text {
@@ -1670,8 +1673,14 @@
 }
 
 .timer-mode__name {
-  font-size: var(--text-control);
-  font-weight: 700;
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .timer-mode__opt {
+    min-height: 44px;
+  }
 }
 
 /* Odam: hedefler. Sayacın altında iki küçük kart (bugün / bu hafta) ve "Hedefleri düzenle". */
@@ -1830,10 +1839,10 @@
 }
 
 .goal-opt[aria-pressed='true'] {
-  border-color: var(--chip-on-edge);
-  background: var(--chip-on-bg);
-  box-shadow: inset 0 0 0 1px var(--chip-on-edge), var(--voxel-face);
-  color: var(--chip-on-fg);
+  border-color: var(--sel-ring);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--sel-ring), var(--voxel-face);
+  color: var(--text);
   font-weight: 700;
 }
 
@@ -2241,46 +2250,6 @@
 
 .field--last {
   margin-bottom: 0;
-}
-
-.design-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.design-option {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 6px 10px 6px 6px;
-  border: 2px solid transparent;
-  border-radius: var(--radius-control);
-  background: var(--surface-2);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--text-label);
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-}
-
-.design-option:hover {
-  border-color: var(--line-strong);
-}
-
-.design-option[aria-pressed='true'] {
-  border-color: var(--sel-ring);
-  background: var(--chip-on-bg);
-  color: var(--chip-on-fg);
-}
-
-.design-option__swatch {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-sm);
 }
 
 .volume {
@@ -5231,10 +5200,14 @@
 
 .site .desk__sign .stage-card__title {
   margin: 0;
+  text-align: center;
 }
 
 /* çekmece / masa: kâğıt iç, ahşap çerçeve, üstte tutamak yuvası (levhalı masada levha yuvayı örter) */
-.stage:not(.stage--focus) .stage__panel > .stage-card {
+/* Oluştur rafı ve avatar menü kartı da aynı çekmece: üç ekran tek panel dili */
+.stage:not(.stage--focus) .stage__panel > .stage-card,
+.create-room-page .create-room__rail,
+.avatar-page .avatar-page__editor--menu {
   position: relative;
   /* çerçeve iç gölgeyle çizilir: kartın boyu ve kendi dolgusu (ör. .fold) değişmez */
   background: var(--material-paper);
@@ -5263,7 +5236,9 @@
   --drawer-wood: #4a382a;
 }
 
-:root[data-mode='dark'] .stage:not(.stage--focus) .stage__panel > .stage-card {
+:root[data-mode='dark'] .stage:not(.stage--focus) .stage__panel > .stage-card,
+:root[data-mode='dark'] .create-room-page .create-room__rail,
+:root[data-mode='dark'] .avatar-page .avatar-page__editor--menu {
   background: var(--surface);
 }
 

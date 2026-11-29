@@ -1,9 +1,9 @@
 // Odaya kimlerin girebileceği. Etiket her yerde (oda oluşturma seçimi, oda kartı, oda paneli, özet
 // çubuğu) bu tek kaynaktan okunur. Kod isteyen odanın tek adı "Davetli", tek eylemi "Kodla gir"; yazımı ve harf büyüklüğü her yerde aynı kalır. Çeviri için
-// label tam metindir, başka dizelerle birleştirilmez.
+// label tam metindir, başka dizelerle birleştirilmez. note: oda oluştururken seçeneğin altındaki kısa açıklama.
 export const ACCESS = {
-  public: { label: 'Herkese açık' },
-  invite: { label: 'Davetli' },
+  public: { label: 'Herkese açık', note: 'Lobide görünür, herkes girebilir.' },
+  invite: { label: 'Davetli', note: 'Yalnızca davet koduyla girilir.' },
 }
 
 // Seçim listesindeki sıra.
