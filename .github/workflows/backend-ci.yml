@@ -7,9 +7,11 @@ on:
       - 'frontend/src/realtime/**'
       - 'frontend/src/site/api.js'
       - 'frontend/scripts/realtime-smoke.mjs'
+      - 'frontend/scripts/realtime-load.mjs'
       - 'frontend/package*.json'
       - 'contracts/stomp-messages.md'
       - '.github/workflows/backend-ci.yml'
+      - 'render.yaml'
   push:
     branches: [main]
     paths:
@@ -17,9 +19,11 @@ on:
       - 'frontend/src/realtime/**'
       - 'frontend/src/site/api.js'
       - 'frontend/scripts/realtime-smoke.mjs'
+      - 'frontend/scripts/realtime-load.mjs'
       - 'frontend/package*.json'
       - 'contracts/stomp-messages.md'
       - '.github/workflows/backend-ci.yml'
+      - 'render.yaml'
 
 permissions:
   contents: read
@@ -81,7 +85,45 @@ jobs:
           node-version: '24'
 
       - name: Run tests and package backend
-        run: ./mvnw --batch-mode --no-transfer-progress verify
+        run: ./mvnw --batch-mode --no-transfer-progress "-Dbuild.revision=$GITHUB_SHA" verify
+
+      - name: Verify PostgreSQL backup and restore with application data
+        run: node scripts/backup-restore-smoke.mjs
+
+      - name: Save backup restore test report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backup-restore-report
+          path: backend/target/backup-restore-report.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Verify production logging, request IDs and release identity
+        env:
+          CORS_ORIGINS: https://observability.example.test
+        run: |
+          export JWT_SECRET
+          JWT_SECRET=$(openssl rand -hex 32)
+          java -jar target/backend-*.jar --spring.profiles.active=prod > target/backend-observability.log 2>&1 &
+          backend_pid=$!
+          trap 'kill "$backend_pid" 2>/dev/null || true' EXIT
+
+          for attempt in {1..30}; do
+            if curl --fail --silent --max-time 2 "http://127.0.0.1:$PORT/actuator/health" \
+              | jq -e '.status == "UP"'; then
+              node scripts/observability-smoke.mjs "http://127.0.0.1:$PORT" target/backend-observability.log
+              node scripts/release-smoke.mjs "http://127.0.0.1:$PORT" "$GITHUB_SHA"
+              exit 0
+            fi
+            if ! kill -0 "$backend_pid" 2>/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+
+          cat target/backend-observability.log
+          exit 1
 
       - name: Install frontend dependencies for realtime client smoke test
         run: npm ci --prefix ../frontend
@@ -112,6 +154,55 @@ jobs:
           cat target/backend-smoke.log
           exit 1
 
+      - name: Run 20-user realtime load test with default snapshot timings
+        env:
+          ROOM_SESSION_TIMEOUT_SECONDS: '60'
+        run: |
+          # Only the disposable process's registration limit changes: twenty test accounts share one IP.
+          # Presence, STOMP heartbeat and session sweep use production default intervals.
+          java -jar target/backend-*.jar \
+            '--app.rate-limit.limits.[/api/v1/auth/register]=100' > target/backend-load.log 2>&1 &
+          backend_pid=$!
+          trap 'kill "$backend_pid" 2>/dev/null || true' EXIT
+
+          for attempt in {1..30}; do
+            if curl --fail --silent --max-time 2 "http://127.0.0.1:$PORT/actuator/health" \
+              | jq -e '.status == "UP"'; then
+              node ../frontend/scripts/realtime-load.mjs "http://127.0.0.1:$PORT" --users=20 --seconds=20
+              exit 0
+            fi
+            if ! kill -0 "$backend_pid" 2>/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+
+          cat target/backend-load.log
+          exit 1
+
+      - name: Save realtime load report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: realtime-load-report
+          path: backend/target/realtime-load-report.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Verify liveness and readiness during database loss and recovery
+        run: node scripts/health-probes-smoke.mjs
+
+      - name: Save health probe report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: health-probes-report
+          path: |
+            backend/target/health-probes-report.json
+            backend/target/samedesk-health-*/app.log
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Save backend failure reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -119,6 +210,8 @@ jobs:
           name: backend-failure-reports
           path: |
             backend/target/surefire-reports/
+            backend/target/backend-observability.log
             backend/target/backend-smoke.log
+            backend/target/backend-load.log
           if-no-files-found: ignore
           retention-days: 7

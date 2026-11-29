@@ -139,6 +139,12 @@ Her özellik paketi aynı kalıbı izler:
 
 ## Testler
 
+Canlı ortamda hata takibi için API yanıtlarına `X-Request-ID` eklenir; prod logları JSON formatındadır. Alanlar, kapsam ve doğrulama adımları: [OPERATIONS.md](OPERATIONS.md).
+
+Uygulamanın canlı olması ve veritabanıyla istek karşılamaya hazır olması ayrı sağlık uçlarından izlenir. Yapılandırma ve geçici veritabanıyla kesinti/kurtarma denemesi: [HEALTH_CHECKS.md](HEALTH_CHECKS.md).
+
+Çalışan backend paketinin sürümü ve commit kimliği `/actuator/info` üzerinden okunur. Paketleme, yayın kontrolü ve geri dönüş adımları: [RELEASES.md](RELEASES.md).
+
 STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan eder (`app.websocket.heartbeat-ms`). İstemci de heartbeat desteğini ilan etmelidir; `0,0` kullanan istemcilerde bu kontrol devreye girmez. Bu, REST oda oturumunun heartbeat'inden ayrıdır ve kullanıcının çalışma/puan durumunu değiştirmez. Bağlantı ayrıntıları ve frontend yeniden bağlantı adımları: [STOMP sözleşmesi](../contracts/stomp-messages.md#bağlantı-sağlığı-ve-yeniden-bağlantı).
 
 | Test | Ne kontrol eder | Gerekenler |
@@ -216,3 +222,7 @@ STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan
 - **Satırlar silinmez.** Toplamlar `point_events` satırlarından toplanır. Lig ve sıralama sonraki haftalarda bu satırlardan hesaplanır.
 - **Bu hafta olay yayınlanmaz.** Puan yazıldığında `RoomEventPublisher` ile bir şey gitmez. Canlı "puan kazandı" bildirimi gerekirse yeni olay türü olarak sonra eklenir.
 - Bruno: `bruno/points/` altında `GetMyPoints` ve `ListMyPointEvents`. Puanı 25 dakika beklemeden görmek için `GetMyPoints` açıklamasındaki SQL ile süreyi geçmişe çek.
+
+## Yedek geri yükleme denemesi
+
+PostgreSQL yedeğinin ayrı, boş veritabanında uygulama verileriyle açılabildiğini sınayan tek komutluk deneme: [BACKUP_RESTORE.md](BACKUP_RESTORE.md). CI yalnızca test raporunu saklar; yedek arşivi Git'e veya CI artifact'ine yüklenmez.

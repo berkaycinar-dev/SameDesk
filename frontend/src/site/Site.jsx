@@ -16,13 +16,30 @@ import LobbyPage from './LobbyPage'
 import { LegalPage } from './LegalPages'
 import MyRoomPage from './MyRoomPage'
 import NotFoundPage from './NotFoundPage'
-import { HEARTBEAT_MS, createRoom, enterRoom, exitRoom, fetchRooms, forgetJoin, heartbeat, joinRoom, joinRoomByCode, loadJoined, recordJoin } from './roomStore'
+import {
+  HEARTBEAT_MS,
+  MAX_OWNED_ROOMS,
+  createRoom,
+  deleteRoom,
+  enterRoom,
+  exitRoom,
+  fetchRooms,
+  forgetJoin,
+  heartbeat,
+  joinRoom,
+  joinRoomByCode,
+  leaveRoom,
+  loadJoined,
+  recordJoin,
+} from './roomStore'
+import { RoomConfirmDialog, RoomLimitDialog } from './RoomDialogs'
 import { SiteFooter, SiteHeader } from './SiteChrome'
 import SoloRoomPage from './SoloRoomPage'
 import useColorMode from './useColorMode'
 import useDaypart from './useDaypart'
 import usePomodoro from './usePomodoro'
 import useStopwatch from './useStopwatch'
+import { startAliveBeat } from './siteAlive'
 import { useGoals } from './goals'
 import { useTimerMode } from './timerMode'
 import './theme.css'
@@ -33,7 +50,7 @@ const DELETED_KEY = 'samedesk.account-deleted'
 const DELETED_COPY = { note: 'Hesabın ve bu tarayıcıdaki kayıtların silindi.', close: 'Kapat' }
 
 // Sitenin kabuğu: sayfa akışı, oturum ve sitenin tasarım çerçevesi.
-// Sayfa adres çubuğundaki #sayfam, #odam... ile seçilir.
+// Sayfa adres çubuğundaki yolla seçilir: /sayfam, /odam... (ana sayfa /).
 
 // Giriş yapınca menüde görünen sayfalar.
 const PAGES = [
@@ -44,7 +61,7 @@ const PAGES = [
 ]
 // Oturum isteyen sayfalar: menüdekiler, Lobi'nin alt sayfaları (oda oluştur, girilen oda) ve hesap.
 const APP_PAGES = new Set([...PAGES.map((p) => p.id), 'olustur', 'oda', 'hesap', 'ayarlar', 'yardim'])
-// Menüde hangi sekmenin seçili görüneceği: oda oluşturma Lobi'nin alt sayfası. Girilen ortak oda (#oda)
+// Menüde hangi sekmenin seçili görüneceği: oda oluşturma Lobi'nin alt sayfası. Girilen ortak oda (/oda)
 // menüdeki hiçbir sekme değildir; orada hiçbiri seçili görünmez ("Lobi" ya da "Odam" sanılmasın).
 const NAV_OF = { olustur: 'lobi' }
 // Eski adresler: Odaya katıl sayfası Lobi'ye taşındı.
@@ -53,7 +70,19 @@ const GUEST_PAGES = new Set(['giris', 'kayit', 'sifremi-unuttum'])
 // Oturum olsun olmasın herkesin açabildiği sayfalar.
 const PUBLIC_PAGES = new Set(['anasayfa', 'kosullar', 'gizlilik'])
 
-const hashPage = () => window.location.hash.slice(1)
+// Adres: sayfa yolun kendisidir (/sayfam, /lobi...); ana sayfa "/". Sunucu (vercel.json, Vite) her yolda
+// uygulamayı açar, sayfayı burası seçer.
+const urlPage = () => decodeURIComponent(window.location.pathname).replace(/^\/+|\/+$/g, '')
+const urlOf = (id) => (id === 'anasayfa' ? '/' : `/${id}`)
+const atUrl = (id) => urlPage() === (id === 'anasayfa' ? '' : id)
+
+// Eski adresler (/#lobi) yeni biçime (/lobi) çevrilir: paylaşılmış, kaydedilmiş bağlantılar çalışmaya
+// devam eder. Uygulama açılmadan, bir kez.
+function migrateHashUrl() {
+  const old = window.location.hash.slice(1)
+  if (old && /^[a-z-]+$/.test(old) && !urlPage()) window.history.replaceState(null, '', `/${old}${window.location.search}`)
+}
+migrateHashUrl()
 
 // Sayfa değişince sekme başlığı ve ekran okuyucu duyurusu sayfanın başlığından (h1) gelir. Çeviride
 // sıra değişebilsin diye kalıp tek yerde.
@@ -98,7 +127,7 @@ function resolvePage(requestedId, user) {
 
 export default function Site() {
   const [user, setUser] = useState(currentUser)
-  const [requested, setRequested] = useState(hashPage)
+  const [requested, setRequested] = useState(urlPage)
   // Sunucudaki odalar; yalnızca oturum varken yüklenir. Misafire uydurma oda gösterilmez.
   const [rooms, setRooms] = useState([])
   // Sunucu hatası gibi kısa bildirimler (sayfanın üstünde, kapatılabilir).
@@ -111,6 +140,9 @@ export default function Site() {
   const [avatarCloud, setAvatarCloud] = useState({ saving: false, error: '' })
   // Avatar sayfasından kaydetmeden çıkılmak istenen hedef sayfa (uyarı penceresi açık) ya da null.
   const [leaving, setLeaving] = useState(null)
+  // Oda silme / ayrılma onayı: { kind: 'delete' | 'leave', room } | null. Sınır penceresi: { kind, rooms } | null.
+  const [confirm, setConfirm] = useState(null)
+  const [limit, setLimit] = useState(null)
   // true: avatar sayfasında kaydedilmemiş değişiklik var, çıkışta sorulur. go ve adres dinleyicisi okur.
   const leaveGuard = useRef(false)
   const [focusMode, setFocusMode] = useState(false)
@@ -151,6 +183,8 @@ export default function Site() {
     // yalnızca pomodoro başlayınca bakılır; kronometrenin başlaması onStart'ta pomodoroyu durdurur
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timer.running])
+  // Site açıkken bunu düzenli yazar; site kapalıyken çalışan sayaçlar sonraki açılışta duraklatılmış gelir.
+  useEffect(() => startAliveBeat(), [])
   const page = resolvePage(requested, user)
   // Eski kayıtta avatar hâlâ varsayılan adı ("Sen") taşıyorsa sayfalarda hesabın görünen adı görünür:
   // Sayfam, Avatarım ve odalarda aynı ad.
@@ -257,27 +291,23 @@ export default function Site() {
     }
   }, [inRoomId])
 
-  // Geri / ileri düğmeleri ve elle değiştirilen adres. Avatar sayfasında kaydedilmemiş değişiklik varsa
-  // adres avatar sayfasında tutulur ve önce sorulur (UnsavedAvatarDialog).
+  // Geri / ileri düğmeleri. Avatar sayfasında kaydedilmemiş değişiklik varsa adres avatar sayfasında
+  // tutulur ve önce sorulur (UnsavedAvatarDialog).
   useEffect(() => {
     const sync = () => {
-      const next = hashPage()
+      const next = urlPage()
       if (leaveGuard.current && next !== 'avatar') {
-        window.history.pushState(null, '', '#avatar')
+        window.history.pushState(null, '', urlOf('avatar'))
         setLeaving(next)
         return
       }
-      setRequested(hashPage())
-      setNavTarget(hashPage())
+      setRequested(next)
+      setNavTarget(next)
       setReceipt(null)
       setFocusMode(false)
     }
     window.addEventListener('popstate', sync)
-    window.addEventListener('hashchange', sync)
-    return () => {
-      window.removeEventListener('popstate', sync)
-      window.removeEventListener('hashchange', sync)
-    }
+    return () => window.removeEventListener('popstate', sync)
   }, [])
 
   useEffect(() => {
@@ -291,12 +321,12 @@ export default function Site() {
 
   // Düzeltilen sayfa adres çubuğuna da yazılır (geçmişe yeni kayıt eklemeden).
   useEffect(() => {
-    if (page !== NOT_FOUND && hashPage() !== page) window.history.replaceState(null, '', `#${page}`)
+    if (page !== NOT_FOUND && !atUrl(page)) window.history.replaceState(null, '', urlOf(page))
   }, [page])
 
   // Gezinmeden sonra: odak yeni sayfanın başına taşınır, sekme başlığı ve canlı bölge sayfanın adını
   // söyler. Açılışta yalnızca sekme başlığı yazılır (odak tarayıcıda kalır). Oda listesi sonradan
-  // gelince (#oda'da yeniden yükleme) başlık odanın adıyla yenilenir: bağımlılıkta odanın adı da var.
+  // gelince (/oda'da yeniden yükleme) başlık odanın adıyla yenilenir: bağımlılıkta odanın adı da var.
   const currentName = current?.name
   useEffect(() => {
     const heading = navTarget ? focusPageStart(mainRef.current) : mainRef.current?.querySelector('h1')?.textContent.trim()
@@ -310,7 +340,7 @@ export default function Site() {
       setLeaving(id)
       return
     }
-    if (window.location.hash !== `#${id}`) window.history.pushState(null, '', `#${id}`)
+    if (!atUrl(id)) window.history.pushState(null, '', urlOf(id))
     setRequested(id)
     setNavTarget(id)
     setReceipt(null)
@@ -318,17 +348,39 @@ export default function Site() {
     setFocusMode(false)
     window.scrollTo(0, 0)
   }
-  // Odaya giriş: önce sunucuda üye olunur (zaten üyeysen bir şey değişmez), sonra girilir.
-  // Giriş yapmamış ziyaretçi (ana sayfadaki örnek odalar) girişe yönlendirilir.
+  // Sınır penceresi: kurduğun ya da üyesi olduğun odalardan biri silinir / ayrılınır.
+  const LIMIT_ROOMS = {
+    owned: (list) => list.filter((r) => r.myRole === 'OWNER'),
+    joined: (list) => list.filter((r) => r.access === 'invite' && r.myRole === 'MEMBER'),
+  }
+  const showLimit = (code) => {
+    const kind = { ROOM_LIMIT: 'owned', JOIN_LIMIT: 'joined' }[code]
+    if (!kind) return false
+    setLimit({ kind, rooms: LIMIT_ROOMS[kind](rooms) })
+    // liste bu sayfada yüklenmemiş olabilir (ör. doğrudan /olustur): sunucudan tazelenir
+    fetchRooms()
+      .then((list) => {
+        setRooms(list)
+        setLimit((l) => (l?.kind === kind ? { kind, rooms: LIMIT_ROOMS[kind](list) } : l))
+      })
+      .catch(() => {})
+    return true
+  }
+  // Odaya giriş. Davetli oda: önce üye olunur (zaten üyeysen bir şey değişmez). Herkese açık oda: üyelik
+  // yok; içeri girilir, yer yoksa ROOM_FULL. Giriş yapmamış ziyaretçi girişe yönlendirilir.
   const enter = async (room) => {
     if (!user) {
       go('giris')
       return
     }
     try {
-      const fresh = await joinRoom(room, room.code)
-      setRooms((list) => list.map((r) => (r.id === fresh.id ? { ...r, ...fresh, code: fresh.code ?? r.code } : r)))
+      if (room.access === 'invite') {
+        const fresh = await joinRoom(room, room.code)
+        setRooms((list) => list.map((r) => (r.id === fresh.id ? { ...r, ...fresh, code: fresh.code ?? r.code } : r)))
+      }
+      await enterRoom(room.id)
     } catch (e) {
+      if (showLimit(e.code)) return
       const why = { ROOM_FULL: 'Oda dolu.', ROOM_NOT_FOUND: 'Oda bulunamadı ya da davet kodu yanlış.' }[e.code]
       setNotice(why ?? errorText(e, 'Odaya girilemedi.'))
       return
@@ -338,7 +390,7 @@ export default function Site() {
     go('oda')
   }
   // Davet koduyla giriş: oda sunucuda koddan bulunur, üye olunur ve girilir. Başarısızsa hata metni
-  // (lobideki kod kutusunda görünür), başarılıysa null.
+  // (lobideki kod kutusunda görünür), başarılıysa null. Davetli oda sınırında sınır penceresi açılır.
   const enterByCode = async (code) => {
     let room
     try {
@@ -346,6 +398,7 @@ export default function Site() {
     } catch (e) {
       if (e.code === 'ROOM_NOT_FOUND') return 'Bu kodla bir oda bulunamadı. Kodu kontrol et.'
       if (e.code === 'ROOM_FULL') return 'Oda dolu.'
+      if (showLimit(e.code)) return 'Davetli oda sınırına geldin. Birinden ayrılıp tekrar dene.'
       return errorText(e, 'Odaya girilemedi.')
     }
     setRooms((list) => [room, ...list.filter((r) => r.id !== room.id)])
@@ -354,7 +407,8 @@ export default function Site() {
     go('oda')
     return null
   }
-  // Oda sunucuda oluşturulur; başarısızsa hata metni oluşturma sayfasına döner, başarılıysa null.
+  // Oda sunucuda oluşturulur; başarısızsa hata metni oluşturma sayfasına döner, başarılıysa null. Oda
+  // sınırında sınır penceresi açılır.
   const create = async (draft) => {
     try {
       const room = await createRoom(draft)
@@ -364,8 +418,31 @@ export default function Site() {
       go('oda')
       return null
     } catch (e) {
+      if (showLimit(e.code)) return `En fazla ${MAX_OWNED_ROOMS} oda kurabilirsin. Birini silip tekrar dene.`
       return errorText(e, '')
     }
+  }
+  // Oda silme (sahip) ya da davetli odadan ayrılma (üye): listeden ve geçmişten çıkar. Hata metni ya da null.
+  const forgetRoom = (roomId) => {
+    setRooms((list) => list.filter((r) => r.id !== roomId))
+    setJoined(forgetJoin(user, roomId))
+    if (currentId === roomId) setCurrentId(null)
+  }
+  const removeRoom = async (room) => {
+    try {
+      if (room.myRole === 'OWNER') await deleteRoom(room.id)
+      else await leaveRoom(room.id)
+    } catch (e) {
+      if (e.code !== 'ROOM_NOT_FOUND') return errorText(e, 'Yapılamadı. Tekrar dene.')
+    }
+    forgetRoom(room.id)
+    return null
+  }
+  // Oda sahibi odayı sildi (içerideyken fark edildi): Lobi'ye dönülür, not görünür.
+  const roomGone = (roomId) => {
+    forgetRoom(roomId)
+    go('lobi', { force: true })
+    setNotice('Bu oda sahibi tarafından kapatıldı.')
   }
   const changeAvatar = (next) => {
     setAvatar(next)
@@ -500,6 +577,8 @@ export default function Site() {
               setReceipt({ room: current, ...session })
             }}
             onBrowse={() => go('lobi')}
+            onDelete={() => setConfirm({ kind: 'delete', room: current })}
+            onGone={roomGone}
           />
         )}
         {page === 'lobi' && (
@@ -513,8 +592,27 @@ export default function Site() {
             onEnterByCode={enterByCode}
             onForget={(id) => setJoined(forgetJoin(user, id))}
             onCreate={() => go('olustur')}
+            onRemove={(room) => setConfirm({ kind: room.myRole === 'OWNER' ? 'delete' : 'leave', room })}
           />
         )}
+        <RoomConfirmDialog
+          ask={confirm}
+          onClose={() => setConfirm(null)}
+          onConfirm={async ({ room }) => {
+            const problem = await removeRoom(room)
+            if (!problem && page === 'oda') go('lobi', { force: true })
+            return problem
+          }}
+        />
+        <RoomLimitDialog
+          limit={limit}
+          onClose={() => setLimit(null)}
+          onRemove={async (room) => {
+            const problem = await removeRoom(room)
+            if (!problem) setLimit((l) => l && { ...l, rooms: l.rooms.filter((r) => r.id !== room.id) })
+            return problem
+          }}
+        />
         {page === 'olustur' && <CreateRoomPage onCreate={create} onBack={() => go('lobi')} isDark={isDark} />}
         {page === 'avatar' && <AvatarPage avatar={myAvatar} onChange={changeAvatar} cloud={avatarCloudState} onEnterRoom={() => go('odam')} />}
         <UnsavedAvatarDialog
@@ -535,7 +633,7 @@ export default function Site() {
               } catch {
                 /* yok say */
               }
-              window.location.hash = 'anasayfa'
+              window.history.replaceState(null, '', urlOf('anasayfa'))
               window.location.reload()
             }}
             onUserChange={(u) => {
