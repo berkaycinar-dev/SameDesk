@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { GoalDialog } from './GoalPanel'
+import useNotifyPref from './notify'
 import { ModeChoice } from './SiteChrome'
 import { PRESETS, formatMinutes } from './usePomodoro'
 
@@ -19,6 +20,13 @@ const SETTINGS_COPY = {
   preset: 'Pomodoro süresi',
   presetLocked: 'Sayaç başladı; süreyi değiştirmek için önce sayacı sıfırla.',
   presetGroup: 'Pomodoro süresi',
+  notify: 'Bildirimler',
+  notifyGroup: 'Aşama bitince bildirim',
+  notifyHint: 'Başka sekmedeyken odak ya da mola bitince haber verir.',
+  notifyDenied: 'Tarayıcı bildirim iznini engelledi. Açmak için adres çubuğundaki site ayarlarından izin ver.',
+  notifyUnsupported: 'Bu tarayıcı bildirim göstermiyor.',
+  off: 'Kapalı',
+  on: 'Açık',
   goals: 'Çalışma hedefleri',
   daily: 'Günlük hedef',
   weekly: 'Haftalık hedef',
@@ -51,6 +59,10 @@ export default function SettingsPage({ modePref, onModeChange, timer, timerMode,
   const [goalsOpen, setGoalsOpen] = useState(false)
   // pomodoro süresi yalnızca sayaç baştayken değişir (usePomodoro.setPreset)
   const presetLocked = !timer.fresh
+  const notify = useNotifyPref()
+  const notifyHint =
+    notify.permission === 'unsupported' ? SETTINGS_COPY.notifyUnsupported : notify.permission === 'denied' ? SETTINGS_COPY.notifyDenied : SETTINGS_COPY.notifyHint
+  const notifyBlocked = notify.permission === 'unsupported' || notify.permission === 'denied'
 
   return (
     <div className="account settings">
@@ -96,6 +108,16 @@ export default function SettingsPage({ modePref, onModeChange, timer, timerMode,
                     {p.label}
                   </button>
                 ))}
+              </div>
+            </Row>
+            <Row label={SETTINGS_COPY.notify} hint={notifyHint}>
+              <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.notifyGroup}>
+                <button type="button" aria-pressed={!notify.on} onClick={() => notify.setOn(false)}>
+                  {SETTINGS_COPY.off}
+                </button>
+                <button type="button" aria-pressed={notify.on} disabled={notifyBlocked} onClick={() => notify.setOn(true)}>
+                  {SETTINGS_COPY.on}
+                </button>
               </div>
             </Row>
           </div>
