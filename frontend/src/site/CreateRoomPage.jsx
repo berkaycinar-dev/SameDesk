@@ -124,7 +124,8 @@ export default function CreateRoomPage({ onCreate, onBack, isDark = false }) {
         <button type="button" className="link-btn back-link" onClick={onBack}>
           ← Lobiye dön
         </button>
-        <h1>Oda oluştur</h1>
+        {/* sayfanın tek görünen başlığı sahnedeki kapı tabelası; h1 ekran okuyucuya kalır */}
+        <h1 className="visually-hidden">Oda oluştur</h1>
       </div>
       <form id={FORM_ID} className="create-room" onSubmit={submit}>
         <section className="create-room__hero" aria-label="Oda önizlemesi" ref={heroRef}>
@@ -174,8 +175,11 @@ export default function CreateRoomPage({ onCreate, onBack, isDark = false }) {
         {/* masaüstünde sahnenin yanında raf; telefonda display: contents ile ayarlar sahnenin hemen altında
             akar, eylem çubuğu (order) en sona geçip ekranın altına yapışır */}
         <div className="create-room__rail">
-          {/* geniş ekranda kartlar tek satır ve açıklamasız; seçili temanın açıklaması rafın başında */}
-          <p className="create-room__theme-note">{THEMES[theme].description}</p>
+          {/* geniş ekranda kartlar tek satır ve açıklamasız; seçili temanın adı ve altında açıklaması rafın başında */}
+          <p className="create-room__theme-note">
+            <span className="create-room__theme-name">{label}</span>
+            {THEMES[theme].description}
+          </p>
           <div className="create-room__fields">
             <fieldset className="field">
               <legend className="field__label" id="capacity-label">
@@ -193,6 +197,7 @@ export default function CreateRoomPage({ onCreate, onBack, isDark = false }) {
                     <AccessIcon id={id} />
                     <span className="access-choice__text">
                       <span className="access-choice__name">{ACCESS[id].label}</span>
+                      <span className="access-choice__note">{ACCESS[id].note}</span>
                     </span>
                   </button>
                 ))}

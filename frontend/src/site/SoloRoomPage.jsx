@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import AvatarCrowd from '../avatars/AvatarCrowd'
 import useRoomPeople from '../avatars/useRoomPeople'
 import { LISTED_THEMES, THEMES } from '../rooms/themes'
@@ -11,13 +11,14 @@ import { GoalDialog, GoalSummary } from './GoalPanel'
 import { weekOf } from './weekStats'
 import Dotted from './Dotted'
 import useFirstVisit from './useFirstVisit'
-import { revealEl } from './scroll'
+import { ThemeShot } from './RoomShot'
+import Icon from './AvatarIcons'
 
-// Odam: tek kişilik kişisel oda. Sağda sayaç ve oda ayarları (tasarım, ortam sesi).
+// Odam: tek kişilik kişisel oda. Sağda sayaç ve oda ayarları (hedefler, tasarım, ortam sesi).
 // Varış levhasının metni (bkz. RoomStage).
 const ARRIVE_LEAD = 'Odana girdin'
 
-export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode, onTimerModeChange, goals, onGoalsChange, focusMode, onFocusModeChange, arriving }) {
+export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode, onTimerModeChange, goals, onGoalsChange, focusMode, onFocusModeChange, arriving, isDark = false }) {
   const [goalsOpen, setGoalsOpen] = useState(false)
   const weekMinutes = weekOf(timer.history ?? {}).total
   const [settings, setSettings] = useState(() => loadMyRoom(user))
@@ -47,16 +48,6 @@ export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode
   useEffect(() => () => stopAmbient(), [])
 
   const update = (patch) => setSettings((s) => ({ ...s, ...patch }))
-  const settingsRef = useRef(null)
-  // "Tasarımı değiştir": ayarlar açılır, bölüm görünür alana kayar, odak seçili tasarıma gider
-  const openDesign = () => {
-    setSettingsOpen(true)
-    requestAnimationFrame(() => {
-      const box = settingsRef.current
-      revealEl(box, 'nearest')
-      box?.querySelector('.design-option[aria-pressed="true"]')?.focus({ preventScroll: true })
-    })
-  }
   const playing = SOUNDS.find((s) => s.id === settings.sound)
 
   // Yardım satırları (Atla, odak modu, sahne ipucu) yalnızca ilk ziyarette görünür.
@@ -65,8 +56,9 @@ export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode
   // telefondaki alt çubuk: kronometrede geçen süre ve kronometrenin Başlat / Duraklat'ı
   const stageTimer = stageTimerOf(timerMode, timer, stopwatch)
 
-  // Çok kişili odadakiyle aynı masa: ad ince ceviz levhada, sayaç ve tam genişlik Başlat, altta odak
-  // modu. Durum çipi yok (tek kişilik odada durum sayaçtan gelir). Masanın altında oda ayarları.
+  // Masa üç kat: ad ince ceviz levhada; sayaç türü, sayaç ve tam genişlik Başlat; tek satırda odak modu
+  // ve kısayollar. Durum çipi yok (tek kişilik odada durum sayaçtan gelir). Hedefler ve tasarım
+  // seyrek değişir: masanın altındaki oda ayarlarında.
   const panel = (
     <>
       <div className="stage-card desk">
@@ -76,17 +68,7 @@ export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode
           </h1>
         </div>
         <TimerModePicker mode={timerMode} onPick={onTimerModeChange} />
-        <div className="desk__info">
-          <p className="site-muted">
-            {/* tasarım değişikliği masadan bulunur: ayarlar açılır ve görünür alana gelir */}
-            <button type="button" className="link-btn" aria-controls="roomSettings" onClick={openDesign}>
-              Tasarımı değiştir
-            </button>
-          </p>
-        </div>
         {timerCard}
-        {/* hedefler: bugün ve bu hafta; düzenleme penceresi açılır (Sayfam aynı hedefleri okur) */}
-        <GoalSummary today={timer.stats.minutes} week={weekMinutes} goals={goals} onEdit={() => setGoalsOpen(true)} />
         <div className="desk__foot">
           <div className="desk__foot-row">
             <FocusModeButton onClick={() => onFocusModeChange(true)} hints={hints} />
@@ -98,7 +80,7 @@ export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode
 
       {/* Ayarlar seyrek değişir: kapalı başlar, panel 1440×900'de kaydırmadan sığar. Özet satırı
           kapalıyken de seçili tasarımı ve sesi söyler. */}
-      <section ref={settingsRef} className="stage-card fold" aria-labelledby="ayarBaslik">
+      <section className="stage-card fold" aria-labelledby="ayarBaslik">
         <h2 id="ayarBaslik" className="fold__heading">
           <button type="button" className="fold__toggle" aria-expanded={settingsOpen} aria-controls="roomSettings" onClick={() => setSettingsOpen((v) => !v)}>
             <span>
@@ -116,13 +98,34 @@ export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode
           </button>
         </h2>
         <div id="roomSettings" className="fold__body" hidden={!settingsOpen}>
+          {/* hedefler: bugün ve bu hafta; düzenleme penceresi açılır (Sayfam aynı hedefleri okur) */}
+          <div className="field">
+            <p className="field__label">Hedefler</p>
+            <GoalSummary today={timer.stats.minutes} week={weekMinutes} goals={goals} onEdit={() => setGoalsOpen(true)} />
+          </div>
 
           <fieldset className="field">
             <legend className="field__label">Tasarım</legend>
-            <div className="design-grid">
+            {/* Oluştur'daki tema kartlarıyla aynı bileşen ve seçim dili */}
+            <div className="theme-grid">
               {LISTED_THEMES.map(([key, t]) => (
-                <button key={key} type="button" className="design-option" aria-pressed={settings.theme === key} onClick={() => update({ theme: key })}>
-                  {t.label}
+                <button
+                  key={key}
+                  type="button"
+                  className="theme-option"
+                  aria-pressed={settings.theme === key}
+                  aria-labelledby={`solo-theme-${key}-name`}
+                  aria-describedby={`solo-theme-${key}-desc`}
+                  onClick={() => update({ theme: key })}
+                >
+                  <span className="theme-option__shot">
+                    <ThemeShot theme={key} dark={isDark} />
+                    <span className="theme-option__check" aria-hidden="true">
+                      <Icon name="check" size={14} />
+                    </span>
+                  </span>
+                  <span id={`solo-theme-${key}-name`} className="theme-option__name">{t.label}</span>
+                  <span id={`solo-theme-${key}-desc`} className="theme-option__desc">{t.description}</span>
                 </button>
               ))}
             </div>
