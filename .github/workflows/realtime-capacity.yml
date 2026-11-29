@@ -1,0 +1,63 @@
+name: Realtime capacity (50 users)
+
+on:
+  pull_request:
+    paths:
+      - 'backend/scripts/realtime-capacity.mjs'
+      - 'frontend/scripts/realtime-load.mjs'
+      - '.github/workflows/realtime-capacity.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'backend/scripts/realtime-capacity.mjs'
+      - 'frontend/scripts/realtime-load.mjs'
+      - '.github/workflows/realtime-capacity.yml'
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: 'Steady load duration in seconds (50 users, five rooms)'
+        type: choice
+        options: ['60', '120', '300']
+        default: '60'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capacity:
+    name: 50 users, 512 MiB backend and resource report
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install load driver dependencies
+        run: npm ci --prefix frontend
+
+      - name: Run capacity test with disposable Docker services
+        env:
+          CAPACITY_SECONDS: ${{ inputs.seconds || '60' }}
+        run: node backend/scripts/realtime-capacity.mjs
+
+      - name: Save capacity reports and fixture logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: realtime-capacity-report
+          path: backend/target/samedesk-capacity-*/
+          if-no-files-found: warn
+          retention-days: 7
