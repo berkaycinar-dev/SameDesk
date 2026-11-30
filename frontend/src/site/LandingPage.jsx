@@ -3,10 +3,11 @@ import AvatarCrowd from '../avatars/AvatarCrowd'
 import useRoomPeople from '../avatars/useRoomPeople'
 import { LISTED_THEMES, THEMES } from '../rooms/themes'
 import { QUOTES, quoteForVisit } from './quotes'
-import RoomShot, { ThemeShot } from './RoomShot'
+import RoomShot from './RoomShot'
 import { useDocumentDark } from './roomThumbs'
 import { scrollToId } from './scroll'
 import Dotted from './Dotted'
+import ThemeLabel from './ThemeLabel'
 import { membersLabel } from './access'
 import LandingDemo from './LandingDemo'
 
@@ -70,140 +71,12 @@ const COPY = {
   open: 'Kapıyı aç',
   home: 'Sayfama git',
   corridor: 'Odaları gör',
-  door: 'Kapı',
-  doorOpen: (pct) => `Yüzde ${pct} açık`,
-  doorHint: 'Kapıyı sürükleyerek aç ya da kapat',
   roomLabel: (name, dark) => `${name}, ${dark ? 'akşam ışığında' : 'gündüz'}`,
-  corridorEyebrow: 'Gece koridoru',
   corridorTitle: 'On kapı, on oda',
   build: 'Kendi odanı kur',
   doorsLabel: (n) => `${n} oda teması`,
   start: 'Hemen başla',
   quoteNote: 'Her 25 dakikalık blok bir damla. Masan seni bekliyor.',
-}
-
-// Sürüklenebilir kapı kanadı: menteşe solda. Sola çekince açılır, sağa itince kapanır; klavyede ok tuşları,
-// Home (kapalı) ve End (sonuna kadar açık). Açı 0 (kapalı) ile DOOR_MAX (tam açık) arasında; sayfa aralık başlar.
-const DOOR_MAX = 105
-const DOOR_START = 72
-const DOOR_KEY_STEP = 10
-const RAD = Math.PI / 180
-// CSS'teki perspective(1400px) ile aynı (pages.css .lp-door__leaf)
-const DOOR_PERSPECTIVE = 1400
-
-// Kanadın serbest kenarının ekrandaki yeri (menteşeden uzaklık, px). Kanat rotateY(-açı) ile izleyiciye doğru
-// döner; perspektif menteşeden bakar (transform-origin: left), öne gelen kenar büyür: x = W·cos·P/(P − W·sin).
-// Tarayıcıda ölçülen kenar yerleriyle birebir tutar (W 732: 72° → 450 px, 90° → 0, 105° → −382).
-function edgeAt(deg, width) {
-  const a = deg * RAD
-  return (width * Math.cos(a) * DOOR_PERSPECTIVE) / (DOOR_PERSPECTIVE - width * Math.sin(a))
-}
-
-// Kapalıya yakın kanat izleyiciye gelirken kenar önce sağa büyür (tepe ~20-30°), sonra sola gider.
-// Tepe ile tam açık arasında edgeAt azalır: açı orada ikili aramayla bulunur. İmleç tepenin de sağına itilirse
-// kapı kemer genişliğinin onda biri boyunca yumuşakça tam kapanır (sıçrama yok).
-function peakOf(width) {
-  let best = 0
-  for (let d = 0; d <= 60; d += 0.25) if (edgeAt(d, width) > edgeAt(best, width)) best = d
-  return best
-}
-
-function angleFor(edge, width, peak) {
-  const top = edgeAt(peak, width)
-  if (edge >= top) return peak * Math.max(0, 1 - (edge - top) / (width * 0.1))
-  let lo = peak
-  let hi = DOOR_MAX
-  for (let i = 0; i < 24; i++) {
-    const mid = (lo + hi) / 2
-    if (edgeAt(mid, width) > edge) lo = mid
-    else hi = mid
-  }
-  return (lo + hi) / 2
-}
-
-// Kanadın serbest kenarı imleci izler: kenarın ekrandaki yeri perspektifle birlikte hesaplanır (edgeAt), açı
-// ondan geri çevrilir. Tutulan nokta ile kenar arasındaki fark korunur, kanadın ortasından tutunca kapı
-// sıçramaz. Güncellemeler ekran yenilemesine bağlıdır (requestAnimationFrame): hızlı fare hareketinde de akıcı.
-function DoorLeaf() {
-  const [angle, setAngle] = useState(DOOR_START)
-  const [dragging, setDragging] = useState(false)
-  const drag = useRef(null)
-  const frame = useRef(0)
-  const clamp = (a) => Math.min(DOOR_MAX, Math.max(0, a))
-  const pct = Math.round((angle / DOOR_MAX) * 100)
-
-  useEffect(() => () => cancelAnimationFrame(frame.current), [])
-
-  const onPointerDown = (e) => {
-    if (e.button !== 0) return
-    const arch = e.currentTarget.parentElement
-    if (!arch) return
-    // menteşe: kemerin iç sol kenarı (çerçeve kalınlığı clientLeft); genişlik: kemerin iç genişliği
-    const hinge = arch.getBoundingClientRect().left + arch.clientLeft
-    const width = arch.clientWidth || 1
-    const edge = hinge + edgeAt(angle, width)
-    drag.current = { hinge, width, peak: peakOf(width), offset: edge - e.clientX, x: e.clientX }
-    e.currentTarget.setPointerCapture(e.pointerId)
-    setDragging(true)
-  }
-  const apply = (d) => setAngle(clamp(angleFor(d.x + d.offset - d.hinge, d.width, d.peak)))
-  const onPointerMove = (e) => {
-    const d = drag.current
-    if (!d) return
-    d.x = e.clientX
-    if (frame.current) return
-    frame.current = requestAnimationFrame(() => {
-      frame.current = 0
-      if (drag.current) apply(drag.current)
-    })
-  }
-  // bırakınca bekleyen son kare beklenmez: son konum hemen uygulanır (hızlı sürüklemede kapı geride kalmaz)
-  const end = (e) => {
-    const d = drag.current
-    if (!d) return
-    cancelAnimationFrame(frame.current)
-    frame.current = 0
-    if (e?.type === 'pointerup') d.x = e.clientX
-    apply(d)
-    drag.current = null
-    setDragging(false)
-  }
-  const onKeyDown = (e) => {
-    const next = {
-      ArrowLeft: angle + DOOR_KEY_STEP,
-      ArrowUp: angle + DOOR_KEY_STEP,
-      ArrowRight: angle - DOOR_KEY_STEP,
-      ArrowDown: angle - DOOR_KEY_STEP,
-      Home: 0,
-      End: DOOR_MAX,
-    }[e.key]
-    if (next === undefined) return
-    e.preventDefault()
-    setAngle(clamp(next))
-  }
-
-  return (
-    <span
-      className="lp-door__leaf"
-      role="slider"
-      tabIndex={0}
-      aria-label={COPY.door}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={pct}
-      aria-valuetext={COPY.doorOpen(pct)}
-      title={COPY.doorHint}
-      data-dragging={dragging || undefined}
-      style={{ '--door-angle': `${-angle}deg` }}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={end}
-      onPointerCancel={end}
-      onKeyDown={onKeyDown}
-    >
-      <span className="lp-door__knob" aria-hidden="true" />
-    </span>
-  )
 }
 
 const Arrow = () => (
@@ -212,11 +85,18 @@ const Arrow = () => (
   </svg>
 )
 
-// Ana sayfa: odanın kapısı. Üstte tabela ve aralık bir kapı; ardında oda (önce görsel, sonra canlı sahne).
-// Altında (yalnızca giriş yapmışsa) lobideki açık odalar, sonra on temanın kapılarından oluşan koridor (her
-// modda "gece": kapıların ardında akşam ışığı), bir oturumun canlı odada oynadığı tanıtım (LandingDemo;
-// adımlar direğe çakılı ok tabelalarda) ve en sonda günün sözü levhası. Açık odalar sunucudan gelir;
-// misafire örnek oda uydurulmaz. Kartta "şu an N kişi" yazılmaz: kapasite ve sunucunun verdiği üye sayısı.
+const Plus = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+)
+
+// Ana sayfa, uygulamanın kendi dilinde: hero Odam'ın vitrinidir (solda canlı oda, sağda çivili meşe
+// tabelalı masa paneli). Altında (yalnızca giriş yapmışsa) lobideki açık odalar, sonra on tema lobi
+// kartlarıyla (başlık lobideki gibi ceviz tabelada), bir oturumun canlı odada oynadığı tanıtım
+// (LandingDemo; panel solda, oda sağda) ve en sonda Sayfam'daki gibi günün sözü kartı. Açık odalar
+// sunucudan gelir; misafire örnek oda uydurulmaz. Kartta "şu an N kişi" yazılmaz: kapasite ve
+// sunucunun verdiği üye sayısı.
 export default function LandingPage({ user, avatar, rooms = [], onGo, onEnter }) {
   const [quote, by] = QUOTES[quoteForVisit()]
   const dark = useDocumentDark()
@@ -225,91 +105,97 @@ export default function LandingPage({ user, avatar, rooms = [], onGo, onEnter })
 
   return (
     <div className="landing">
-      <section className="lp-section lp-door-wrap" aria-labelledby="lpBaslik">
-        <div className="lp-door">
-          <div className="lp-door__sign material-sign">
-            <h1 id="lpBaslik" className="lp-h1">
-              {COPY.title}
-            </h1>
-            <p className="lp-door__sub">{COPY.sub}</p>
-          </div>
-          <figure className="lp-door__frame">
-            <div className="lp-door__arch">
-              <HeroRoom dark={dark} />
-              {/* aralık kapı kanadı: kullanıcı sürükleyip açar ya da kapatır */}
-              <DoorLeaf />
-            </div>
-            <span className="lp-door__sill" aria-hidden="true" />
-            <span className="lp-door__hint" aria-hidden="true">
-              {COPY.doorHint}
-            </span>
+      <section className="lp-hero" aria-labelledby="lpBaslik">
+        <div className="lp-hero__grid">
+          <figure className="lp-hero__room">
+            <HeroRoom dark={dark} />
             <figcaption className="visually-hidden">{COPY.roomLabel(THEMES[HERO_THEME].label, dark)}</figcaption>
           </figure>
-          <p className="lp-lead lp-door__lead">{COPY.lead}</p>
-          <div className="site-actions lp-door__actions">
-            <button type="button" className="site-btn site-btn--primary site-btn--xl" onClick={start}>
-              {user ? COPY.home : COPY.open}
-              <Arrow />
-            </button>
-            <button type="button" className="site-btn site-btn--xl lp-btn-surface" onClick={() => scrollToId('odalar')}>
-              {COPY.corridor}
-            </button>
+
+          <div className="stage-card desk lp-panel lp-hero__panel">
+            <div className="desk__sign material-sign material-sign--adaptive">
+              <h1 id="lpBaslik" className="lp-h1">
+                {COPY.title}
+              </h1>
+              <p className="lp-hero__sub">{COPY.sub}</p>
+            </div>
+            <p className="lp-lead">{COPY.lead}</p>
+            <div className="lp-hero__actions">
+              <button type="button" className="site-btn site-btn--primary site-btn--wide" onClick={start}>
+                {user ? COPY.home : COPY.open}
+                <Arrow />
+              </button>
+              <button type="button" className="site-btn site-btn--wide" onClick={() => scrollToId('odalar')}>
+                {COPY.corridor}
+              </button>
+            </div>
           </div>
         </div>
+      </section>
 
-        {openRooms.length > 0 && (
-          <section className="lp-open" aria-labelledby="acikBaslik">
-            <div className="lp-open__head">
-              <h2 id="acikBaslik">Lobide açık odalar</h2>
-              <button type="button" className="link-btn link-btn--strong" onClick={() => onGo('lobi')}>
+      {openRooms.length > 0 && (
+        <section className="lp-section" aria-labelledby="acikBaslik">
+          <div className="lp-inner">
+            <div className="lp-head">
+              <h2 id="acikBaslik" className="lp-h2">
+                Lobide açık odalar
+              </h2>
+              <button type="button" className="site-btn" onClick={() => onGo('lobi')}>
                 Tüm aktif odaları gör
               </button>
             </div>
-            <ul className="lp-open__list">
+            <ul className="lp-cards lp-cards--rooms">
               {openRooms.map((room) => (
-                <li key={room.id} className="lp-open__room">
-                  <RoomShot theme={room.theme} className="lp-open__img" />
-                  <span className="lp-open__text">
-                    <strong>
-                      <Dotted text={room.name} />
-                    </strong>
-                    <span>
-                      <Dotted parts={[THEMES[room.theme].label, `${room.capacity} kişilik`, membersLabel(room)].filter(Boolean)} keep />
+                <li key={room.id} className="lp-card">
+                  <div className="lp-card__shot">
+                    <RoomShot theme={room.theme} className="lp-card__img" />
+                    <span className="lp-card__tag">
+                      <ThemeLabel theme={room.theme} />
                     </span>
-                  </span>
-                  <button type="button" className="site-btn" onClick={() => onEnter(room)} aria-label={`${room.name} odasına gir`}>
-                    Gir
-                  </button>
+                  </div>
+                  <div className="lp-card__body lp-card__body--row">
+                    <span className="lp-card__text">
+                      <strong className="lp-card__name">
+                        <Dotted text={room.name} />
+                      </strong>
+                      <span className="lp-card__meta">
+                        <Dotted parts={[`${room.capacity} kişilik`, membersLabel(room)].filter(Boolean)} keep />
+                      </span>
+                    </span>
+                    <button type="button" className="site-btn" onClick={() => onEnter(room)} aria-label={`${room.name} odasına gir`}>
+                      Gir
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>
-          </section>
-        )}
-      </section>
+          </div>
+        </section>
+      )}
 
-      {/* koridor her modda gece: koyu token'lar (material-sign), kapıların ardında akşam ışığı */}
-      <section id="odalar" className="lp-section lp-corridor material-sign" aria-labelledby="odalarBaslik">
+      <section id="odalar" className="lp-section" aria-labelledby="odalarBaslik">
         <div className="lp-inner">
-          <div className="lp-corridor__head">
-            <div>
-              <span className="lp-corridor__eyebrow">{COPY.corridorEyebrow}</span>
-              <h2 id="odalarBaslik" className="lp-h2">
+          <div className="lp-head">
+            <div className="lobby-sign material-sign">
+              <h2 id="odalarBaslik" className="lp-sign-title">
                 {COPY.corridorTitle}
               </h2>
             </div>
-            <button type="button" className="link-btn link-btn--strong" onClick={() => onGo(user ? 'olustur' : 'kayit')}>
+            <button type="button" className="site-btn" onClick={() => onGo(user ? 'olustur' : 'kayit')}>
+              <Plus />
               {COPY.build}
             </button>
           </div>
-          <ul className="lp-doors" aria-label={COPY.doorsLabel(LISTED_THEMES.length)}>
+          <ul className="lp-cards lp-cards--themes" aria-label={COPY.doorsLabel(LISTED_THEMES.length)}>
             {LISTED_THEMES.map(([key, t]) => (
-              <li key={key} className="lp-doors__item">
-                <span className="lp-doors__lamp" aria-hidden="true" />
-                <span className="lp-doors__door">
-                  <ThemeShot theme={key} dark className="lp-doors__img" />
-                </span>
-                <span className="lp-doors__plate">{t.label}</span>
-                <span className="lp-doors__desc">{t.description}</span>
+              <li key={key} className="lp-card">
+                <div className="lp-card__shot">
+                  <RoomShot theme={key} className="lp-card__img" />
+                </div>
+                <div className="lp-card__body">
+                  <ThemeLabel theme={key} className="lp-card__theme" />
+                  <span className="lp-card__meta">{t.description}</span>
+                </div>
               </li>
             ))}
           </ul>
@@ -318,17 +204,20 @@ export default function LandingPage({ user, avatar, rooms = [], onGo, onEnter })
 
       <LandingDemo avatar={avatar} />
 
-      <section className="lp-section lp-quote-wrap" aria-label="Günün sözü">
-        <div className="lp-inner lp-quote material-sign">
-          <figure className="lp-quote__text">
-            <blockquote>{quote}</blockquote>
-            <figcaption>
-              {by} · {COPY.quoteNote}
-            </figcaption>
-          </figure>
-          <button type="button" className="site-btn site-btn--primary site-btn--xl" onClick={start}>
-            {user ? COPY.home : COPY.start}
-          </button>
+      <section className="lp-section" aria-label="Günün sözü">
+        <div className="lp-inner">
+          <div className="lp-quote">
+            <figure className="lp-quote__text">
+              <blockquote>“{quote}”</blockquote>
+              <figcaption>
+                <cite>{by}</cite>
+                <span>{COPY.quoteNote}</span>
+              </figcaption>
+            </figure>
+            <button type="button" className="site-btn site-btn--primary site-btn--xl" onClick={start}>
+              {user ? COPY.home : COPY.start}
+            </button>
+          </div>
         </div>
       </section>
     </div>
