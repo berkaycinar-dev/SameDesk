@@ -26,10 +26,11 @@
   display: grid;
   grid-template-columns: repeat(var(--count), minmax(0, 1fr));
   /* Odam masasının levhası: 5 px'lik ahşap çerçevenin içine oturan ceviz şerit, üst köşeler kartla aynı.
-     Yazı ve gösterge .material-sign token'larıyla krem. */
-  margin: 5px calc(5px - var(--pad-card)) 4px;
+     Yazı ve gösterge .material-sign token'larıyla krem. Levha çerçeveye 2 px biner: tam 5 px'te kenar
+     yumuşatması üstte ve yanlarda kâğıdı ince şerit olarak gösteriyordu. */
+  margin: 3px calc(3px - var(--pad-card)) 4px;
   border: 2px solid var(--sign-edge);
-  border-radius: calc(var(--radius-card) - 5px) calc(var(--radius-card) - 5px) var(--radius-block) var(--radius-block);
+  border-radius: calc(var(--radius-card) - 3px) calc(var(--radius-card) - 3px) var(--radius-block) var(--radius-block);
   background:
     repeating-linear-gradient(180deg, transparent 0 22px, rgba(0, 0, 0, 0.07) 22px 23px),
     var(--sign-wood);
@@ -104,19 +105,23 @@
   pointer-events: none;
 }
 
-/* gösterge: seçili blok (Raised Selection); kart zemini + 2 px terracotta halka + voxel yüzü */
+/* gösterge: levhadan oyulmuş açık ahşap blok (Raised Selection): ahşap kenar, altta terracotta şerit,
+   voxel yüzü. Üst köşeler levhanın iç köşesiyle eş merkezli (levha 17 px - 2 px kenar - 5 px boşluk). */
 .cmenu__mark::before {
   content: '';
   display: block;
   height: 100%;
-  border-radius: var(--radius-block);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 2px var(--sel-ring), var(--voxel-face);
+  border-radius: calc(var(--radius-card) - 10px) calc(var(--radius-card) - 10px) var(--radius-block) var(--radius-block);
+  background: color-mix(in srgb, var(--sign-wood) 82%, #f3dcbc);
+  box-shadow:
+    inset 0 -3px 0 var(--sel-ring),
+    inset 0 0 0 1px var(--sign-edge),
+    var(--voxel-face);
 }
 
-/* açık meşe levhada blok ahşaptan açılmış ton: beyaz kart gibi levhadan kopmaz */
+/* açık meşe levhada blok bir ton açık meşe: beyaz kart gibi levhadan kopmaz */
 :root:not([data-mode='dark']) .cmenu__jumps .cmenu__mark::before {
-  background: color-mix(in srgb, var(--sign-wood) 35%, var(--surface));
+  background: color-mix(in srgb, var(--sign-wood) 45%, #fbf3e6);
 }
 
 .cmenu__jumps button {
@@ -153,7 +158,7 @@
 
 @media (max-width: 900px) {
   .cmenu__jumps {
-    margin-inline: -11px;
+    margin-inline: -13px;
   }
 }
 
@@ -495,7 +500,7 @@
   .avatar-page__editor--menu .cmenu__jumps {
     position: relative;
     flex: none;
-    margin: 5px 5px 0;
+    margin: 3px 3px 0;
   }
 
   .avatar-page__editor--menu .cmenu__body {
