@@ -598,9 +598,7 @@ export default function LobbyPage({ rooms, joined, username, receipt, onCloseRec
       {receipt && <LeaveReceipt receipt={receipt} onEnter={onEnter} onClose={onCloseReceipt} />}
       <header className="lobby-head">
         <div className="lobby-head__title">
-          <div className="lobby-sign material-sign">
-            <h1 id="lobiBaslik">{LOBBY_COPY.title}</h1>
-          </div>
+          <h1 id="lobiBaslik">{LOBBY_COPY.title}</h1>
         </div>
         <div className="lobby-head__actions">
           <div className="lobby-search">
@@ -716,7 +714,7 @@ export default function LobbyPage({ rooms, joined, username, receipt, onCloseRec
             <WorkingOnField username={username} className="lobby-working__field" />
           </section>
 
-          <section className="lobby-key material-sign" aria-labelledby="kodBaslik">
+          <section className="lobby-key material-sign material-sign--adaptive" aria-labelledby="kodBaslik">
             <h2 id="kodBaslik" className="lobby-key__title" title={CODE_COPY.format}>
               <KeyIcon />
               {LOBBY_COPY.key}

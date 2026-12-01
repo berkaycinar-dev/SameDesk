@@ -176,7 +176,7 @@ export default function LandingPage({ user, avatar, rooms = [], onGo, onEnter })
       <section id="odalar" className="lp-section" aria-labelledby="odalarBaslik">
         <div className="lp-inner">
           <div className="lp-head">
-            <div className="lobby-sign material-sign">
+            <div className="lobby-sign material-sign material-sign--adaptive">
               <h2 id="odalarBaslik" className="lp-sign-title">
                 {COPY.corridorTitle}
               </h2>
