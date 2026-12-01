@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 
 import com.samedesk.backend.common.error.BusinessRuleException;
 import com.samedesk.backend.common.error.NotFoundException;
+import com.samedesk.backend.race.RaceService;
 import com.samedesk.backend.realtime.RoomEventPublisher;
 import com.samedesk.backend.user.User;
 import com.samedesk.backend.user.UserRepository;
@@ -39,8 +40,9 @@ class RoomServiceTest {
     private final RoomSessionRepository sessions = mock(RoomSessionRepository.class);
     private final UserRepository users = mock(UserRepository.class);
     private final RoomEventPublisher events = mock(RoomEventPublisher.class);
+    private final RaceService race = mock(RaceService.class);
     private final RoomService service =
-            new RoomService(rooms, members, sessions, users, events, Clock.fixed(NOW, ZoneOffset.UTC));
+            new RoomService(rooms, members, sessions, users, events, race, Clock.fixed(NOW, ZoneOffset.UTC));
 
     // ---------- create ----------
 

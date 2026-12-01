@@ -46,12 +46,16 @@ public class Room {
     @Column(name = "updated_at", insertable = false, updatable = false)
     private Instant updatedAt;
 
+    // Score race between the people inside (V11). Chosen when the room is created.
+    @Column(name = "race_enabled", nullable = false, updatable = false)
+    private boolean raceEnabled;
+
     protected Room() {
         // for JPA
     }
 
     public Room(String name, String description, RoomVisibility visibility, String inviteCode,
-                int maxMembers, UUID ownerId, Instant createdAt) {
+                int maxMembers, UUID ownerId, Instant createdAt, boolean raceEnabled) {
         this.name = name;
         this.description = description;
         this.visibility = visibility;
@@ -59,10 +63,21 @@ public class Room {
         this.maxMembers = maxMembers;
         this.ownerId = ownerId;
         this.createdAt = createdAt;
+        this.raceEnabled = raceEnabled;
+    }
+
+    /** Without the race. */
+    public Room(String name, String description, RoomVisibility visibility, String inviteCode,
+                int maxMembers, UUID ownerId, Instant createdAt) {
+        this(name, description, visibility, inviteCode, maxMembers, ownerId, createdAt, false);
     }
 
     public UUID getId() {
         return id;
+    }
+
+    public boolean isRaceEnabled() {
+        return raceEnabled;
     }
 
     public String getName() {

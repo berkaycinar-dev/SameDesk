@@ -7,6 +7,7 @@ import java.util.UUID;
  * Matches RoomResponse in openapi.yaml. inviteCode is filled only for the OWNER of a private room.
  * memberCount: members of a private room (public rooms have none: 0). insideCount: people inside now.
  * myRole: OWNER for the creator, MEMBER for a private room's member, otherwise null.
+ * raceEnabled: the room has a score race (standings: GET /rooms/{roomId}/race).
  */
 public record RoomResponse(
         UUID id,
@@ -19,11 +20,13 @@ public record RoomResponse(
         UUID ownerId,
         RoomRole myRole,
         String inviteCode,
-        Instant createdAt) {
+        Instant createdAt,
+        boolean raceEnabled) {
 
     static RoomResponse of(Room room, long memberCount, long insideCount, RoomRole myRole) {
         String code = myRole == RoomRole.OWNER ? room.getInviteCode() : null;
         return new RoomResponse(room.getId(), room.getName(), room.getDescription(), room.getVisibility(),
-                room.getMaxMembers(), memberCount, insideCount, room.getOwnerId(), myRole, code, room.getCreatedAt());
+                room.getMaxMembers(), memberCount, insideCount, room.getOwnerId(), myRole, code, room.getCreatedAt(),
+                room.isRaceEnabled());
     }
 }

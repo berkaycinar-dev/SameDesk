@@ -77,3 +77,24 @@ app:
       "90-15": 25
     # Time zone that decides where "today" starts in GET /points/me.
     day-zone: Europe/Istanbul
+  race:
+    # Score race in rooms created with it (public rooms: daily, invite rooms: weekly, see RaceRules).
+    # Points for every whole minute of focus in the room (pomodoro or stopwatch).
+    per-focus-minute: 1
+    # Extra points for a pomodoro that ran out by itself in the room, by preset.
+    # With the minutes: 25-5 = 35 points, 50-10 = 75, 90-15 = 140.
+    pomodoro-bonus:
+      "25-5": 10
+      "50-10": 25
+      "90-15": 50
+    # Every 30 stopwatch minutes in the race period earn 10 extra points (30 minutes = 40 points).
+    stopwatch-bonus-minutes: 30
+    stopwatch-bonus: 10
+    # A finished pomodoro counts only if the server saw at least 80% of its focus time in the room.
+    min-block-share: 0.8
+    # Public rooms: points are cleared on exit; after a dropped connection they are kept this long.
+    reconnect-grace-seconds: 300
+    # Days and weeks (Monday) start in this time zone.
+    zone: Europe/Istanbul
+    # How often public rooms' rows of earlier days are deleted.
+    cleanup-interval-ms: 3600000

@@ -1,16 +1,24 @@
 package com.samedesk.backend.room;
 
+import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface RoomSessionRepository extends JpaRepository<RoomSession, UUID> {
 
+    /**
+     * The user's open session in the room, row locked until the transaction ends: a heartbeat and a status
+     * change of the same person run one after the other, so the race never counts the same focus seconds
+     * twice. Callers that also lock the room take the room first (enter, changeStatus, leave).
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<RoomSession> findByRoomIdAndUserIdAndEndedAtIsNull(UUID roomId, UUID userId);
 
     boolean existsByRoomIdAndUserIdAndEndedAtIsNull(UUID roomId, UUID userId);

@@ -3,13 +3,16 @@ package com.samedesk.backend.room;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.samedesk.backend.common.error.BusinessRuleException;
 import com.samedesk.backend.common.error.NotFoundException;
+import com.samedesk.backend.race.RaceService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -17,6 +20,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 /** Unit test: repositories are mocks. No Spring, no database. */
 class RoomSessionServiceTest {
@@ -28,8 +32,9 @@ class RoomSessionServiceTest {
     private final RoomRepository rooms = mock(RoomRepository.class);
     private final RoomMemberRepository members = mock(RoomMemberRepository.class);
     private final RoomSessionRepository sessions = mock(RoomSessionRepository.class);
+    private final RaceService race = mock(RaceService.class);
     private final RoomSessionService service =
-            new RoomSessionService(rooms, members, sessions, Clock.fixed(NOW, ZoneOffset.UTC));
+            new RoomSessionService(rooms, members, sessions, race, Clock.fixed(NOW, ZoneOffset.UTC));
 
     // ---------- enter ----------
 
@@ -427,6 +432,101 @@ class RoomSessionServiceTest {
         assertThatThrownBy(() -> service.changeStatus(ME, ROOM, new ChangeStatusRequest(PresenceStatus.FOCUS, null, null)))
                 .isInstanceOfSatisfying(NotFoundException.class,
                         e -> assertThat(e.getCode()).isEqualTo("SESSION_NOT_FOUND"));
+    }
+
+    // ---------- race ----------
+
+    @Test
+    void aStatusChangeCountsTheFocusBeforeItAndReportsAFinishedPomodoro() {
+        Room room = room(RoomVisibility.PUBLIC);
+        when(rooms.findByIdForUpdate(ROOM)).thenReturn(Optional.of(room));
+        RoomSession open = new RoomSession(ROOM, ME, NOW.minusSeconds(1500));
+        open.changeStatus(PresenceStatus.FOCUS, null, null, FocusMode.POMODORO, NOW.minusSeconds(1500));
+        when(sessions.findByRoomIdAndUserIdAndEndedAtIsNull(ROOM, ME)).thenReturn(Optional.of(open));
+
+        service.changeStatus(ME, ROOM,
+                new ChangeStatusRequest(PresenceStatus.BREAK, null, null, null, null, "25-5"));
+
+        ArgumentCaptor<RoomSession.FocusStretch> stretch = ArgumentCaptor.forClass(RoomSession.FocusStretch.class);
+        verify(race).recordFocus(eq(room), eq(ME), stretch.capture());
+        assertThat(stretch.getValue().seconds()).isEqualTo(1500);
+        verify(race).creditPomodoro(room, open, "25-5", NOW);
+        assertThat(open.getStatus()).isEqualTo(PresenceStatus.BREAK);
+        assertThat(open.getFocusCountedAt()).isNull();
+    }
+
+    @Test
+    void focusCarriesTheTimerInUse() {
+        stubRoom(RoomVisibility.PUBLIC, false);
+        RoomSession open = new RoomSession(ROOM, ME, NOW.minusSeconds(60));
+        when(sessions.findByRoomIdAndUserIdAndEndedAtIsNull(ROOM, ME)).thenReturn(Optional.of(open));
+
+        service.changeStatus(ME, ROOM,
+                new ChangeStatusRequest(PresenceStatus.FOCUS, null, null, null, FocusMode.STOPWATCH, null));
+
+        assertThat(open.getFocusMode()).isEqualTo(FocusMode.STOPWATCH);
+        assertThat(open.getFocusCountedAt()).isEqualTo(NOW);
+        verify(race, never()).creditPomodoro(any(), any(), any(), any());
+    }
+
+    @Test
+    void aHeartbeatWhileFocusingCountsTheFocus() {
+        Room room = room(RoomVisibility.PRIVATE);
+        when(rooms.findById(ROOM)).thenReturn(Optional.of(room));
+        RoomSession open = new RoomSession(ROOM, ME, NOW.minusSeconds(20));
+        open.changeStatus(PresenceStatus.FOCUS, null, null, NOW.minusSeconds(20));
+        when(sessions.findByRoomIdAndUserIdAndEndedAtIsNull(ROOM, ME)).thenReturn(Optional.of(open));
+
+        service.heartbeat(ME, ROOM);
+
+        verify(race).recordFocus(eq(room), eq(ME), any(RoomSession.FocusStretch.class));
+        assertThat(open.getLastSeenAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void aHeartbeatOutsideFocusDoesNotLookAtTheRace() {
+        RoomSession open = new RoomSession(ROOM, ME, NOW.minusSeconds(20));
+        when(sessions.findByRoomIdAndUserIdAndEndedAtIsNull(ROOM, ME)).thenReturn(Optional.of(open));
+
+        service.heartbeat(ME, ROOM);
+
+        verifyNoInteractions(race);
+        verify(rooms, never()).findById(any());
+    }
+
+    @Test
+    void exitingARaceRoomCountsTheLastFocusAndTellsTheRace() {
+        Room room = raceRoom(RoomVisibility.PUBLIC);
+        when(rooms.findById(ROOM)).thenReturn(Optional.of(room));
+        RoomSession open = new RoomSession(ROOM, ME, NOW.minusSeconds(30));
+        open.changeStatus(PresenceStatus.FOCUS, null, null, NOW.minusSeconds(30));
+        when(sessions.findByRoomIdAndUserIdAndEndedAtIsNull(ROOM, ME)).thenReturn(Optional.of(open));
+
+        service.exit(ME, ROOM);
+
+        verify(race).recordFocus(eq(room), eq(ME), any(RoomSession.FocusStretch.class));
+        verify(race).exited(room, ME);
+        assertThat(open.isOpen()).isFalse();
+    }
+
+    @Test
+    void enteringARaceRoomTellsTheRace() {
+        Room room = raceRoom(RoomVisibility.PUBLIC);
+        when(rooms.findByIdForUpdate(ROOM)).thenReturn(Optional.of(room));
+        stubMember(false);
+        when(sessions.findByRoomIdAndUserIdAndEndedAtIsNull(ROOM, ME)).thenReturn(Optional.empty());
+        when(sessions.save(any(RoomSession.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.enter(ME, ROOM);
+
+        verify(race).entered(room, ME, NOW);
+    }
+
+    private static Room raceRoom(RoomVisibility visibility) {
+        Room room = new Room("Algoritma", null, visibility,
+                visibility == RoomVisibility.PRIVATE ? "CODE2345" : null, 4, UUID.randomUUID(), NOW, true);
+        org.springframework.test.util.ReflectionTestUtils.setField(room, "id", ROOM);
+        return room;
     }
 
     private void stubRoom(RoomVisibility visibility, boolean member) {

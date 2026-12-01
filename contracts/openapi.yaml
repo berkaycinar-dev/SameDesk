@@ -746,6 +746,41 @@ paths:
                 detail: Join the room before entering it.
                 code: NOT_A_MEMBER
 
+  /api/v1/rooms/{roomId}/race:
+    get:
+      tags: [rooms]
+      operationId: getRoomRace
+      summary: The room's score race standings
+      description: |
+        Rooms created with `raceEnabled` hold a score race. The server counts focus time itself from the
+        `FOCUS` status (status changes, heartbeats and exit), so points cannot be typed in by a client.
+
+        **Points.** 1 point for every whole minute of focus in the room. A pomodoro that runs out by itself
+        (reported with `completedPreset`) adds 10 (25-5), 25 (50-10) or 50 (90-15). Every 30 minutes of
+        stopwatch focus in the period add 10. So 25 minutes = 35, 50 = 75, 90 = 140, stopwatch 30 = 40.
+
+        **Periods.** Public room: daily, among the people inside now; exiting the room clears your
+        points (a dropped connection keeps them for 5 minutes). Invite room: weekly (Monday 00:00), among
+        all members; points stay when you exit and go when you leave the room for good.
+
+        Public room: anyone signed in may look. Invite room: members only (404 for others). A room
+        without the race answers 200 with `enabled` false.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      responses:
+        "200":
+          description: Standings, best first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RaceResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/RoomNotFound"
+
   /api/v1/timer:
     get:
       tags: [timer]
@@ -1102,6 +1137,13 @@ components:
           minimum: 2
           maximum: 10
           default: 8
+        raceEnabled:
+          type: boolean
+          default: false
+          description: |
+            Turns on the score race between the people of the room (cannot be changed later). Public rooms
+            race per day and only among the people inside (exiting clears your points); invite rooms race
+            per week among all members.
 
     JoinRoomRequest:
       type: object
@@ -1156,6 +1198,9 @@ components:
         createdAt:
           type: string
           format: date-time
+        raceEnabled:
+          type: boolean
+          description: The room has a score race (standings at GET /api/v1/rooms/{roomId}/race).
 
     RoomSessionResponse:
       type: object
@@ -1249,6 +1294,86 @@ components:
           maximum: 7
           nullable: true
           description: The place the client would like (0-based). The server gives it if free, otherwise the lowest free place.
+        mode:
+          allOf:
+            - $ref: "#/components/schemas/FocusMode"
+          nullable: true
+          description: The timer in use while `FOCUS` (race bonus). Default POMODORO. Ignored for the other statuses.
+        completedPreset:
+          type: string
+          enum: ["25-5", "50-10", "90-15"]
+          nullable: true
+          description: |
+            Set when a pomodoro focus block just ran out by itself (not skipped), with the preset it ran on.
+            In a race room it earns the pomodoro bonus only if the server counted at least 80% of the
+            block's focus time in this visit; otherwise it is ignored (no error).
+
+    FocusMode:
+      type: string
+      enum: [POMODORO, STOPWATCH]
+
+    RacePeriod:
+      type: string
+      enum: [DAILY, WEEKLY]
+      description: "DAILY: public rooms (midnight to midnight). WEEKLY: invite rooms (Monday to Monday). Europe/Istanbul."
+
+    RaceResponse:
+      type: object
+      required: [roomId, enabled, period, periodStart, resetsAt, entries, serverTime]
+      properties:
+        roomId:
+          type: string
+          format: uuid
+        enabled:
+          type: boolean
+          description: False when the room was created without the race (entries is then empty).
+        period:
+          $ref: "#/components/schemas/RacePeriod"
+        periodStart:
+          type: string
+          format: date
+          description: First day of the current race (a Monday for weekly races).
+        resetsAt:
+          type: string
+          format: date-time
+          description: When the scores start again.
+        entries:
+          type: array
+          description: Best first. Public room: the people inside now. Invite room: every member.
+          items:
+            $ref: "#/components/schemas/RaceEntryResponse"
+        serverTime:
+          type: string
+          format: date-time
+
+    RaceEntryResponse:
+      type: object
+      required: [rank, userId, username, points, focusMinutes, pomodoros, stopwatchBonuses, inside, me]
+      properties:
+        rank:
+          type: integer
+          description: 1 = leader. Equal points share a rank (1, 1, 3).
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        points:
+          type: integer
+        focusMinutes:
+          type: integer
+          description: Whole minutes of focus in this room in the period (1 point each).
+        pomodoros:
+          type: integer
+          description: Pomodoros that ran out in this room in the period (bonus by length).
+        stopwatchBonuses:
+          type: integer
+          description: Stopwatch bonuses (one per 30 stopwatch minutes in the period).
+        inside:
+          type: boolean
+          description: In the room now (invite rooms also list members who are away).
+        me:
+          type: boolean
 
     SessionStatusResponse:
       type: object
