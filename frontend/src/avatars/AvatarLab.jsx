@@ -24,7 +24,6 @@ import './AvatarLab.css'
 
 const BOX = new BoxGeometry()
 const GAP = 1.7
-const FPS = 24
 // masanın ön kenarı ve masadaki kitap sahnedeki kutularla aynı (sceneBoxes)
 const CHAIR = { y: 0.5, rise: 0.28, edge: 0.25 }
 const DESK_BOOK = { ...CHAIR, near: 0.3, far: 0.58, item: 0.312 }
@@ -141,12 +140,9 @@ function Scene() {
     invalidate()
   }, [looks, statics, invalidate])
 
-  useEffect(() => {
-    const id = setInterval(() => invalidate(), 1000 / FPS)
-    return () => clearInterval(id)
-  }, [invalidate])
-
-  useFrame(({ clock, camera }) => {
+  useFrame(({ clock, camera, invalidate: next }) => {
+    // her ekran karesinde (rAF) sürekli çizilir; setInterval ekranla hizasız olduğundan takılıyordu
+    next()
     const t = clock.elapsedTime
     let start = 0
     const head = new Vector3()

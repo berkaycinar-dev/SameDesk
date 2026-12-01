@@ -23,9 +23,12 @@ const people = process.env.THUMB_PEOPLE || ''
 const browserPath =
   process.env.CHROME_PATH ||
   (process.platform === 'win32' ? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' : '/usr/bin/google-chrome')
-// 4:3, kartta en çok ~240 px genişlikte gösterilir; 2x keskinlik için 480 px
+// 4:3, sahne 480×360 CSS pikselde çizilir (işaretler ve durum noktaları bu ölçüye göre), 2x yoğunlukla
+// çekilir: dosya 960×720. Kartlar ~420 px'e (giriş sayfası) kadar büyür. 2x, canlı odanın DPR
+// tavanıdır (RoomCanvas MAX_DPR); daha yüksek verilse de tuval 2x çizilir.
 const WIDTH = 480
 const HEIGHT = 360
+const SCALE = 2
 
 let puppeteer
 try {
@@ -49,13 +52,14 @@ try {
   const page = await browser.newPage()
   // reduced motion: avatar ve efekt animasyonları durur, kare kararlı olur
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
-  await page.setViewport({ width: WIDTH, height: HEIGHT, deviceScaleFactor: 1 })
+  await page.setViewport({ width: WIDTH, height: HEIGHT, deviceScaleFactor: SCALE })
   for (const theme of only.length ? only : THEMES) {
     await page.goto(`${base}?theme=${theme}&c=${capacity}&t=${time}${people ? `&people=${people}` : ''}`, { waitUntil: 'networkidle0' })
     // panel, düğmeler ve ipucu görünmez; sahne zemini şeffaf (kartın kendi yüzeyi görünür)
     await page.addStyleTag({
       content: `.room-preview__panel, .room-canvas__toolbar, .room-canvas__hint { display: none !important; }
-        html, body, #root, .room-preview, .room-canvas { background: transparent !important; }`,
+        html, body, #root, .room-preview, .room-canvas { background: transparent !important; }
+        html { scrollbar-gutter: auto !important; }`,
     })
     await new Promise((r) => setTimeout(r, 3500))
     const out = resolve(outDir, `${theme}${people ? '-people' : ''}${time === 'day' ? '' : `-${time}`}.webp`)
