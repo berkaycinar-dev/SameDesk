@@ -105,8 +105,7 @@
   pointer-events: none;
 }
 
-/* gösterge: levhadan oyulmuş açık ahşap blok (Raised Selection): ahşap kenar, altta terracotta şerit,
-   voxel yüzü. Üst köşeler levhanın iç köşesiyle eş merkezli (levha 17 px - 2 px kenar - 5 px boşluk). */
+/* gösterge: levhadan oyulmuş açık ahşap blok (Raised Selection): ahşap kenar ve voxel yüzü. Üst köşeler levhanın iç köşesiyle eş merkezli (levha 17 px - 2 px kenar - 5 px boşluk). */
 .cmenu__mark::before {
   content: '';
   display: block;
@@ -114,7 +113,6 @@
   border-radius: calc(var(--radius-card) - 10px) calc(var(--radius-card) - 10px) var(--radius-block) var(--radius-block);
   background: color-mix(in srgb, var(--sign-wood) 82%, #f3dcbc);
   box-shadow:
-    inset 0 -3px 0 var(--sel-ring),
     inset 0 0 0 1px var(--sign-edge),
     var(--voxel-face);
 }
@@ -412,7 +410,8 @@
 }
 
 .cstrip__opt[aria-checked='true'] .tile__thumb {
-  background: radial-gradient(circle at 50% 40%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.15));
+  /* beyaz parlama koyu cevizde gri leke gibiydi: panelin kendi tonlarından bir kademe açık */
+  background: radial-gradient(circle at 50% 40%, var(--surface-2), var(--surface));
 }
 
 /* "Yok": neredeyse boş kafa görseli yerine ikon; kesik çerçeve */

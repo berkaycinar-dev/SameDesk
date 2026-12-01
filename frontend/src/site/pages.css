@@ -4932,12 +4932,32 @@
   --card-edge: inset 0 0 0 1px #5e4a3a;
 }
 
-/* açık meşe levha (açık mod): yazı ve bileşenler açık modun token'larıyla; çerçeve çekmece ahşabıyla aynı */
+/* açık meşe levha (açık mod): çerçeve çekmece ahşabıyla aynı; yazı siyah değil, ahşaba yanmış koyu kahve
+   (#5a3f28 meşede ~6:1, #6e533a ~4.5:1) */
 :root:not([data-mode='dark']) .material-sign--adaptive {
   --sign-wood: #e2cba9;
   --sign-edge: #b08a62;
-  --sign-ink: #3a2a1c;
-  --sign-ink-2: #6b5440;
+  --sign-ink: #5a3f28;
+  --sign-ink-2: #6e533a;
+  --text: var(--sign-ink);
+  --text-2: var(--sign-ink);
+  --muted: var(--sign-ink-2);
+}
+
+/* açık mod: Odam masası ve avatar menüsündeki bloklar beyaz değil, kâğıdın bir ton sıcak hâli (çekmeceyle bütün) */
+:root:not([data-mode='dark']) .stage:not(.stage--focus) .stage__panel > .stage-card,
+:root:not([data-mode='dark']) .avatar-page .avatar-page__editor--menu {
+  --surface: #efe7da;
+}
+
+/* koyu mod: aynı paneller gri kömür değil, ceviz çerçevenin koyu iç tonu; bloklar ve çizgiler de cevizden */
+:root[data-mode='dark'] .stage:not(.stage--focus) .stage__panel > .stage-card,
+:root[data-mode='dark'] .avatar-page .avatar-page__editor--menu {
+  --surface: #2e241d;
+  --surface-2: #3e3027;
+  --surface-sunken: #271e18;
+  --line: #4a3a2e;
+  --line-strong: #7d6552;
 }
 
 /* levha: masanın üstünde ince ceviz şerit; çerçevenin (5 px) içine oturur, üst köşeleri kartla aynı */
