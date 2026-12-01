@@ -159,6 +159,11 @@
   background: var(--header-active);
 }
 
+/* bulunulan sayfa: Giriş yap bağlantısıyla aynı etkin zemin (şifremi unuttum giriş akışına sayılır) */
+.header-cta[aria-current='page'] {
+  background: var(--header-active);
+}
+
 .header-cta {
   min-height: 44px;
   padding: 0 18px;
@@ -593,8 +598,9 @@
   gap: 24px;
   padding: 32px 36px;
   border-radius: var(--radius-card);
-  background: var(--surface-2);
-  box-shadow: var(--card-edge);
+  /* Sayfam'daki günün sözü kartıyla aynı malzeme: kâğıt dokusu ve meşe pervaz */
+  background: var(--grain), var(--surface-2);
+  box-shadow: inset 0 3px 0 var(--card-rail), var(--card-edge);
 }
 
 .lp-quote__text {
@@ -744,6 +750,8 @@
   display: flex;
   flex: 1 1 420px;
   flex-direction: column;
+  /* kısa form (şifremi unuttum) marka panelinin boyuna uzar: içerik altta boşluk bırakmaz, ortada durur */
+  justify-content: center;
   gap: 22px;
   min-width: 0;
   padding: var(--pad-card-lg);
@@ -914,7 +922,7 @@
   flex-direction: column;
   gap: 8px;
   margin: 0;
-  background: var(--surface-2);
+  background: var(--grain), var(--surface-2);
 }
 
 .home__quote-label {
@@ -2744,29 +2752,6 @@
   }
 }
 
-/* şifre koşulları listesi */
-.pass-rules {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  margin: 0;
-  padding: 0;
-  color: var(--muted);
-  font-size: var(--text-label);
-  list-style: none;
-}
-
-.pass-rules li {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.pass-rules li.is-ok {
-  color: var(--success);
-  font-weight: 600;
-}
-
 /* şifre gücü çubuğu */
 .strength {
   display: flex;
@@ -3092,8 +3077,8 @@
   margin: 0 auto;
 }
 
-/* Hesap ayarları: tek sütun, okunur genişlikte ortada; kartlar okuma sırasıyla alt alta, aynı genişlikte */
-.account--profile {
+/* Hesap ayarları: başlık diğer sayfalarla aynı sol kenarda; kartlar tek sütun, okunur genişlikte alt alta */
+.account--profile .account__stack {
   max-width: 760px;
 }
 
