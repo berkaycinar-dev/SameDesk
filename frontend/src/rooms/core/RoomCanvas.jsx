@@ -4,6 +4,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import { Vector3 } from 'three'
 import { TimeOfDayContext } from './roomContext'
 import { TIME_LABELS, TIME_MODES, TIME_PRESETS, autoTimeOfDay } from './timeOfDay'
+import usePinchDpr from './usePinchDpr'
 import './RoomCanvas.css'
 
 // İzometrik kamera: 45° azimut, sabit yükseklik açısı. Sürükleme yalnızca azimutu değiştirir.
@@ -18,9 +19,9 @@ const ZOOM_MIN = 0.7
 const ZOOM_MAX = 2.5
 const FIT_MARGIN = 0.9
 const SHADOW_MAP_SIZE = 2048
-// Maliyet piksel sayısıyla büyür; 2x ekranda 1.5 + MSAA voxel sahnede gözle ayırt edilmez ama
-// GPU süresini ~%45 düşürür.
-const MAX_DPR = 1.5
+// Maliyet piksel sayısıyla büyür. 1.5 tavanı 2x ekranda sahneyi %75 çözünürlükte çizip büyütüyordu
+// (bulanık görünüyordu); 2x ekranda tam çözünürlük.
+const MAX_DPR = 2
 
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
 
@@ -346,6 +347,7 @@ export default function RoomCanvas({
   children,
 }) {
   const [mode, setMode] = useState(defaultTimeOfDay)
+  const dpr = usePinchDpr(MAX_DPR)
   const hour = useCurrentHour()
   const dark = useDocumentDark()
   const timeOfDay = mode === 'auto' ? autoTimeOfDay(hour, dark) : mode
@@ -421,7 +423,7 @@ export default function RoomCanvas({
         frameloop="demand"
         shadows="percentage"
         flat
-        dpr={[1, MAX_DPR]}
+        dpr={dpr}
         gl={{ antialias: true, alpha: true, stencil: false, powerPreference: 'high-performance' }}
         camera={{ near: 0.1, far: CAMERA_DISTANCE * 2.5 }}
         onCreated={(state) => {

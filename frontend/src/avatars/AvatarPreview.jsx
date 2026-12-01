@@ -4,7 +4,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { BoxGeometry, Color, Euler, Matrix4, Quaternion, Vector3 } from 'three'
 import { BONE_INDEX, SCALE, buildAvatarParts } from './model'
 import { OVER_HEAD } from './options'
-import { GESTURES, STAND_POSES, deskReadPose, gesturePose, sleepDeskPose, standPose, typePose, walkPose, writePose } from './poses'
+import { GESTURES, STAND_POSES, blendPose, deskReadPose, gesturePose, sleepDeskPose, smooth, standPose, typePose, walkPose, writePose } from './poses'
+import usePinchDpr from '../rooms/core/usePinchDpr'
 import { computeBones, createBoneMatrices, headTop, writeParts } from './render'
 import './AvatarPreview.css'
 
@@ -19,7 +20,8 @@ const SIT = {
 }
 // Molada sırayla gösterilen hareketler (her biri 7 sn).
 const BREAK_CYCLE = [['sip', 'mug'], ['phone'], ['stretch'], ['dance'], ['view']]
-const FPS = 24
+// Poz değişince (okuma ↔ yazma, mola hareketleri, mod/eşya değişimi) eski pozdan yenisine geçiş süresi (sn).
+const POSE_BLEND = 0.6
 const YAW_PER_PIXEL = 0.01
 // bundan az kayan basış sürükleme değil tıklamadır
 const CLICK_SLOP = 4
@@ -214,13 +216,16 @@ function shuffleStep(group, shuffle, swapAt, seated) {
   group.rotation.y = seated ? 0 : Math.PI * 2 * (1 - (1 - p) ** 3)
 }
 
+// Animasyon açıkken her ekran karesinde (rAF) yeni kare ister; setInterval ekran yenilemesiyle
+// hizasız olduğundan kareler atlıyor, hareket takılıyordu.
 function Ticker({ animated }) {
   const invalidate = useThree((s) => s.invalidate)
   useEffect(() => {
-    if (!animated) return undefined
-    const id = setInterval(() => invalidate(), 1000 / FPS)
-    return () => clearInterval(id)
+    if (animated) invalidate()
   }, [animated, invalidate])
+  useFrame((state) => {
+    if (animated) state.invalidate()
+  })
   return null
 }
 
@@ -253,6 +258,7 @@ function Figure({ avatar, mode, activity, animated, view, focus, anchorsRef, api
   const bones = useMemo(() => createBoneMatrices(), [])
   const invalidate = useThree((s) => s.invalidate)
   const lift = useRef(0)
+  const poseFade = useRef({ key: null, last: null, from: null })
   const scratch = useMemo(() => new Vector3(), [])
   // Görünüm değişince karakter yeni parçayı "üstüne alır": kısa bir çöküp toparlanma. Birden çok alan
   // birden değişirse (rastgele, kombin, varsayılan) daha belirgin; ayaktaysa küçük bir sıçrama da eklenir.
@@ -341,16 +347,35 @@ function Figure({ avatar, mode, activity, animated, view, focus, anchorsRef, api
   useFrame(({ clock }, dt) => {
     const t = animated ? clock.elapsedTime : 0
     let pose
+    let key = `${mode}:${activity}`
     if (mode === 'focus') {
       // kitap modunda masadaki açık kitabı okur, arada not alır
       if (activity === 'type') pose = typePose(SIT.type, t, 0.3)
-      else pose = Math.floor(t / 8) % 2 ? writePose(SIT.read, t, 0.3) : deskReadPose(SIT.read, t, 0.3)
+      else {
+        const writing = Math.floor(t / 8) % 2
+        key += writing
+        pose = writing ? writePose(SIT.read, t, 0.3) : deskReadPose(SIT.read, t, 0.3)
+      }
     } else if (mode === 'away') pose = sleepDeskPose(SIT[activity] ?? SIT.read, t, 0.3)
     else if (mode === 'walk') pose = walkPose(t * 8.2)
     else if (mode === 'break') {
-      const [act, prop] = BREAK_CYCLE[Math.floor(t / 7) % BREAK_CYCLE.length]
+      const i = Math.floor(t / 7) % BREAK_CYCLE.length
+      const [act, prop] = BREAK_CYCLE[i]
+      key += i
       pose = STAND_POSES[act](t, 0.3, prop)
     } else pose = standPose(t, 0.3)
+    // poz değişince eski pozdan yumuşak geçiş (yoksa bir karede atlıyordu); hareket azaltılmışsa anında
+    const fade = poseFade.current
+    if (animated && fade.key !== key) {
+      if (fade.key != null && fade.last) fade.from = { pose: fade.last, start: t }
+      fade.key = key
+    }
+    if (animated && fade.from) {
+      const k = (t - fade.from.start) / POSE_BLEND
+      if (k < 1) pose = blendPose(fade.from.pose, pose, smooth(k))
+      else fade.from = null
+    }
+    fade.last = pose
     const camYaw = Math.PI / 4 + view.current.yaw
     const g = gesture.current
     const ge = g ? (performance.now() - g.start) / 1000 : 0
@@ -431,6 +456,7 @@ function Figure({ avatar, mode, activity, animated, view, focus, anchorsRef, api
 // görünüm döndürmesi sıfırlanır (çift tıkla aynı).
 export default function AvatarPreview({ avatar, mode = 'focus', activity = 'read', focus = 'full', hideHeadwear = false, hint = true, resetKey = 0, shuffle = null, reducedMotion, stage = true, className = '' }) {
   const animated = !(reducedMotion ?? prefersReducedMotion())
+  const dpr = usePinchDpr(2)
   const view = useRef({ yaw: 0 })
   const anchors = useRef({
     head: new Vector3(0, 1.05, 0),
@@ -487,7 +513,7 @@ export default function AvatarPreview({ avatar, mode = 'focus', activity = 'read
         orthographic
         frameloop="demand"
         flat
-        dpr={[1, 1.5]}
+        dpr={dpr}
         gl={{ antialias: true, alpha: true, stencil: false }}
         camera={{ near: 0.1, far: 50 }}
         onCreated={(state) => {
