@@ -14,6 +14,7 @@ import Icon from './AvatarIcons'
 import useFirstVisit from './useFirstVisit'
 import { activeMembers, setRoomStatus } from './roomStore'
 import PersonCard from './PersonCard'
+import RacePanel from './RacePanel'
 import WorkingOnField from './WorkingOnField'
 import useWorkingOn from './workingOn'
 import { PLACEHOLDER } from './placeholders'
@@ -98,10 +99,17 @@ const STATUS_RETRY_MS = 2_000
  * slot } | null) ile döner, avatar o yere geçer; böylece herkes seni aynı yerde görür. Köşe doluysa
  * (SPOT_TAKEN: başka biri aynı anda aldı) onSpotTaken(spotId) çağrılır; kalabalık başka köşe seçer ve yeni
  * köşe yazılır. Yazınca onSaved (liste hemen tazelensin).
+ *
+ * Puan yarışı için: odaktayken hangi sayaçla çalışıldığı (report.mode: 'pomodoro' | 'stopwatch') ve süresi
+ * dolarak biten pomodorolar (report.block: { n: biten blok sayısı, preset }) da yazılır. Biten blok bir kez
+ * bildirilir; sunucu odak süresini kendisi sayar ve yeterince görmediği bloğa bonus vermez.
  */
 function useReportStatus(roomId, report, { onSpotTaken, onSaved, onPlaced }) {
-  const key = `${report.status}|${report.spot?.id ?? ''}|${report.spot?.slot ?? ''}`
+  const mode = report.status === 'focus' ? report.mode : ''
+  const key = `${report.status}|${report.spot?.id ?? ''}|${report.spot?.slot ?? ''}|${mode}|${report.block.n}`
   const sent = useRef('')
+  // odaya girerken zaten biten bloklar bu odada bitmedi: bildirilmez
+  const sentBlock = useRef(report.block.n)
   const latest = useRef({ report, onSpotTaken, onSaved, onPlaced })
   useLayoutEffect(() => {
     latest.current = { report, onSpotTaken, onSaved, onPlaced }
@@ -114,8 +122,17 @@ function useReportStatus(roomId, report, { onSpotTaken, onSaved, onPlaced }) {
     const send = () => {
       tries += 1
       const { report: r } = latest.current
-      setRoomStatus(roomId, { status: r.status, spot: r.spot?.id ?? null, capacity: r.spot?.capacity ?? null, slot: r.spot?.slot ?? null })
+      const finished = r.block.n > sentBlock.current
+      setRoomStatus(roomId, {
+        status: r.status,
+        spot: r.spot?.id ?? null,
+        capacity: r.spot?.capacity ?? null,
+        slot: r.spot?.slot ?? null,
+        mode: r.mode,
+        completedPreset: finished ? r.block.preset : null,
+      })
         .then((res) => {
+          if (finished) sentBlock.current = Math.max(sentBlock.current, r.block.n)
           if (cancelled) return
           sent.current = key
           latest.current.onPlaced(res?.spot != null && Number.isInteger(res.slot) ? { spot: res.spot, slot: res.slot } : null)
@@ -468,12 +485,22 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
     if (avoid.length) setAvoid([])
     if (myPlace) setMyPlace(null)
   }
+  // yarış sıralaması kendi durumun yazılınca hemen tazelenir (biten pomodoronun bonusu hemen görünsün)
+  const [raceTick, setRaceTick] = useState(0)
   useReportStatus(
     room.id,
-    { status: shownStatus === 'idle' ? 'idle' : myStatus, spot: myStatus === 'break' ? myTarget : null },
+    {
+      status: shownStatus === 'idle' ? 'idle' : myStatus,
+      spot: myStatus === 'break' ? myTarget : null,
+      mode: timerMode,
+      block: { n: timer.completed, preset: timer.preset },
+    },
     {
       onSpotTaken: (id) => setAvoid((list) => (list.includes(id) ? list : [...list, id])),
-      onSaved: reloadMates,
+      onSaved: () => {
+        reloadMates()
+        if (room.race) setRaceTick((n) => n + 1)
+      },
       onPlaced: (place) => setMyPlace((cur) => (cur?.spot === place?.spot && cur?.slot === place?.slot ? cur : place)),
     },
   )
@@ -655,6 +682,8 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
         <TimerModePicker mode={timerMode} onPick={onTimerModeChange} />
         {timerCard}
       </div>
+
+      {room.race && <RacePanel roomId={room.id} refresh={raceTick} />}
 
       <div className="stage-card fold people">
         <div className="people__head">

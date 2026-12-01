@@ -5715,3 +5715,90 @@ button.people__row.people__row--me {
   color: var(--success);
   font-weight: 600;
 }
+
+/* ---------- puan yarışı: sıralama satırı (kişi listesiyle aynı dil); ilk üç sıra rozetle ayrılır ---------- */
+
+.race .fold__body {
+  padding-top: 10px;
+}
+
+.race__mine {
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.race__period,
+.race__note,
+.race__rules {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: var(--text-label);
+}
+
+.race__period strong {
+  color: var(--text-2);
+}
+
+.race__rules {
+  margin: 10px 0 0;
+}
+
+.race__rank {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-block);
+  background: var(--surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text-2);
+  font: 700 var(--text-label) var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+}
+
+.race__rank[data-rank='1'] {
+  background: var(--chip-on-bg);
+  box-shadow: inset 0 0 0 1px var(--chip-on-edge);
+  color: var(--chip-on-fg);
+}
+
+.race__who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.race__detail {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.race__points {
+  flex: none;
+  color: var(--text);
+  font: 700 var(--text-label) var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.race__row--away .race__who,
+.race__row--away .race__rank {
+  opacity: 0.6;
+}
+
+.race__away {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* oda kurma: puan yarışı seçilince süresini anlatan kısa not */
+.create-room__race-note {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: var(--text-label);
+}
