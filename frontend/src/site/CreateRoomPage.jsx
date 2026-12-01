@@ -134,7 +134,7 @@ export default function CreateRoomPage({ onCreate, onBack, isDark = false }) {
           <div className="field door-sign create-room__sign">
             <label className="door-sign__label">
               <span className="door-sign__tag">Oda adı</span>
-              <span className="door-sign__plate">
+              <span className="door-sign__plate material-sign material-sign--adaptive">
                 <textarea
                   ref={nameRef}
                   rows={1}

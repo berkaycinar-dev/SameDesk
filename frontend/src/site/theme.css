@@ -102,6 +102,8 @@
   --surface-hero: var(--surface);
   --surface-2: var(--material-paper);
   --surface-sunken: var(--material-clay);
+  /* kart üst pervazı: açık meşe (koyu modda ceviz) */
+  --card-rail: #dcc6a4;
   --card-edge: inset 0 0 0 1px #e6ded2, 0 1px 2px rgba(60, 40, 20, 0.05), 0 10px 24px -14px rgba(60, 40, 20, 0.2);
   --line: #e6ded2;
   --line-strong: #cbbfae;
@@ -219,6 +221,7 @@
   --surface: #302c28;
   --surface-2: var(--material-wood);
   --surface-sunken: var(--material-clay);
+  --card-rail: #4a382a;
   --card-edge: inset 0 0 0 1px #47403a, 0 12px 28px -18px rgba(0, 0, 0, 0.6);
   --line: #47403a;
   --line-strong: #786f66; /* sıcak; önceki soğuk gri (#6a707a) Same Warmth kuralını bozuyordu */
