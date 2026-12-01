@@ -40,6 +40,8 @@ export function useTimerMode(timer, stopwatch) {
 /** Seçili türe göre odak durumu: avatarın masada oturup oturmadığı, lamba, kişi kartındaki odak dakikası. */
 export function focusStateOf(mode, timer, stopwatch) {
   if (mode === 'stopwatch') {
+    // kronometre molasında avatar mola yerine gider, durum Molada olur
+    if (stopwatch.onBreak) return { phase: 'break', running: false, idle: false, focusing: false, focusMin: Math.floor(stopwatch.elapsed / 60) }
     return { phase: 'focus', running: stopwatch.running, idle: !stopwatch.running, focusing: stopwatch.running, focusMin: Math.floor(stopwatch.elapsed / 60) }
   }
   return {
@@ -54,5 +56,5 @@ export function focusStateOf(mode, timer, stopwatch) {
 /** Telefondaki alt sayaç çubuğu için sayaç nesnesi: kronometrede geçen süre ve kronometrenin Başlat'ı. */
 export function stageTimerOf(mode, timer, stopwatch) {
   if (mode !== 'stopwatch') return timer
-  return { phase: 'focus', running: stopwatch.running, fresh: stopwatch.fresh, toggle: stopwatch.toggle, label: 'Kronometre', clock: formatElapsed(stopwatch.elapsed) }
+  return { phase: stopwatch.onBreak ? 'break' : 'focus', running: stopwatch.running, fresh: stopwatch.fresh, toggle: stopwatch.toggle, label: 'Kronometre', clock: formatElapsed(stopwatch.elapsed) }
 }
