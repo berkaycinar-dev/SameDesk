@@ -375,8 +375,8 @@
   filter: drop-shadow(0 24px 32px rgba(0, 0, 0, 0.45));
 }
 
-/* canlı oda görselin üstüne aynı kutuda biner; kurulunca görsel söner, sahne belirir (yalnızca
-   saydamlık: hareket yok) */
+/* canlı oda görselin üstüne aynı kutuda biner; ilk karesi çizilince (data-ready) görsel söner, sahne
+   belirir (yalnızca saydamlık: hareket yok) */
 .lp-hero__scene {
   position: relative;
 }
@@ -385,7 +385,12 @@
   position: absolute;
   inset: 0;
   filter: drop-shadow(0 24px 28px rgba(60, 36, 18, 0.18));
-  animation: heroLiveIn 500ms var(--ease-out) 450ms both;
+  opacity: 0;
+  transition: opacity 180ms var(--ease-out);
+}
+
+.lp-hero__scene[data-ready] .lp-hero__live {
+  opacity: 1;
 }
 
 :root[data-mode='dark'] .lp-hero__live {
@@ -397,20 +402,12 @@
   background: none;
 }
 
-.lp-hero__scene[data-live] .lp-hero__img {
-  animation: heroPosterOut 500ms var(--ease-out) 450ms both;
+.lp-hero__img {
+  transition: opacity 180ms var(--ease-out);
 }
 
-@keyframes heroLiveIn {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes heroPosterOut {
-  to {
-    opacity: 0;
-  }
+.lp-hero__scene[data-ready] .lp-hero__img {
+  opacity: 0;
 }
 
 /* masa paneli (hero ve tanıtım): Odam'daki .desk; çerçeve aşağıdaki çekmece kuralından gelir */
@@ -3639,16 +3636,18 @@
 .stage__arrival {
   position: absolute;
   top: 24px;
-  left: calc((100% - var(--scene-ui-right, 0px)) / 2);
+  right: var(--scene-ui-right, 0px);
+  left: 0;
   z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  /* left: 50% + translate genişliği kalan yarıya sıkıştırır (ad gereksiz sarar); max-content ile levha
-     max-width'e kadar büyür */
+  /* auto kenar boşluklarıyla ortalanır, translateX(-50%) ile değil: tek sayılı genişlikte yazı yarım
+     piksele düşüp animasyon katmanında bulanık çiziliyordu. max-content ile levha max-width'e kadar büyür */
   width: max-content;
   max-width: min(420px, calc(100% - var(--scene-ui-right, 0px) - 32px));
+  margin-inline: auto;
   padding: 10px 22px 12px;
   border-radius: var(--radius-control, 10px);
   background: var(--material-wood);
@@ -3658,8 +3657,11 @@
     inset 0 -3px 0 rgba(0, 0, 0, 0.28),
     0 10px 24px -10px rgba(30, 20, 10, 0.55);
   pointer-events: none;
-  transform: translateX(-50%);
-  animation: arrivalSign 1.9s var(--ease-out) both;
+  /* giriş ve çıkış ayrı: aradaki ~1.3 sn'de animasyon çalışmaz, yazı ayrı katmanda (ClearType'sız)
+     çizilmez. Toplam 1.9 sn. */
+  animation:
+    arrivalIn 266ms var(--ease-out) both,
+    arrivalOut 304ms var(--ease-out) 1596ms forwards;
 }
 
 .stage__arrival-lead {
@@ -3679,22 +3681,17 @@
 }
 
 /* asılır, ~1.5 sn kalır, ışık söner gibi kalkar */
-@keyframes arrivalSign {
-  0% {
+@keyframes arrivalIn {
+  from {
     opacity: 0;
-    transform: translate(-50%, -10px);
+    transform: translateY(-10px);
   }
-  14% {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-  84% {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-  100% {
+}
+
+@keyframes arrivalOut {
+  to {
     opacity: 0;
-    transform: translate(-50%, -4px);
+    transform: translateY(-4px);
   }
 }
 
@@ -3712,7 +3709,7 @@
 @media (max-width: 900px) {
   .stage__arrival {
     top: 12px;
-    left: 50%;
+    right: 0;
     max-width: calc(100% - 48px);
     padding: 8px 16px 10px;
   }
@@ -3959,7 +3956,7 @@
     animation: motion-fade var(--dur-reveal) var(--ease-out);
   }
   .stage__arrival {
-    animation-name: arrivalSignStill;
+    animation: arrivalSignStill 1.9s var(--ease-out) both;
   }
   /* süre aynı kalır; şerit kısalmaz, yerinde söner (yer değiştirmeden geri sayım) */
   .quick-join__fuse {
@@ -4699,12 +4696,15 @@
 .lp-demo__sign {
   position: absolute;
   top: 18px;
-  left: 50%;
+  right: 0;
+  left: 0;
   z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
+  width: max-content;
+  margin-inline: auto;
   padding: 10px 22px 12px;
   border-radius: var(--radius-control);
   background: var(--material-wood);
@@ -4714,8 +4714,9 @@
     inset 0 -3px 0 rgba(0, 0, 0, 0.28),
     0 10px 24px -10px rgba(30, 20, 10, 0.55);
   pointer-events: none;
-  transform: translateX(-50%);
-  animation: arrivalSign 3.2s var(--ease-out) both;
+  animation:
+    arrivalIn 448ms var(--ease-out) both,
+    arrivalOut 512ms var(--ease-out) 2688ms forwards;
 }
 
 /* gösterim sayacı: sahnenin sol üstünde ahşap küçük levha */
@@ -4864,7 +4865,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .lp-demo__sign {
-    animation-name: arrivalSignStill;
+    animation: arrivalSignStill 3.2s var(--ease-out) both;
   }
   .lp-demo__clock {
     animation: none;

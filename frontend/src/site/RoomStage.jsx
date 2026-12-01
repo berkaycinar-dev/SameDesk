@@ -101,7 +101,8 @@ function ArrivalSign({ lead, name }) {
   const [shown, setShown] = useState(true)
   if (!shown) return null
   return (
-    <div className="stage__arrival" aria-hidden="true" onAnimationEnd={() => setShown(false)}>
+    // giriş animasyonu (arrivalIn) da biter; levha yalnızca çıkış bitince kalkar
+    <div className="stage__arrival" aria-hidden="true" onAnimationEnd={(e) => e.animationName !== 'arrivalIn' && setShown(false)}>
       <span className="stage__arrival-lead">{lead}</span>
       <span className="stage__arrival-name">{name}</span>
     </div>
