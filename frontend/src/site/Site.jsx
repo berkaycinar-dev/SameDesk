@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { SIGNED_OUT_EVENT, errorText } from './api'
+import { SIGNED_OUT_EVENT, errorText, serverWaking, wakeServer } from './api'
 import { currentUser, logout } from './auth'
 import AccountPage from './AccountPage'
 import SettingsPage from './SettingsPage'
@@ -29,8 +29,11 @@ import {
   joinRoom,
   joinRoomByCode,
   leaveRoom,
+  clearRoomsCache,
   loadJoined,
+  loadRoomsCache,
   recordJoin,
+  saveRoomsCache,
 } from './roomStore'
 import { RoomConfirmDialog, RoomLimitDialog } from './RoomDialogs'
 import { SiteFooter, SiteHeader } from './SiteChrome'
@@ -125,11 +128,21 @@ function resolvePage(requestedId, user) {
   return user ? 'sayfam' : 'anasayfa'
 }
 
+// Uyuyan sunucunun (ücretsiz barındırma) açılması 1-2 dakika sürer: liste bu süre boyunca aralıkla istenir.
+const WAKE_RETRY_MS = 5000
+const WAKE_WAIT_MS = 180_000
+const WAKING_NOTE = 'Sunucu uyanıyor, odalar birazdan güncellenecek. Bu 1-2 dakika sürebilir; listede son gördüğün odalar var.'
+
 export default function Site() {
   const [user, setUser] = useState(currentUser)
   const [requested, setRequested] = useState(urlPage)
-  // Sunucudaki odalar; yalnızca oturum varken yüklenir. Misafire uydurma oda gösterilmez.
-  const [rooms, setRooms] = useState([])
+  // Sunucudaki odalar; yalnızca oturum varken yüklenir. Misafire uydurma oda gösterilmez. Sunucu
+  // yanıt verene kadar (ör. uyurken) bu tarayıcıdaki son liste gösterilir.
+  const [rooms, setRooms] = useState(() => (user ? loadRoomsCache(user.id) : []))
+  // true: liste bu oturumda sunucudan geldi; bundan sonraki değişiklikler (oluşturma, silme) kaydedilir.
+  const roomsSynced = useRef(false)
+  // Sunucu uyanırken liste tekrar tekrar istenir; bu sürede Lobi'de not görünür.
+  const [waking, setWaking] = useState(false)
   // Sunucu hatası gibi kısa bildirimler (sayfanın üstünde, kapatılabilir).
   const [notice, setNotice] = useState('')
   const [joined, setJoined] = useState(() => (user ? loadJoined(user) : []))
@@ -215,26 +228,50 @@ export default function Site() {
     }
   }, [])
 
+  const userId = user?.id
+  // Site açılır açılmaz uyuyan sunucu uyandırılır; kullanıcı Lobi'ye gelene kadar büyük ihtimalle uyanmış olur.
+  useEffect(() => wakeServer(), [])
+
   // Oda listesi sunucudan: girişte, açılışta ve Lobi / Sayfam / Ana sayfaya her gelişte tazelenir.
+  // Sunucu uyuyorsa (ulaşılamadı, 502/503/504) uyanana kadar aralıkla tekrar denenir.
   const listsRooms = Boolean(user) && (page === 'lobi' || page === 'sayfam' || page === 'oda' || page === 'anasayfa')
   useEffect(() => {
-    if (!listsRooms) return undefined
+    if (!listsRooms || !userId) return undefined
     let stale = false
-    fetchRooms()
-      .then((list) => {
-        if (!stale) setRooms(list)
-      })
-      .catch((e) => {
-        if (!stale) setNotice(errorText(e, 'Odalar yüklenemedi.'))
-      })
+    let retry
+    const started = Date.now()
+    const load = () =>
+      fetchRooms()
+        .then((list) => {
+          if (stale) return
+          roomsSynced.current = true
+          setRooms(list)
+          setWaking(false)
+        })
+        .catch((e) => {
+          if (stale) return
+          if (serverWaking(e) && Date.now() - started < WAKE_WAIT_MS) {
+            setWaking(true)
+            retry = setTimeout(load, WAKE_RETRY_MS)
+            return
+          }
+          setWaking(false)
+          setNotice(errorText(e, 'Odalar yüklenemedi.'))
+        })
+    load()
     return () => {
       stale = true
+      clearTimeout(retry)
     }
-  }, [listsRooms, page])
+  }, [listsRooms, page, userId])
+
+  // Sunucudan gelen liste ve sonraki değişiklikler bu tarayıcıya yazılır (sunucu uyurken gösterilir).
+  useEffect(() => {
+    if (userId && roomsSynced.current) saveRoomsCache(userId, rooms)
+  }, [rooms, userId])
 
   // Girişte sunucudaki avatar okunur: varsa o gösterilir. Odadaki başkaları avatarı sunucudan okur;
   // değişiklikler avatar sayfasındaki Kaydet ile sunucuya gider.
-  const userId = user?.id
   useEffect(() => {
     if (!userId) return undefined
     let stale = false
@@ -256,6 +293,8 @@ export default function Site() {
   useEffect(() => {
     const out = () => {
       setUser(null)
+      roomsSynced.current = false
+      setWaking(false)
       setRooms([])
       setCurrentId(null)
       setNotice('Oturumun sona erdi; yeniden giriş yap.')
@@ -501,14 +540,20 @@ export default function Site() {
   const signedIn = (u) => {
     setUser(u)
     setJoined(loadJoined(u))
+    roomsSynced.current = false
+    setRooms(loadRoomsCache(u.id))
     setNotice('')
     go('sayfam')
   }
   const signOut = () => {
+    // ortak bilgisayarda sonraki kişi odaları görmesin
+    if (user) clearRoomsCache(user.id)
     logout()
     setUser(null)
     setJoined([])
     setCurrentId(null)
+    roomsSynced.current = false
+    setWaking(false)
     setRooms([])
     setServerAvatar(undefined)
     go('anasayfa', { force: true })
@@ -539,6 +584,11 @@ export default function Site() {
                 {DELETED_COPY.close}
               </span>
             </button>
+          </div>
+        )}
+        {waking && (page === 'lobi' || page === 'sayfam') && (
+          <div className="site-notice" role="status">
+            <span>{WAKING_NOTE}</span>
           </div>
         )}
         {page === 'anasayfa' && deletedNote && (
@@ -628,6 +678,7 @@ export default function Site() {
             user={user}
             onLogout={signOut}
             onDeleted={() => {
+              if (user) clearRoomsCache(user.id)
               try {
                 sessionStorage.setItem(DELETED_KEY, '1')
               } catch {
