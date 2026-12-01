@@ -257,11 +257,11 @@ export function SiteHeader({ user, pages, page, navPage = page, onGo, onLogout, 
           </>
         ) : (
           <>
-            <button type="button" className="header-link" aria-current={page === 'giris' ? 'page' : undefined} onClick={() => onGo('giris')}>
+            <button type="button" className="header-link" aria-current={page === 'giris' || page === 'sifremi-unuttum' ? 'page' : undefined} onClick={() => onGo('giris')}>
               Giriş yap
             </button>
             {/* tanıtım ve giriş/kayıt sayfalarında birincil eylem sayfanın kendisinde: üstteki düğme sakin kalır */}
-            <button type="button" className={`site-btn header-cta${QUIET_CTA.has(page) ? '' : ' site-btn--primary'}`} onClick={() => onGo('kayit')}>
+            <button type="button" className={`site-btn header-cta${QUIET_CTA.has(page) ? '' : ' site-btn--primary'}`} aria-current={page === 'kayit' ? 'page' : undefined} onClick={() => onGo('kayit')}>
               Kayıt ol
             </button>
           </>
