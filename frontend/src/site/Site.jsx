@@ -40,11 +40,12 @@ import { SiteFooter, SiteHeader } from './SiteChrome'
 import SoloRoomPage from './SoloRoomPage'
 import useColorMode from './useColorMode'
 import useDaypart from './useDaypart'
-import usePomodoro from './usePomodoro'
+import usePomodoro, { formatClock } from './usePomodoro'
 import useStopwatch from './useStopwatch'
 import { startAliveBeat } from './siteAlive'
 import { useGoals } from './goals'
-import { useTimerMode } from './timerMode'
+import { stageTimerOf, useTimerMode } from './timerMode'
+import { loadMyRoom } from './myRoom'
 import './theme.css'
 import './site.css'
 import './pages.css'
@@ -565,9 +566,27 @@ export default function Site() {
   // Odaya bir gezinmeyle gelindiyse varış anı oynar (yenilemede oynamaz).
   const arriving = navTarget === page
 
+  // header'daki mini sayaç: seçili sayaç (pomodoro ya da kronometre) her sayfada; odalarda sayaç zaten
+  // panelde olduğu için orada gösterilmez. Görsel Odam'ın teması; dokununca Odam açılır.
+  const headerTimer = (() => {
+    if (!user || roomPage) return null
+    const st = stageTimerOf(timerMode, timer, stopwatch)
+    const pomodoro = timerMode !== 'stopwatch'
+    return {
+      mode: pomodoro ? 'Pomodoro' : 'Kronometre',
+      phase: st.phase,
+      running: st.running,
+      fresh: st.fresh,
+      clock: pomodoro ? formatClock(timer.remaining) : st.clock,
+      progress: pomodoro && !timer.fresh && timer.total > 0 ? 1 - timer.remaining / timer.total : null,
+      toggle: st.toggle,
+      theme: loadMyRoom(user).theme,
+    }
+  })()
+
   return (
     <div className={`site${focusMode ? ' site--focus' : ''}`}>
-      {!focusMode && <SiteHeader user={user} pages={PAGES} page={page} navPage={NAV_OF[page] ?? page} onGo={go} onLogout={signOut} modePref={modePref} onModeChange={setModePref} wide={Boolean(roomPage)} />}
+      {!focusMode && <SiteHeader user={user} pages={PAGES} page={page} navPage={NAV_OF[page] ?? page} onGo={go} onLogout={signOut} modePref={modePref} onModeChange={setModePref} wide={Boolean(roomPage)} timer={headerTimer} onTimerOpen={() => go('odam')} />}
 
       {/* Sayfa adı gezinmeden sonra burada duyurulur; aynı ad tekrar gelirse önce boşaltılır (go). */}
       <p className="sr-only" role="status" aria-live="polite">

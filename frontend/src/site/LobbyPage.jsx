@@ -353,7 +353,6 @@ function LeaveReceipt({ receipt, onEnter, onClose }) {
 const LOBBY_COPY = {
   title: 'Kimin yanına oturacaksın?',
   busy: 'Herkese açık odalar',
-  quiet: 'Diğer odalar',
   key: 'Anahtarın var mı?',
   recent: 'Son girdiğin odalar',
   working: 'Sen bugün ne üzerinde çalışacaksın?',
@@ -368,18 +367,17 @@ const LOBBY_COPY = {
     room.access === 'invite'
       ? `${room.memberCount ?? 0} üye · ${countOf(room)} içeride`
       : `${countOf(room)} kişi içeride · ${room.capacity} kişilik`,
-  invites: 'Davetli odaların',
-  invitesNote: 'Üyesi olduğun davetli odalar. Odada değilken orada uzakta görünürsün.',
+  invites: 'Davetli odalar',
   remove: (room) => (room.myRole === 'OWNER' ? 'Sil' : 'Ayrıl'),
   removeLabel: (room) => (room.myRole === 'OWNER' ? `${room.name} odasını sil` : `${room.name} odasından ayrıl`),
   full: 'Dolu',
-  empty: 'boş',
   inside: 'Şu an içeride',
   nobody: 'Şu an içeride kimse yok.',
   since: (min) => (min < 1 ? 'az önce geldi' : min < 60 ? `${min} dk’dır burada` : `${Math.floor(min / 60)} sa’tir burada`),
   more: (n) => `+${n} kişi`,
   noRooms: 'Şu an açık oda yok.',
-  pager: 'Oda sayfaları',
+  pagerPublic: 'Herkese açık oda sayfaları',
+  pagerInvite: 'Davetli oda sayfaları',
   prev: 'Önceki',
   next: 'Sonraki',
   pageLabel: (n) => `${n}. sayfa`,
@@ -518,11 +516,11 @@ function RoomCard({ room, people, onOpen, onRemove }) {
 }
 
 // Sayfa düğmeleri: Önceki, sayfa numaraları, Sonraki; hangi odaların gösterildiği yazılır.
-function Pager({ page, count, total, onGo }) {
+function Pager({ page, count, total, onGo, label }) {
   const from = page * PAGE_SIZE + 1
   const to = Math.min(total, (page + 1) * PAGE_SIZE)
   return (
-    <nav className="lobby-pager" aria-label={LOBBY_COPY.pager}>
+    <nav className="lobby-pager" aria-label={label}>
       <span className="lobby-pager__range">{LOBBY_COPY.range(from, to, total)}</span>
       <div className="lobby-pager__buttons">
         <button type="button" className="site-btn" onClick={() => onGo(page - 1)} disabled={page === 0}>
@@ -548,15 +546,42 @@ function Pager({ page, count, total, onGo }) {
   )
 }
 
+// Oda bölümü: başlık, en fazla PAGE_SIZE kart (solda görsel, sağda bilgiler) ve bölümün kendi sayfa
+// düğmeleri. Sayfa değişince bölümün başı görünür alana gelir.
+function RoomSection({ id, title, icon, rooms, page, onPage, people, onOpen, onRemove, pagerLabel, children }) {
+  const ref = useRef(null)
+  const pageCount = Math.max(1, Math.ceil(rooms.length / PAGE_SIZE))
+  const current = Math.min(page, pageCount - 1)
+  const here = rooms.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE)
+  const go = (n) => {
+    onPage(n)
+    requestAnimationFrame(() => revealEl(ref.current, 'start'))
+  }
+  return (
+    <section className="lobby-section" aria-labelledby={id} ref={ref}>
+      <div className="lobby-people__head">
+        <h2 id={id}>
+          {icon}
+          {title}
+        </h2>
+      </div>
+      {rooms.length === 0
+        ? children
+        : here.map((room) => <RoomCard key={room.id} room={room} people={people[room.id]} onOpen={onOpen} onRemove={onRemove} />)}
+      {pageCount > 1 && <Pager page={current} count={pageCount} total={rooms.length} onGo={go} label={pagerLabel} />}
+    </section>
+  )
+}
+
 // Lobi ("Kim çalışıyor"): odalar içindeki insanlarla birlikte. Üstte tabela, arama, Hızlı gir ve Oda
-// oluştur. Solda üyesi olan odalar kalabalıktan sessize kartlar hâlinde; kartta içeridekiler (yalnızca
-// üyesi olunan odalarda, sunucu kuralı) ve tek eylem. Üyesi olmayan odalar ve kilitli davetli odalar altta
-// küçük düğmeler. Sağda "ne üzerinde çalışıyorum", davet koduyla giriş ve son girilen odalar.
+// oluştur. Solda üstte herkese açık odalar (kalabalıktan sessize), altta davetli odalar; ikisi de kart
+// (solda görsel, sağda ad, doluluk, içeridekiler ve tek eylem), bölüm başına sayfada en fazla PAGE_SIZE
+// oda. Sağda "ne üzerinde çalışıyorum", davet koduyla giriş ve son girilen odalar.
 export default function LobbyPage({ rooms, joined, username, receipt, onCloseReceipt, onEnter, onEnterByCode, onForget, onCreate, onRemove }) {
   const [asking, setAsking] = useState(null)
   const [query, setQuery] = useState('')
-  const [page, setPage] = useState(0)
-  const listRef = useRef(null)
+  const [publicPage, setPublicPage] = useState(0)
+  const [invitePage, setInvitePage] = useState(0)
   // "/": aramaya atla
   const searchRef = useRef(null)
   useShortcut('/', () => searchRef.current?.focus())
@@ -567,28 +592,16 @@ export default function LobbyPage({ rooms, joined, username, receipt, onCloseRec
 
   const q = trLower(query.trim())
   const matches = (r) => !q || trLower(r.name).includes(q) || trLower(THEMES[r.theme]?.label ?? '').includes(q)
-  // davetli odaların (üyesi ya da sahibi olduğun) ayrı bölümde; ana listede herkese açık odalar
-  const invites = rooms.filter((r) => r.access === 'invite' && r.myRole && matches(r))
-  const shown = open.filter(matches)
+  // üstte herkese açık odalar (kalabalıktan sessize), altta davetli odalar (üyesi ya da sahibi olduğun;
+  // başkasının davetli odası listede gelmez, kodla girilir)
+  const publicRooms = open.filter(matches).sort((a, b) => countOf(b) - countOf(a))
+  const inviteRooms = rooms.filter((r) => r.access === 'invite' && r.myRole && matches(r)).sort((a, b) => countOf(b) - countOf(a))
   const searching = Boolean(q)
-  // kartlar: kilitli olmayan ve üyesi olan odalar, kalabalıktan sessize; geri kalanlar altta düğme
-  const busy = shown.filter((r) => !isLocked(r) && countOf(r) > 0).sort((a, b) => countOf(b) - countOf(a))
-  const quiet = [...shown.filter((r) => !isLocked(r) && countOf(r) === 0), ...shown.filter(isLocked)]
-  // sayfalama: en fazla PAGE_SIZE oda (kartlar önce, sonra küçük düğmeler); arama değişince ilk sayfa
-  const ordered = [...busy, ...quiet]
-  const pageCount = Math.max(1, Math.ceil(ordered.length / PAGE_SIZE))
-  const current = Math.min(page, pageCount - 1)
-  const onPage = new Set(ordered.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE).map((r) => r.id))
-  const busyHere = busy.filter((r) => onPage.has(r.id))
-  const quietHere = quiet.filter((r) => onPage.has(r.id))
-  const goPage = (n) => {
-    setPage(n)
-    requestAnimationFrame(() => revealEl(listRef.current, 'start'))
-  }
 
   const clearSearch = () => {
     setQuery('')
-    setPage(0)
+    setPublicPage(0)
+    setInvitePage(0)
     searchRef.current?.focus()
   }
   const openRoom = (room) => (isLocked(room) ? setAsking(room) : onEnter(room))
@@ -616,7 +629,8 @@ export default function LobbyPage({ rooms, joined, username, receipt, onCloseRec
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value)
-                setPage(0)
+                setPublicPage(0)
+                setInvitePage(0)
               }}
               placeholder={SEARCH_COPY.placeholder}
               aria-keyshortcuts="/"
@@ -632,27 +646,18 @@ export default function LobbyPage({ rooms, joined, username, receipt, onCloseRec
       </header>
 
       <div className="lobby-people">
-        <section className="lobby-people__main" aria-labelledby="odalarBaslik" ref={listRef}>
-          {invites.length > 0 && (
-            <div className="lobby-invites" role="group" aria-labelledby="davetliBaslik">
-              <div className="lobby-people__head">
-                <h2 id="davetliBaslik">
-                  <LockIcon />
-                  {LOBBY_COPY.invites}
-                </h2>
-              </div>
-              <p className="lobby-invites__note">{LOBBY_COPY.invitesNote}</p>
-              {invites.map((room) => (
-                <RoomCard key={room.id} room={room} people={people[room.id]} onOpen={openRoom} onRemove={onRemove} />
-              ))}
-            </div>
-          )}
-
-          <div className="lobby-people__head">
-            <h2 id="odalarBaslik">{LOBBY_COPY.busy}</h2>
-          </div>
-
-          {shown.length === 0 ? (
+        <div className="lobby-people__main">
+          <RoomSection
+            id="odalarBaslik"
+            title={LOBBY_COPY.busy}
+            rooms={publicRooms}
+            page={publicPage}
+            onPage={setPublicPage}
+            people={people}
+            onOpen={openRoom}
+            onRemove={onRemove}
+            pagerLabel={LOBBY_COPY.pagerPublic}
+          >
             <div className="empty-note">
               {searching ? (
                 <>
@@ -671,42 +676,23 @@ export default function LobbyPage({ rooms, joined, username, receipt, onCloseRec
                 </>
               )}
             </div>
-          ) : (
-            <>
-              {busyHere.map((room) => (
-                <RoomCard key={room.id} room={room} people={people[room.id]} onOpen={openRoom} onRemove={onRemove} />
-              ))}
-              {quietHere.length > 0 && (
-                <div className="lobby-quiet" role="group" aria-labelledby="digerBaslik">
-                  <span id="digerBaslik" className="lobby-quiet__label">
-                    {LOBBY_COPY.quiet}
-                  </span>
-                  {quietHere.map((room) => (
-                    <span key={room.id} className="lobby-quiet__item">
-                      <button
-                        type="button"
-                        className="site-btn lobby-quiet__room"
-                        onClick={() => openRoom(room)}
-                        aria-label={isLocked(room) ? LOBBY_COPY.codeLabel(room.name) : LOBBY_COPY.enter(room.name)}
-                      >
-                        {room.access === 'invite' && <LockIcon />}
-                        <Dotted text={room.name} />
-                        <span className="lobby-quiet__meta">{isLocked(room) ? LOBBY_COPY.invite : LOBBY_COPY.empty}</span>
-                      </button>
-                      {/* kendi kurduğun boş odayı buradan silebilirsin */}
-                      {onRemove && room.myRole === 'OWNER' && (
-                        <button type="button" className="site-btn lobby-quiet__remove" onClick={() => onRemove(room)} aria-label={LOBBY_COPY.removeLabel(room)}>
-                          {LOBBY_COPY.remove(room)}
-                        </button>
-                      )}
-                    </span>
-                  ))}
-                </div>
-              )}
-              {pageCount > 1 && <Pager page={current} count={pageCount} total={ordered.length} onGo={goPage} />}
-            </>
+          </RoomSection>
+
+          {inviteRooms.length > 0 && (
+            <RoomSection
+              id="davetliBaslik"
+              title={LOBBY_COPY.invites}
+              icon={<LockIcon />}
+              rooms={inviteRooms}
+              page={invitePage}
+              onPage={setInvitePage}
+              people={people}
+              onOpen={openRoom}
+              onRemove={onRemove}
+              pagerLabel={LOBBY_COPY.pagerInvite}
+            />
           )}
-        </section>
+        </div>
 
         <aside className="lobby-people__side">
           <section className="lobby-working" aria-labelledby="calisiyorumBaslik">

@@ -78,7 +78,7 @@ const COPY = {
   home: 'Sayfama git',
   corridor: 'Odaları gör',
   roomLabel: (name, dark) => `${name}, ${dark ? 'akşam ışığında' : 'gündüz'}`,
-  corridorTitle: 'On kapı, on oda',
+  corridorTitle: 'Bugün hangi odada çalışırsın?',
   build: 'Kendi odanı kur',
   doorsLabel: (n) => `${n} oda teması`,
   start: 'Hemen başla',
@@ -127,7 +127,8 @@ export default function LandingPage({ user, avatar, rooms = [], onGo, onEnter })
             </div>
             <p className="lp-lead">{COPY.lead}</p>
             <div className="lp-hero__actions">
-              <button type="button" className="site-btn site-btn--primary site-btn--wide" onClick={start}>
+              {/* kapıyı aç: misafir giriş yapar (hesabı olmayan giriş sayfasından kayda geçer) */}
+              <button type="button" className="site-btn site-btn--primary site-btn--wide" onClick={() => onGo(user ? 'sayfam' : 'giris')}>
                 {user ? COPY.home : COPY.open}
                 <Arrow />
               </button>
