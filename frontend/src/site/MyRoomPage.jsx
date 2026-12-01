@@ -14,6 +14,8 @@ import Icon from './AvatarIcons'
 import useFirstVisit from './useFirstVisit'
 import { activeMembers, setRoomStatus } from './roomStore'
 import PersonCard from './PersonCard'
+import { RaceInfo, RaceList, TrophyIcon } from './RacePanel'
+import { RACE_COPY, listLayout, useRace } from './race'
 import WorkingOnField from './WorkingOnField'
 import useWorkingOn from './workingOn'
 import { PLACEHOLDER } from './placeholders'
@@ -98,10 +100,17 @@ const STATUS_RETRY_MS = 2_000
  * slot } | null) ile döner, avatar o yere geçer; böylece herkes seni aynı yerde görür. Köşe doluysa
  * (SPOT_TAKEN: başka biri aynı anda aldı) onSpotTaken(spotId) çağrılır; kalabalık başka köşe seçer ve yeni
  * köşe yazılır. Yazınca onSaved (liste hemen tazelensin).
+ *
+ * Puan yarışı için: odaktayken hangi sayaçla çalışıldığı (report.mode: 'pomodoro' | 'stopwatch') ve süresi
+ * dolarak biten pomodorolar (report.block: { n: biten blok sayısı, preset }) da yazılır. Biten blok bir kez
+ * bildirilir; sunucu odak süresini kendisi sayar ve yeterince görmediği bloğa bonus vermez.
  */
 function useReportStatus(roomId, report, { onSpotTaken, onSaved, onPlaced }) {
-  const key = `${report.status}|${report.spot?.id ?? ''}|${report.spot?.slot ?? ''}`
+  const mode = report.status === 'focus' ? report.mode : ''
+  const key = `${report.status}|${report.spot?.id ?? ''}|${report.spot?.slot ?? ''}|${mode}|${report.block.n}`
   const sent = useRef('')
+  // odaya girerken zaten biten bloklar bu odada bitmedi: bildirilmez
+  const sentBlock = useRef(report.block.n)
   const latest = useRef({ report, onSpotTaken, onSaved, onPlaced })
   useLayoutEffect(() => {
     latest.current = { report, onSpotTaken, onSaved, onPlaced }
@@ -114,8 +123,17 @@ function useReportStatus(roomId, report, { onSpotTaken, onSaved, onPlaced }) {
     const send = () => {
       tries += 1
       const { report: r } = latest.current
-      setRoomStatus(roomId, { status: r.status, spot: r.spot?.id ?? null, capacity: r.spot?.capacity ?? null, slot: r.spot?.slot ?? null })
+      const finished = r.block.n > sentBlock.current
+      setRoomStatus(roomId, {
+        status: r.status,
+        spot: r.spot?.id ?? null,
+        capacity: r.spot?.capacity ?? null,
+        slot: r.spot?.slot ?? null,
+        mode: r.mode,
+        completedPreset: finished ? r.block.preset : null,
+      })
         .then((res) => {
+          if (finished) sentBlock.current = Math.max(sentBlock.current, r.block.n)
           if (cancelled) return
           sent.current = key
           latest.current.onPlaced(res?.spot != null && Number.isInteger(res.slot) ? { spot: res.spot, slot: res.slot } : null)
@@ -175,7 +193,7 @@ const LEAVE = 'Odadan çık'
 const DELETE_ROOM = 'Odayı sil'
 // Kişi listesi yalnızca şu an odada olanları gösterir. Başkalarının bugünkü odak süresi sunucuda yok;
 // uydurulmaz (seninki sayaçtaki "Bugün" satırında).
-const PEOPLE_COPY = { title: 'Odadakiler', list: 'Şu an buradakiler' }
+const PEOPLE_COPY = { title: 'Odadakiler', list: 'Şu an buradakiler', tabs: 'Masa', timer: 'Sayaç' }
 
 // Şimdiki zaman; every ms'de bir yenilenir (listede uzaktaki dakikası).
 function useClock(every) {
@@ -224,12 +242,16 @@ const AvatarChip = ({ avatar }) => (
   </span>
 )
 
-function StatusText({ person, now }) {
+// compact: dar (iki sütunlu) listede yalnızca durum noktası görünür; yazı ekran okuyucuda kalır
+function StatusText({ person, now, compact = false }) {
+  const away = person.status === 'away' && person.since && now - person.since >= 60000 ? ` · ${Math.floor((now - person.since) / 60000)} dk` : ''
   return (
     <span className="people__status">
       <span className="roster__dot" aria-hidden="true" />
-      {STATUS_LABELS[person.status]}
-      {person.status === 'away' && person.since && now - person.since >= 60000 ? ` · ${Math.floor((now - person.since) / 60000)} dk` : ''}
+      <span className={compact ? 'sr-only' : undefined}>
+        {STATUS_LABELS[person.status]}
+        {away}
+      </span>
     </span>
   )
 }
@@ -404,9 +426,6 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
   const [spots, setSpots] = useState([])
   const [names, setNames] = useState(false)
   const [picked, setPicked] = useState(null)
-  // Geniş ekranda (≥1024 px) liste açık başlar: odada kimlerin olduğu ilk bakışta görünür; daha dar
-  // ekranda kapalı (oda odağı korur).
-  const [peopleOpen, setPeopleOpen] = useState(() => window.matchMedia?.('(min-width: 1024px)').matches ?? false)
   // Yardım satırları (Atla, odak modu, sahne ipucu) yalnızca ilk ziyarette görünür.
   const hints = useFirstVisit('room')
   // null | 'ok' | 'failed'
@@ -466,12 +485,22 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
     if (avoid.length) setAvoid([])
     if (myPlace) setMyPlace(null)
   }
+  // yarış sıralaması kendi durumun yazılınca hemen tazelenir (biten pomodoronun bonusu hemen görünsün)
+  const [raceTick, setRaceTick] = useState(0)
   useReportStatus(
     room.id,
-    { status: shownStatus === 'idle' ? 'idle' : myStatus, spot: myStatus === 'break' ? myTarget : null },
+    {
+      status: shownStatus === 'idle' ? 'idle' : myStatus,
+      spot: myStatus === 'break' ? myTarget : null,
+      mode: timerMode,
+      block: { n: timer.completed, preset: timer.preset },
+    },
     {
       onSpotTaken: (id) => setAvoid((list) => (list.includes(id) ? list : [...list, id])),
-      onSaved: reloadMates,
+      onSaved: () => {
+        reloadMates()
+        if (room.race) setRaceTick((n) => n + 1)
+      },
       onPlaced: (place) => setMyPlace((cur) => (cur?.spot === place?.spot && cur?.slot === place?.slot ? cur : place)),
     },
   )
@@ -587,14 +616,23 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
   // Seçili yer; seçilmediyse "en yakın boş yer".
   const spotValue = spot?.id ?? 'nearest'
   const spotName = useMemo(() => (spot ? spotOptions(spots).find((o) => o.id === spot.id)?.label : null), [spot, spots])
-  const togglePeople = () => setPeopleOpen((v) => !v)
+  // Masanın sekmesi: Sayaç, Odadakiler, Puan yarışı. Listeden açılmış kişi kartı sekme değişince kapanır.
+  const tabsId = useId()
+  const [tab, setTab] = useState('timer')
+  const pickTab = (next) => {
+    setTab(next)
+    if (next !== 'people') setCard((c) => (c?.from === 'list' ? null : c))
+  }
+  const { race, failed: raceFailed } = useRace(room.id, !!room.race, raceTick)
+  const myRace = race?.entries?.find((e) => e.me) ?? null
+  const peopleLayout = listLayout(people.length)
 
   const timerCard = <TimerArea mode={timerMode} timer={timer} stopwatch={stopwatch} compact={focusMode} hints={hints} />
 
   // Panel tek sütunda, 1440×900'de kaydırmadan sığar. Üstte tek bir masa: oda adı ince ceviz levhada,
   // altında oda bilgisi, durum çipi (Uzaktayım ve mola yeri çipin kutusunda), sayaç ve tam genişlik
-  // Başlat, en altta odak modu ve Odadan çık. Masanın altında şu an buradakiler (geniş ekranda açık,
-  // panelde kalan yükseklikte kendi içinde kayar).
+  // Başlat, en altta odak modu ve Odadan çık. Sayaç, şu an buradakiler ve puan yarışı masanın içinde üç
+  // sekme; liste uzarsa panelde kendi içinde kayar.
   const panel = (
     <>
       <div className="stage-card desk">
@@ -650,27 +688,84 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
         {/* odak modunun açıklaması: ilk ziyarette görünür, sonra yalnızca ekran okuyucuya */}
         <WorkingOnField username={username} className="desk__working" />
         <FocusModeNote hints={hints} />
-        <TimerModePicker mode={timerMode} onPick={onTimerModeChange} />
-        {timerCard}
-      </div>
-
-      <div className="stage-card fold people">
-        <div className="people__head">
-          <button type="button" className="fold__toggle" aria-expanded={peopleOpen} aria-controls="peopleList" onClick={togglePeople}>
-            <span>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-              </svg>
-              {PEOPLE_COPY.title}
-              <span className="fold__count">{occupants.length}</span>
-            </span>
-            <svg className="fold__chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M6 9l6 6 6-6" />
-            </svg>
-          </button>
-        </div>
-        <div id="peopleList" className="fold__body" hidden={!peopleOpen}>
-          <ul className="people__list" aria-label={PEOPLE_COPY.list}>
+        {/* masanın alt yarısı üç sekme: Sayaç (pomodoro / kronometre), Odadakiler ve (oda yarışla kurulduysa)
+            Puan yarışı. Sekmeler ortada; yarışın kuralları sağdaki (i) düğmesinin kutusunda. */}
+        <div className="desk-tabs">
+          <div className="desk-tabs__head">
+            <div className="desk-tabs__list" role="tablist" aria-label={PEOPLE_COPY.tabs}>
+              <button
+                type="button"
+                role="tab"
+                id={`${tabsId}-timer`}
+                className="desk-tabs__tab"
+                aria-selected={tab === 'timer'}
+                aria-controls={`${tabsId}-panel-timer`}
+                title={PEOPLE_COPY.timer}
+                onClick={() => pickTab('timer')}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="13" r="8" />
+                  <path d="M12 9v4l2.5 2.5M9 2h6" />
+                </svg>
+                <span className="sr-only">{PEOPLE_COPY.timer}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id={`${tabsId}-people`}
+                className="desk-tabs__tab"
+                aria-selected={tab === 'people'}
+                aria-controls={`${tabsId}-panel-people`}
+                title={PEOPLE_COPY.title}
+                onClick={() => pickTab('people')}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+                <span className="sr-only">{PEOPLE_COPY.title}</span>
+                <span className="fold__count">{occupants.length}</span>
+              </button>
+              {room.race && (
+                <button
+                  type="button"
+                  role="tab"
+                  id={`${tabsId}-race`}
+                  className="desk-tabs__tab"
+                  aria-selected={tab === 'race'}
+                  aria-controls={`${tabsId}-panel-race`}
+                  title={RACE_COPY.title}
+                  onClick={() => pickTab('race')}
+                >
+                  <TrophyIcon />
+                  <span className="sr-only">{RACE_COPY.title}</span>
+                  {myRace && <span className="fold__count">{myRace.rank}.</span>}
+                </button>
+              )}
+            </div>
+            <span className="desk-tabs__tools">{tab === 'race' && <RaceInfo period={race?.period} />}</span>
+          </div>
+          {/* kartın boyu sekmeyle değişmez: sayaç alanı hep yer kaplar (başka sekmedeyken görünmez), liste
+              sekmeleri bu alanın üstüne biner ve uzarsa içinde kayar */}
+          <div className="desk-tabs__body">
+            <div
+              id={`${tabsId}-panel-timer`}
+              className="desk-tabs__panel desk-tabs__panel--timer"
+              role="tabpanel"
+              aria-labelledby={`${tabsId}-timer`}
+              data-shown={tab === 'timer' || undefined}
+              inert={tab !== 'timer'}
+              aria-hidden={tab !== 'timer' || undefined}
+            >
+              <TimerModePicker mode={timerMode} onPick={onTimerModeChange} />
+              {timerCard}
+            </div>
+            {room.race && (
+              <div id={`${tabsId}-panel-race`} className="desk-tabs__panel desk-tabs__panel--list" role="tabpanel" aria-labelledby={`${tabsId}-race`} hidden={tab !== 'race'}>
+                <RaceList race={race} failed={raceFailed} />
+              </div>
+            )}
+            <div id={`${tabsId}-panel-people`} className="desk-tabs__panel desk-tabs__panel--list" role="tabpanel" aria-labelledby={`${tabsId}-people`} hidden={tab !== 'people'}>
+          <ul className={`people__list desk-list${peopleLayout.wide ? ' desk-list--wide' : ''}`} style={peopleLayout.style} aria-label={PEOPLE_COPY.list}>
             {people.map((p) => (
               <li key={p.id} className="people__item">
                 <button
@@ -699,14 +794,16 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
                 >
                   <AvatarChip avatar={p.avatar} />
                   <span className="people__name">{p.name}</span>
-                  <StatusText person={p} now={now} />
+                  <StatusText person={p} now={now} compact={peopleLayout.wide} />
                 </button>
               </li>
             ))}
           </ul>
+            </div>
+          </div>
         </div>
       </div>
-      {cardPerson && <PersonCard id={cardId} person={cardPerson} anchor={card.anchor} prefer={card.prefer} />}
+      {cardPerson &&<PersonCard id={cardId} person={cardPerson} anchor={card.anchor} prefer={card.prefer} />}
     </>
   )
 

@@ -2,6 +2,7 @@ package com.samedesk.backend.room;
 
 import com.samedesk.backend.common.error.BusinessRuleException;
 import com.samedesk.backend.common.error.NotFoundException;
+import com.samedesk.backend.race.RaceService;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -28,13 +29,15 @@ public class RoomSessionService {
     private final RoomRepository rooms;
     private final RoomMemberRepository members;
     private final RoomSessionRepository sessions;
+    private final RaceService race;
     private final Clock clock;
 
     public RoomSessionService(RoomRepository rooms, RoomMemberRepository members,
-                              RoomSessionRepository sessions, Clock clock) {
+                              RoomSessionRepository sessions, RaceService race, Clock clock) {
         this.rooms = rooms;
         this.members = members;
         this.sessions = sessions;
+        this.race = race;
         this.clock = clock;
     }
 
@@ -66,6 +69,9 @@ public class RoomSessionService {
                 session.takeSeat(previous != null && previous < room.getMaxMembers() && !taken.contains(previous)
                         ? previous : freeSeat(taken));
             }
+            if (room.isRaceEnabled()) {
+                race.entered(room, userId, now);
+            }
             session = sessions.save(session);
         } else {
             session.touch(now);
@@ -89,12 +95,20 @@ public class RoomSessionService {
         return seat;
     }
 
-    /** Keeps the open session alive. 404 SESSION_NOT_FOUND if there is none (it may have timed out). */
+    /**
+     * Keeps the open session alive and, while focusing, counts the focus time for the race.
+     * 404 SESSION_NOT_FOUND if there is none (it may have timed out).
+     */
     @Transactional
     public void heartbeat(UUID userId, UUID roomId) {
         RoomSession session = sessions.findByRoomIdAndUserIdAndEndedAtIsNull(roomId, userId)
                 .orElseThrow(() -> new NotFoundException(SESSION_NOT_FOUND, "No open session in this room."));
-        session.touch(clock.instant());
+        Instant now = clock.instant();
+        RoomSession.FocusStretch stretch = session.takeFocus(now);
+        if (stretch != null) {
+            rooms.findById(roomId).ifPresent(room -> race.recordFocus(room, userId, stretch));
+        }
+        session.touch(now);
     }
 
     /**
@@ -104,10 +118,14 @@ public class RoomSessionService {
      * fill the spot, 409 SPOT_TAKEN and nothing changes (the client picks another spot). The room row is
      * locked while counting, so two people who pick the same place at the same moment are handled one
      * after the other. 404 SESSION_NOT_FOUND without an open session. Counts as a heartbeat.
+     *
+     * Race: the focus time up to now is counted with the old status first. FOCUS carries the timer in use
+     * (mode). completedPreset reports a pomodoro that just ran out; it earns its bonus only when the server
+     * counted enough focus time for it (see RaceService.creditPomodoro).
      */
     @Transactional
     public SessionStatusResponse changeStatus(UUID userId, UUID roomId, ChangeStatusRequest request) {
-        rooms.findByIdForUpdate(roomId).orElseThrow(RoomSessionService::roomNotFound);
+        Room room = rooms.findByIdForUpdate(roomId).orElseThrow(RoomSessionService::roomNotFound);
         RoomSession session = sessions.findByRoomIdAndUserIdAndEndedAtIsNull(roomId, userId)
                 .orElseThrow(() -> new NotFoundException(SESSION_NOT_FOUND, "No open session in this room."));
 
@@ -117,7 +135,12 @@ public class RoomSessionService {
             int capacity = request.spotCapacity() != null ? request.spotCapacity() : DEFAULT_SPOT_CAPACITY;
             slot = freePlace(sessions.findSlotsTakenByOthers(roomId, userId, spot), capacity, request.slot());
         }
-        session.changeStatus(request.status(), spot, slot, clock.instant());
+        Instant now = clock.instant();
+        race.recordFocus(room, userId, session.takeFocus(now));
+        if (request.completedPreset() != null) {
+            race.creditPomodoro(room, session, request.completedPreset(), now);
+        }
+        session.changeStatus(request.status(), spot, slot, request.mode(), now);
         return SessionStatusResponse.of(session);
     }
 
@@ -134,11 +157,23 @@ public class RoomSessionService {
         throw new BusinessRuleException(SPOT_TAKEN, "This break spot is full. Pick another one.");
     }
 
-    /** Closes the open session. Calling it with no open session does nothing. */
+    /**
+     * Closes the open session. Calling it with no open session does nothing. Race: an invite room counts
+     * the last focus time; a public room clears your points there (exiting ends your race).
+     */
     @Transactional
     public void exit(UUID userId, UUID roomId) {
-        sessions.findByRoomIdAndUserIdAndEndedAtIsNull(roomId, userId)
-                .ifPresent(s -> s.end(SessionEndReason.EXIT, clock.instant()));
+        RoomSession session = sessions.findByRoomIdAndUserIdAndEndedAtIsNull(roomId, userId).orElse(null);
+        if (session == null) {
+            return;
+        }
+        Instant now = clock.instant();
+        RoomSession.FocusStretch stretch = session.takeFocus(now);
+        rooms.findById(roomId).filter(Room::isRaceEnabled).ifPresent(room -> {
+            race.recordFocus(room, userId, stretch);
+            race.exited(room, userId);
+        });
+        session.end(SessionEndReason.EXIT, now);
     }
 
     /**

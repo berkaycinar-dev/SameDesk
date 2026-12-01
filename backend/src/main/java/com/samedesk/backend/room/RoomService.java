@@ -3,6 +3,7 @@ package com.samedesk.backend.room;
 import com.samedesk.backend.common.error.BusinessRuleException;
 import com.samedesk.backend.common.error.NotFoundException;
 import com.samedesk.backend.common.error.UnauthorizedException;
+import com.samedesk.backend.race.RaceService;
 import com.samedesk.backend.realtime.AfterCommit;
 import com.samedesk.backend.realtime.RoomEventPublisher;
 import com.samedesk.backend.user.User;
@@ -47,16 +48,18 @@ public class RoomService {
     private final RoomSessionRepository sessions;
     private final UserRepository users;
     private final RoomEventPublisher events;
+    private final RaceService race;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public RoomService(RoomRepository rooms, RoomMemberRepository members, RoomSessionRepository sessions,
-                       UserRepository users, RoomEventPublisher events, Clock clock) {
+                       UserRepository users, RoomEventPublisher events, RaceService race, Clock clock) {
         this.rooms = rooms;
         this.members = members;
         this.sessions = sessions;
         this.users = users;
         this.events = events;
+        this.race = race;
         this.clock = clock;
     }
 
@@ -77,9 +80,10 @@ public class RoomService {
         RoomVisibility visibility = request.visibility() != null ? request.visibility() : RoomVisibility.PUBLIC;
         int maxMembers = request.maxMembers() != null ? request.maxMembers() : DEFAULT_MAX_MEMBERS;
         String inviteCode = visibility == RoomVisibility.PRIVATE ? newInviteCode() : null;
+        boolean raceEnabled = Boolean.TRUE.equals(request.raceEnabled());
 
         Room room = rooms.saveAndFlush(new Room(name, request.description(), visibility, inviteCode,
-                maxMembers, userId, clock.instant()));
+                maxMembers, userId, clock.instant(), raceEnabled));
         long memberCount = 0;
         if (visibility == RoomVisibility.PRIVATE) {
             members.save(new RoomMember(room.getId(), userId, RoomRole.OWNER, clock.instant(), 0));
@@ -198,6 +202,7 @@ public class RoomService {
         sessions.findByRoomIdAndUserIdAndEndedAtIsNull(roomId, userId)
                 .ifPresent(s -> s.end(SessionEndReason.LEFT_ROOM, clock.instant()));
         members.delete(member);
+        race.left(roomId, userId);
 
         MemberLeftEvent event = new MemberLeftEvent(roomId, userId, user.getUsername(), member.getRole());
         AfterCommit.run(() -> events.publish(roomId.toString(), MemberLeftEvent.TYPE, event));

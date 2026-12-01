@@ -1,0 +1,25 @@
+meta {
+  name: Room race standings
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{baseUrl}}/api/v1/rooms/{{roomId}}/race
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Odanın puan yarışı sıralaması. Oda raceEnabled: true ile kurulmadıysa enabled false ve liste boş gelir.
+  Puan: odada FOCUS durumundaki her tam dakika 1, süresi dolan pomodoro 10 / 25 / 50, kronometrede her 30 dk 10.
+  Herkese açık oda günlük (çıkınca puan silinir), davetli oda haftalık (Pazartesi sıfırlanır).
+}

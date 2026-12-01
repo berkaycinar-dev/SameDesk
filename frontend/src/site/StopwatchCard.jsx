@@ -7,6 +7,10 @@ const CIRC = 2 * Math.PI * R
 
 const COPY = {
   ring: 'SÜRE',
+  breakRing: 'MOLA',
+  takeBreak: 'Molaya çık',
+  endBreak: 'Moladan dön',
+  onBreak: 'Moladasın; süre duruyor',
   start: 'Başlat',
   pause: 'Duraklat',
   resume: 'Devam et',
@@ -23,7 +27,8 @@ export default function StopwatchCard({ stopwatch, stats, title = 'Kronometre', 
   useSpaceToggle(stopwatch.toggle)
   const secs = stopwatch.elapsed
   const offset = CIRC * (1 - (secs % 60) / 60)
-  const note = stopwatch.running ? COPY.running : stopwatch.fresh ? COPY.idle : COPY.paused
+  const onBreak = stopwatch.onBreak
+  const note = onBreak ? COPY.onBreak : stopwatch.running ? COPY.running : stopwatch.fresh ? COPY.idle : COPY.paused
 
   return (
     <div className="timer-card stopwatch-card">
@@ -32,7 +37,7 @@ export default function StopwatchCard({ stopwatch, stats, title = 'Kronometre', 
         <span className="site-muted">{note}</span>
       </div>
 
-      <div className="timer-ring" data-state={stopwatch.running ? 'run' : stopwatch.fresh ? 'idle' : 'paused'}>
+      <div className="timer-ring" data-state={onBreak ? 'break' : stopwatch.running ? 'run' : stopwatch.fresh ? 'idle' : 'paused'}>
         <svg viewBox="0 0 240 240" aria-hidden="true">
           <circle cx="120" cy="120" r={R} fill="none" strokeWidth="12" stroke="var(--ring-track, var(--surface-2))" />
           <circle
@@ -44,13 +49,13 @@ export default function StopwatchCard({ stopwatch, stats, title = 'Kronometre', 
             strokeLinecap="round"
             strokeDasharray={CIRC}
             strokeDashoffset={offset}
-            stroke="var(--timer)"
+            stroke={onBreak ? 'var(--break)' : 'var(--timer)'}
             style={{ transition: secs % 60 === 0 ? 'none' : 'stroke-dashoffset 0.3s linear' }}
           />
         </svg>
         <div className="timer-ring__inner">
-          <span className="timer-ring__phase" style={{ color: 'var(--timer-ink, var(--timer))' }}>
-            {COPY.ring}
+          <span className="timer-ring__phase" style={{ color: onBreak ? 'var(--break)' : 'var(--timer-ink, var(--timer))' }}>
+            {onBreak ? COPY.breakRing : COPY.ring}
           </span>
           <span className="timer-ring__clock" role="timer" aria-live="off">
             {formatElapsed(secs)}
@@ -59,7 +64,7 @@ export default function StopwatchCard({ stopwatch, stats, title = 'Kronometre', 
       </div>
 
       <button type="button" className="site-btn site-btn--primary site-btn--wide timer-card__main" onClick={stopwatch.toggle} aria-keyshortcuts="Space">
-        {stopwatch.running ? COPY.pause : stopwatch.fresh ? COPY.start : COPY.resume}
+        {onBreak ? COPY.endBreak : stopwatch.running ? COPY.pause : stopwatch.fresh ? COPY.start : COPY.resume}
       </button>
 
       {!compact && (
@@ -68,6 +73,12 @@ export default function StopwatchCard({ stopwatch, stats, title = 'Kronometre', 
             <span className="site-muted stopwatch-card__note">{COPY.note}</span>
           ) : (
             <span className="timer-card__ctl">
+              {/* molaya çıkış: süre sıfırlanmaz, moladan dönünce kaldığı yerden sürer */}
+              {!onBreak && (
+                <button type="button" className="quiet-btn" onClick={stopwatch.takeBreak}>
+                  {COPY.takeBreak}
+                </button>
+              )}
               <button type="button" className="quiet-btn" onClick={stopwatch.reset}>
                 {COPY.reset}
               </button>

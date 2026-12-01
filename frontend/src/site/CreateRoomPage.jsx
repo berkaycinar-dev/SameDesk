@@ -26,6 +26,34 @@ function AccessIcon({ id }) {
   )
 }
 
+// Puan yarışı seçeneğinin simgesi: kupa (açık) / çizgi (kapalı)
+function RaceIcon({ on }) {
+  const common = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }
+  if (!on)
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M8 12h8" />
+      </svg>
+    )
+  return (
+    <svg {...common}>
+      <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3" />
+    </svg>
+  )
+}
+
+// Puan yarışı ayarının metinleri. Puan kuralları sunucudadır (app.race); buradaki özet onlarla aynı.
+const RACE_COPY = {
+  label: 'Puan yarışı',
+  off: 'Yarış yok',
+  on: 'Puan yarışı',
+  note: (access) =>
+    access === 'invite'
+      ? 'Haftalık yarış, her Pazartesi sıfırlanır. Odak dakikası 1 puan; biten pomodoro ve kronometrede her 30 dk ek puan.'
+      : 'Günlük yarış, gece yarısı sıfırlanır; odadan çıkınca puanın silinir. Odak dakikası 1 puan; biten pomodoro ve kronometrede her 30 dk ek puan.',
+}
+
 const DEFAULT_THEME = 'library'
 const DEFAULT_CAPACITY = 4
 const FORM_ID = 'create-room-form'
@@ -74,6 +102,7 @@ export default function CreateRoomPage({ onCreate, onBack, isDark = false }) {
   const [theme, setTheme] = useState(DEFAULT_THEME)
   const [capacity, setCapacity] = useState(DEFAULT_CAPACITY)
   const [access, setAccess] = useState('public')
+  const [race, setRace] = useState(false)
   const [spot, setSpot] = useState(null)
   // oluşturma başarısızsa hata metni; sunucu cevabı beklenirken busy
   const [failure, setFailure] = useState(null)
@@ -109,7 +138,7 @@ export default function CreateRoomPage({ onCreate, onBack, isDark = false }) {
       return
     }
     setBusy(true)
-    const message = await onCreate({ name: roomName, theme, capacity, access })
+    const message = await onCreate({ name: roomName, theme, capacity, access, race })
     setBusy(false)
     setFailure(message == null ? null : message || FAILURE_TEXT)
   }
@@ -189,7 +218,7 @@ export default function CreateRoomPage({ onCreate, onBack, isDark = false }) {
             </fieldset>
 
             {/* iki seçenek kartı: simge, ad ve ne demek olduğu kartın içinde (ayrı bir not satırı yok) */}
-            <fieldset className="field create-room__last">
+            <fieldset className="field">
               <legend className="field__label">Kimler girebilir</legend>
               <div className="access-choice">
                 {ACCESS_IDS.map((id) => (
@@ -202,6 +231,22 @@ export default function CreateRoomPage({ onCreate, onBack, isDark = false }) {
                   </button>
                 ))}
               </div>
+            </fieldset>
+
+            {/* puan yarışı: oda kurulurken seçilir, sonra değişmez. Süresi erişime göre (açık: günlük, davetli: haftalık) */}
+            <fieldset className="field create-room__last">
+              <legend className="field__label">{RACE_COPY.label}</legend>
+              <div className="access-choice">
+                {[false, true].map((on) => (
+                  <button key={String(on)} type="button" className="access-choice__opt" aria-pressed={race === on} onClick={() => setRace(on)}>
+                    <RaceIcon on={on} />
+                    <span className="access-choice__text">
+                      <span className="access-choice__name">{on ? RACE_COPY.on : RACE_COPY.off}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {race && <p className="create-room__race-note">{RACE_COPY.note(access)}</p>}
             </fieldset>
           </div>
 
@@ -218,7 +263,7 @@ export default function CreateRoomPage({ onCreate, onBack, isDark = false }) {
             <p className="create-room__summary">
               <span className="create-room__summary-name">{roomName}</span>
               <span className="create-room__summary-meta">
-                <Dotted parts={[label, `${capacity} kişilik`, ACCESS[access].label]} keep />
+                <Dotted parts={[label, `${capacity} kişilik`, ACCESS[access].label, ...(race ? [RACE_COPY.on] : [])]} keep />
               </span>
               {spot && <span className="create-room__spot">Seçilen mola noktası: {spot.label}</span>}
             </p>

@@ -33,6 +33,8 @@ export function fromApi(r) {
     // şu an içeride olan kişi sayısı (doluluk bununla gösterilir)
     insideCount: Number.isFinite(r.insideCount) ? r.insideCount : 0,
     myRole: r.myRole ?? null,
+    // puan yarışı (oda kurulurken seçilir): açık odada günlük, davetli odada haftalık
+    race: r.raceEnabled === true,
   }
 }
 
@@ -56,7 +58,7 @@ export async function fetchRooms() {
 }
 
 /** Odayı sunucuda oluşturur (oluşturan otomatik üye olur). Dönüş: sitenin oda biçimi. */
-export async function createRoom({ name, theme, capacity, access }) {
+export async function createRoom({ name, theme, capacity, access, race = false }) {
   const r = await api('/api/v1/rooms', {
     method: 'POST',
     body: {
@@ -64,6 +66,7 @@ export async function createRoom({ name, theme, capacity, access }) {
       description: THEME_PREFIX + theme,
       visibility: access === 'invite' ? 'PRIVATE' : 'PUBLIC',
       maxMembers: Math.max(MIN_MEMBERS, Math.min(MAX_MEMBERS, capacity)),
+      raceEnabled: race === true,
     },
   })
   return fromApi(r)
@@ -100,13 +103,28 @@ export const activeMembers = (roomId) => api(`/api/v1/rooms/${roomId}/sessions/a
  * sunucu yeri kendisi verir. Dönüş: { status, spot, slot, statusSince }. Yer doluysa ApiError
  * SPOT_TAKEN (409): başka yer seçilir. Oturum yoksa SESSION_NOT_FOUND (404).
  */
-export const setRoomStatus = (roomId, { status, spot = null, capacity = null, slot = null }) => {
+export const setRoomStatus = (roomId, { status, spot = null, capacity = null, slot = null, mode = null, completedPreset = null }) => {
   const atSpot = status === 'break' && spot
   return api(`/api/v1/rooms/${roomId}/sessions/current/status`, {
     method: 'PUT',
-    body: { status: status.toUpperCase(), spot: atSpot ? spot : null, spotCapacity: atSpot ? capacity : null, slot: atSpot ? slot : null },
+    body: {
+      status: status.toUpperCase(),
+      spot: atSpot ? spot : null,
+      spotCapacity: atSpot ? capacity : null,
+      slot: atSpot ? slot : null,
+      // yarış: odaktayken hangi sayaç (kronometre bonusu) ve süresi dolarak biten pomodoro (bonus).
+      // Sunucu odak süresini kendisi sayar; yeterince odak görmediği pomodoroyu saymaz.
+      mode: status === 'focus' && mode ? mode.toUpperCase() : null,
+      completedPreset,
+    },
   })
 }
+
+/**
+ * Odanın puan yarışı: { enabled, period: 'DAILY' | 'WEEKLY', periodStart, resetsAt, entries: [{ rank, userId,
+ * username, points, focusMinutes, pomodoros, stopwatchBonuses, inside, me }] }. Yarışsız odada enabled false.
+ */
+export const fetchRace = (roomId) => api(`/api/v1/rooms/${roomId}/race`)
 
 function read(key, fallback) {
   try {

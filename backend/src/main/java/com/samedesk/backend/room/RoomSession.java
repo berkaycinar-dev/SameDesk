@@ -8,6 +8,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -57,6 +58,25 @@ public class RoomSession {
 
     @Column(name = "status_since", nullable = false)
     private Instant statusSince;
+
+    // Race focus tracking (V11): set only while FOCUS. Focus time up to focusCountedAt is already counted.
+    @Enumerated(EnumType.STRING)
+    @Column(name = "focus_mode", length = 10)
+    private FocusMode focusMode;
+
+    @Column(name = "focus_counted_at")
+    private Instant focusCountedAt;
+
+    // Pomodoro focus time in this visit since the last credited pomodoro.
+    @Column(name = "pomodoro_seconds", nullable = false)
+    private int pomodoroSeconds;
+
+    /** Focus time counted by {@link #takeFocus}: [from, to) in whole seconds, with the timer it ran on. */
+    public record FocusStretch(Instant from, Instant to, FocusMode mode) {
+        public long seconds() {
+            return Duration.between(from, to).getSeconds();
+        }
+    }
 
     protected RoomSession() {
         // for JPA
@@ -122,6 +142,18 @@ public class RoomSession {
         return seat;
     }
 
+    public FocusMode getFocusMode() {
+        return focusMode;
+    }
+
+    public Instant getFocusCountedAt() {
+        return focusCountedAt;
+    }
+
+    public int getPomodoroSeconds() {
+        return pomodoroSeconds;
+    }
+
     /** Gives the desk seat. RoomSessionService picks a free one under the room lock. */
     public void takeSeat(int seat) {
         this.seat = seat;
@@ -130,12 +162,16 @@ public class RoomSession {
     /**
      * Sets what the person is doing. The spot and its place are kept only on BREAK (and only together).
      * statusSince moves only when the status itself changes (walking to another spot during the same
-     * break keeps it). Counts as a heartbeat.
+     * break keeps it). Counts as a heartbeat. Call {@link #takeFocus} first, so the focus time before the
+     * change is counted with the old status and timer.
+     *
+     * @param mode the timer used while FOCUS (null = POMODORO); ignored for the other statuses
      */
-    public void changeStatus(PresenceStatus next, String spot, Integer slot, Instant now) {
+    public void changeStatus(PresenceStatus next, String spot, Integer slot, FocusMode mode, Instant now) {
         if (!isOpen()) {
             return;
         }
+        boolean wasFocus = status == PresenceStatus.FOCUS;
         if (next != status) {
             statusSince = now;
         }
@@ -143,7 +179,56 @@ public class RoomSession {
         boolean atSpot = next == PresenceStatus.BREAK && spot != null && slot != null;
         breakSpot = atSpot ? spot : null;
         breakSlot = atSpot ? slot : null;
+        if (next == PresenceStatus.FOCUS) {
+            focusMode = mode != null ? mode : FocusMode.POMODORO;
+            if (!wasFocus || focusCountedAt == null) {
+                focusCountedAt = now;
+            }
+        } else {
+            focusMode = null;
+            focusCountedAt = null;
+        }
         touch(now);
+    }
+
+    /** Same, with the default timer (pomodoro). */
+    public void changeStatus(PresenceStatus next, String spot, Integer slot, Instant now) {
+        changeStatus(next, spot, slot, null, now);
+    }
+
+    /**
+     * Counts the focus time since the last count, in whole seconds (the rest waits for the next count, so
+     * frequent heartbeats lose nothing). Pomodoro time is also added to {@link #getPomodoroSeconds}.
+     *
+     * @return the counted stretch, or null when not focusing or no whole second passed. A FOCUS session
+     *         without a mark (opened before V11) starts counting now.
+     */
+    public FocusStretch takeFocus(Instant now) {
+        if (!isOpen() || status != PresenceStatus.FOCUS) {
+            return null;
+        }
+        if (focusMode == null) {
+            focusMode = FocusMode.POMODORO;
+        }
+        if (focusCountedAt == null) {
+            focusCountedAt = now;
+            return null;
+        }
+        long seconds = Duration.between(focusCountedAt, now).getSeconds();
+        if (seconds <= 0) {
+            return null;
+        }
+        Instant from = focusCountedAt;
+        focusCountedAt = from.plusSeconds(seconds);
+        if (focusMode == FocusMode.POMODORO) {
+            pomodoroSeconds = (int) Math.min(Integer.MAX_VALUE, pomodoroSeconds + seconds);
+        }
+        return new FocusStretch(from, focusCountedAt, focusMode);
+    }
+
+    /** A finished pomodoro was credited: the next one needs its own focus time. */
+    public void pomodoroCredited() {
+        pomodoroSeconds = 0;
     }
 
     /** Marks the user as still connected. Ignored once the session has ended. */
