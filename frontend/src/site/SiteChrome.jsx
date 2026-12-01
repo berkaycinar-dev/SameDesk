@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import RoomShot from './RoomShot'
 
 // Sitenin çerçevesi: marka, üst menü, açık/koyu mod düğmesi ve alt bilgi.
 
@@ -227,47 +228,135 @@ function useHeaderHeight() {
 const QUIET_CTA = new Set(['anasayfa', 'giris', 'kayit', 'sifremi-unuttum'])
 
 // wide: oda sayfalarında sahne tam genişlik; header da sayfa kabına değil sahnenin kenarına hizalanır.
-export function SiteHeader({ user, pages, page, navPage = page, onGo, onLogout, modePref, onModeChange, wide = false }) {
+// Sekme simgeleri (yazının rengini alır): Sayfam ev, Odam masa lambası, Avatarım kişi, Lobi kapı.
+const NAV_ICONS = {
+  sayfam: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
+  odam: 'M4 20h16M7 20v-5h10v5M12 15V9M9 6h6l-3 3z',
+  avatar: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  lobi: 'M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16M3 21h18M14 12h.01',
+}
+
+const NavIcon = ({ id, size = 18 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={NAV_ICONS[id]} />
+  </svg>
+)
+
+const TIMER_COPY = {
+  state: (t) => (t.running ? (t.phase === 'break' ? 'Molada' : 'Odakta') : t.fresh ? 'Sayaç hazır' : 'Duraklatıldı'),
+  open: (t, state) => `${t.mode}: ${state}, ${t.clock}. Odam'ı aç`,
+  pause: 'Sayacı duraklat',
+  start: 'Sayacı başlat',
+}
+
+const PlayIcon = ({ size = 14 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M7 5l12 7-12 7z" />
+  </svg>
+)
+const PauseIcon = ({ size = 14 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <rect x="6" y="5" width="4" height="14" rx="1" />
+    <rect x="14" y="5" width="4" height="14" rx="1" />
+  </svg>
+)
+
+// Header'daki mini sayaç (oynatıcı gibi): Odam'ın küçük görseli, durum ve süre, ilerleme çubuğu ve
+// oynat / duraklat. Gövdesine basınca Odam açılır. Telefonda yalnızca nokta, süre ve düğme kalır.
+function HeaderTimer({ timer, onOpen }) {
+  const state = TIMER_COPY.state(timer)
+  return (
+    <div className="hdr-timer" data-running={timer.running || undefined} data-phase={timer.phase}>
+      <button type="button" className="hdr-timer__open" onClick={onOpen} aria-label={TIMER_COPY.open(timer, state)}>
+        <span className="hdr-timer__shot" aria-hidden="true">
+          <RoomShot theme={timer.theme} className="hdr-timer__img" />
+        </span>
+        <span className="hdr-timer__dot" aria-hidden="true" />
+        <span className="hdr-timer__body" aria-hidden="true">
+          <span className="hdr-timer__row">
+            <span className="hdr-timer__state">{state}</span>
+            <span className="hdr-timer__clock">{timer.clock}</span>
+          </span>
+          {timer.progress !== null && (
+            <span className="hdr-timer__bar">
+              <span style={{ width: `${Math.round(timer.progress * 100)}%` }} />
+            </span>
+          )}
+        </span>
+      </button>
+      <button type="button" className="hdr-timer__toggle" onClick={timer.toggle} aria-label={timer.running ? TIMER_COPY.pause : TIMER_COPY.start}>
+        {timer.running ? <PauseIcon /> : <PlayIcon />}
+      </button>
+    </div>
+  )
+}
+
+// Header: masaüstünde logo solda, sekmeler ortada yüzen bir kapsülde (simgeli), sağda mini sayaç, mod
+// düğmesi ve hesap. Telefonda (≤640) sekmeler ekranın altındaki sekme çubuğuna iner; üstte logo, sayfanın
+// adı, mini sayaç ve hesap kalır. İki menüden ekranda yalnızca biri görünür (öbürü display: none).
+export function SiteHeader({ user, pages, page, navPage = page, onGo, onLogout, modePref, onModeChange, wide = false, timer = null, onTimerOpen }) {
   const ref = useHeaderHeight()
+  const current = pages.find((p) => p.id === navPage)
 
   return (
-    <header className={`site-header${wide ? ' site-header--wide' : ''}`} ref={ref}>
-      <button type="button" className="site-brand" onClick={() => onGo(user ? 'sayfam' : 'anasayfa')}>
-        <BrandMark />
-        <span className="site-brand__text">SameDesk</span>
-      </button>
+    <>
+      <header className={`site-header${wide ? ' site-header--wide' : ''}${user ? ' site-header--app' : ''}`} ref={ref}>
+        <button type="button" className="site-brand" onClick={() => onGo(user ? 'sayfam' : 'anasayfa')}>
+          <BrandMark />
+          <span className="site-brand__text">SameDesk</span>
+        </button>
 
+        {user && current && (
+          <span className="site-header__title" aria-hidden="true">
+            {current.label}
+          </span>
+        )}
+
+        {user && (
+          <nav className="site-nav site-nav--dock" aria-label="Ana menü">
+            {pages.map((p) => (
+              <button key={p.id} type="button" aria-current={navPage === p.id ? 'page' : undefined} onClick={() => onGo(p.id)}>
+                <NavIcon id={p.id} />
+                {p.label}
+              </button>
+            ))}
+          </nav>
+        )}
+        <div className="site-header__tools">
+          {user && timer && <HeaderTimer timer={timer} onOpen={onTimerOpen} />}
+          <span className={user ? 'site-header__mode' : undefined}>
+            <ModeToggle pref={modePref} onChange={onModeChange} />
+          </span>
+          {user ? (
+            <UserMenu user={user} page={page} onGo={onGo} onLogout={onLogout} />
+          ) : (
+            <>
+              <button type="button" className="header-link" aria-current={page === 'giris' || page === 'sifremi-unuttum' ? 'page' : undefined} onClick={() => onGo('giris')}>
+                Giriş yap
+              </button>
+              {/* tanıtım ve giriş/kayıt sayfalarında birincil eylem sayfanın kendisinde: üstteki düğme sakin kalır */}
+              <button type="button" className={`site-btn header-cta${QUIET_CTA.has(page) ? '' : ' site-btn--primary'}`} aria-current={page === 'kayit' ? 'page' : undefined} onClick={() => onGo('kayit')}>
+                Kayıt ol
+              </button>
+            </>
+          )}
+        </div>
+      </header>
+
+      {/* telefon: alttaki sekme çubuğu (başparmakla ulaşılır); masaüstünde gizli */}
       {user && (
-        <nav className="site-nav" aria-label="Ana menü">
+        <nav className="site-tabbar" aria-label="Ana menü">
           {pages.map((p) => (
             <button key={p.id} type="button" aria-current={navPage === p.id ? 'page' : undefined} onClick={() => onGo(p.id)}>
+              <span className="site-tabbar__pill">
+                <NavIcon id={p.id} size={20} />
+              </span>
               {p.label}
             </button>
           ))}
         </nav>
       )}
-      <div className="site-header__tools">
-        <span className={user ? 'site-header__mode' : undefined}>
-          <ModeToggle pref={modePref} onChange={onModeChange} />
-        </span>
-        {user ? (
-          <>
-            {/* hesap menüsü: Profilim, Avatarım, görünüm ve Çıkış yap */}
-            <UserMenu user={user} page={page} onGo={onGo} onLogout={onLogout} />
-          </>
-        ) : (
-          <>
-            <button type="button" className="header-link" aria-current={page === 'giris' || page === 'sifremi-unuttum' ? 'page' : undefined} onClick={() => onGo('giris')}>
-              Giriş yap
-            </button>
-            {/* tanıtım ve giriş/kayıt sayfalarında birincil eylem sayfanın kendisinde: üstteki düğme sakin kalır */}
-            <button type="button" className={`site-btn header-cta${QUIET_CTA.has(page) ? '' : ' site-btn--primary'}`} aria-current={page === 'kayit' ? 'page' : undefined} onClick={() => onGo('kayit')}>
-              Kayıt ol
-            </button>
-          </>
-        )}
-      </div>
-    </header>
+    </>
   )
 }
 
