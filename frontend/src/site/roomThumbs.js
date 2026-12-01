@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-// Oda görselleri: scripts/render-room-thumbs.mjs ile 3D sahneden bir kez üretilir (480×360, saydam zemin).
+// Oda görselleri: scripts/render-room-thumbs.mjs ile 3D sahneden bir kez üretilir (480×360 sahne, 2x: 960×720; saydam zemin).
 // Koyu modda akşam ışığında çizilmiş varyant (<tema>-evening.webp): krem gündüz duvarları koyu
 // zeminde parlak kutu gibi durmaz, kart canlı sahneyle aynı ışıkta görünür.
 // people: masaları çalışan avatarlarla dolu tanıtım varyantı (<tema>-people[-evening].webp; THUMB_PEOPLE=focus).
