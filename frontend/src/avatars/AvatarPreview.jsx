@@ -43,6 +43,8 @@ const SEATED = {
 }
 const STANDING = {
   full: { elev: 24, span: [2.3, 1.9] },
+  // kaide dahil tamamı (Sayfam kartı): full kaidenin kenarlarını keser
+  whole: { elev: 24, span: [2.4, 2.4] },
   face: { anchor: 'head', elev: 10, span: [0.9, 0.72] },
   // saç seçeneği görseli (scripts/render-avatar-thumbs.mjs): kısa kesimler tepeden ayrışır
   crown: { anchor: 'head', elev: 30, span: [0.9, 0.72] },

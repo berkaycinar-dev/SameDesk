@@ -884,7 +884,14 @@
 
 .home__avatar-stage {
   overflow: hidden;
-  height: clamp(220px, 22vw, 280px);
+  /* hafif dikey: kaideli tam boy sığar; tek sütunlu geniş ekranda (tablet) boyu sınırlı */
+  aspect-ratio: 5 / 6;
+  max-height: 440px;
+}
+
+/* önizlemenin 300px alt sınırı bu sahneden uzun: kamera kanvasa sığdırır, kanvas sahneyi aşınca alt kırpılıyordu */
+.home__avatar-stage .avatar-preview {
+  min-height: 0;
 }
 
 .home__me-body {
