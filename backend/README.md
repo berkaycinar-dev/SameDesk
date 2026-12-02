@@ -81,6 +81,39 @@ login 10, register 5, refresh 30, logout 30. Sınır aşılırsa cevap `429`, `c
 Proxy arkasında IP `X-Forwarded-For` başlığının ilk adresinden okunur. İstemci bu başlığı
 değiştirebildiği için bu sınır kaba kuvvete karşı bir yavaşlatmadır, tam koruma değildir.
 
+### GitHub commit bonusu
+
+İsteğe bağlı. Değişkenler boşsa uygulama yine açılır: bağlama `409 GITHUB_NOT_CONFIGURED`, webhook `403`
+döner. Gizli değerler (client secret, webhook secret, private key) **yalnızca ortam değişkeninden** gelir;
+repoya, `application*.yml`'ye ya da Bruno ortamına yazılmaz.
+
+| Değişken | Varsayılan | Açıklama |
+|---|---|---|
+| `GITHUB_CLIENT_ID` | boş | GitHub App'in Client ID'si (kullanıcı yetkilendirmesi) |
+| `GITHUB_CLIENT_SECRET` | boş | GitHub App'in client secret'ı. **Gizli** |
+| `GITHUB_WEBHOOK_SECRET` | boş | App'in webhook secret'ı; `X-Hub-Signature-256` bununla doğrulanır. Boşsa webhook reddedilir. **Gizli** |
+| `GITHUB_APP_ID` | boş | App ID (sayı). Private key ile birlikte commit ayrıntısı okunur (merge mi, kaç satır) |
+| `GITHUB_APP_PRIVATE_KEY` | boş | App'in private key'i: PEM, tek satırda `\n` kaçışlı PEM ya da PEM'in base64'ü. Hatalıysa uygulama açılmaz. Boşsa yalnızca push gövdesi kontrol edilir (en az bir dosya değişmiş olmalı). **Gizli** |
+| `GITHUB_APP_SLUG` | boş | App'in URL adı; "repolarına kur" bağlantısı için |
+| `GITHUB_CALLBACK_URL` | `http://localhost:5173/github-baglandi` | Frontend dönüş sayfası; App'teki Callback URL ile aynı olmalı (`prod`'da varsayılan yok) |
+| `GITHUB_DEV_MODE` | `true` (yerel) | App olmadan deneme: sahte hesap bağlanır, `POST /api/v1/integrations/github/dev/push` push gibi sayılır. `prod` profilinde her zaman `false` |
+
+**GitHub App kurulumu** (GitHub → Settings → Developer settings → GitHub Apps → New):
+
+1. Callback URL: `https://<frontend>/github-baglandi`. "Request user authorization (OAuth) during installation" kapalı kalabilir.
+2. Webhook: aktif, URL `https://<backend>/api/v1/integrations/github/webhook`, content type `application/json`, güçlü bir secret (`openssl rand -hex 32`).
+3. İzinler: Repository → **Contents: Read-only** (commit ayrıntısı için). Olaylar: **Push**.
+4. Private key üret, `GITHUB_APP_PRIVATE_KEY` olarak ortam değişkenine koy; dosyayı repoya koyma.
+5. Kullanıcılar App'i commit attıkları repolara kurar (hesap sayfasındaki "Uygulamayı repolarına kur").
+
+**Kurallar** (`app.github.commit`, hepsi sunucuda): commit yalnızca yarışlı ve commit bonuslu bir odada,
+kişi `FOCUS` durumundayken ya da odağı bittikten sonraki 10 dk içinde push edilirse sayılır. Zaman,
+webhook'un sunucuya geldiği andır (commit tarihi elle değiştirilebilir). Aynı SHA bir kez sayılır
+(`github_commit_credits` birincil anahtarı). 5 dk'da en fazla 1, günde en fazla 100 commit; her biri 5
+puan. Merge, bot (`[bot]`) ve dosya değiştirmeyen commit sayılmaz; private key varsa birden çok ebeveynli
+(merge) ya da 3 satırdan az değişiklikli commit de sayılmaz. Push'u yapan (`sender`) ve commit'in yazarı
+bağlı GitHub hesabı olmalı.
+
 ## Docker image
 
 ```bash
@@ -115,6 +148,7 @@ com.samedesk.backend
 ├── room/            H3: oda, üyelik ve roller, RoomAccessChecker. H4: oturumlar (room_sessions), ayrılma
 ├── timer/           H5: kişisel pomodoro sayacı (timer_states), komutlar ve olaylar
 ├── point/           H6: puan servisi (point_events), toplam ve geçmiş uçları
+├── github/          GitHub commit bonusu: hesap bağlama, imzalı push webhook'u, commit kuralları
 └── ...
 ```
 

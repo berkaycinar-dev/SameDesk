@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 
 import com.samedesk.backend.common.error.BusinessRuleException;
 import com.samedesk.backend.common.error.NotFoundException;
+import com.samedesk.backend.github.GithubLinkRepository;
 import com.samedesk.backend.race.RaceService;
 import java.time.Clock;
 import java.time.Instant;
@@ -33,8 +34,9 @@ class RoomSessionServiceTest {
     private final RoomMemberRepository members = mock(RoomMemberRepository.class);
     private final RoomSessionRepository sessions = mock(RoomSessionRepository.class);
     private final RaceService race = mock(RaceService.class);
+    private final GithubLinkRepository githubLinks = mock(GithubLinkRepository.class);
     private final RoomSessionService service =
-            new RoomSessionService(rooms, members, sessions, race, Clock.fixed(NOW, ZoneOffset.UTC));
+            new RoomSessionService(rooms, members, sessions, race, githubLinks, Clock.fixed(NOW, ZoneOffset.UTC));
 
     // ---------- enter ----------
 
@@ -520,6 +522,50 @@ class RoomSessionServiceTest {
         service.enter(ME, ROOM);
 
         verify(race).entered(room, ME, NOW);
+    }
+
+    @Test
+    void aCommitBonusRoomCannotBeEnteredWithoutALinkedGithub() {
+        Room room = commitRoom();
+        when(rooms.findByIdForUpdate(ROOM)).thenReturn(Optional.of(room));
+        when(sessions.findByRoomIdAndUserIdAndEndedAtIsNull(ROOM, ME)).thenReturn(Optional.empty());
+        when(githubLinks.existsById(ME)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.enter(ME, ROOM))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("GITHUB_NOT_LINKED"));
+        verify(sessions, never()).save(any());
+        verify(race, never()).entered(any(), any(), any());
+    }
+
+    @Test
+    void aLinkedPersonEntersACommitBonusRoom() {
+        when(rooms.findByIdForUpdate(ROOM)).thenReturn(Optional.of(commitRoom()));
+        when(sessions.findByRoomIdAndUserIdAndEndedAtIsNull(ROOM, ME)).thenReturn(Optional.empty());
+        when(sessions.save(any(RoomSession.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(githubLinks.existsById(ME)).thenReturn(true);
+
+        service.enter(ME, ROOM);
+
+        verify(sessions).save(any(RoomSession.class));
+    }
+
+    @Test
+    void someoneAlreadyInsideStaysAfterUnlinking() {
+        when(rooms.findByIdForUpdate(ROOM)).thenReturn(Optional.of(commitRoom()));
+        RoomSession open = new RoomSession(ROOM, ME, NOW.minusSeconds(120));
+        when(sessions.findByRoomIdAndUserIdAndEndedAtIsNull(ROOM, ME)).thenReturn(Optional.of(open));
+
+        RoomSessionResponse res = service.enter(ME, ROOM);
+
+        assertThat(res.lastSeenAt()).isEqualTo(NOW);
+        verify(githubLinks, never()).existsById(any());
+    }
+
+    private static Room commitRoom() {
+        Room room = new Room("Kod", null, RoomVisibility.PUBLIC, null, 4, UUID.randomUUID(), NOW, true, true);
+        org.springframework.test.util.ReflectionTestUtils.setField(room, "id", ROOM);
+        return room;
     }
 
     private static Room raceRoom(RoomVisibility visibility) {

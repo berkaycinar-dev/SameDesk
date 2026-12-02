@@ -8,6 +8,8 @@ import { MIN_MEMBERS } from './roomStore'
 import { ThemeShot } from './RoomShot'
 import Dotted from './Dotted'
 import { ACCESS, ACCESS_IDS } from './access'
+import { GithubIcon } from './RoomDialogs'
+import { GITHUB_COPY } from './github'
 
 // Kimler girebilir kartlarının simgeleri: kişiler / kilit (yazının rengini alır)
 function AccessIcon({ id }) {
@@ -52,6 +54,25 @@ const RACE_COPY = {
     access === 'invite'
       ? 'Haftalık yarış, her Pazartesi sıfırlanır. Odak dakikası 1 puan; biten pomodoro ve kronometrede her 30 dk ek puan.'
       : 'Günlük yarış, gece yarısı sıfırlanır; odadan çıkınca puanın silinir. Odak dakikası 1 puan; biten pomodoro ve kronometrede her 30 dk ek puan.',
+}
+
+// Commit bonusu seçeneğinin metinleri (yalnızca yarış açıkken). Kurallar sunucudadır (app.github.commit).
+const COMMIT_COPY = {
+  label: 'Commit bonusu',
+  off: 'Commit yok',
+  on: 'Commit bonusu',
+  note: `GitHub hesabını bağlayanların commit’leri ek puan: ${GITHUB_COPY.rule} Bu odaya yalnızca GitHub’ı bağlı olanlar girebilir; odayı kurmak için senin de bağlı olman gerekir.`,
+}
+
+// Commit bonusu seçeneğinin simgesi: GitHub (açık) / çizgi (kapalı)
+function CommitIcon({ on }) {
+  if (on) return <GithubIcon size={20} />
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8 12h8" />
+    </svg>
+  )
 }
 
 const DEFAULT_THEME = 'library'
@@ -103,6 +124,7 @@ export default function CreateRoomPage({ onCreate, onBack, isDark = false }) {
   const [capacity, setCapacity] = useState(DEFAULT_CAPACITY)
   const [access, setAccess] = useState('public')
   const [race, setRace] = useState(false)
+  const [commitBonus, setCommitBonus] = useState(false)
   const [spot, setSpot] = useState(null)
   // oluşturma başarısızsa hata metni; sunucu cevabı beklenirken busy
   const [failure, setFailure] = useState(null)
@@ -138,7 +160,7 @@ export default function CreateRoomPage({ onCreate, onBack, isDark = false }) {
       return
     }
     setBusy(true)
-    const message = await onCreate({ name: roomName, theme, capacity, access, race })
+    const message = await onCreate({ name: roomName, theme, capacity, access, race, commitBonus: race && commitBonus })
     setBusy(false)
     setFailure(message == null ? null : message || FAILURE_TEXT)
   }
@@ -234,7 +256,7 @@ export default function CreateRoomPage({ onCreate, onBack, isDark = false }) {
             </fieldset>
 
             {/* puan yarışı: oda kurulurken seçilir, sonra değişmez. Süresi erişime göre (açık: günlük, davetli: haftalık) */}
-            <fieldset className="field create-room__last">
+            <fieldset className={`field${race ? '' : ' create-room__last'}`}>
               <legend className="field__label">{RACE_COPY.label}</legend>
               <div className="access-choice">
                 {[false, true].map((on) => (
@@ -248,6 +270,24 @@ export default function CreateRoomPage({ onCreate, onBack, isDark = false }) {
               </div>
               {race && <p className="create-room__race-note">{RACE_COPY.note(access)}</p>}
             </fieldset>
+
+            {/* commit bonusu: yalnızca yarışla birlikte, oda kurulurken seçilir. Kuranın GitHub'ı bağlı olmalı */}
+            {race && (
+              <fieldset className="field create-room__last">
+                <legend className="field__label">{COMMIT_COPY.label}</legend>
+                <div className="access-choice">
+                  {[false, true].map((on) => (
+                    <button key={String(on)} type="button" className="access-choice__opt" aria-pressed={commitBonus === on} onClick={() => setCommitBonus(on)}>
+                      <CommitIcon on={on} />
+                      <span className="access-choice__text">
+                        <span className="access-choice__name">{on ? COMMIT_COPY.on : COMMIT_COPY.off}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                {commitBonus && <p className="create-room__race-note">{COMMIT_COPY.note}</p>}
+              </fieldset>
+            )}
           </div>
 
           {/* telefonda yapışkan tek satırlık çubuk: mini önizleme (seçili tema + kişi sayısı, seçim değişince
@@ -263,7 +303,7 @@ export default function CreateRoomPage({ onCreate, onBack, isDark = false }) {
             <p className="create-room__summary">
               <span className="create-room__summary-name">{roomName}</span>
               <span className="create-room__summary-meta">
-                <Dotted parts={[label, `${capacity} kişilik`, ACCESS[access].label, ...(race ? [RACE_COPY.on] : [])]} keep />
+                <Dotted parts={[label, `${capacity} kişilik`, ACCESS[access].label, ...(race ? [RACE_COPY.on] : []), ...(race && commitBonus ? [COMMIT_COPY.on] : [])]} keep />
               </span>
               {spot && <span className="create-room__spot">Seçilen mola noktası: {spot.label}</span>}
             </p>

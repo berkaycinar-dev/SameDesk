@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { fetchRace } from './roomStore'
+import { GITHUB_COPY } from './github'
 
 // Sıralama bu aralıkla sunucudan tazelenir. Sunucu odak süresini "buradayım" sinyalinde (20 sn) ve durum
 // değişince sayar; daha sık sormak yeni bir şey göstermez.
@@ -21,6 +22,12 @@ export const RACE_COPY = {
     'Süresi dolan pomodoro: 25 dk +10, 50 dk +25, 90 dk +50.',
     'Kronometrede her 30 dk +10.',
   ],
+  // yalnızca commit bonuslu odada kurallara eklenir
+  commitRule: GITHUB_COPY.rule,
+  commits: (n) => `${n} commit`,
+  devPush: 'Test commit’i gönder',
+  devPushBusy: 'Gönderiliyor…',
+  devPushNote: 'Geliştirme modu: gerçek bir push gibi sayılır.',
   period: {
     DAILY: 'Günlük yarış: gece yarısı sıfırlanır. Odadan çıkınca puanın silinir.',
     WEEKLY: 'Haftalık yarış: her Pazartesi sıfırlanır.',

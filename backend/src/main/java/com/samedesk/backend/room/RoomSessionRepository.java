@@ -21,6 +21,9 @@ public interface RoomSessionRepository extends JpaRepository<RoomSession, UUID> 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<RoomSession> findByRoomIdAndUserIdAndEndedAtIsNull(UUID roomId, UUID userId);
 
+    /** Every room the person is inside now (normally one). */
+    List<RoomSession> findByUserIdAndEndedAtIsNull(UUID userId);
+
     boolean existsByRoomIdAndUserIdAndEndedAtIsNull(UUID roomId, UUID userId);
 
     /** The user's most recent finished visit to the room (its seat is offered again on the next enter). */

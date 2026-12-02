@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { RACE_COPY, listLayout } from './race'
+import { errorText } from './api'
+import { devPush, pushResultText } from './github'
 
-/** Sıralama listesi: sıra, ad, puan. Uzaktaki üye soluk görünür. */
-export function RaceList({ race, failed }) {
+/** Sıralama listesi: sıra, ad, puan. Uzaktaki üye soluk görünür. commits: commit bonuslu odada commit sayısı da yazılır. */
+export function RaceList({ race, failed, commits = false }) {
   const entries = race?.entries ?? []
   const layout = listLayout(entries.length)
   if (failed && !race) return <p className="race__note">{RACE_COPY.failed}</p>
@@ -18,6 +20,7 @@ export function RaceList({ race, failed }) {
             {e.me ? RACE_COPY.me : e.username}
             {!e.inside && <span className="sr-only"> ({RACE_COPY.away})</span>}
           </span>
+          {commits && <span className="race__commits">{RACE_COPY.commits(e.commits ?? 0)}</span>}
           <span className="race__points" aria-label={RACE_COPY.pointsLong(e.points)}>
             {RACE_COPY.points(e.points)}
           </span>
@@ -28,7 +31,7 @@ export function RaceList({ race, failed }) {
 }
 
 /** (i) düğmesi: puan kurallarını ve yarışın ne zaman sıfırlandığını küçük bir kutuda gösterir. */
-export function RaceInfo({ period }) {
+export function RaceInfo({ period, commitBonus = false }) {
   const [open, setOpen] = useState(false)
   const wrapRef = useRef(null)
   const btnRef = useRef(null)
@@ -72,6 +75,7 @@ export function RaceInfo({ period }) {
           {RACE_COPY.rules.map((r) => (
             <li key={r}>{r}</li>
           ))}
+          {commitBonus && <li>{RACE_COPY.commitRule}</li>}
         </ul>
         {period && <p>{RACE_COPY.period[period]}</p>}
       </div>
@@ -84,3 +88,32 @@ export const TrophyIcon = () => (
     <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3" />
   </svg>
 )
+
+/**
+ * Geliştirme modu (sunucuda app.github.dev-mode): GitHub App olmadan commit bonusunu denemek için o an
+ * push edilmiş bir commit gönderir ve sonucu kısa metinle söyler. onDone: sıralama tazelensin.
+ */
+export function DevPushButton({ onDone }) {
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState('')
+  const send = async () => {
+    setBusy(true)
+    try {
+      setResult(pushResultText(await devPush()))
+      onDone?.()
+    } catch (e) {
+      setResult(errorText(e, 'Gönderilemedi. Tekrar dene.'))
+    }
+    setBusy(false)
+  }
+  return (
+    <div className="race-dev">
+      <button type="button" className="site-btn site-btn--small" onClick={send} disabled={busy} title={RACE_COPY.devPushNote}>
+        {busy ? RACE_COPY.devPushBusy : RACE_COPY.devPush}
+      </button>
+      <p className="race-dev__result" role="status">
+        {result}
+      </p>
+    </div>
+  )
+}

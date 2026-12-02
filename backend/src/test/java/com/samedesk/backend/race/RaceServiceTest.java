@@ -204,6 +204,26 @@ class RaceServiceTest {
     }
 
     @Test
+    void commitsGoToTheCurrentPeriodAndCountInTheStandings() {
+        Room room = room(RoomVisibility.PUBLIC, true);
+        assertThat(service.creditCommit(room, ME, 5, NOW)).isEqualTo(TODAY);
+        verify(scores).addCommit(ROOM, ME, TODAY, 5, NOW);
+
+        when(rooms.findById(ROOM)).thenReturn(Optional.of(room));
+        var me = active(ME, "ben");
+        when(sessions.findActive(ROOM)).thenReturn(List.of(me));
+        RaceScore mine = new RaceScore(ROOM, ME, TODAY, 10 * 60, 0, 0, 0);
+        ReflectionTestUtils.setField(mine, "commits", 2);
+        ReflectionTestUtils.setField(mine, "commitPoints", 10);
+        when(scores.findByRoomIdAndPeriodStart(ROOM, TODAY)).thenReturn(List.of(mine));
+
+        RaceEntryResponse entry = service.standings(ME, ROOM).entries().get(0);
+
+        assertThat(entry.commits()).isEqualTo(2);
+        assertThat(entry.points()).isEqualTo(20); // 10 focus minutes + 2 commits x 5
+    }
+
+    @Test
     void aRoomWithoutTheRaceSaysSo() {
         when(rooms.findById(ROOM)).thenReturn(Optional.of(room(RoomVisibility.PUBLIC, false)));
 

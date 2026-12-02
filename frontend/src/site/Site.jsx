@@ -35,7 +35,9 @@ import {
   recordJoin,
   saveRoomsCache,
 } from './roomStore'
-import { RoomConfirmDialog, RoomLimitDialog } from './RoomDialogs'
+import { GithubLinkDialog, RoomConfirmDialog, RoomLimitDialog } from './RoomDialogs'
+import GithubLinkedPage from './GithubLinkedPage'
+import { GITHUB_PAGE, fetchGithub, githubErrorText, startGithubLink } from './github'
 import { SiteFooter, SiteHeader } from './SiteChrome'
 import SoloRoomPage from './SoloRoomPage'
 import useColorMode from './useColorMode'
@@ -64,7 +66,17 @@ const PAGES = [
   { id: 'lobi', label: 'Lobi' },
 ]
 // Oturum isteyen sayfalar: menüdekiler, Lobi'nin alt sayfaları (oda oluştur, girilen oda) ve hesap.
-const APP_PAGES = new Set([...PAGES.map((p) => p.id), 'olustur', 'oda', 'hesap', 'ayarlar', 'yardim'])
+// GitHub bağlantısının dönüş sayfası (GITHUB_PAGE) da oturum ister.
+const APP_PAGES = new Set([...PAGES.map((p) => p.id), 'olustur', 'oda', 'hesap', 'ayarlar', 'yardim', GITHUB_PAGE])
+// Commit bonuslu odalar GitHub bağlı olmadan girilmez / kurulmaz (sunucu: GITHUB_NOT_LINKED).
+const GITHUB_NOT_LINKED = 'GITHUB_NOT_LINKED'
+const GITHUB_SITE_COPY = {
+  enterBlocked: 'Bu odaya girmek için önce GitHub hesabını bağla.',
+  createBlocked: 'Commit bonuslu oda kurmak için önce GitHub hesabını bağla.',
+  linked: 'GitHub hesabın bağlandı.',
+  linkedCreate: 'GitHub hesabın bağlandı. Commit bonusunu şimdi seçebilirsin.',
+  roomGone: 'GitHub hesabın bağlandı ama oda artık yok.',
+}
 // Menüde hangi sekmenin seçili görüneceği: oda oluşturma Lobi'nin alt sayfası. Girilen ortak oda (/oda)
 // menüdeki hiçbir sekme değildir; orada hiçbiri seçili görünmez ("Lobi" ya da "Odam" sanılmasın).
 const NAV_OF = { olustur: 'lobi' }
@@ -157,6 +169,10 @@ export default function Site() {
   // Oda silme / ayrılma onayı: { kind: 'delete' | 'leave', room } | null. Sınır penceresi: { kind, rooms } | null.
   const [confirm, setConfirm] = useState(null)
   const [limit, setLimit] = useState(null)
+  // GitHub bağlantısı: { linked, login, linkedAt, installUrl, devMode } | null (henüz okunmadı / okunamadı).
+  // Bağlama uyarısı: { reason: 'enter' | 'create', returnTo } | null.
+  const [github, setGithub] = useState(null)
+  const [githubAsk, setGithubAsk] = useState(null)
   // true: avatar sayfasında kaydedilmemiş değişiklik var, çıkışta sorulur. go ve adres dinleyicisi okur.
   const leaveGuard = useRef(false)
   const [focusMode, setFocusMode] = useState(false)
@@ -290,6 +306,21 @@ export default function Site() {
     }
   }, [userId])
 
+  // Girişte GitHub bağlantısının durumu okunur (commit bonuslu odaya girmeden önce sorulur). Okunamazsa
+  // null kalır; o zaman karar sunucunun cevabına (GITHUB_NOT_LINKED) bırakılır.
+  useEffect(() => {
+    if (!userId) return undefined
+    let stale = false
+    fetchGithub()
+      .then((g) => {
+        if (!stale) setGithub(g)
+      })
+      .catch(() => {})
+    return () => {
+      stale = true
+    }
+  }, [userId])
+
   // Token yenilenemezse (oturum sunucuda bitti) giriş sayfasına dönülür.
   useEffect(() => {
     const out = () => {
@@ -313,7 +344,15 @@ export default function Site() {
   useEffect(() => {
     if (!inRoomId) return undefined
     let stopped = false
-    enterRoom(inRoomId).catch((e) => setNotice(errorText(e, 'Odaya girilemedi.')))
+    enterRoom(inRoomId).catch((e) => {
+      // commit bonuslu oda, GitHub bağı kaldırılmış ve oturum kapanmış: bağlama uyarısı açılır
+      if (e.code === GITHUB_NOT_LINKED) {
+        setNotice(GITHUB_SITE_COPY.enterBlocked)
+        setGithubAsk({ reason: 'enter', returnTo: { kind: 'enter', roomId: inRoomId } })
+        return
+      }
+      setNotice(errorText(e, 'Odaya girilemedi.'))
+    })
     const beatNow = () =>
       heartbeat(inRoomId).catch((e) => {
         if (!stopped && e.code === 'SESSION_NOT_FOUND') enterRoom(inRoomId).catch(() => {})
@@ -408,9 +447,15 @@ export default function Site() {
   }
   // Odaya giriş. Davetli oda: önce üye olunur (zaten üyeysen bir şey değişmez). Herkese açık oda: üyelik
   // yok; içeri girilir, yer yoksa ROOM_FULL. Giriş yapmamış ziyaretçi girişe yönlendirilir.
-  const enter = async (room) => {
+  // Commit bonuslu oda: GitHub bağlı değilse uyarı penceresi açılır (bağlayıp dönünce giriş yeniden denenir).
+  const enter = async (room, { githubOk = false } = {}) => {
     if (!user) {
       go('giris')
+      return
+    }
+    const askLink = () => setGithubAsk({ reason: 'enter', returnTo: { kind: 'enter', roomId: room.id } })
+    if (room.commitBonus && !githubOk && github && !github.linked) {
+      askLink()
       return
     }
     try {
@@ -421,6 +466,10 @@ export default function Site() {
       await enterRoom(room.id)
     } catch (e) {
       if (showLimit(e.code)) return
+      if (e.code === GITHUB_NOT_LINKED) {
+        askLink()
+        return
+      }
       const why = { ROOM_FULL: 'Oda dolu.', ROOM_NOT_FOUND: 'Oda bulunamadı ya da davet kodu yanlış.' }[e.code]
       setNotice(why ?? errorText(e, 'Odaya girilemedi.'))
       return
@@ -442,6 +491,17 @@ export default function Site() {
       return errorText(e, 'Odaya girilemedi.')
     }
     setRooms((list) => [room, ...list.filter((r) => r.id !== room.id)])
+    // commit bonuslu oda: üyelik tamam, içeri girmek GitHub ister. Önce denenir; bağlı değilse uyarı açılır.
+    if (room.commitBonus) {
+      try {
+        if (github && !github.linked) throw Object.assign(new Error(), { code: GITHUB_NOT_LINKED })
+        await enterRoom(room.id)
+      } catch (e) {
+        if (e.code !== GITHUB_NOT_LINKED) return errorText(e, 'Odaya girilemedi.')
+        setGithubAsk({ reason: 'enter', returnTo: { kind: 'enter', roomId: room.id } })
+        return GITHUB_SITE_COPY.enterBlocked
+      }
+    }
     setJoined(recordJoin(user, room.id))
     setCurrentId(room.id)
     go('oda')
@@ -459,8 +519,46 @@ export default function Site() {
       return null
     } catch (e) {
       if (showLimit(e.code)) return `En fazla ${MAX_OWNED_ROOMS} oda kurabilirsin. Birini silip tekrar dene.`
+      if (e.code === GITHUB_NOT_LINKED) {
+        setGithubAsk({ reason: 'create', returnTo: { kind: 'create' } })
+        return GITHUB_SITE_COPY.createBlocked
+      }
       return errorText(e, '')
     }
+  }
+  // GitHub bağlama uyarısında "GitHub'ı bağla": tarayıcı GitHub'a (geliştirme modunda doğrudan dönüş
+  // sayfasına) gider. Dönüş: hata metni (sayfa değişmediyse).
+  const linkGithubNow = async (ask) => {
+    try {
+      await startGithubLink(ask.returnTo)
+      return null
+    } catch (e) {
+      return githubErrorText(e) ?? errorText(e, 'GitHub bağlantısı başlatılamadı.')
+    }
+  }
+  // Bağlama bitti (dönüş sayfası): kaldığın yere dönülür; odaya giriyorsan giriş yeniden denenir.
+  const githubLinked = async (status, returnTo) => {
+    setGithub(status)
+    if (returnTo.kind === 'enter') {
+      try {
+        const list = await fetchRooms()
+        setRooms(list)
+        const room = list.find((r) => r.id === returnTo.roomId)
+        if (room) {
+          // enter bu çağrıda github durumunu eski hâliyle görür; bağ az önce kuruldu
+          await enter(room, { githubOk: true })
+          return
+        }
+        go('lobi')
+        setNotice(GITHUB_SITE_COPY.roomGone)
+      } catch (e) {
+        go('lobi')
+        setNotice(errorText(e, 'Odalar yüklenemedi.'))
+      }
+      return
+    }
+    go(returnTo.kind === 'create' ? 'olustur' : 'hesap')
+    setNotice(returnTo.kind === 'create' ? GITHUB_SITE_COPY.linkedCreate : GITHUB_SITE_COPY.linked)
   }
   // Oda silme (sahip) ya da davetli odadan ayrılma (üye): listeden ve geçmişten çıkar. Hata metni ya da null.
   const forgetRoom = (roomId) => {
@@ -557,6 +655,7 @@ export default function Site() {
     setWaking(false)
     setRooms([])
     setServerAvatar(undefined)
+    setGithub(null)
     go('anasayfa', { force: true })
   }
 
@@ -640,6 +739,7 @@ export default function Site() {
             focusMode={focusMode}
             onFocusModeChange={setFocusMode}
             arriving={arriving}
+            githubDevMode={github?.devMode === true}
             onLeave={(session) => {
               setCurrentId(null)
               go('lobi')
@@ -682,6 +782,8 @@ export default function Site() {
             return problem
           }}
         />
+        <GithubLinkDialog ask={githubAsk} onClose={() => setGithubAsk(null)} onLink={linkGithubNow} />
+        {page === GITHUB_PAGE && <GithubLinkedPage onDone={githubLinked} onGo={go} />}
         {page === 'olustur' && <CreateRoomPage onCreate={create} onBack={() => go('lobi')} isDark={isDark} />}
         {page === 'avatar' && <AvatarPage avatar={myAvatar} onChange={changeAvatar} cloud={avatarCloudState} onEnterRoom={() => go('odam')} />}
         <UnsavedAvatarDialog
@@ -695,6 +797,8 @@ export default function Site() {
         {page === 'hesap' && (
           <AccountPage
             user={user}
+            github={github}
+            onGithubChange={setGithub}
             onLogout={signOut}
             onDeleted={() => {
               if (user) clearRoomsCache(user.id)

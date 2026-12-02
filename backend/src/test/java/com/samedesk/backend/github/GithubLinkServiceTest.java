@@ -1,0 +1,150 @@
+package com.samedesk.backend.github;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import com.samedesk.backend.auth.JwtProperties;
+import com.samedesk.backend.common.error.BusinessRuleException;
+import com.samedesk.backend.common.error.NotFoundException;
+import com.samedesk.backend.github.CommitRules.Outcome;
+import com.samedesk.backend.user.User;
+import com.samedesk.backend.user.UserRepository;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+/** Unit test: linking in dev and real mode. Repositories and the GitHub client are mocks. */
+class GithubLinkServiceTest {
+
+    private static final Instant NOW = Instant.parse("2026-12-01T10:00:00Z");
+    private static final UUID ME = UUID.randomUUID();
+    private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
+
+    private final GithubLinkRepository links = mock(GithubLinkRepository.class);
+    private final UserRepository users = mock(UserRepository.class);
+    private final GithubOAuthClient github = mock(GithubOAuthClient.class);
+    private final CommitCreditService commits = mock(CommitCreditService.class);
+    private final GithubLinkState states =
+            new GithubLinkState(new JwtProperties("test-secret-0123456789abcdef0123456789", "t", 900, 14), CLOCK);
+
+    private GithubLinkService service(boolean devMode, String clientId) {
+        when(links.save(any(GithubLink.class))).thenAnswer(inv -> inv.getArgument(0));
+        return new GithubLinkService(links, users, github, states, commits,
+                GithubTestData.properties(devMode, clientId), CLOCK);
+    }
+
+    @Test
+    void realModeSendsTheBrowserToGithubWithASignedState() {
+        String url = service(false, "Iv1.abc").authorize(ME).url();
+
+        assertThat(url).startsWith("https://github.com/login/oauth/authorize?client_id=Iv1.abc")
+                .contains("redirect_uri=http%3A%2F%2Flocalhost%3A5173%2Fgithub-baglandi").contains("&state=");
+    }
+
+    @Test
+    void devModeSendsTheBrowserStraightBack() {
+        assertThat(service(true, "").authorize(ME).url())
+                .startsWith("http://localhost:5173/github-baglandi?code=dev&state=");
+    }
+
+    @Test
+    void neitherConfiguredIsRefused() {
+        assertThatThrownBy(() -> service(false, "").authorize(ME))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("GITHUB_NOT_CONFIGURED"));
+    }
+
+    @Test
+    void devLinkMakesAStableStandInAccount() {
+        GithubLinkService svc = service(true, "");
+        when(users.findById(ME)).thenReturn(Optional.of(new User("a@b.c", "ayse", "x", NOW)));
+
+        GithubStatusResponse res = svc.link(ME, new GithubLinkRequest("dev", states.issue(ME)));
+
+        assertThat(res.linked()).isTrue();
+        assertThat(res.login()).isEqualTo("dev-ayse");
+        assertThat(res.devMode()).isTrue();
+        ArgumentCaptor<GithubLink> saved = ArgumentCaptor.forClass(GithubLink.class);
+        verify(links).save(saved.capture());
+        assertThat(saved.getValue().getGithubUserId()).isEqualTo(GithubLinkService.devGithubId(ME)).isNegative();
+        verifyNoInteractions(github);
+    }
+
+    @Test
+    void longLoginsAreClipped() {
+        assertThat(GithubLinkService.clipLogin("dev-" + "x".repeat(60))).hasSize(39);
+    }
+
+    @Test
+    void realLinkExchangesTheCode() {
+        GithubLinkService svc = service(false, "Iv1.abc");
+        when(github.exchange("c0de")).thenReturn(new GithubOAuthClient.GithubAccount(77, "alice"));
+
+        GithubStatusResponse res = svc.link(ME, new GithubLinkRequest("c0de", states.issue(ME)));
+
+        assertThat(res.login()).isEqualTo("alice");
+        assertThat(res.installUrl()).isEqualTo("https://github.com/apps/samedesk-test/installations/new");
+    }
+
+    @Test
+    void aGithubAccountOfSomeoneElseCannotBeLinked() {
+        GithubLinkService svc = service(false, "Iv1.abc");
+        when(github.exchange("c0de")).thenReturn(new GithubOAuthClient.GithubAccount(77, "alice"));
+        when(links.findByGithubUserId(77)).thenReturn(Optional.of(new GithubLink(UUID.randomUUID(), 77, "alice", NOW)));
+
+        assertThatThrownBy(() -> svc.link(ME, new GithubLinkRequest("c0de", states.issue(ME))))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("GITHUB_ALREADY_LINKED"));
+        verify(links, never()).save(any());
+    }
+
+    @Test
+    void aStateOfAnotherUserIsRefusedBeforeTalkingToGithub() {
+        GithubLinkService svc = service(false, "Iv1.abc");
+
+        assertThatThrownBy(() -> svc.link(ME, new GithubLinkRequest("c0de", states.issue(UUID.randomUUID()))))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("GITHUB_STATE_INVALID"));
+        verifyNoInteractions(github);
+    }
+
+    @Test
+    void devPushIsOnlyThereInDevMode() {
+        assertThatThrownBy(() -> service(false, "Iv1.abc").devPush(ME)).isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void devPushCreditsARandomCommit() {
+        GithubLinkService svc = service(true, "");
+        UUID room = UUID.randomUUID();
+        when(links.existsById(ME)).thenReturn(true);
+        when(commits.credit(eq(ME), anyString(), anyString()))
+                .thenReturn(new CommitCreditService.Result(Outcome.CREDITED, room, 5));
+
+        DevPushResponse res = svc.devPush(ME);
+
+        assertThat(res.outcome()).isEqualTo(Outcome.CREDITED);
+        assertThat(res.points()).isEqualTo(5);
+        ArgumentCaptor<String> sha = ArgumentCaptor.forClass(String.class);
+        verify(commits).credit(eq(ME), sha.capture(), anyString());
+        assertThat(sha.getValue()).matches("[0-9a-f]{40}");
+    }
+
+    @Test
+    void devPushWithoutALinkSaysSo() {
+        assertThat(service(true, "").devPush(ME).outcome()).isEqualTo(Outcome.NOT_LINKED);
+        verifyNoInteractions(commits);
+    }
+}

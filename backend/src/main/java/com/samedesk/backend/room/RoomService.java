@@ -3,6 +3,8 @@ package com.samedesk.backend.room;
 import com.samedesk.backend.common.error.BusinessRuleException;
 import com.samedesk.backend.common.error.NotFoundException;
 import com.samedesk.backend.common.error.UnauthorizedException;
+import com.samedesk.backend.github.GithubLinkRepository;
+import com.samedesk.backend.github.GithubLinkService;
 import com.samedesk.backend.race.RaceService;
 import com.samedesk.backend.realtime.AfterCommit;
 import com.samedesk.backend.realtime.RoomEventPublisher;
@@ -49,23 +51,27 @@ public class RoomService {
     private final UserRepository users;
     private final RoomEventPublisher events;
     private final RaceService race;
+    private final GithubLinkRepository githubLinks;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public RoomService(RoomRepository rooms, RoomMemberRepository members, RoomSessionRepository sessions,
-                       UserRepository users, RoomEventPublisher events, RaceService race, Clock clock) {
+                       UserRepository users, RoomEventPublisher events, RaceService race,
+                       GithubLinkRepository githubLinks, Clock clock) {
         this.rooms = rooms;
         this.members = members;
         this.sessions = sessions;
         this.users = users;
         this.events = events;
         this.race = race;
+        this.githubLinks = githubLinks;
         this.clock = clock;
     }
 
     /**
      * The caller becomes the OWNER. A private room also gets the owner as its first member (seat 0).
-     * 409 ROOM_LIMIT when the caller already created MAX_OWNED_ROOMS rooms.
+     * 409 ROOM_LIMIT when the caller already created MAX_OWNED_ROOMS rooms. The commit bonus is kept only
+     * together with the race, and needs the owner's linked GitHub account (409 GITHUB_NOT_LINKED).
      */
     @Transactional
     public RoomResponse create(UUID userId, CreateRoomRequest request) {
@@ -81,9 +87,13 @@ public class RoomService {
         int maxMembers = request.maxMembers() != null ? request.maxMembers() : DEFAULT_MAX_MEMBERS;
         String inviteCode = visibility == RoomVisibility.PRIVATE ? newInviteCode() : null;
         boolean raceEnabled = Boolean.TRUE.equals(request.raceEnabled());
+        boolean commitBonus = raceEnabled && Boolean.TRUE.equals(request.commitBonusEnabled());
+        if (commitBonus && !githubLinks.existsById(userId)) {
+            throw GithubLinkService.notLinked();
+        }
 
         Room room = rooms.saveAndFlush(new Room(name, request.description(), visibility, inviteCode,
-                maxMembers, userId, clock.instant(), raceEnabled));
+                maxMembers, userId, clock.instant(), raceEnabled, commitBonus));
         long memberCount = 0;
         if (visibility == RoomVisibility.PRIVATE) {
             members.save(new RoomMember(room.getId(), userId, RoomRole.OWNER, clock.instant(), 0));

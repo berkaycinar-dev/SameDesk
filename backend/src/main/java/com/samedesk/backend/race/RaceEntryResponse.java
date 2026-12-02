@@ -15,6 +15,7 @@ public record RaceEntryResponse(
         long focusMinutes,
         int pomodoros,
         long stopwatchBonuses,
+        int commits,
         boolean inside,
         boolean me) {
 }

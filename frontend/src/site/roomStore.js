@@ -35,6 +35,8 @@ export function fromApi(r) {
     myRole: r.myRole ?? null,
     // puan yarışı (oda kurulurken seçilir): açık odada günlük, davetli odada haftalık
     race: r.raceEnabled === true,
+    // commit bonusu (yalnızca yarışla): commit'ler puan sayılır, girmek için GitHub bağlı olmalı
+    commitBonus: r.commitBonusEnabled === true,
   }
 }
 
@@ -58,7 +60,7 @@ export async function fetchRooms() {
 }
 
 /** Odayı sunucuda oluşturur (oluşturan otomatik üye olur). Dönüş: sitenin oda biçimi. */
-export async function createRoom({ name, theme, capacity, access, race = false }) {
+export async function createRoom({ name, theme, capacity, access, race = false, commitBonus = false }) {
   const r = await api('/api/v1/rooms', {
     method: 'POST',
     body: {
@@ -67,6 +69,8 @@ export async function createRoom({ name, theme, capacity, access, race = false }
       visibility: access === 'invite' ? 'PRIVATE' : 'PUBLIC',
       maxMembers: Math.max(MIN_MEMBERS, Math.min(MAX_MEMBERS, capacity)),
       raceEnabled: race === true,
+      // kuranın GitHub'ı bağlı değilse sunucu GITHUB_NOT_LINKED (409) der
+      commitBonusEnabled: race === true && commitBonus === true,
     },
   })
   return fromApi(r)
@@ -122,7 +126,7 @@ export const setRoomStatus = (roomId, { status, spot = null, capacity = null, sl
 
 /**
  * Odanın puan yarışı: { enabled, period: 'DAILY' | 'WEEKLY', periodStart, resetsAt, entries: [{ rank, userId,
- * username, points, focusMinutes, pomodoros, stopwatchBonuses, inside, me }] }. Yarışsız odada enabled false.
+ * username, points, focusMinutes, pomodoros, stopwatchBonuses, commits, inside, me }] }. Yarışsız odada enabled false.
  */
 export const fetchRace = (roomId) => api(`/api/v1/rooms/${roomId}/race`)
 

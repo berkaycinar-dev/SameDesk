@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import Dotted from './Dotted'
 import { MAX_JOINED_ROOMS, MAX_OWNED_ROOMS } from './roomStore'
 
-// Davet kodu penceresinin kabuğunu (code-dialog) kullanan iki pencere: oda silme / ayrılma onayı ve oda
-// sınırına gelince hangi odanın silineceğini ya da hangisinden ayrılınacağını seçtiren pencere.
+// Davet kodu penceresinin kabuğunu (code-dialog) kullanan pencereler: oda silme / ayrılma onayı, oda
+// sınırına gelince hangi odanın silineceğini ya da hangisinden ayrılınacağını seçtiren pencere ve commit
+// bonuslu oda için GitHub bağlama uyarısı.
 
 function useModal(open) {
   const ref = useRef(null)
@@ -165,5 +166,91 @@ export function RoomLimitDialog({ limit, onClose, onRemove }) {
         </div>
       )}
     </dialog>
+  )
+}
+
+/** GitHub simgesi (yazının rengini alır). */
+export const GithubIcon = ({ size = 14 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z" />
+  </svg>
+)
+
+const GITHUB_DIALOG_COPY = {
+  title: 'GitHub hesabını bağla',
+  enter: 'Bu odada commit’ler puan sayılıyor. Girmek için önce GitHub hesabını bağla.',
+  create: 'Commit bonuslu oda kurmak için önce GitHub hesabını bağla.',
+  after: 'Bağlama bitince buraya dönersin; kaldığın yerden devam edilir.',
+  link: 'GitHub’ı bağla',
+  cancel: 'Vazgeç',
+  busy: 'Yönlendiriliyor…',
+}
+
+/**
+ * Commit bonuslu oda için GitHub bağlama uyarısı. ask: { reason: 'enter' | 'create', returnTo } | null.
+ * onLink(ask): Promise; tarayıcı GitHub'a gider. Hata metniyle reddedilirse pencerede gösterilir.
+ */
+export function GithubLinkDialog({ ask, onClose, onLink }) {
+  const ref = useModal(!!ask)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const close = () => {
+    if (busy) return
+    setError('')
+    onClose()
+  }
+  const link = async () => {
+    setBusy(true)
+    setError('')
+    const problem = await onLink(ask)
+    // başarıda sayfa GitHub'a gider; buraya yalnızca hata olunca dönülür
+    setBusy(false)
+    if (problem) setError(problem)
+  }
+  return (
+    <dialog
+      ref={ref}
+      className="code-dialog github-dialog"
+      aria-labelledby="githubDialogTitle"
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
+      onClick={(e) => e.target === e.currentTarget && close()}
+    >
+      {ask && (
+        <div className="code-dialog__panel">
+          <span className="code-dialog__icon" aria-hidden="true">
+            <GithubIcon size={22} />
+          </span>
+          <h2 id="githubDialogTitle">{GITHUB_DIALOG_COPY.title}</h2>
+          <p className="site-muted">{ask.reason === 'create' ? GITHUB_DIALOG_COPY.create : GITHUB_DIALOG_COPY.enter}</p>
+          <p className="site-muted">{GITHUB_DIALOG_COPY.after}</p>
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="code-dialog__foot">
+            <button type="button" className="site-btn" onClick={close} disabled={busy}>
+              {GITHUB_DIALOG_COPY.cancel}
+            </button>
+            <button type="button" className="site-btn site-btn--primary" onClick={link} disabled={busy} autoFocus>
+              {busy ? GITHUB_DIALOG_COPY.busy : GITHUB_DIALOG_COPY.link}
+            </button>
+          </div>
+        </div>
+      )}
+    </dialog>
+  )
+}
+
+/** Lobideki oda kartlarında commit bonuslu odanın rozeti. */
+export function GithubBadge({ title }) {
+  return (
+    <span className="gh-badge" title={title}>
+      <GithubIcon size={12} />
+      <span>GitHub</span>
+    </span>
   )
 }

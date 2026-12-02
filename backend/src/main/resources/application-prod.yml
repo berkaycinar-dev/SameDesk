@@ -21,6 +21,17 @@ app:
     # The host's proxy puts the caller's IP here. Without it every caller would share
     # the proxy's address and one bucket.
     client-ip-header: ${RATE_LIMIT_CLIENT_IP_HEADER:X-Forwarded-For}
+  github:
+    # Fixed: stand-in accounts and the test push must never run on a server.
+    dev-mode: false
+    # The commit bonus is optional on a server: without these, linking answers 409 GITHUB_NOT_CONFIGURED.
+    client-id: ${GITHUB_CLIENT_ID:}
+    client-secret: ${GITHUB_CLIENT_SECRET:}
+    app-slug: ${GITHUB_APP_SLUG:}
+    webhook-secret: ${GITHUB_WEBHOOK_SECRET:}
+    app-id: ${GITHUB_APP_ID:}
+    private-key: ${GITHUB_APP_PRIVATE_KEY:}
+    callback-url: ${GITHUB_CALLBACK_URL:}
 
 logging:
   structured:

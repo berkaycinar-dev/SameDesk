@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { passwordProblem, updateProfile } from './auth'
 import { Field, PasswordInput, PasswordStrength } from './AuthPages'
+import { errorText } from './api'
+import { githubErrorText, startGithubLink, unlinkGithub } from './github'
 
 // Hesap: header'daki hesap menüsünden (Profilim) açılır. Tek sütun, okuma sırasıyla: kim olduğun (ad,
 // kullanıcı adı), giriş bilgileri (e-posta), şifre ve oturum. Görünüm ve dil Ayarlar sayfasında.
@@ -10,7 +12,7 @@ const ACCOUNT_COPY = {
   title: 'Hesap ayarları',
 }
 
-export default function AccountPage({ user, onUserChange, onLogout }) {
+export default function AccountPage({ user, onUserChange, onLogout, github = null, onGithubChange }) {
   return (
     <div className="account account--profile">
       <div className="page-head">
@@ -20,9 +22,93 @@ export default function AccountPage({ user, onUserChange, onLogout }) {
         <ProfileCard user={user} onUserChange={onUserChange} />
         <LoginCard user={user} />
         <PasswordCard user={user} />
+        <GithubCard github={github} onChange={onGithubChange} />
         <SessionCard onLogout={onLogout} />
       </div>
     </div>
+  )
+}
+
+const GITHUB_CARD_COPY = {
+  title: 'GitHub',
+  unknown: 'GitHub bağlantısının durumu okunamadı.',
+  off: 'Bağlı değil. Commit bonuslu odalara girmek için GitHub hesabını bağla.',
+  on: (login) => `@${login} olarak bağlı.`,
+  link: 'GitHub’ı bağla',
+  unlink: 'Bağlantıyı kaldır',
+  install: 'Uygulamayı repolarına kur',
+  installNote: 'Commit’lerinin sayılması için SameDesk GitHub uygulaması, push ettiğin repolarda kurulu olmalı.',
+  devNote: 'Geliştirme modu: gerçek GitHub yerine deneme hesabı bağlanır.',
+  unlinked: 'GitHub bağlantısı kaldırıldı.',
+}
+
+// GitHub bağlantısı: commit bonuslu odalar için. Bağlama tarayıcıyı GitHub'a götürür, dönüşte bu sayfaya gelinir.
+function GithubCard({ github, onChange }) {
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState('')
+  const [saved, setSaved] = useState('')
+  const link = async () => {
+    setBusy(true)
+    setProblem('')
+    setSaved('')
+    try {
+      await startGithubLink({ kind: 'account' })
+    } catch (e) {
+      setProblem(githubErrorText(e) ?? errorText(e, 'GitHub bağlantısı başlatılamadı.'))
+      setBusy(false)
+    }
+  }
+  const unlink = async () => {
+    setBusy(true)
+    setProblem('')
+    try {
+      await unlinkGithub()
+      onChange?.({ ...github, linked: false, login: null, linkedAt: null })
+      setSaved(GITHUB_CARD_COPY.unlinked)
+    } catch (e) {
+      setProblem(errorText(e, 'Bağlantı kaldırılamadı.'))
+    }
+    setBusy(false)
+  }
+  return (
+    <section className="site-card account__card" aria-labelledby="githubBaslik">
+      <h2 id="githubBaslik">{GITHUB_CARD_COPY.title}</h2>
+      <div className="account__rows">
+        <div className="account__row">
+          <div className="account__row-text">
+            <span className="account__row-label">
+              {github == null ? GITHUB_CARD_COPY.unknown : github.linked ? GITHUB_CARD_COPY.on(github.login) : GITHUB_CARD_COPY.off}
+            </span>
+          </div>
+          {github?.linked ? (
+            <button type="button" className="site-btn" onClick={unlink} disabled={busy}>
+              {GITHUB_CARD_COPY.unlink}
+            </button>
+          ) : (
+            <button type="button" className="site-btn site-btn--primary" onClick={link} disabled={busy}>
+              {GITHUB_CARD_COPY.link}
+            </button>
+          )}
+        </div>
+        {github?.linked && github.installUrl && (
+          <div className="account__row">
+            <div className="account__row-text">
+              <span className="account__row-label">{GITHUB_CARD_COPY.installNote}</span>
+            </div>
+            <a className="site-btn" href={github.installUrl} target="_blank" rel="noreferrer">
+              {GITHUB_CARD_COPY.install}
+            </a>
+          </div>
+        )}
+      </div>
+      {github?.devMode && <p className="account__nochange">{GITHUB_CARD_COPY.devNote}</p>}
+      {problem && (
+        <p className="form-error" role="alert">
+          {problem}
+        </p>
+      )}
+      <Saved text={saved} />
+    </section>
   )
 }
 

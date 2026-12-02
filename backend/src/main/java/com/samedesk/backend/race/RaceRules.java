@@ -18,7 +18,8 @@ import org.springframework.stereotype.Component;
  *
  * Points = whole focus minutes x perFocusMinute
  *        + one stopwatch bonus for every stopwatchBonusMinutes of stopwatch time in the period
- *        + the bonus of every finished pomodoro (25-5: 10, 50-10: 25, 90-15: 50 by default).
+ *        + the bonus of every finished pomodoro (25-5: 10, 50-10: 25, 90-15: 50 by default)
+ *        + the points of every counted commit (commit-bonus rooms, see github.CommitRules).
  * So a 25 minute pomodoro is worth 35, 50 minutes 75, 90 minutes 140, and 30 stopwatch minutes 40.
  */
 @Component
@@ -30,7 +31,11 @@ public class RaceRules {
     }
 
     /** One person's points in a period, split so the standings can show where they came from. */
-    public record Score(long points, long focusMinutes, int pomodoros, long stopwatchBonuses) {
+    public record Score(long points, long focusMinutes, int pomodoros, long stopwatchBonuses, int commits) {
+
+        public Score(long points, long focusMinutes, int pomodoros, long stopwatchBonuses) {
+            this(points, focusMinutes, pomodoros, stopwatchBonuses, 0);
+        }
     }
 
     private final int perFocusMinute;
@@ -106,9 +111,16 @@ public class RaceRules {
     }
 
     public Score score(long focusSeconds, long stopwatchSeconds, int pomodoros, int pomodoroPoints) {
+        return score(focusSeconds, stopwatchSeconds, pomodoros, pomodoroPoints, 0, 0);
+    }
+
+    /** With the commit bonus: commit points are stored as they were when each commit was counted. */
+    public Score score(long focusSeconds, long stopwatchSeconds, int pomodoros, int pomodoroPoints, int commits,
+                       int commitPoints) {
         long minutes = Math.max(0, focusSeconds) / 60;
         long bonuses = Math.max(0, stopwatchSeconds) / stopwatchBonusSeconds;
-        long points = minutes * perFocusMinute + bonuses * stopwatchBonus + Math.max(0, pomodoroPoints);
-        return new Score(points, minutes, Math.max(0, pomodoros), bonuses);
+        long points = minutes * perFocusMinute + bonuses * stopwatchBonus + Math.max(0, pomodoroPoints)
+                + Math.max(0, commitPoints);
+        return new Score(points, minutes, Math.max(0, pomodoros), bonuses, Math.max(0, commits));
     }
 }

@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
@@ -34,6 +35,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/auth/register", "/api/v1/auth/login",
                                 "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
+                        // GitHub calls it; trusted only through its HMAC signature (GithubWebhookService).
+                        .requestMatchers(HttpMethod.POST, "/api/v1/integrations/github/webhook").permitAll()
                         // WebSocket handshake cannot carry a header from a browser;
                         // the token is checked later, on the STOMP CONNECT frame.
                         .requestMatchers("/ws/**").permitAll()

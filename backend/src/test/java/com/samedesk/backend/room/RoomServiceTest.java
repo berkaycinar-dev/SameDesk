@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 
 import com.samedesk.backend.common.error.BusinessRuleException;
 import com.samedesk.backend.common.error.NotFoundException;
+import com.samedesk.backend.github.GithubLinkRepository;
 import com.samedesk.backend.race.RaceService;
 import com.samedesk.backend.realtime.RoomEventPublisher;
 import com.samedesk.backend.user.User;
@@ -41,8 +42,10 @@ class RoomServiceTest {
     private final UserRepository users = mock(UserRepository.class);
     private final RoomEventPublisher events = mock(RoomEventPublisher.class);
     private final RaceService race = mock(RaceService.class);
+    private final GithubLinkRepository githubLinks = mock(GithubLinkRepository.class);
     private final RoomService service =
-            new RoomService(rooms, members, sessions, users, events, race, Clock.fixed(NOW, ZoneOffset.UTC));
+            new RoomService(rooms, members, sessions, users, events, race, githubLinks,
+                    Clock.fixed(NOW, ZoneOffset.UTC));
 
     // ---------- create ----------
 
@@ -467,6 +470,39 @@ class RoomServiceTest {
         when(users.findById(ME)).thenReturn(Optional.of(new User("a@b.co", "ada_l", "hash", NOW)));
         return room;
     }
+    // ---------- commit bonus ----------
+
+    @Test
+    void aCommitBonusRoomNeedsTheOwnersLinkedGithub() {
+        when(githubLinks.existsById(ME)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.create(ME, new CreateRoomRequest("Kod", null, null, null, true, true)))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("GITHUB_NOT_LINKED"));
+        verify(rooms, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void aLinkedOwnerCreatesACommitBonusRoom() {
+        stubSaveAssignsId();
+        when(githubLinks.existsById(ME)).thenReturn(true);
+
+        RoomResponse res = service.create(ME, new CreateRoomRequest("Kod", null, null, null, true, true));
+
+        assertThat(res.raceEnabled()).isTrue();
+        assertThat(res.commitBonusEnabled()).isTrue();
+    }
+
+    @Test
+    void theCommitBonusIsDroppedWithoutTheRace() {
+        stubSaveAssignsId();
+
+        RoomResponse res = service.create(ME, new CreateRoomRequest("Kod", null, null, null, false, true));
+
+        assertThat(res.commitBonusEnabled()).isFalse();
+        verify(githubLinks, never()).existsById(any());
+    }
+
     // ---------- helpers ----------
 
     private void stubSaveAssignsId() {

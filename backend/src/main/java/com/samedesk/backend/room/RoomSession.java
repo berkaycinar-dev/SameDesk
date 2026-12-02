@@ -67,6 +67,10 @@ public class RoomSession {
     @Column(name = "focus_counted_at")
     private Instant focusCountedAt;
 
+    // When the last focus of this visit ended (V12): a commit pushed shortly after still counts.
+    @Column(name = "focus_ended_at")
+    private Instant focusEndedAt;
+
     // Pomodoro focus time in this visit since the last credited pomodoro.
     @Column(name = "pomodoro_seconds", nullable = false)
     private int pomodoroSeconds;
@@ -150,6 +154,10 @@ public class RoomSession {
         return focusCountedAt;
     }
 
+    public Instant getFocusEndedAt() {
+        return focusEndedAt;
+    }
+
     public int getPomodoroSeconds() {
         return pomodoroSeconds;
     }
@@ -185,6 +193,9 @@ public class RoomSession {
                 focusCountedAt = now;
             }
         } else {
+            if (wasFocus) {
+                focusEndedAt = now;
+            }
             focusMode = null;
             focusCountedAt = null;
         }

@@ -1,0 +1,31 @@
+meta {
+  name: Start GitHub linking
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/integrations/github/authorize
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+script:post-response {
+  if (res.status === 200) {
+    const state = new URL(res.body.url).searchParams.get("state");
+    if (state) bru.setVar("githubState", state);
+  }
+}
+
+docs {
+  Tarayıcının gideceği adres. Geliştirme modunda doğrudan /github-baglandi?code=dev&state=... gelir;
+  state çalışma anı değişkenine (githubState) yazılır, LinkGithub onu kullanır. 10 dakika geçerlidir.
+}
