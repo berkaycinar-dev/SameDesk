@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 import com.samedesk.backend.common.error.BusinessRuleException;
 import com.samedesk.backend.common.error.NotFoundException;
 import com.samedesk.backend.github.GithubLinkRepository;
+import com.samedesk.backend.github.GithubProperties;
 import com.samedesk.backend.race.RaceService;
 import com.samedesk.backend.realtime.RoomEventPublisher;
 import com.samedesk.backend.user.User;
@@ -43,9 +44,15 @@ class RoomServiceTest {
     private final RoomEventPublisher events = mock(RoomEventPublisher.class);
     private final RaceService race = mock(RaceService.class);
     private final GithubLinkRepository githubLinks = mock(GithubLinkRepository.class);
-    private final RoomService service =
-            new RoomService(rooms, members, sessions, users, events, race, githubLinks,
-                    Clock.fixed(NOW, ZoneOffset.UTC));
+    private final RoomService service = service(true);
+
+    /** linking: GitHub linking set up on the server (here through dev mode) or not. */
+    private RoomService service(boolean linking) {
+        GithubProperties github = new GithubProperties("", "", "", "", "", "", "http://localhost:5173/github-baglandi",
+                linking, new GithubProperties.Commit(5, 5, 100, 10, 3));
+        return new RoomService(rooms, members, sessions, users, events, race, githubLinks, github,
+                Clock.fixed(NOW, ZoneOffset.UTC));
+    }
 
     // ---------- create ----------
 
@@ -503,7 +510,87 @@ class RoomServiceTest {
         verify(githubLinks, never()).existsById(any());
     }
 
+    @Test
+    void aCommitBonusRoomIsRefusedWhenGithubIsNotSetUpOnTheServer() {
+        when(githubLinks.existsById(ME)).thenReturn(true);
+
+        assertThatThrownBy(() -> service(false).create(ME, new CreateRoomRequest("Kod", null, null, null, true, true)))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("GITHUB_NOT_CONFIGURED"));
+        verify(rooms, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void aRoomWithoutTheCommitBonusIsCreatedWhenGithubIsNotSetUp() {
+        stubSaveAssignsId();
+
+        RoomResponse res = service(false).create(ME, new CreateRoomRequest("Kod", null, null, null, true, false));
+
+        assertThat(res.raceEnabled()).isTrue();
+        assertThat(res.commitBonusEnabled()).isFalse();
+    }
+
+    @Test
+    void joiningAPublicCommitBonusRoomNeedsALinkedGithubEvenForTheOwner() {
+        Room room = commitRoom(RoomVisibility.PUBLIC, null, ME);
+        when(rooms.findByIdForUpdate(room.getId())).thenReturn(Optional.of(room));
+        when(githubLinks.existsById(ME)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.join(ME, room.getId(), null))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("GITHUB_NOT_LINKED"));
+    }
+
+    @Test
+    void joiningAPrivateCommitBonusRoomNeedsALinkedGithubAfterTheInviteCode() {
+        Room room = commitRoom(RoomVisibility.PRIVATE, "CODE2345", OTHER);
+        when(rooms.findByIdForUpdate(room.getId())).thenReturn(Optional.of(room));
+        when(members.findByRoomIdAndUserId(room.getId(), ME)).thenReturn(Optional.empty());
+        when(githubLinks.existsById(ME)).thenReturn(false);
+
+        // a wrong code still looks like an unknown room: the GitHub answer must not confirm the room exists
+        assertThatThrownBy(() -> service.join(ME, room.getId(), "WRONG999"))
+                .isInstanceOfSatisfying(NotFoundException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("ROOM_NOT_FOUND"));
+        assertThatThrownBy(() -> service.join(ME, room.getId(), "CODE2345"))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("GITHUB_NOT_LINKED"));
+        verify(members, never()).save(any());
+    }
+
+    @Test
+    void theOwnerOfAPrivateCommitBonusRoomNeedsALinkedGithubToJoin() {
+        Room room = commitRoom(RoomVisibility.PRIVATE, "CODE2345", ME);
+        when(rooms.findByIdForUpdate(room.getId())).thenReturn(Optional.of(room));
+        when(members.findByRoomIdAndUserId(room.getId(), ME))
+                .thenReturn(Optional.of(new RoomMember(room.getId(), ME, RoomRole.OWNER, NOW, 0)));
+        when(githubLinks.existsById(ME)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.join(ME, room.getId(), null))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("GITHUB_NOT_LINKED"));
+    }
+
+    @Test
+    void aLinkedPersonJoinsAPrivateCommitBonusRoom() {
+        Room room = commitRoom(RoomVisibility.PRIVATE, "CODE2345", OTHER);
+        when(rooms.findByIdForUpdate(room.getId())).thenReturn(Optional.of(room));
+        when(members.findByRoomIdAndUserId(room.getId(), ME)).thenReturn(Optional.empty());
+        when(members.countByRoomId(room.getId())).thenReturn(1L);
+        when(members.findSeats(room.getId())).thenReturn(List.of(0));
+        when(users.findById(ME)).thenReturn(Optional.of(new User("a@b.co", "ada_l", "hash", NOW)));
+        when(githubLinks.existsById(ME)).thenReturn(true);
+
+        assertThat(service.join(ME, room.getId(), "CODE2345").myRole()).isEqualTo(RoomRole.MEMBER);
+    }
+
     // ---------- helpers ----------
+
+    private static Room commitRoom(RoomVisibility visibility, String code, UUID owner) {
+        Room r = new Room("Kod", null, visibility, code, 4, owner, NOW, true, true);
+        setId(r, UUID.randomUUID());
+        return r;
+    }
 
     private void stubSaveAssignsId() {
         when(rooms.saveAndFlush(any(Room.class))).thenAnswer(inv -> {

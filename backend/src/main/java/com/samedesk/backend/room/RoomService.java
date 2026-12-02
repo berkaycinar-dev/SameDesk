@@ -5,6 +5,7 @@ import com.samedesk.backend.common.error.NotFoundException;
 import com.samedesk.backend.common.error.UnauthorizedException;
 import com.samedesk.backend.github.GithubLinkRepository;
 import com.samedesk.backend.github.GithubLinkService;
+import com.samedesk.backend.github.GithubProperties;
 import com.samedesk.backend.race.RaceService;
 import com.samedesk.backend.realtime.AfterCommit;
 import com.samedesk.backend.realtime.RoomEventPublisher;
@@ -52,12 +53,13 @@ public class RoomService {
     private final RoomEventPublisher events;
     private final RaceService race;
     private final GithubLinkRepository githubLinks;
+    private final GithubProperties github;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public RoomService(RoomRepository rooms, RoomMemberRepository members, RoomSessionRepository sessions,
                        UserRepository users, RoomEventPublisher events, RaceService race,
-                       GithubLinkRepository githubLinks, Clock clock) {
+                       GithubLinkRepository githubLinks, GithubProperties github, Clock clock) {
         this.rooms = rooms;
         this.members = members;
         this.sessions = sessions;
@@ -65,13 +67,15 @@ public class RoomService {
         this.events = events;
         this.race = race;
         this.githubLinks = githubLinks;
+        this.github = github;
         this.clock = clock;
     }
 
     /**
      * The caller becomes the OWNER. A private room also gets the owner as its first member (seat 0).
      * 409 ROOM_LIMIT when the caller already created MAX_OWNED_ROOMS rooms. The commit bonus is kept only
-     * together with the race, and needs the owner's linked GitHub account (409 GITHUB_NOT_LINKED).
+     * together with the race, needs GitHub linking set up on the server (409 GITHUB_NOT_CONFIGURED) and the
+     * owner's linked GitHub account (409 GITHUB_NOT_LINKED).
      */
     @Transactional
     public RoomResponse create(UUID userId, CreateRoomRequest request) {
@@ -88,8 +92,11 @@ public class RoomService {
         String inviteCode = visibility == RoomVisibility.PRIVATE ? newInviteCode() : null;
         boolean raceEnabled = Boolean.TRUE.equals(request.raceEnabled());
         boolean commitBonus = raceEnabled && Boolean.TRUE.equals(request.commitBonusEnabled());
-        if (commitBonus && !githubLinks.existsById(userId)) {
-            throw GithubLinkService.notLinked();
+        if (commitBonus) {
+            if (!github.linkingConfigured()) {
+                throw GithubLinkService.notConfigured();
+            }
+            requireGithub(userId);
         }
 
         Room room = rooms.saveAndFlush(new Room(name, request.description(), visibility, inviteCode,
@@ -143,23 +150,27 @@ public class RoomService {
      * RoomSessionService.enter. Private room: adds the caller as a MEMBER with a desk seat. Joining a room
      * you already belong to changes nothing. A wrong invite code gives ROOM_NOT_FOUND, a full room
      * ROOM_FULL, MAX_JOINED_ROOMS reached JOIN_LIMIT. The room row is locked while counting, so the
-     * last seat cannot be taken twice.
+     * last seat cannot be taken twice. A commit-bonus room needs a linked GitHub account (409
+     * GITHUB_NOT_LINKED), the owner too; for a private room this is checked after the invite code.
      */
     @Transactional
     public RoomResponse join(UUID userId, UUID roomId, String inviteCode) {
         Room room = rooms.findByIdForUpdate(roomId).orElseThrow(RoomService::notFound);
         if (room.getVisibility() == RoomVisibility.PUBLIC) {
+            requireGithub(room, userId);
             return RoomResponse.of(room, 0, sessions.countByRoomIdAndEndedAtIsNull(roomId), roleOf(room, userId, null));
         }
 
         RoomMember existing = members.findByRoomIdAndUserId(roomId, userId).orElse(null);
         if (existing != null) {
+            requireGithub(room, userId);
             return RoomResponse.of(room, members.countByRoomId(roomId), sessions.countByRoomIdAndEndedAtIsNull(roomId),
                     existing.getRole());
         }
         if (!inviteCodeMatches(room.getInviteCode(), inviteCode)) {
             throw notFound(); // same answer as an unknown room: ids cannot be probed
         }
+        requireGithub(room, userId);
         long count = members.countByRoomId(roomId);
         if (count >= room.getMaxMembers()) {
             throw new BusinessRuleException("ROOM_FULL", "Room is full.");
@@ -235,6 +246,19 @@ public class RoomService {
         rooms.delete(room); // members and sessions go with it (ON DELETE CASCADE)
         RoomDeletedEvent event = new RoomDeletedEvent(roomId);
         AfterCommit.run(() -> events.publish(roomId.toString(), RoomDeletedEvent.TYPE, event));
+    }
+
+    /** 409 GITHUB_NOT_LINKED when the room has the commit bonus and the caller has no linked GitHub account. */
+    private void requireGithub(Room room, UUID userId) {
+        if (room.isCommitBonusEnabled()) {
+            requireGithub(userId);
+        }
+    }
+
+    private void requireGithub(UUID userId) {
+        if (!githubLinks.existsById(userId)) {
+            throw GithubLinkService.notLinked();
+        }
     }
 
     /** OWNER for the creator, MEMBER for a private room's member, otherwise null. */

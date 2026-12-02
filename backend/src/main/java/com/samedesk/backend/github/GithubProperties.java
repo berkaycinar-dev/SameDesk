@@ -50,6 +50,11 @@ public record GithubProperties(
         return !clientId.isBlank() && !clientSecret.isBlank();
     }
 
+    /** True when people can link a GitHub account here: real OAuth settings, or dev mode's stand-in account. */
+    public boolean linkingConfigured() {
+        return oauthConfigured() || devMode;
+    }
+
     /** True when commit details can be read as the App (id and private key set). */
     public boolean appConfigured() {
         return !appId.isBlank() && !privateKey.isBlank();

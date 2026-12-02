@@ -159,9 +159,11 @@ tags:
       other way round (409 `GITHUB_ALREADY_LINKED`). Server without GitHub settings: 409 `GITHUB_NOT_CONFIGURED`.
 
       **Commit-bonus rooms.** Chosen when the room is created (`commitBonusEnabled`, only together with
-      `raceEnabled`). Creating or entering such a room without a linked GitHub account: 409
-      `GITHUB_NOT_LINKED`; the frontend then asks the user to link and brings them back to the room.
-      Someone already inside who unlinks stays inside.
+      `raceEnabled`). Creating, joining or entering such a room without a linked GitHub account: 409
+      `GITHUB_NOT_LINKED`, the owner included; the frontend then asks the user to link and brings them back
+      to the room. Coming back to an open session (page reload) is checked too: someone who unlinks while
+      inside keeps working until they leave or reload. On a server without GitHub settings (`configured`
+      false in `GET /api/v1/integrations/github`) such rooms cannot be created (409 `GITHUB_NOT_CONFIGURED`).
 
       **When a commit counts (all checked on the server; the client cannot report commits).**
       The webhook must carry a valid `X-Hub-Signature-256` (HMAC-SHA256 of the raw body with the webhook
@@ -426,7 +428,8 @@ paths:
         "409":
           description: |
             The caller already created 3 rooms (`code` is ROOM_LIMIT); delete one first. Or
-            `commitBonusEnabled` is true and the caller has no linked GitHub account (`code` is GITHUB_NOT_LINKED).
+            `commitBonusEnabled` is true and GitHub linking is not set up on this server (`code` is
+            GITHUB_NOT_CONFIGURED) or the caller has no linked GitHub account (`code` is GITHUB_NOT_LINKED).
           content:
             application/problem+json:
               schema:
@@ -509,7 +512,10 @@ paths:
         "404":
           $ref: "#/components/responses/RoomNotFound"
         "409":
-          description: Room is full (`code` is ROOM_FULL), or the caller is already in 5 other people's private rooms (`code` is JOIN_LIMIT).
+          description: |
+            Room is full (`code` is ROOM_FULL), the caller is already in 5 other people's private rooms
+            (`code` is JOIN_LIMIT), or the room has the commit bonus and the caller (owner included) has no
+            linked GitHub account (`code` is GITHUB_NOT_LINKED; for a private room checked after the invite code).
           content:
             application/problem+json:
               schema:
@@ -553,7 +559,10 @@ paths:
         "404":
           $ref: "#/components/responses/RoomNotFound"
         "409":
-          description: Room is full (`code` is ROOM_FULL), or the caller is already in 5 other people's private rooms (`code` is JOIN_LIMIT).
+          description: |
+            Room is full (`code` is ROOM_FULL), the caller is already in 5 other people's private rooms
+            (`code` is JOIN_LIMIT), or the room has the commit bonus and the caller (owner included) has no
+            linked GitHub account (`code` is GITHUB_NOT_LINKED; for a private room checked after the invite code).
           content:
             application/problem+json:
               schema:
@@ -608,7 +617,8 @@ paths:
         last visit is given again when free. Private room: members only (404 for others), at their member
         seat. If the caller already has an open session in this room it is kept and refreshed, so a page
         reload does not create a second one. A commit-bonus room (`commitBonusEnabled`) needs a linked
-        GitHub account for a new session (409 `GITHUB_NOT_LINKED`; see the `integrations` tag).
+        GitHub account, the owner included and also when an open session is refreshed (409
+        `GITHUB_NOT_LINKED`; see the `integrations` tag).
       security:
         - bearerAuth: []
       parameters:
@@ -835,7 +845,9 @@ paths:
       tags: [integrations]
       operationId: unlinkGithub
       summary: Remove the GitHub link
-      description: Doing it twice changes nothing. Someone inside a commit-bonus room stays inside.
+      description: |
+        Doing it twice changes nothing. Someone inside a commit-bonus room keeps working but cannot come back
+        in (or reload the room) until they link again.
       security:
         - bearerAuth: []
       responses:
@@ -1361,8 +1373,8 @@ components:
           default: false
           description: |
             GitHub commits pushed while focusing also earn race points (cannot be changed later). Ignored
-            without `raceEnabled`. The owner needs a linked GitHub account (409 `GITHUB_NOT_LINKED`), and so
-            does everyone who enters.
+            without `raceEnabled`. Needs GitHub linking set up on the server (409 `GITHUB_NOT_CONFIGURED`).
+            The owner needs a linked GitHub account (409 `GITHUB_NOT_LINKED`), and so does everyone who enters.
 
     JoinRoomRequest:
       type: object
@@ -1756,7 +1768,7 @@ components:
 
     GithubStatusResponse:
       type: object
-      required: [linked, devMode]
+      required: [linked, devMode, configured]
       properties:
         linked:
           type: boolean
@@ -1775,6 +1787,12 @@ components:
         devMode:
           type: boolean
           description: Local testing without a GitHub App (stand-in account, POST .../dev/push). Never true on a server.
+        configured:
+          type: boolean
+          description: |
+            Linking works on this server (GitHub App OAuth settings, or dev mode). When false, `authorize` and
+            `link` give 409 GITHUB_NOT_CONFIGURED and commit-bonus rooms cannot be created; the frontend
+            disables the commit bonus option and the link buttons.
 
     GithubAuthorizeResponse:
       type: object

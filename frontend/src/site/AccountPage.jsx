@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { passwordProblem, updateProfile } from './auth'
 import { Field, PasswordInput, PasswordStrength } from './AuthPages'
 import { errorText } from './api'
-import { githubErrorText, startGithubLink, unlinkGithub } from './github'
+import { GITHUB_COPY, githubAvailable, githubErrorText, startGithubLink, unlinkGithub } from './github'
 
 // Hesap: header'daki hesap menüsünden (Profilim) açılır. Tek sütun, okuma sırasıyla: kim olduğun (ad,
 // kullanıcı adı), giriş bilgileri (e-posta), şifre ve oturum. Görünüm ve dil Ayarlar sayfasında.
@@ -85,7 +85,7 @@ function GithubCard({ github, onChange }) {
               {GITHUB_CARD_COPY.unlink}
             </button>
           ) : (
-            <button type="button" className="site-btn site-btn--primary" onClick={link} disabled={busy}>
+            <button type="button" className="site-btn site-btn--primary" onClick={link} disabled={busy || !githubAvailable(github)}>
               {GITHUB_CARD_COPY.link}
             </button>
           )}
@@ -102,6 +102,7 @@ function GithubCard({ github, onChange }) {
         )}
       </div>
       {github?.devMode && <p className="account__nochange">{GITHUB_CARD_COPY.devNote}</p>}
+      {!github?.linked && !githubAvailable(github) && <p className="account__nochange">{GITHUB_COPY.notConfigured}</p>}
       {problem && (
         <p className="form-error" role="alert">
           {problem}

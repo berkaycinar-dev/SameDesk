@@ -824,6 +824,20 @@ html:has(.site-stage-main) {
   color: var(--primary);
 }
 
+/* seçilemeyen seçenek (ör. sunucuda GitHub bağlama kapalıyken commit bonusu) */
+.access-choice__opt:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.access-choice__opt:disabled:hover {
+  background: var(--surface);
+}
+
+.access-choice__opt:disabled:active {
+  transform: none;
+}
+
 .access-choice__text {
   display: flex;
   flex-direction: column;

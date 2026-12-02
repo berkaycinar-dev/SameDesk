@@ -50,19 +50,20 @@ public class RoomSessionService {
      * Opens a session. If the caller already has an open one, it is kept and refreshed
      * (a page reload must not create a second row). The room row is locked so two requests
      * cannot both take the last seat or insert twice. A commit-bonus room needs a linked GitHub account
-     * to come in (409 GITHUB_NOT_LINKED); someone already inside who unlinks stays inside.
+     * to come in (409 GITHUB_NOT_LINKED), the owner too, also when coming back to an open session (page
+     * reload). Someone who unlinks while inside keeps working until they leave or reload; then they are refused.
      */
     @Transactional
     public RoomSessionResponse enter(UUID userId, UUID roomId) {
         Room room = rooms.findByIdForUpdate(roomId).orElseThrow(RoomSessionService::roomNotFound);
         RoomMember member = room.getVisibility() == RoomVisibility.PRIVATE ? requireMember(room, userId) : null;
+        if (room.isCommitBonusEnabled() && !githubLinks.existsById(userId)) {
+            throw GithubLinkService.notLinked();
+        }
 
         Instant now = clock.instant();
         RoomSession session = sessions.findByRoomIdAndUserIdAndEndedAtIsNull(roomId, userId).orElse(null);
         if (session == null) {
-            if (room.isCommitBonusEnabled() && !githubLinks.existsById(userId)) {
-                throw GithubLinkService.notLinked();
-            }
             session = new RoomSession(roomId, userId, now);
             if (member != null) {
                 session.takeSeat(member.getSeat());

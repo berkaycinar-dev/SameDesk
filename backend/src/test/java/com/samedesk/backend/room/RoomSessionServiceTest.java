@@ -551,15 +551,29 @@ class RoomSessionServiceTest {
     }
 
     @Test
-    void someoneAlreadyInsideStaysAfterUnlinking() {
+    void comingBackToAnOpenSessionAfterUnlinkingIsRefused() {
         when(rooms.findByIdForUpdate(ROOM)).thenReturn(Optional.of(commitRoom()));
         RoomSession open = new RoomSession(ROOM, ME, NOW.minusSeconds(120));
         when(sessions.findByRoomIdAndUserIdAndEndedAtIsNull(ROOM, ME)).thenReturn(Optional.of(open));
+        when(githubLinks.existsById(ME)).thenReturn(false);
 
-        RoomSessionResponse res = service.enter(ME, ROOM);
+        assertThatThrownBy(() -> service.enter(ME, ROOM))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("GITHUB_NOT_LINKED"));
+        assertThat(open.getLastSeenAt()).isEqualTo(NOW.minusSeconds(120));
+    }
 
-        assertThat(res.lastSeenAt()).isEqualTo(NOW);
-        verify(githubLinks, never()).existsById(any());
+    @Test
+    void theOwnerOfACommitBonusRoomAlsoNeedsALinkedGithub() {
+        Room room = new Room("Kod", null, RoomVisibility.PUBLIC, null, 4, ME, NOW, true, true);
+        org.springframework.test.util.ReflectionTestUtils.setField(room, "id", ROOM);
+        when(rooms.findByIdForUpdate(ROOM)).thenReturn(Optional.of(room));
+        when(githubLinks.existsById(ME)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.enter(ME, ROOM))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("GITHUB_NOT_LINKED"));
+        verify(sessions, never()).save(any());
     }
 
     private static Room commitRoom() {

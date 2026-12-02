@@ -258,7 +258,20 @@ function StatusText({ person, now, compact = false }) {
 
 // Çok kişili oda: oda tam alanda, sağ panelde durum, sayaç, sıralama ve odadakiler. Oda seçilmemişse
 // odalar sayfasına yönlendirir.
-export default function MyRoomPage({ room, onBrowse, ...rest }) {
+// waiting: oda biliniyor ama sunucu henüz içeri almadı (commit bonuslu oda; GitHub bağı sunucuda bakılır).
+export default function MyRoomPage({ room, onBrowse, waiting = false, ...rest }) {
+  if (!room && waiting) {
+    return (
+      <div className="site-main">
+        <section className="site-card empty-state" aria-busy="true">
+          <h1>Odaya giriliyor…</h1>
+          <button type="button" className="site-btn" onClick={onBrowse}>
+            Odalara göz at
+          </button>
+        </section>
+      </div>
+    )
+  }
   if (!room) {
     return (
       <div className="site-main">

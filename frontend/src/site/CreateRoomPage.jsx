@@ -118,13 +118,15 @@ function CapacityStepper({ value, max, onChange }) {
 // altında tam genişlik tek satır, sahne yüksekliği ekrana göre: 10 tema ilk ekranda görünür.
 // Telefonda sırayla sahne, temalar, ayarlar; düğme ekranın altına yapışık.
 // Lobi'nin alt sayfası; var olan odalara katılmak Lobi'de.
-export default function CreateRoomPage({ onCreate, onBack, isDark = false }) {
+// githubConfigured false: sunucuda GitHub bağlama kapalı; commit bonusu seçilemez (sunucu da reddeder).
+export default function CreateRoomPage({ onCreate, onBack, isDark = false, githubConfigured = true }) {
   const [name, setName] = useState('')
   const [theme, setTheme] = useState(DEFAULT_THEME)
   const [capacity, setCapacity] = useState(DEFAULT_CAPACITY)
   const [access, setAccess] = useState('public')
   const [race, setRace] = useState(false)
-  const [commitBonus, setCommitBonus] = useState(false)
+  const [commitBonusPick, setCommitBonus] = useState(false)
+  const commitBonus = commitBonusPick && githubConfigured
   const [spot, setSpot] = useState(null)
   // oluşturma başarısızsa hata metni; sunucu cevabı beklenirken busy
   const [failure, setFailure] = useState(null)
@@ -277,7 +279,15 @@ export default function CreateRoomPage({ onCreate, onBack, isDark = false }) {
                 <legend className="field__label">{COMMIT_COPY.label}</legend>
                 <div className="access-choice">
                   {[false, true].map((on) => (
-                    <button key={String(on)} type="button" className="access-choice__opt" aria-pressed={commitBonus === on} onClick={() => setCommitBonus(on)}>
+                    <button
+                      key={String(on)}
+                      type="button"
+                      className="access-choice__opt"
+                      aria-pressed={commitBonus === on}
+                      onClick={() => setCommitBonus(on)}
+                      disabled={on && !githubConfigured}
+                      aria-describedby={on && !githubConfigured ? 'commitBonusOff' : undefined}
+                    >
                       <CommitIcon on={on} />
                       <span className="access-choice__text">
                         <span className="access-choice__name">{on ? COMMIT_COPY.on : COMMIT_COPY.off}</span>
@@ -286,6 +296,11 @@ export default function CreateRoomPage({ onCreate, onBack, isDark = false }) {
                   ))}
                 </div>
                 {commitBonus && <p className="create-room__race-note">{COMMIT_COPY.note}</p>}
+                {!githubConfigured && (
+                  <p className="create-room__race-note" id="commitBonusOff">
+                    {GITHUB_COPY.unavailable} Commit bonusu şimdilik seçilemez.
+                  </p>
+                )}
               </fieldset>
             )}
           </div>
