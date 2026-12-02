@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { LISTED_THEMES, THEMES } from '../rooms/themes'
 import Icon from './AvatarIcons'
 import NameHint from './NameHint'
@@ -50,10 +50,24 @@ const RACE_COPY = {
   label: 'Puan yarışı',
   off: 'Yarış yok',
   on: 'Puan yarışı',
-  note: (access) =>
-    access === 'invite'
-      ? 'Haftalık yarış, her Pazartesi sıfırlanır. Odak dakikası 1 puan; biten pomodoro ve kronometrede her 30 dk ek puan.'
-      : 'Günlük yarış, gece yarısı sıfırlanır; odadan çıkınca puanın silinir. Odak dakikası 1 puan; biten pomodoro ve kronometrede her 30 dk ek puan.',
+  note: (access) => [
+    ...(access === 'invite'
+      ? ['Haftalık yarış; her Pazartesi sıfırlanır.']
+      : ['Günlük yarış; gece yarısı sıfırlanır.', 'Odadan çıkınca puanın silinir.']),
+    'Her odak dakikası 1 puan.',
+    'Biten pomodoro ve kronometrede her 30 dk ek puan.',
+  ],
+}
+
+// Seçeneğin altındaki kısa kurallar: paragraf değil, madde listesi
+function RuleList({ items, id }) {
+  return (
+    <ul className="create-room__race-note" id={id}>
+      {items.map((t) => (
+        <li key={t}>{t}</li>
+      ))}
+    </ul>
+  )
 }
 
 // Commit bonusu seçeneğinin metinleri (yalnızca yarış açıkken). Kurallar sunucudadır (app.github.commit).
@@ -61,7 +75,7 @@ const COMMIT_COPY = {
   label: 'Commit bonusu',
   off: 'Commit yok',
   on: 'Commit bonusu',
-  note: `GitHub hesabını bağlayanların commit’leri ek puan: ${GITHUB_COPY.rule} Bu odaya yalnızca GitHub’ı bağlı olanlar girebilir; odayı kurmak için senin de bağlı olman gerekir.`,
+  note: [GITHUB_COPY.rule, 'Odaya yalnızca GitHub’ı bağlı olanlar girebilir; kurmak için senin de bağlı olman gerekir.'],
 }
 
 // Commit bonusu seçeneğinin simgesi: GitHub (açık) / çizgi (kapalı)
@@ -152,6 +166,11 @@ export default function CreateRoomPage({ onCreate, onBack, isDark = false, githu
     el.style.height = 'auto'
     el.style.height = `${el.scrollHeight}px`
   }, [name])
+  // yarış açılınca beliren kurallar ve commit seçeneği rafın kaydırma kutusunda görünür alana gelir
+  const lastFieldRef = useRef(null)
+  useEffect(() => {
+    if (race) lastFieldRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [race])
 
   // Oda sunucuda oluşturulur (davet kodunu da sunucu üretir). onCreate hata metni ya da null döner.
   const submit = async (e) => {
@@ -228,10 +247,13 @@ export default function CreateRoomPage({ onCreate, onBack, isDark = false, githu
         {/* masaüstünde sahnenin yanında raf; telefonda display: contents ile ayarlar sahnenin hemen altında
             akar, eylem çubuğu (order) en sona geçip ekranın altına yapışır */}
         <div className="create-room__rail">
-          {/* geniş ekranda kartlar tek satır ve açıklamasız; seçili temanın adı ve altında açıklaması rafın başında */}
+          {/* rafın başı: seçili temanın küçük görseli, adı ve kişi sınırı */}
           <p className="create-room__theme-note">
-            <span className="create-room__theme-name">{label}</span>
-            {THEMES[theme].description}
+            <ThemeShot theme={theme} dark={isDark} className="create-room__theme-shot" />
+            <span className="create-room__theme-text">
+              <span className="create-room__theme-name">{label}</span>
+              <span className="create-room__theme-max">En çok {max} kişilik</span>
+            </span>
           </p>
           <div className="create-room__fields">
             <fieldset className="field">
@@ -270,12 +292,14 @@ export default function CreateRoomPage({ onCreate, onBack, isDark = false, githu
                   </button>
                 ))}
               </div>
-              {race && <p className="create-room__race-note">{RACE_COPY.note(access)}</p>}
             </fieldset>
 
-            {/* commit bonusu: yalnızca yarışla birlikte, oda kurulurken seçilir. Kuranın GitHub'ı bağlı olmalı */}
+            {/* yarış açılınca gelenler (kurallar, commit bonusu): masaüstünde 0 yükseklikli kutudan taşar, rafı
+                ve sahneyi uzatmaz; rafın kaydırma alanında görünür. Commit bonusu kuranın GitHub'ı bağlıysa. */}
             {race && (
-              <fieldset className="field create-room__last">
+              <div className="create-room__extras">
+              <RuleList items={RACE_COPY.note(access)} />
+              <fieldset className="field create-room__last" ref={lastFieldRef}>
                 <legend className="field__label">{COMMIT_COPY.label}</legend>
                 <div className="access-choice">
                   {[false, true].map((on) => (
@@ -295,13 +319,14 @@ export default function CreateRoomPage({ onCreate, onBack, isDark = false, githu
                     </button>
                   ))}
                 </div>
-                {commitBonus && <p className="create-room__race-note">{COMMIT_COPY.note}</p>}
+                {commitBonus && <RuleList items={COMMIT_COPY.note} />}
                 {!githubConfigured && (
                   <p className="create-room__race-note" id="commitBonusOff">
                     {GITHUB_COPY.unavailable} Commit bonusu şimdilik seçilemez.
                   </p>
                 )}
               </fieldset>
+              </div>
             )}
           </div>
 
@@ -356,9 +381,9 @@ export default function CreateRoomPage({ onCreate, onBack, isDark = false, githu
                     <Icon name="check" size={14} />
                   </span>
                 </span>
-                {/* ad ve açıklama ayrı: ekran okuyucu adı düğme adı, açıklamayı ek bilgi olarak okur */}
+                {/* açıklama görünmez; ekran okuyucu adı düğme adı, açıklamayı ek bilgi olarak okur */}
                 <span id={`theme-${key}-name`} className="theme-option__name">{t.label}</span>
-                <span id={`theme-${key}-desc`} className="theme-option__desc">{t.description}</span>
+                <span id={`theme-${key}-desc`} className="theme-option__desc visually-hidden">{t.description}</span>
               </button>
             ))}
           </div>
