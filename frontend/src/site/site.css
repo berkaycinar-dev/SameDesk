@@ -270,13 +270,23 @@ html:has(.site-stage-main) {
   padding-bottom: 0;
 }
 
-/* GitHub kartı: bağlı ama SameDesk App'i kurulu değil (commit'ler sayılmıyor) */
+/* GitHub kartı: bağlı ama SameDesk App'i kurulu değil (commit'ler sayılmıyor). Metin nötr; dikkati küçük
+   kil noktası ve yanındaki birincil "Repolarına kur" düğmesi çeker. */
 .account__row--warn .account__row-label {
-  color: #b4432f;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--text-2);
 }
 
-:root[data-mode='dark'] .account__row--warn .account__row-label {
-  color: #f08a6a;
+.account__row--warn .account__row-label::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--timer);
+  transform: translateY(-1px);
 }
 
 .account__row-text {
@@ -3409,6 +3419,11 @@ html:has(.site-stage-main) {
   gap: 4px;
   width: 150px;
   min-width: 0;
+}
+
+/* boşta: durum yazısı yok, kapsül süre kadar daralır */
+.hdr-timer[data-idle] .hdr-timer__body {
+  width: auto;
 }
 
 .hdr-timer__row {

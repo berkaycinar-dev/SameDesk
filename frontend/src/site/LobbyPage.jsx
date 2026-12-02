@@ -6,6 +6,7 @@ import useShortcut from './useShortcut'
 import RoomShot from './RoomShot'
 import Dotted from './Dotted'
 import { GithubBadge } from './RoomDialogs'
+import { RaceBadge } from './RacePanel'
 import { GITHUB_COPY } from './github'
 import ThemeLabel from './ThemeLabel'
 import { revealEl } from './scroll'
@@ -476,7 +477,10 @@ function RoomCard({ room, people, onOpen, onRemove }) {
         <div className="lobby-room__top">
           <div className="lobby-room__title">
             <h3>
-              <Dotted text={room.name} />
+              <span className="lobby-room__name" title={room.name}>
+                <Dotted text={room.name} />
+              </span>
+              {room.race && <RaceBadge />}
               {/* commit bonuslu oda: girmek için GitHub bağlı olmalı */}
               {room.commitBonus && <GithubBadge title={GITHUB_COPY.badgeTitle} />}
             </h3>
