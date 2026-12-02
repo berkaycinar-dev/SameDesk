@@ -297,6 +297,16 @@ function HeaderTimer({ timer, onOpen }) {
 export function SiteHeader({ user, pages, page, navPage = page, onGo, onLogout, modePref, onModeChange, wide = false, timer = null, onTimerOpen }) {
   const ref = useHeaderHeight()
   const current = pages.find((p) => p.id === navPage)
+  // sekmeler sığmayınca (yatay telefon, tablet) kayar: seçili sekme görünür alana getirilir
+  const dockRef = useRef(null)
+  useEffect(() => {
+    const dock = dockRef.current
+    const active = dock?.querySelector('[aria-current="page"]')
+    if (!dock || !active || dock.scrollWidth <= dock.clientWidth) return
+    const left = active.offsetLeft - dock.offsetLeft
+    if (left < dock.scrollLeft) dock.scrollLeft = left - 8
+    else if (left + active.offsetWidth > dock.scrollLeft + dock.clientWidth) dock.scrollLeft = left + active.offsetWidth - dock.clientWidth + 8
+  }, [navPage])
 
   return (
     <>
@@ -313,7 +323,7 @@ export function SiteHeader({ user, pages, page, navPage = page, onGo, onLogout, 
         )}
 
         {user && (
-          <nav className="site-nav site-nav--dock" aria-label="Ana menü">
+          <nav className="site-nav site-nav--dock" aria-label="Ana menü" ref={dockRef}>
             {pages.map((p) => (
               <button key={p.id} type="button" aria-current={navPage === p.id ? 'page' : undefined} onClick={() => onGo(p.id)}>
                 <NavIcon id={p.id} />
