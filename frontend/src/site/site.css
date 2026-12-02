@@ -611,7 +611,10 @@ html:has(.site-stage-main) {
   padding: 6px 30px;
   border: 2px solid var(--sign-edge);
   border-radius: var(--radius-block);
-  background: var(--sign-wood);
+  /* odalardaki levhayla (.desk__sign) aynı ahşap: 23 px'lik tahta çizgileri */
+  background:
+    repeating-linear-gradient(180deg, transparent 0 22px, rgba(0, 0, 0, 0.07) 22px 23px),
+    var(--sign-wood);
   box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.22), inset 0 2px 0 rgba(255, 240, 220, 0.08), 0 8px 16px -12px rgba(40, 26, 12, 0.6);
 }
 
@@ -2276,14 +2279,15 @@ html:has(.site-stage-main) {
   padding-top: var(--sign-room);
 }
 
+/* tabela düz asılır: eğik ya da yarım piksele kaydırılmış (translateX(-50%)) katman yazıyı bulanıklaştırır */
 .create-room__sign.field {
   position: absolute;
   top: 0;
-  left: 50%;
+  right: 0;
+  left: 0;
   z-index: 2;
   width: min(460px, calc(100% - 48px));
-  margin: 0;
-  transform: translateX(-50%) rotate(-0.6deg);
+  margin: 0 auto;
 }
 
 .door-sign__tag {
@@ -2307,10 +2311,8 @@ html:has(.site-stage-main) {
   padding: 6px 36px 4px;
 }
 
-/* tabela yazısı: 33 px piksel (3 px ızgara); yer tutucu ile yazılan ad aynı yükseklikte. Tabela -0.6°
-   eğik asılı; yazı ters döndürülüp yatay eksene oturur, yoksa eğik çizilen piksel kenarlar bulanıklaşır. */
+/* tabela yazısı: 33 px; yer tutucu ile yazılan ad aynı yükseklikte */
 .field.create-room__sign .door-sign__plate textarea {
-  transform: rotate(0.6deg);
   min-height: 58px;
   font-size: var(--pixel-xl);
   font-weight: 500;
@@ -2339,13 +2341,6 @@ html:has(.site-stage-main) {
   }
 }
 
-/* dar masaüstünde (901-1063) tema kartları açıklamalı ve uzun; sahne kısalır, kart adları ilk ekranda kalır */
-@media (min-width: 901px) and (max-width: 1063.98px) {
-  .create-room__stage.room-frame {
-    min-height: clamp(300px, calc(100svh - 440px), 600px);
-  }
-}
-
 .create-room__themes.field {
   grid-area: themes;
   margin: 0;
@@ -2359,7 +2354,7 @@ html:has(.site-stage-main) {
   align-self: stretch;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
   margin-top: var(--sign-room);
   padding: 20px;
   border-radius: var(--radius-card);
@@ -2368,11 +2363,38 @@ html:has(.site-stage-main) {
 }
 
 @media (min-width: 901px) {
+  /* Yarış açılınca gelenler 0 yükseklikli kutudan taşar: rafın (dolayısıyla sahnenin) boyuna yalnızca temel
+     ayarlar katılır, taşan kısım ayar alanının kaydırmasında görünür. Sahne seçimle büyüyüp küçülmez. */
+  .create-room__extras {
+    height: 0;
+    margin-top: calc(-1 * var(--fields-gap));
+  }
+
+  .create-room__fields .create-room__extras > :first-child {
+    margin-top: 10px;
+  }
+
+  /* taşan içeriğin sonunda nefes (kaydırma alanının alt dolgusu taşmaya eklenmez) */
+  .create-room__extras > :last-child {
+    padding-bottom: 8px;
+  }
+
   .create-room__rail .create-room__fields {
     display: flex;
     flex: 1;
     flex-direction: column;
-    gap: 24px;
+    --fields-gap: 18px;
+    gap: var(--fields-gap);
+    min-height: 0;
+    /* odak halkası kaydırma kutusunda kırpılmasın */
+    margin: -8px;
+    padding: 8px;
+    overflow-y: auto;
+    /* kaydırılan yazı kenarda kesik görünmesin: üst ve alt 8 px (dolgu payı) yumuşakça solar */
+    mask-image: linear-gradient(transparent, #000 8px, #000 calc(100% - 8px), transparent);
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
   }
 
   /* en az aralık gap'te; kenar boşluğu dağılımı aşağı kaydırmasın */
@@ -2414,30 +2436,16 @@ html:has(.site-stage-main) {
     min-height: 48px;
   }
 
-  /* ad ve açıklama aynı paragrafta akar */
   .create-room__rail .create-room__theme-note {
-    display: block;
-    margin-bottom: 0;
     padding-bottom: 10px;
   }
 
-  .create-room__rail .create-room__theme-name {
-    margin-right: 6px;
-  }
-
   .create-room__rail .create-room__fields {
-    gap: 10px;
+    --fields-gap: 10px;
   }
 
   .create-room__rail .create-room__cta {
     padding-top: 12px;
-  }
-}
-
-/* kısa ve dar masaüstü (1024×768): kartlar açıklamalı, sahne biraz daha kısa */
-@media (min-width: 901px) and (max-width: 1063.98px) and (max-height: 800px) {
-  .create-room__stage.room-frame {
-    min-height: clamp(300px, calc(100svh - 420px), 600px);
   }
 }
 
@@ -2453,16 +2461,43 @@ html:has(.site-stage-main) {
   }
 }
 
-/* seçili temanın adı ve açıklaması: kartlar açıklamasız olduğunda tema burada anlatılır */
+/* rafın başı: seçili temanın küçük görseli, adı ve kişi sınırı yan yana */
 .create-room__theme-note {
-  display: grid;
-  gap: 2px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin: 0;
-  padding-bottom: 16px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--line);
   color: var(--text-2);
   font-size: var(--text-label);
   line-height: 1.4;
+}
+
+.create-room__theme-shot.theme-option__img {
+  flex: none;
+  width: 56px;
+  overflow: hidden;
+  border-radius: var(--radius-block);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.create-room__theme-shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.create-room__theme-shot.theme-option__img .theme-option__fallback {
+  padding: 0;
+  font-size: 0;
+}
+
+.create-room__theme-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }
 
 .create-room__theme-name {
@@ -2474,7 +2509,7 @@ html:has(.site-stage-main) {
   line-height: 1.1;
 }
 
-/* geniş form: 10 tema tek satırda, kart = görsel + ad; açıklama ekran okuyucuya kalır, görünen hali rafta */
+/* geniş form: 10 tema tek satırda, kart = görsel + ad */
 @container room-form (min-width: 1000px) {
   .create-room-page .theme-grid {
     grid-template-columns: repeat(10, minmax(0, 1fr));
@@ -2495,30 +2530,13 @@ html:has(.site-stage-main) {
     overflow: hidden;
     text-overflow: ellipsis;
   }
-
-  .create-room-page .theme-option__desc {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
 }
 
-/* dar formda (container < 1000 px ≈ ekran < 1064 px) kartlar açıklamalı; rafta tekrar etmez.
-   Not tema kapsayıcısının dışında olduğu için ekran sorgusu. */
-@media (max-width: 1063.98px) {
+/* telefonda seçili tema yapışkan çubuktaki mini önizlemede; rafın başlığı gerekmez */
+@media (max-width: 900px) {
   .create-room-page .create-room__theme-note {
     display: none;
   }
-}
-
-/* kartlardaki açıklama tek yer olduğundan kırpılmaz; satır boyu en uzun açıklama kadar uzar */
-.create-room-page .theme-option__desc {
-  display: block;
-  -webkit-line-clamp: unset;
-  line-clamp: none;
 }
 
 .create-room__fields .field {
@@ -2529,10 +2547,19 @@ html:has(.site-stage-main) {
   margin-bottom: 0;
 }
 
+.create-room__extras {
+  display: grid;
+  gap: 18px;
+}
+
+.create-room__extras .create-room__race-note {
+  margin-top: 0;
+}
+
 .create-room__cta {
   display: grid;
   gap: 12px;
-  padding-top: 18px;
+  padding-top: 14px;
   border-top: 1px solid var(--line);
 }
 
@@ -2612,7 +2639,6 @@ html:has(.site-stage-main) {
     left: auto;
     width: auto;
     margin: 0 10px -14px;
-    transform: rotate(-0.6deg);
   }
 
   .field.create-room__sign .door-sign__plate textarea {
@@ -3301,16 +3327,24 @@ html:has(.site-stage-main) {
 
 /* ---------- header (oturum açıkken): ortada yüzen sekmeler, sağda mini sayaç; telefonda alt sekmeler ---------- */
 
-/* masaüstü: logo | sekmeler aradaki alanın ortasında | araçlar sağda (sayaç ve hesap genişse sekmeler
-   üstlerine binmez, kayar) */
+/* masaüstü: logo | sekmeler header'ın ortasında | araçlar sağda. Yan sütunlar eşit: odalarda mini sayaç
+   gizlenince sekmeler yerinden kaymaz. Araçlar sığmazsa yan sütun genişler, sekmeler üstüne binmez. */
 @media (min-width: 901px) {
   .site-header--app {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   }
 
   .site-header--app .site-nav--dock {
     justify-self: center;
+  }
+
+  .site-header--app .site-brand {
+    justify-self: start;
+  }
+
+  .site-header--app .site-header__tools {
+    justify-self: end;
   }
 }
 
@@ -3358,6 +3392,17 @@ html:has(.site-stage-main) {
   border-radius: var(--radius-control-lg);
   background: var(--surface-2);
   box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* odalarda sayaç panelde: header'daki görünmez, yalnızca masaüstünde yerini tutar (sekmeler kaymaz) */
+.hdr-timer[data-ghost] {
+  visibility: hidden;
+}
+
+@media (max-width: 900px) {
+  .hdr-timer[data-ghost] {
+    display: none;
+  }
 }
 
 .hdr-timer__open {

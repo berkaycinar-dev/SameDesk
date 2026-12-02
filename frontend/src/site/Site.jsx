@@ -727,9 +727,10 @@ export default function Site() {
   const arriving = navTarget === page
 
   // header'daki mini sayaç: seçili sayaç (pomodoro ya da kronometre) her sayfada; odalarda sayaç zaten
-  // panelde olduğu için orada gösterilmez. Görsel Odam'ın teması; dokununca Odam açılır.
+  // panelde olduğu için orada görünmez ama yeri tutulur (ghost): sekmeler sayfa değişince kaymaz.
+  // Görsel Odam'ın teması; dokununca Odam açılır.
   const headerTimer = (() => {
-    if (!user || roomPage) return null
+    if (!user) return null
     const st = stageTimerOf(timerMode, timer, stopwatch)
     const pomodoro = timerMode !== 'stopwatch'
     return {
@@ -741,6 +742,7 @@ export default function Site() {
       progress: pomodoro && !timer.fresh && timer.total > 0 ? 1 - timer.remaining / timer.total : null,
       toggle: st.toggle,
       theme: loadMyRoom(user).theme,
+      ghost: Boolean(roomPage),
     }
   })()
 

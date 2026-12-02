@@ -884,7 +884,14 @@
 
 .home__avatar-stage {
   overflow: hidden;
-  height: clamp(220px, 22vw, 280px);
+  /* hafif dikey: kaideli tam boy sığar; tek sütunlu geniş ekranda (tablet) boyu sınırlı */
+  aspect-ratio: 5 / 6;
+  max-height: 440px;
+}
+
+/* önizlemenin 300px alt sınırı bu sahneden uzun: kamera kanvasa sığdırır, kanvas sahneyi aşınca alt kırpılıyordu */
+.home__avatar-stage .avatar-preview {
+  min-height: 0;
 }
 
 .home__me-body {
@@ -5715,11 +5722,35 @@ button.people__row.people__row--me {
   }
 }
 
-/* oda kurma: puan yarışı seçilince süresini anlatan kısa not */
+/* oda kurma: seçeneğin altındaki kurallar; çökük kutuda kısa maddeler (tek paragraf değil) */
 .create-room__race-note {
-  margin: 8px 0 0;
-  color: var(--muted);
+  display: grid;
+  gap: 4px;
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-block);
+  background: var(--surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text-2);
   font-size: var(--text-label);
+  line-height: 1.4;
+  list-style: none;
+}
+
+ul.create-room__race-note li {
+  position: relative;
+  padding-left: 14px;
+}
+
+ul.create-room__race-note li::before {
+  content: '';
+  position: absolute;
+  top: 0.6em;
+  left: 2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+  background: var(--sel-ring);
 }
 
 /* ---------- kaydırma çubuğu: oda paneli ve uzun metin kutuları ----------

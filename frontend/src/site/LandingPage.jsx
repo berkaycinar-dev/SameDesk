@@ -194,14 +194,13 @@ export default function LandingPage({ user, avatar, rooms = [], onGo, onEnter })
             </button>
           </div>
           <ul className="lp-cards lp-cards--themes" aria-label={COPY.doorsLabel(LISTED_THEMES.length)}>
-            {LISTED_THEMES.map(([key, t]) => (
+            {LISTED_THEMES.map(([key]) => (
               <li key={key} className="lp-card">
                 <div className="lp-card__shot">
                   <RoomShot theme={key} className="lp-card__img" />
                 </div>
                 <div className="lp-card__body">
                   <ThemeLabel theme={key} className="lp-card__theme" />
-                  <span className="lp-card__meta">{t.description}</span>
                 </div>
               </li>
             ))}

@@ -106,7 +106,7 @@ export default function HomePage({ user, avatar, timer, goals = GOAL_DEFAULTS, r
       <aside className="home__side">
         <section className="site-card home__me" aria-label="Avatarın">
           <div className="home__avatar-stage">
-            <AvatarPreview avatar={avatar} mode="break" />
+            <AvatarPreview avatar={avatar} mode="break" focus="whole" />
           </div>
           <div className="home__me-body">
             <div>
