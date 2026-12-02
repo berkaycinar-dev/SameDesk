@@ -370,6 +370,7 @@ const LOBBY_COPY = {
       ? `${room.memberCount ?? 0} üye · ${countOf(room)} içeride`
       : `${countOf(room)} kişi içeride · ${room.capacity} kişilik`,
   invites: 'Davetli odalar',
+  jump: 'Oda bölümleri',
   remove: (room) => (room.myRole === 'OWNER' ? 'Sil' : 'Ayrıl'),
   removeLabel: (room) => (room.myRole === 'OWNER' ? `${room.name} odasını sil` : `${room.name} odasından ayrıl`),
   full: 'Dolu',
@@ -651,6 +652,20 @@ export default function LobbyPage({ rooms, joined, username, receipt, onCloseRec
 
       <div className="lobby-people">
         <div className="lobby-people__main">
+          {/* telefon ve tablet: tek sütunda davetli odalar listenin çok altında kalır; iki bölüme atlama */}
+          {inviteRooms.length > 0 && (
+            <nav className="lobby-jump" aria-label={LOBBY_COPY.jump}>
+              <button type="button" onClick={() => revealEl(document.getElementById('odalarBaslik')?.closest('section'), 'start')}>
+                {LOBBY_COPY.busy}
+                <span className="lobby-jump__count">{publicRooms.length}</span>
+              </button>
+              <button type="button" onClick={() => revealEl(document.getElementById('davetliBaslik')?.closest('section'), 'start')}>
+                <LockIcon />
+                {LOBBY_COPY.invites}
+                <span className="lobby-jump__count">{inviteRooms.length}</span>
+              </button>
+            </nav>
+          )}
           <RoomSection
             id="odalarBaslik"
             title={LOBBY_COPY.busy}
