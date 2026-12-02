@@ -4451,13 +4451,42 @@
 }
 
 .site .lobby-room__title h3 {
+  display: flex;
+  align-items: center;
+  min-width: 0;
   margin: 0;
-  overflow: hidden;
   font-family: var(--font-pixel);
   font-size: var(--text-title-s);
   font-weight: 500;
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* uzun ad kısalır, rozetler (yarış, GitHub) yerinde kalır */
+.lobby-room__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lobby-room__title h3 .gh-badge {
+  flex: none;
+}
+
+/* telefon: rozetlerde yalnızca simge kalır (yazı ekran okuyucuya), ada yer açılır */
+@media (max-width: 640px) {
+  .lobby-room__title h3 .gh-badge > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .lobby-room__title h3 .gh-badge {
+    margin-left: 6px;
+    padding: 3px 5px;
+  }
 }
 
 .lobby-room__fill {
@@ -5437,7 +5466,7 @@ button.people__row.people__row--me {
   font-weight: 600;
 }
 
-/* ---------- masa sekmeleri: Sayaç, Odadakiler, Puan yarışı (simge + küçük sayı), ortada ---------- */
+/* ---------- masa sekmeleri: Sayaç, Kişiler, Yarış (simge + kısa ad + küçük sayı), ortada ---------- */
 
 .desk-tabs {
   margin-top: 12px;
@@ -5457,7 +5486,7 @@ button.people__row.people__row--me {
 .desk-tabs__list {
   display: flex;
   grid-column: 2;
-  gap: 6px;
+  gap: 2px;
 }
 
 .desk-tabs__tools {
@@ -5467,12 +5496,17 @@ button.people__row.people__row--me {
   align-items: center;
 }
 
+/* (i) başka sekmede görünmez ama yerini korur (sekmeler kaymaz); görünmezken odak ve ekran okuyucu da almaz */
+.desk-tabs__tools[data-hide] {
+  visibility: hidden;
+}
+
 .desk-tabs__tab {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 10px;
   border: 1px solid transparent;
   border-radius: var(--radius-control);
   background: none;
@@ -5495,6 +5529,33 @@ button.people__row.people__row--me {
 
 .desk-tabs__tab[aria-selected='true'] svg {
   color: var(--primary);
+}
+
+.desk-tabs__label {
+  font-size: var(--text-label);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* telefon: üç sekme ve (i) 390 px'te tek satıra sığsın; (i) 44 px yüksek kalır, eni daralır */
+@media (max-width: 640px) {
+  .desk-tabs__head {
+    gap: 2px;
+  }
+
+  .desk-tabs__tab {
+    gap: 5px;
+    padding: 0 8px;
+  }
+
+  .desk-tabs__tab .fold__count {
+    min-width: 0;
+    padding-inline: 6px;
+  }
+
+  .desk-tabs__tools .race-info__btn {
+    width: 36px;
+  }
 }
 
 /* kartın boyu sekmeyle değişmez: yüksekliği sayaç alanı belirler (başka sekmedeyken yalnızca görünmez
@@ -5735,7 +5796,8 @@ button.people__row.people__row--me {
   vertical-align: middle;
 }
 
-.race__commits {
+/* satırdaki ek bilgi: commit bonuslu odada commit sayısı, bonussuzda odak süresi */
+.race__stat {
   flex: none;
   color: var(--muted);
   font: 500 var(--text-label) var(--font-numeric);
@@ -5755,4 +5817,20 @@ button.people__row.people__row--me {
   margin: 0;
   color: var(--muted);
   font-size: var(--text-label);
+}
+
+/* yarış listesinin altı: dönem ve sıfırlanmaya kalan süre (liste kısa kalınca boşluğun dibinde durur) */
+.race__summary {
+  flex: none;
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+  color: var(--muted);
+  font-size: var(--text-label);
+  text-align: center;
+}
+
+/* lobi kartı: yarışlı oda rozeti (GitHub rozetiyle aynı görünüm) */
+.race-badge svg {
+  color: var(--primary);
 }

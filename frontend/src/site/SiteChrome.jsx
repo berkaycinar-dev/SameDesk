@@ -226,6 +226,9 @@ function useHeaderHeight() {
 // Tek yapı: marka · (oturumluysa) sayfa menüsü · araçlar [mod, sonra hesap ya da giriş/kayıt].
 // Hangi sayfada olunursa olunsun aynı öğeler aynı yerde durur.
 const QUIET_CTA = new Set(['anasayfa', 'giris', 'kayit', 'sifremi-unuttum'])
+// Telefonda alt sekme çubuğu bu sayfalarda yok: odada sayaç çubuğu, oda kurmada "Odayı oluştur" çubuğu
+// ekranın altını zaten kaplıyor. Sayfadan çıkış header'daki marka (Sayfam) ve odanın kendi düğmeleriyle.
+const NO_TABBAR = new Set(['oda', 'odam', 'olustur'])
 
 // wide: oda sayfalarında sahne tam genişlik; header da sayfa kabına değil sahnenin kenarına hizalanır.
 // Sekme simgeleri (yazının rengini alır): Sayfam ev, Odam masa lambası, Avatarım kişi, Lobi kapı.
@@ -266,7 +269,7 @@ const PauseIcon = ({ size = 14 }) => (
 function HeaderTimer({ timer, onOpen }) {
   const state = TIMER_COPY.state(timer)
   return (
-    <div className="hdr-timer" data-running={timer.running || undefined} data-phase={timer.phase}>
+    <div className="hdr-timer" data-running={timer.running || undefined} data-idle={(timer.fresh && !timer.running) || undefined} data-phase={timer.phase}>
       <button type="button" className="hdr-timer__open" onClick={onOpen} aria-label={TIMER_COPY.open(timer, state)}>
         <span className="hdr-timer__shot" aria-hidden="true">
           <RoomShot theme={timer.theme} className="hdr-timer__img" />
@@ -274,7 +277,8 @@ function HeaderTimer({ timer, onOpen }) {
         <span className="hdr-timer__dot" aria-hidden="true" />
         <span className="hdr-timer__body" aria-hidden="true">
           <span className="hdr-timer__row">
-            <span className="hdr-timer__state">{state}</span>
+            {/* boştayken ("Sayaç hazır") durum yazısı yok: süre ve oynat yeter; ad yine durumu söyler */}
+            {!(timer.fresh && !timer.running) && <span className="hdr-timer__state">{state}</span>}
             <span className="hdr-timer__clock">{timer.clock}</span>
           </span>
           {timer.progress !== null && (
@@ -344,7 +348,7 @@ export function SiteHeader({ user, pages, page, navPage = page, onGo, onLogout, 
       </header>
 
       {/* telefon: alttaki sekme çubuğu (başparmakla ulaşılır); masaüstünde gizli */}
-      {user && (
+      {user && !NO_TABBAR.has(page) && (
         <nav className="site-tabbar" aria-label="Ana menü">
           {pages.map((p) => (
             <button key={p.id} type="button" aria-current={navPage === p.id ? 'page' : undefined} onClick={() => onGo(p.id)}>

@@ -14,7 +14,7 @@ import Icon from './AvatarIcons'
 import useFirstVisit from './useFirstVisit'
 import { activeMembers, setRoomStatus } from './roomStore'
 import PersonCard from './PersonCard'
-import { DevPushButton, RaceInfo, RaceList, TrophyIcon } from './RacePanel'
+import { DevPushButton, RaceInfo, RaceList, RaceSummary, TrophyIcon } from './RacePanel'
 import { RACE_COPY, listLayout, useRace } from './race'
 import WorkingOnField from './WorkingOnField'
 import useWorkingOn from './workingOn'
@@ -193,7 +193,7 @@ const LEAVE = 'Odadan çık'
 const DELETE_ROOM = 'Odayı sil'
 // Kişi listesi yalnızca şu an odada olanları gösterir. Başkalarının bugünkü odak süresi sunucuda yok;
 // uydurulmaz (seninki sayaçtaki "Bugün" satırında).
-const PEOPLE_COPY = { title: 'Odadakiler', list: 'Şu an buradakiler', tabs: 'Masa', timer: 'Sayaç' }
+const PEOPLE_COPY = { title: 'Odadakiler', tab: 'Kişiler', list: 'Şu an buradakiler', tabs: 'Masa', timer: 'Sayaç' }
 
 // Şimdiki zaman; every ms'de bir yenilenir (listede uzaktaki dakikası).
 function useClock(every) {
@@ -720,7 +720,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
                   <circle cx="12" cy="13" r="8" />
                   <path d="M12 9v4l2.5 2.5M9 2h6" />
                 </svg>
-                <span className="sr-only">{PEOPLE_COPY.timer}</span>
+                <span className="desk-tabs__label">{PEOPLE_COPY.timer}</span>
               </button>
               <button
                 type="button"
@@ -735,7 +735,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
                 </svg>
-                <span className="sr-only">{PEOPLE_COPY.title}</span>
+                <span className="desk-tabs__label">{PEOPLE_COPY.tab}</span>
                 <span className="fold__count">{occupants.length}</span>
               </button>
               {room.race && (
@@ -750,12 +750,22 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
                   onClick={() => pickTab('race')}
                 >
                   <TrophyIcon />
-                  <span className="sr-only">{RACE_COPY.title}</span>
-                  {myRace && <span className="fold__count">{myRace.rank}.</span>}
+                  {/* sıradaysan kupanın yanında "2. sıra" (yer dar: üç sekme ve (i) 390 px'te tek satır), yoksa "Yarış" */}
+                  {myRace ? (
+                    <span className="desk-tabs__label">
+                      <span className="sr-only">{RACE_COPY.title}, </span>
+                      {RACE_COPY.rank(myRace.rank)}
+                    </span>
+                  ) : (
+                    <span className="desk-tabs__label">{RACE_COPY.tab}</span>
+                  )}
                 </button>
               )}
             </div>
-            <span className="desk-tabs__tools">{tab === 'race' && <RaceInfo period={race?.period} commitBonus={!!room.commitBonus} />}</span>
+            {/* (i) yalnızca yarış sekmesinde görünür ama yeri her sekmede ayrılır: sekmeler kaymaz */}
+            <span className="desk-tabs__tools" data-hide={(room.race && tab !== 'race') || undefined}>
+              {room.race && <RaceInfo period={race?.period} commitBonus={!!room.commitBonus} />}
+            </span>
           </div>
           {/* kartın boyu sekmeyle değişmez: sayaç alanı hep yer kaplar (başka sekmedeyken görünmez), liste
               sekmeleri bu alanın üstüne biner ve uzarsa içinde kayar */}
@@ -777,6 +787,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
                 <RaceList race={race} failed={raceFailed} commits={!!room.commitBonus} />
                 {/* geliştirme modu: GitHub App olmadan commit bonusunu denemek için; sayılıp sayılmadığına sunucu karar verir */}
                 {room.commitBonus && githubDevMode && <DevPushButton onDone={() => setRaceTick((n) => n + 1)} />}
+                {race && <RaceSummary race={race} />}
               </div>
             )}
             <div id={`${tabsId}-panel-people`} className="desk-tabs__panel desk-tabs__panel--list" role="tabpanel" aria-labelledby={`${tabsId}-people`} hidden={tab !== 'people'}>

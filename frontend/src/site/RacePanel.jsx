@@ -1,9 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { RACE_COPY, listLayout } from './race'
+import { RACE_COPY, listLayout, resetMinutesLeft } from './race'
 import { errorText } from './api'
 import { devPush, pushResultText } from './github'
 
-/** Sıralama listesi: sıra, ad, puan. Uzaktaki üye soluk görünür. commits: commit bonuslu odada commit sayısı da yazılır. */
+/**
+ * Sıralama listesi: sıra, ad, puan. Uzaktaki üye soluk görünür. commits: commit bonuslu odada commit sayısı,
+ * bonussuz odada odak süresi yazılır.
+ */
 export function RaceList({ race, failed, commits = false }) {
   const entries = race?.entries ?? []
   const layout = listLayout(entries.length)
@@ -20,13 +23,32 @@ export function RaceList({ race, failed, commits = false }) {
             {e.me ? RACE_COPY.me : e.username}
             {!e.inside && <span className="sr-only"> ({RACE_COPY.away})</span>}
           </span>
-          {commits && <span className="race__commits">{RACE_COPY.commits(e.commits ?? 0)}</span>}
+          <span className="race__stat">{commits ? RACE_COPY.commits(e.commits ?? 0) : RACE_COPY.focus(e.focusMinutes ?? 0)}</span>
           <span className="race__points" aria-label={RACE_COPY.pointsLong(e.points)}>
             {RACE_COPY.points(e.points)}
           </span>
         </li>
       ))}
     </ol>
+  )
+}
+
+/** Listenin altındaki özet: yarışın dönemi ve sıfırlanmaya kalan süre (dakikada bir tazelenir). */
+export function RaceSummary({ race }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 30_000)
+    return () => clearInterval(id)
+  }, [])
+  const period = RACE_COPY.periodShort[race?.period]
+  const left = resetMinutesLeft(race, now)
+  if (!period && left === null) return null
+  return (
+    <p className="race__summary">
+      {period}
+      {period && left !== null && ' · '}
+      {left !== null && RACE_COPY.resetsIn(left)}
+    </p>
   )
 }
 
@@ -83,11 +105,21 @@ export function RaceInfo({ period, commitBonus = false }) {
   )
 }
 
-export const TrophyIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+export const TrophyIcon = ({ size = 18 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3" />
   </svg>
 )
+
+/** Lobi kartındaki küçük rozet: oda puan yarışıyla kurulmuş (GitHub rozetiyle aynı görünüm). */
+export function RaceBadge() {
+  return (
+    <span className="gh-badge race-badge" title={RACE_COPY.title}>
+      <TrophyIcon size={12} />
+      <span>{RACE_COPY.tab}</span>
+    </span>
+  )
+}
 
 /**
  * Geliştirme modu (sunucuda app.github.dev-mode): GitHub App olmadan commit bonusunu denemek için o an
