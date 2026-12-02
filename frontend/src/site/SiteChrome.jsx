@@ -269,7 +269,7 @@ const PauseIcon = ({ size = 14 }) => (
 function HeaderTimer({ timer, onOpen }) {
   const state = TIMER_COPY.state(timer)
   return (
-    <div className="hdr-timer" data-running={timer.running || undefined} data-idle={(timer.fresh && !timer.running) || undefined} data-phase={timer.phase}>
+    <div className="hdr-timer" data-running={timer.running || undefined} data-idle={(timer.fresh && !timer.running) || undefined} data-phase={timer.phase} data-ghost={timer.ghost || undefined} inert={timer.ghost || undefined} aria-hidden={timer.ghost || undefined}>
       <button type="button" className="hdr-timer__open" onClick={onOpen} aria-label={TIMER_COPY.open(timer, state)}>
         <span className="hdr-timer__shot" aria-hidden="true">
           <RoomShot theme={timer.theme} className="hdr-timer__img" />
