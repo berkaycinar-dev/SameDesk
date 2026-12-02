@@ -503,10 +503,8 @@ function RoomCard({ room, people, onOpen, onRemove }) {
             </button>
           </div>
         </div>
-        {/* içeridekiler yalnızca üyesi olunan odalarda gelir (sunucu kuralı); diğerlerinde odanın tanımı */}
-        {inside === null ? (
-          THEMES[room.theme]?.description && <p className="lobby-room__note">{THEMES[room.theme].description}</p>
-        ) : inside.length === 0 ? (
+        {/* içeridekiler yalnızca üyesi olunan odalarda gelir (sunucu kuralı); diğerlerinde satır yok */}
+        {inside === null ? null : inside.length === 0 ? (
           <p className="lobby-room__note">{LOBBY_COPY.nobody}</p>
         ) : (
           <div className="lobby-room__people">

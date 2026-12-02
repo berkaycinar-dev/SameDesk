@@ -115,7 +115,6 @@ export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode
                   className="theme-option"
                   aria-pressed={settings.theme === key}
                   aria-labelledby={`solo-theme-${key}-name`}
-                  aria-describedby={`solo-theme-${key}-desc`}
                   onClick={() => update({ theme: key })}
                 >
                   <span className="theme-option__shot">
@@ -125,7 +124,6 @@ export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode
                     </span>
                   </span>
                   <span id={`solo-theme-${key}-name`} className="theme-option__name">{t.label}</span>
-                  <span id={`solo-theme-${key}-desc`} className="theme-option__desc">{t.description}</span>
                 </button>
               ))}
             </div>
