@@ -39,26 +39,6 @@ export function Field({ id, label, error, hint, children }) {
   )
 }
 
-// Şifre koşulları: yazarken her koşulun yanında sağlandı / sağlanmadı işareti.
-export function PasswordRules({ value }) {
-  return (
-    <ul className="pass-rules" aria-label="Şifre koşulları">
-      {PASSWORD_RULES.map((r) => {
-        const ok = r.test(value)
-        return (
-          <li key={r.id} className={ok ? 'is-ok' : undefined}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              {ok ? <path d="M5 12l5 5L20 7" /> : <circle cx="12" cy="12" r="4" />}
-            </svg>
-            {r.label}
-            <span className="sr-only">{ok ? ' (sağlandı)' : ' (eksik)'}</span>
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
-
 // Şifre gücü: 4 parçalı çubuk ve tek satır açıklama. Seviye sağlanan koşul sayısından gelir;
 // kayıt yalnızca "Güçlü" (bütün koşullar) olunca geçer.
 const STRENGTH_WORDS = ['', 'Zayıf', 'Orta', 'İyi', 'Güçlü']

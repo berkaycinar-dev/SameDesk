@@ -38,8 +38,6 @@ const STAND_UP_TIME = 0.7
 const TENT_TIME = 0.9
 // Yürüyüş adımı: metre başına bacak salınımı (radyan).
 const STRIDE = 8.2
-// Yürürken kare hızı; boştaki hareketleri temanın kendi zamanlayıcısı (12 fps) çizer.
-const MOVE_FPS = 30
 // Yürüyen iki avatarın merkezleri arasında bırakılan en küçük mesafe.
 const MIN_GAP = 0.5
 // Duran birinin yanından geçerken bırakılan mesafe; yol bulucunun bıraktığıyla aynı (biraz pay).
@@ -162,7 +160,7 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
   const zzzRef = useRef(null)
   const shadowRef = useRef(null)
   const latest = useRef({ occupants, showNames, highlight, onPersonPoint, onMyTarget })
-  const sim = useRef({ agents: new Map(), slots: new Map(), beds: new Map(), moving: false, labels: null, hoverMesh: null, hoverLabel: null, pointed: null })
+  const sim = useRef({ agents: new Map(), slots: new Map(), beds: new Map(), labels: null, hoverMesh: null, hoverLabel: null, pointed: null })
 
   useEffect(() => {
     latest.current = { occupants, showNames, highlight, onPersonPoint, onMyTarget }
@@ -243,14 +241,7 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
     }
   }, [gl, invalidate])
 
-  // Yürüyen varken saniyede 30 kare iste.
-  useEffect(() => {
-    if (!animated) return undefined
-    const id = setInterval(() => sim.current.moving && invalidate(), 1000 / MOVE_FPS)
-    return () => clearInterval(id)
-  }, [animated, invalidate])
-
-  useFrame(({ clock, camera, size }, delta) => {
+  useFrame(({ clock, camera, size, invalidate: next }, delta) => {
     const mesh = meshRef.current
     if (!mesh) return
     const state = sim.current
@@ -296,13 +287,13 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
       }
     })
 
-    let moving = false
     for (const a of agents.values()) {
       if (animated) step(state, world, a, t, dt)
       else snap(state, world, a)
-      if (!RESTING.has(a.mode) || a.cheer) moving = true
     }
-    state.moving = moving
+    // Odada biri varken her ekran karesinde (rAF) yeni kare iste: yürüyen de oturup nefes alan, yazan,
+    // okuyan da akıcı görünsün. Temanın düşük fps zamanlayıcısı (10-15) avatar hareketini takıltıyordu.
+    if (animated && agents.size) next()
     checkArrivals(state, world, t)
 
     // Kendi avatarının yöneldiği mola yeri ya da oradaki yeri değişince sayfaya bildirilir (sunucuya

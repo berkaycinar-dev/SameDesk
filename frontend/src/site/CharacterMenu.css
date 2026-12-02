@@ -4,7 +4,6 @@
 
 .cmenu {
   container: cmenu / inline-size;
-  padding-top: 20px;
 }
 
 .cmenu__section {
@@ -26,11 +25,18 @@
   z-index: 3;
   display: grid;
   grid-template-columns: repeat(var(--count), minmax(0, 1fr));
-  /* kartın 1 px iç kenarını örtmez: yanlardan 1 px içeride, üst köşeler kartla aynı yuvarlaklıkta */
-  margin: 0 calc(1px - var(--pad-card)) 4px;
-  border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
-  background: var(--grain, none), var(--surface);
-  box-shadow: 0 1px 0 var(--line);
+  /* Odam masasının levhası: 5 px'lik ahşap çerçevenin içine oturan ceviz şerit, üst köşeler kartla aynı.
+     Yazı ve gösterge .material-sign token'larıyla krem. Levha çerçeveye 2 px biner: tam 5 px'te kenar
+     yumuşatması üstte ve yanlarda kâğıdı ince şerit olarak gösteriyordu. */
+  margin: 3px calc(3px - var(--pad-card)) 4px;
+  border: 2px solid var(--sign-edge);
+  border-radius: calc(var(--radius-card) - 3px) calc(var(--radius-card) - 3px) var(--radius-block) var(--radius-block);
+  background:
+    repeating-linear-gradient(180deg, transparent 0 22px, rgba(0, 0, 0, 0.07) 22px 23px),
+    var(--sign-wood);
+  box-shadow:
+    inset 0 -3px 0 rgba(0, 0, 0, 0.22),
+    inset 0 2px 0 rgba(255, 240, 220, 0.08);
 }
 
 .cmenu__jumps button:first-of-type {
@@ -77,8 +83,9 @@
   outline-offset: -3px;
 }
 
-/* etkin bölüm: koyu yazı, dolu ikon rengi ve alttaki gösterge (renk tek işaret değil) */
+/* etkin bölüm: koyu yazı, dolu ikon rengi ve altında yükselen blok (renk tek işaret değil) */
 .cmenu__jumps button[aria-current] {
+  background: none;
   color: var(--text);
 }
 
@@ -88,15 +95,36 @@
 
 .cmenu__mark {
   position: absolute;
-  bottom: 0;
+  inset-block: 0;
   left: 0;
+  z-index: 0;
   width: calc(100% / var(--count));
-  height: 3px;
-  padding-inline: 14px;
-  background: var(--sel-ring) content-box;
+  padding: 5px 4px;
   transform: translateX(calc(var(--at) * 100%));
   transition: transform var(--dur-state) var(--ease-out);
   pointer-events: none;
+}
+
+/* gösterge: levhadan oyulmuş açık ahşap blok (Raised Selection): ahşap kenar ve voxel yüzü. Üst köşeler levhanın iç köşesiyle eş merkezli (levha 17 px - 2 px kenar - 5 px boşluk). */
+.cmenu__mark::before {
+  content: '';
+  display: block;
+  height: 100%;
+  border-radius: calc(var(--radius-card) - 10px) calc(var(--radius-card) - 10px) var(--radius-block) var(--radius-block);
+  background: color-mix(in srgb, var(--sign-wood) 82%, #f3dcbc);
+  box-shadow:
+    inset 0 0 0 1px var(--sign-edge),
+    var(--voxel-face);
+}
+
+/* açık meşe levhada blok bir ton açık meşe: beyaz kart gibi levhadan kopmaz */
+:root:not([data-mode='dark']) .cmenu__jumps .cmenu__mark::before {
+  background: color-mix(in srgb, var(--sign-wood) 45%, #fbf3e6);
+}
+
+.cmenu__jumps button {
+  position: relative;
+  z-index: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -122,13 +150,13 @@
   }
 
   .cmenu__mark {
-    padding-inline: 10px;
+    padding-inline: 3px;
   }
 }
 
 @media (max-width: 900px) {
   .cmenu__jumps {
-    margin-inline: -15px;
+    margin-inline: -13px;
   }
 }
 
@@ -340,12 +368,12 @@
   cursor: not-allowed;
 }
 
-/* seçili: dolgu + 2 px halka; görsel ve yazı şeritlerinde aynı */
+/* seçili: kart zemini + 2 px terracotta halka + voxel yüzü (Raised Selection); görsel ve yazı şeritlerinde aynı */
 .cstrip__opt[aria-checked='true'] {
   border-color: var(--sel-ring);
-  background: var(--chip-on-bg);
+  background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--sel-ring), var(--voxel-face);
-  color: var(--chip-on-fg);
+  color: var(--text);
 }
 
 /* yazı şeridi: ad düğmenin içinde */
@@ -382,7 +410,8 @@
 }
 
 .cstrip__opt[aria-checked='true'] .tile__thumb {
-  background: radial-gradient(circle at 50% 40%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.15));
+  /* beyaz parlama koyu cevizde gri leke gibiydi: panelin kendi tonlarından bir kademe açık */
+  background: radial-gradient(circle at 50% 40%, var(--surface-2), var(--surface));
 }
 
 /* "Yok": neredeyse boş kafa görseli yerine ikon; kesik çerçeve */
@@ -454,11 +483,6 @@
   gap: 12px;
 }
 
-/* çubuk kartın üst kenarına oturur (1 px: kartın iç kenar çizgisi görünür kalır) */
-.avatar-page__editor--menu {
-  padding-top: 1px;
-}
-
 /* geniş ekranda kart sol sütunun yüksekliğinde (site.css, contain: size): menü kartın içinde kayar,
    "Varsayılana dön" altta sabit kalır */
 @media (min-width: 901px) {
@@ -475,7 +499,7 @@
   .avatar-page__editor--menu .cmenu__jumps {
     position: relative;
     flex: none;
-    margin: 0 1px;
+    margin: 3px 3px 0;
   }
 
   .avatar-page__editor--menu .cmenu__body {

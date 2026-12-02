@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { passwordProblem, updateProfile } from './auth'
-import { Field, PasswordInput, PasswordRules } from './AuthPages'
+import { Field, PasswordInput, PasswordStrength } from './AuthPages'
 import { errorText } from './api'
 import { githubErrorText, startGithubLink, unlinkGithub } from './github'
 
@@ -324,7 +324,7 @@ function PasswordCard({ user }) {
             invalid={!!f.errors.next}
             describedBy={f.errors.next ? 'acc-pass-next-err' : undefined}
           />
-          <PasswordRules value={f.form.next} />
+          <PasswordStrength value={f.form.next} />
         </Field>
         <Field id="acc-pass-next2" label={LOGIN_COPY.next2} error={f.errors.next2}>
           <PasswordInput

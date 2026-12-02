@@ -20,6 +20,7 @@
 
     <properties>
         <java.version>21</java.version>
+        <build.revision>unknown</build.revision>
     </properties>
 
     <dependencies>
@@ -104,6 +105,18 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>build-info</goal>
+                        </goals>
+                        <configuration>
+                            <additionalProperties>
+                                <revision>${build.revision}</revision>
+                            </additionalProperties>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

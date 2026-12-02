@@ -163,6 +163,21 @@ export async function api(path, { method = 'GET', body, auth = true } = {}) {
   }
 }
 
+/** Sunucu uyuyor ya da uyanıyor olabilir: ulaşılamadı veya barındırma servisi geçici hata verdi. */
+export const serverWaking = (e) => e instanceof ApiError && (e.status === 0 || e.status === 502 || e.status === 503 || e.status === 504)
+
+/**
+ * Uyuyan sunucuyu erkenden uyandırır (uyanma 1-2 dakika sürer); site açılınca bir kez çağrılır.
+ * Yanıt beklenmez, hata yok sayılır.
+ */
+export function wakeServer() {
+  try {
+    fetch(API_URL + '/api/v1/ping', { mode: 'no-cors', cache: 'no-store' }).catch(() => {})
+  } catch {
+    /* yok say */
+  }
+}
+
 /** Ortak hata metni: sınır aşımı ve ağ hatası için anlaşılır mesaj. */
 export function errorText(e, fallback = 'Bir şeyler ters gitti. Tekrar dene.') {
   if (!(e instanceof ApiError)) return fallback

@@ -117,39 +117,15 @@ export default function LandingDemo({ avatar }) {
   return (
     <section id="nasil" ref={ref} className="lp-section lp-demo-wrap" aria-labelledby="nasilBaslik">
       <div className="lp-inner lp-demo">
-        <div className="lp-demo__intro">
-          <h2 id="nasilBaslik" className="lp-h2">
-            {DEMO_COPY.title}
-          </h2>
-          <p className="lp-demo__lead">{DEMO_COPY.lead}</p>
-        </div>
-
-        <figure className="lp-demo__stage">
-          <div className="lp-demo__scene" role="group" aria-label={DEMO_COPY.sceneLabel(THEMES[theme].label)} data-step={step}>
-            {/* sahne kurulana dek temanın görseli durur (boş kutu görünmesin) */}
-            {near ? <DemoRoom key={theme} theme={theme} step={step} avatar={avatar} arrive={!reducedMotion()} /> : <RoomShot theme={theme} className="lp-demo__poster" />}
-            {step === 0 && visible && (
-              <div key={round} className="lp-demo__sign" aria-hidden="true">
-                <span className="stage__arrival-lead">{DEMO_COPY.arrive}</span>
-                <span className="stage__arrival-name">{THEMES[theme].label}</span>
-              </div>
-            )}
-            {clock && (
-              <div className="lp-demo__clock" data-phase={step === 1 ? 'focus' : 'break'} aria-hidden="true">
-                <span className="lp-demo__clock-phase">{clock.phase}</span>
-                <span className="lp-demo__clock-time">{formatClock(clock.secs)}</span>
-                {step === 2 && (
-                  <span key={round} className="lp-demo__gain">
-                    {DEMO_COPY.gain(DEMO_FOCUS_MIN)}
-                  </span>
-                )}
-              </div>
-            )}
+        {/* Odam'daki masa paneli: çivili meşe tabelada başlık, kâğıt içte adımlar */}
+        <div className="stage-card desk lp-panel lp-demo__side">
+          <div className="desk__sign material-sign material-sign--adaptive">
+            <h2 id="nasilBaslik" className="lp-sign-title">
+              {DEMO_COPY.title}
+            </h2>
           </div>
-        </figure>
-
-        <div className="lp-demo__side">
-          <ol className="lp-demo__steps material-sign" aria-label={DEMO_COPY.stepsLabel}>
+          <p className="lp-demo__lead">{DEMO_COPY.lead}</p>
+          <ol className="lp-demo__steps" aria-label={DEMO_COPY.stepsLabel}>
             {DEMO_COPY.steps.map((s, i) => (
               <li key={s.title}>
                 <button type="button" aria-current={i === step ? 'step' : undefined} onClick={() => go(i)}>
@@ -179,6 +155,31 @@ export default function LandingDemo({ avatar }) {
             {playing ? DEMO_COPY.pause : DEMO_COPY.play}
           </button>
         </div>
+
+        <figure className="lp-demo__stage">
+          <div className="lp-demo__scene" role="group" aria-label={DEMO_COPY.sceneLabel(THEMES[theme].label)} data-step={step}>
+            {/* sahne kurulana dek temanın görseli durur (boş kutu görünmesin) */}
+            {near ? <DemoRoom key={theme} theme={theme} step={step} avatar={avatar} arrive={!reducedMotion()} /> : <RoomShot theme={theme} className="lp-demo__poster" />}
+            {step === 0 && visible && (
+              <div key={round} className="lp-demo__sign" aria-hidden="true">
+                <span className="stage__arrival-lead">{DEMO_COPY.arrive}</span>
+                <span className="stage__arrival-name">{THEMES[theme].label}</span>
+              </div>
+            )}
+            {clock && (
+              <div className="lp-demo__clock" data-phase={step === 1 ? 'focus' : 'break'} aria-hidden="true">
+                <span className="lp-demo__clock-phase">{clock.phase}</span>
+                <span className="lp-demo__clock-time">{formatClock(clock.secs)}</span>
+                {step === 2 && (
+                  <span key={round} className="lp-demo__gain">
+                    {DEMO_COPY.gain(DEMO_FOCUS_MIN)}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+        </figure>
+
       </div>
     </section>
   )

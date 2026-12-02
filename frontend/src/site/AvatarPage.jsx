@@ -16,7 +16,7 @@ import CharacterMenu from './CharacterMenu'
 import { loadPresets, savePresets } from './avatarStore'
 import useImageState from './useImageState'
 
-// icon: AvatarIcons adı; poz ve çalışma türü önizlemenin üstündeki HUD'da ikon + etiketle seçilir
+// icon: AvatarIcons adı; poz ve çalışma türü önizlemenin üstündeki HUD'da simge düğmesiyle seçilir (ad ipucu balonunda)
 const MODES = [
   { id: 'focus', label: 'Odakta', icon: 'focus' },
   { id: 'break', label: 'Molada', icon: 'break' },
@@ -137,22 +137,29 @@ function Wardrobe({ avatar, onLoad }) {
       <ul className="wardrobe__slots">
         {presets.map((p, i) => {
           const worn = p && sameLook(p, avatar)
+          // boş slot şu anki görünümün soluk silüetini taşır (buraya ne asılacağını gösterir); yalnızca ilk boş
+          // slot davet eder ve gövdesi de kaydeder, diğerleri sessiz kalır
+          const first = !p && i === presets.findIndex((x) => !x)
           return (
-            <li key={i} className="wardrobe__slot" data-worn={worn || undefined} data-empty={!p || undefined}>
-              <button type="button" className="wardrobe__wear" disabled={!p} aria-pressed={p ? worn : undefined} onClick={() => wear(i)} title={p ? 'Bu kombini giy' : undefined}>
-                {p ? (
-                  <AvatarPortrait avatar={p} />
-                ) : (
-                  <span className="wardrobe__ghost" aria-hidden="true">
-                    <Icon name="body" size={20} />
-                  </span>
-                )}
+            <li key={i} className="wardrobe__slot" data-worn={worn || undefined} data-empty={!p || undefined} data-first={first || undefined}>
+              <button
+                type="button"
+                className="wardrobe__wear"
+                disabled={!p && !first}
+                aria-pressed={p ? worn : undefined}
+                onClick={() => (p ? wear(i) : save(i))}
+                title={p ? 'Bu kombini giy' : first ? 'Şu anki görünümü buraya kaydet' : undefined}
+              >
+                <span className={p ? undefined : 'wardrobe__ghost'}>
+                  <AvatarPortrait avatar={p ?? avatar} />
+                </span>
                 <span className="wardrobe__name">
                   Kombin {i + 1}
-                  {(!p || worn) && <small>{p ? 'giyili' : 'boş'}</small>}
+                  {(first || worn) && <small>{worn ? 'giyili' : 'Bu görünümü kaydet'}</small>}
                 </span>
               </button>
-              <button
+              {/* ilk boş slotta gövdenin kendisi kaydeder; köşe ikonu yinelenen bir sekme durağı olurdu */}
+              {!first && <button
                 type="button"
                 className="wardrobe__save"
                 data-done={justSaved === i || undefined}
@@ -161,7 +168,7 @@ function Wardrobe({ avatar, onLoad }) {
                 title={p ? 'Şu anki görünümü bunun üstüne yaz (5 sn geri alınabilir)' : 'Şu anki görünümü buraya kaydet'}
               >
                 <Icon name={justSaved === i ? 'check' : 'save'} size={18} />
-              </button>
+              </button>}
             </li>
           )
         })}
@@ -485,7 +492,7 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
           <div className="room-frame avatar-page__preview" data-scrolling={scrolling || undefined}>
             <AvatarPreview avatar={roll?.look ?? avatar} shuffle={roll?.shuffle ?? null} mode={mode} activity={activity} focus={zone} hideHeadwear={hideHeadwear} hint={false} resetKey={resetKey} />
             {/* yüzen kontrol barları. Sol üst: poz ve altında çalışma türü (oturmayan pozda yeri korunur,
-                gizlenir). Sağ üst: geri al / ileri al ve saç satırında başlık gizle. Alt: ipuçları. */}
+                gizlenir). Sağ üst: geri al / ileri al ve saç satırında başlık gizle. Alt: görünümü sıfırla. */}
             {!compact && (
             <div className="hud-stack hud-stack--start">
               <div className="hud" role="group" aria-label="Poz">
@@ -559,15 +566,6 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
               )}
             </div>
             <div className="hud hud--bottom">
-              <span className="hud__tip">
-                <Icon name="drag" size={16} />
-                Sürükle: döndür
-              </span>
-              <span className="hud__tip">
-                <Icon name="tap" size={16} />
-                Tıkla: selam
-              </span>
-              <span className="hud__divider" aria-hidden="true" />
               <button type="button" className="hud__icon" onClick={() => setResetKey((k) => k + 1)} aria-label="Görünümü sıfırla">
                 <Icon name="reset" />
                 <span className="hud__label" aria-hidden="true">
