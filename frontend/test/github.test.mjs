@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { githubErrorText, pushResultText, takeGithubReturn, GITHUB_COPY } from '../src/site/github.js'
+import { githubAvailable, githubErrorText, needsGithubLink, pushResultText, takeGithubReturn, GITHUB_COPY } from '../src/site/github.js'
 
 function memoryStorage() {
   const data = new Map()
@@ -32,4 +32,28 @@ test('every push outcome of the server has a sentence', () => {
   for (const outcome of ['ALREADY_COUNTED', 'NOT_LINKED', 'NOT_IN_COMMIT_ROOM', 'NOT_FOCUSING', 'TOO_SOON', 'DAILY_LIMIT', 'IGNORED']) {
     assert.ok(pushResultText({ outcome, points: 0 }).length > 0)
   }
+})
+
+test('a commit-bonus room asks for GitHub only when the user is known to be unlinked', () => {
+  const bonus = { id: 'r1', commitBonus: true }
+  assert.equal(needsGithubLink(bonus, { linked: false }), true)
+  assert.equal(needsGithubLink(bonus, { linked: true }), false)
+  // status could not be read: the server decides (409 GITHUB_NOT_LINKED)
+  assert.equal(needsGithubLink(bonus, null), false)
+  assert.equal(needsGithubLink({ id: 'r2', commitBonus: false }, { linked: false }), false)
+  assert.equal(needsGithubLink(null, { linked: false }), false)
+})
+
+test('linking counts as off only when the server says so', () => {
+  assert.equal(githubAvailable({ configured: false }), false)
+  assert.equal(githubAvailable({ configured: true }), true)
+  // unknown status or an older server without the field: the server decides
+  assert.equal(githubAvailable(null), true)
+  assert.equal(githubAvailable({ linked: false }), true)
+})
+
+test('the return target can be an invite code', () => {
+  globalThis.sessionStorage = memoryStorage()
+  sessionStorage.setItem('samedesk.github-return', JSON.stringify({ kind: 'code', code: 'ABCD2345' }))
+  assert.deepEqual(takeGithubReturn(), { kind: 'code', code: 'ABCD2345' })
 })

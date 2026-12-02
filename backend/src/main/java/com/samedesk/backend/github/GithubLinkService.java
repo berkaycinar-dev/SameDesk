@@ -29,7 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class GithubLinkService {
 
     public static final String NOT_LINKED = "GITHUB_NOT_LINKED";
-    static final String NOT_CONFIGURED = "GITHUB_NOT_CONFIGURED";
+    public static final String NOT_CONFIGURED = "GITHUB_NOT_CONFIGURED";
     static final String ALREADY_LINKED = "GITHUB_ALREADY_LINKED";
     static final int MAX_LOGIN = 39;
 
@@ -65,7 +65,8 @@ public class GithubLinkService {
     public GithubStatusResponse status(UUID userId) {
         Optional<GithubLink> link = links.findById(userId);
         return new GithubStatusResponse(link.isPresent(), link.map(GithubLink::getLogin).orElse(null),
-                link.map(GithubLink::getLinkedAt).orElse(null), installUrl(), properties.devMode());
+                link.map(GithubLink::getLinkedAt).orElse(null), installUrl(), properties.devMode(),
+                properties.linkingConfigured());
     }
 
     /** The URL to send the browser to, with a fresh signed state. */
@@ -111,10 +112,11 @@ public class GithubLinkService {
         });
         GithubLink link = links.save(new GithubLink(userId, account.id(), clipLogin(account.login()), clock.instant()));
         log.info("github linked user={}", userId);
-        return new GithubStatusResponse(true, link.getLogin(), link.getLinkedAt(), installUrl(), properties.devMode());
+        return new GithubStatusResponse(true, link.getLogin(), link.getLinkedAt(), installUrl(), properties.devMode(),
+                properties.linkingConfigured());
     }
 
-    /** Removes the link. Doing it twice changes nothing. Someone inside a commit-bonus room stays inside. */
+    /** Removes the link. Doing it twice changes nothing. Someone inside a commit-bonus room keeps working but cannot come back in. */
     @Transactional
     public void unlink(UUID userId) {
         links.findById(userId).ifPresent(links::delete);
@@ -160,7 +162,8 @@ public class GithubLinkService {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 
-    private static BusinessRuleException notConfigured() {
+    /** 409 GITHUB_NOT_CONFIGURED: linking (and so commit-bonus rooms) is not set up on this server. */
+    public static BusinessRuleException notConfigured() {
         return new BusinessRuleException(NOT_CONFIGURED, "GitHub linking is not set up on this server.");
     }
 }

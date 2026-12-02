@@ -8,7 +8,7 @@ import { api } from './api.js'
 const RETURN_KEY = 'samedesk.github-return'
 export const GITHUB_PAGE = 'github-baglandi'
 
-/** { linked, login, linkedAt, installUrl, devMode } */
+/** { linked, login, linkedAt, installUrl, devMode, configured } */
 export const fetchGithub = () => api('/api/v1/integrations/github')
 export const linkGithub = (code, state) => api('/api/v1/integrations/github/link', { method: 'POST', body: { code, state } })
 export const unlinkGithub = () => api('/api/v1/integrations/github', { method: 'DELETE' })
@@ -17,7 +17,7 @@ export const devPush = () => api('/api/v1/integrations/github/dev/push', { metho
 
 /**
  * Bağlamayı başlatır: dönüş hedefini saklar ve tarayıcıyı sunucunun verdiği adrese götürür.
- * returnTo: { kind: 'enter', roomId } | { kind: 'create' } | { kind: 'account' }.
+ * returnTo: { kind: 'enter', roomId } | { kind: 'code', code } | { kind: 'create' } | { kind: 'account' }.
  * Hata: ApiError (GITHUB_NOT_CONFIGURED...).
  */
 export async function startGithubLink(returnTo) {
@@ -46,12 +46,25 @@ export const GITHUB_COPY = {
   rule: 'Odaktayken ya da odak bittikten sonraki 10 dk içinde push ettiğin commit +5 puan (5 dk’da en fazla 1, günde en fazla 100).',
   badge: 'GitHub',
   badgeTitle: 'Commit bonusu: commit’ler puan sayılır. Girmek için GitHub hesabın bağlı olmalı.',
-  notConfigured: 'GitHub bağlantısı bu sunucuda henüz kurulmamış.',
+  notConfigured: 'GitHub bağlantısı henüz açık değil; şimdilik hesap bağlanamıyor ve commit bonuslu oda kurulamıyor.',
+  unavailable: 'GitHub bağlantısı henüz açık değil.',
   alreadyLinked: 'Bu GitHub hesabı başka bir SameDesk hesabına bağlı.',
   stateInvalid: 'Bağlantı isteğinin süresi doldu ya da geçersiz. Yeniden dene.',
   linkFailed: 'GitHub bağlantıyı onaylamadı. Yeniden dene.',
   cancelled: 'GitHub bağlantısı iptal edildi; hesabın bağlanmadı.',
 }
+
+/**
+ * Sunucuda GitHub bağlama açık mı. Yalnızca sunucu açıkça "kapalı" dediğinde (configured: false) false;
+ * durum okunamadıysa (null) ya da eski sunucu alanı göndermiyorsa karar sunucunun cevabına bırakılır.
+ */
+export const githubAvailable = (github) => github?.configured !== false
+
+/**
+ * Bu odaya girmeden önce GitHub bağlamak gerekiyor mu: commit bonuslu oda ve bağlı olmadığı biliniyor.
+ * Durum okunamadıysa (github null) false: karar sunucunun cevabına (GITHUB_NOT_LINKED) bırakılır.
+ */
+export const needsGithubLink = (room, github) => Boolean(room?.commitBonus) && github != null && github.linked === false
 
 /** Bağlama hatalarının anlaşılır metni; bilinmeyen hata için null. */
 export function githubErrorText(e) {

@@ -58,14 +58,15 @@ class GithubControllerTest {
     @Test
     void statusHasTheContractFields() throws Exception {
         when(linkService.status(ME)).thenReturn(new GithubStatusResponse(true, "alice",
-                Instant.parse("2026-12-01T10:00:00Z"), "https://github.com/apps/samedesk/installations/new", false));
+                Instant.parse("2026-12-01T10:00:00Z"), "https://github.com/apps/samedesk/installations/new", false, true));
 
         mockMvc.perform(get("/api/v1/integrations/github"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.linked").value(true))
                 .andExpect(jsonPath("$.login").value("alice"))
                 .andExpect(jsonPath("$.installUrl").value("https://github.com/apps/samedesk/installations/new"))
-                .andExpect(jsonPath("$.devMode").value(false));
+                .andExpect(jsonPath("$.devMode").value(false))
+                .andExpect(jsonPath("$.configured").value(true));
     }
 
     @Test

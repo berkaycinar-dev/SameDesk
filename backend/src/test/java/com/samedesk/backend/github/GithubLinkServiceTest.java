@@ -67,6 +67,15 @@ class GithubLinkServiceTest {
     }
 
     @Test
+    void statusSaysWhetherLinkingIsSetUp() {
+        when(links.findById(ME)).thenReturn(Optional.empty());
+
+        assertThat(service(false, "").status(ME).configured()).isFalse();
+        assertThat(service(true, "").status(ME).configured()).isTrue();
+        assertThat(service(false, "Iv1.abc").status(ME).configured()).isTrue();
+    }
+
+    @Test
     void devLinkMakesAStableStandInAccount() {
         GithubLinkService svc = service(true, "");
         when(users.findById(ME)).thenReturn(Optional.of(new User("a@b.c", "ayse", "x", NOW)));

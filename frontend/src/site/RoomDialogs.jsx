@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Dotted from './Dotted'
 import { MAX_JOINED_ROOMS, MAX_OWNED_ROOMS } from './roomStore'
+import { GITHUB_COPY } from './github'
 
 // Davet kodu penceresinin kabuğunu (code-dialog) kullanan pencereler: oda silme / ayrılma onayı, oda
 // sınırına gelince hangi odanın silineceğini ya da hangisinden ayrılınacağını seçtiren pencere ve commit
@@ -184,13 +185,15 @@ const GITHUB_DIALOG_COPY = {
   link: 'GitHub’ı bağla',
   cancel: 'Vazgeç',
   busy: 'Yönlendiriliyor…',
+  ok: 'Tamam',
 }
 
 /**
  * Commit bonuslu oda için GitHub bağlama uyarısı. ask: { reason: 'enter' | 'create', returnTo } | null.
  * onLink(ask): Promise; tarayıcı GitHub'a gider. Hata metniyle reddedilirse pencerede gösterilir.
+ * configured false: sunucuda bağlama kapalı; bağla düğmesi yerine nedeni yazılır.
  */
-export function GithubLinkDialog({ ask, onClose, onLink }) {
+export function GithubLinkDialog({ ask, configured = true, onClose, onLink }) {
   const ref = useModal(!!ask)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -225,19 +228,21 @@ export function GithubLinkDialog({ ask, onClose, onLink }) {
           </span>
           <h2 id="githubDialogTitle">{GITHUB_DIALOG_COPY.title}</h2>
           <p className="site-muted">{ask.reason === 'create' ? GITHUB_DIALOG_COPY.create : GITHUB_DIALOG_COPY.enter}</p>
-          <p className="site-muted">{GITHUB_DIALOG_COPY.after}</p>
+          {configured ? <p className="site-muted">{GITHUB_DIALOG_COPY.after}</p> : <p className="form-error">{GITHUB_COPY.notConfigured}</p>}
           {error && (
             <p className="form-error" role="alert">
               {error}
             </p>
           )}
           <div className="code-dialog__foot">
-            <button type="button" className="site-btn" onClick={close} disabled={busy}>
-              {GITHUB_DIALOG_COPY.cancel}
+            <button type="button" className="site-btn" onClick={close} disabled={busy} autoFocus={!configured}>
+              {configured ? GITHUB_DIALOG_COPY.cancel : GITHUB_DIALOG_COPY.ok}
             </button>
-            <button type="button" className="site-btn site-btn--primary" onClick={link} disabled={busy} autoFocus>
-              {busy ? GITHUB_DIALOG_COPY.busy : GITHUB_DIALOG_COPY.link}
-            </button>
+            {configured && (
+              <button type="button" className="site-btn site-btn--primary" onClick={link} disabled={busy} autoFocus>
+                {busy ? GITHUB_DIALOG_COPY.busy : GITHUB_DIALOG_COPY.link}
+              </button>
+            )}
           </div>
         </div>
       )}
