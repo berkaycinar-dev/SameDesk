@@ -17,7 +17,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * GitHub App webhooks. Only signed requests are read (see {@link WebhookSignature}); "ping" is answered,
- * "push" credits the pusher's commits, every other event is ignored.
+ * "push" credits the pusher's commits, "installation" and "installation_repositories" update whether the App
+ * is installed on a linked account ({@link GithubInstallationService}), every other event is ignored.
  *
  * A commit of a push counts only when: the pusher (sender.id) is a linked account, the commit is new to the
  * repository (distinct), its author is the same linked login, it is not a merge or a bot commit and it touches
@@ -39,20 +40,24 @@ public class GithubWebhookService {
     private static final Logger log = LoggerFactory.getLogger(GithubWebhookService.class);
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Pattern SHA = Pattern.compile("[0-9a-f]{40}");
+    private static final String INSTALLATION = "installation";
+    private static final String INSTALLATION_REPOSITORIES = "installation_repositories";
 
     private final GithubProperties properties;
     private final GithubLinkRepository links;
     private final CommitCreditService commits;
     private final CommitRules rules;
     private final GithubAppClient app;
+    private final GithubInstallationService installations;
 
     public GithubWebhookService(GithubProperties properties, GithubLinkRepository links, CommitCreditService commits,
-                                CommitRules rules, GithubAppClient app) {
+                                CommitRules rules, GithubAppClient app, GithubInstallationService installations) {
         this.properties = properties;
         this.links = links;
         this.commits = commits;
         this.rules = rules;
         this.app = app;
+        this.installations = installations;
     }
 
     public Reply handle(String event, String signature, byte[] body) {
@@ -65,16 +70,44 @@ public class GithubWebhookService {
         if ("ping".equals(event)) {
             return Reply.of(200, "pong");
         }
-        if (!"push".equals(event)) {
+        boolean installation = INSTALLATION.equals(event) || INSTALLATION_REPOSITORIES.equals(event);
+        if (!"push".equals(event) && !installation) {
             return Reply.of(202, "ignored");
         }
-        JsonNode push;
+        JsonNode payload;
         try {
-            push = JSON.readTree(body);
+            payload = JSON.readTree(body);
         } catch (JacksonException e) {
             return Reply.of(400, "bad payload");
         }
-        return push(push);
+        return installation ? installation(event, payload) : push(payload);
+    }
+
+    /**
+     * The App was installed on, removed from, suspended on or given other repositories of an account. Only a
+     * linked account's kept answer changes: installed (created, unsuspend, new_permissions_accepted), not
+     * installed (deleted, suspend), asked again next time (installation_repositories added / removed).
+     */
+    private Reply installation(String event, JsonNode payload) {
+        long accountId = payload.path("installation").path("account").path("id").asLong(0);
+        Optional<GithubLink> link = accountId > 0 ? links.findByGithubUserId(accountId) : Optional.empty();
+        if (link.isEmpty()) {
+            return Reply.of(202, "account not linked");
+        }
+        String action = payload.path("action").asString("");
+        if (INSTALLATION_REPOSITORIES.equals(event)) {
+            installations.forget(accountId);
+        } else {
+            switch (action) {
+                case "created", "unsuspend", "new_permissions_accepted" -> installations.remember(accountId, true);
+                case "deleted", "suspend" -> installations.remember(accountId, false);
+                default -> {
+                    return Reply.of(202, "ignored");
+                }
+            }
+        }
+        log.info("github {} {} user={}", event, action, link.get().getUserId());
+        return Reply.of(200, "installation updated");
     }
 
     private Reply push(JsonNode push) {

@@ -2,13 +2,17 @@
 // Bağlama: sunucu bir adres verir (GitHub ya da geliştirme modunda doğrudan /github-baglandi), tarayıcı
 // oraya gider, GitHub kullanıcıyı code ve state ile /github-baglandi sayfasına geri yollar, o sayfa ikisini
 // sunucuya iletir. Nereye dönüleceği (returnTo) bu sekmenin sessionStorage'ında bekler.
+// Kurulum (2. adım): push webhook'u yalnızca App'in kurulu olduğu repolardan gelir. Tarayıcı installUrl'e
+// gider, GitHub kurulumdan sonra /github-kuruldu sayfasına döner, o sayfa durumu yeniden okur.
 
 import { api } from './api.js'
 
 const RETURN_KEY = 'samedesk.github-return'
 export const GITHUB_PAGE = 'github-baglandi'
+// GitHub App kurulumundan dönüş sayfası: App ayarındaki Setup URL (https://<site>/github-kuruldu) buraya getirir.
+export const GITHUB_INSTALLED_PAGE = 'github-kuruldu'
 
-/** { linked, login, linkedAt, installUrl, devMode, configured } */
+/** { linked, login, linkedAt, installUrl, devMode, configured, installed } (installed: true | false | null = bilinmiyor) */
 export const fetchGithub = () => api('/api/v1/integrations/github')
 export const linkGithub = (code, state) => api('/api/v1/integrations/github/link', { method: 'POST', body: { code, state } })
 export const unlinkGithub = () => api('/api/v1/integrations/github', { method: 'DELETE' })
@@ -22,11 +26,28 @@ export const devPush = () => api('/api/v1/integrations/github/dev/push', { metho
  */
 export async function startGithubLink(returnTo) {
   const { url } = await api('/api/v1/integrations/github/authorize', { method: 'POST' })
+  saveGithubReturn(returnTo)
+  window.location.assign(url)
+}
+
+// Dönüş hedefi bu sekmenin sessionStorage'ında bekler; GitHub'a gidip gelince de durur.
+function saveGithubReturn(returnTo) {
   try {
     sessionStorage.setItem(RETURN_KEY, JSON.stringify(returnTo ?? { kind: 'account' }))
   } catch {
-    /* saklanamazsa bağlama yine olur; dönüşte hesap sayfası açılır */
+    /* saklanamazsa iş yine olur; dönüşte hesap sayfası açılır */
   }
+}
+
+/**
+ * App kurulumunu başlatır: dönüş hedefini saklar ve tarayıcıyı (aynı sekmede) GitHub'ın kurulum sayfasına
+ * götürür. Kurulum bitince GitHub, App'in Setup URL'i ile /github-kuruldu sayfasına döner.
+ * installUrl bilinmiyorsa durum sunucudan okunur; yine yoksa GITHUB_NOT_CONFIGURED hatası.
+ */
+export async function startGithubInstall(returnTo, installUrl) {
+  const url = installUrl ?? (await fetchGithub()).installUrl
+  if (!url) throw Object.assign(new Error(GITHUB_COPY.unavailable), { code: 'GITHUB_NOT_CONFIGURED' })
+  saveGithubReturn(returnTo)
   window.location.assign(url)
 }
 
@@ -52,7 +73,23 @@ export const GITHUB_COPY = {
   stateInvalid: 'Bağlantı isteğinin süresi doldu ya da geçersiz. Yeniden dene.',
   linkFailed: 'GitHub bağlantıyı onaylamadı. Yeniden dene.',
   cancelled: 'GitHub bağlantısı iptal edildi; hesabın bağlanmadı.',
+  installTitle: 'Son adım: SameDesk’i commit attığın repolara kur',
+  install: 'Repolarına kur',
+  installBusy: 'Yönlendiriliyor…',
+  installLater: 'Şimdi değil',
+  installMissing: 'SameDesk repolarına kurulu değil; commit’lerin sayılmıyor.',
+  installed: 'SameDesk repolarına kurulu.',
+  installStillMissing: 'Kurulum görünmüyor. SameDesk’i kendi hesabına kurduğundan emin ol.',
 }
+
+/** Bağlı ve App'in kurulu olmadığı biliniyor (installed: false). Bilinmiyorsa (null) false: sunucu karar verir. */
+export const githubInstallMissing = (github) => Boolean(github?.linked) && github.installed === false
+
+/**
+ * Bu odaya girmeden önce App'i kurmak gerekiyor mu: commit bonuslu oda, hesap bağlı ve kurulu olmadığı biliniyor.
+ * Durum okunamadıysa ya da bilinmiyorsa false: karar sunucunun cevabına (GITHUB_APP_NOT_INSTALLED) bırakılır.
+ */
+export const needsGithubInstall = (room, github) => Boolean(room?.commitBonus) && githubInstallMissing(github)
 
 /**
  * Sunucuda GitHub bağlama açık mı. Yalnızca sunucu açıkça "kapalı" dediğinde (configured: false) false;
@@ -71,6 +108,7 @@ export function githubErrorText(e) {
   return (
     {
       GITHUB_NOT_CONFIGURED: GITHUB_COPY.notConfigured,
+      GITHUB_APP_NOT_INSTALLED: GITHUB_COPY.installMissing,
       GITHUB_ALREADY_LINKED: GITHUB_COPY.alreadyLinked,
       GITHUB_STATE_INVALID: GITHUB_COPY.stateInvalid,
       GITHUB_LINK_FAILED: GITHUB_COPY.linkFailed,

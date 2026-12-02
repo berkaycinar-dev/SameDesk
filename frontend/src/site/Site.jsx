@@ -36,8 +36,8 @@ import {
   saveRoomsCache,
 } from './roomStore'
 import { GithubLinkDialog, RoomConfirmDialog, RoomLimitDialog } from './RoomDialogs'
-import GithubLinkedPage from './GithubLinkedPage'
-import { GITHUB_PAGE, fetchGithub, githubAvailable, githubErrorText, needsGithubLink, startGithubLink } from './github'
+import GithubLinkedPage, { GithubInstalledPage } from './GithubLinkedPage'
+import { GITHUB_INSTALLED_PAGE, GITHUB_PAGE, fetchGithub, githubAvailable, githubErrorText, needsGithubInstall, needsGithubLink, startGithubInstall, startGithubLink } from './github'
 import { SiteFooter, SiteHeader } from './SiteChrome'
 import SoloRoomPage from './SoloRoomPage'
 import useColorMode from './useColorMode'
@@ -66,10 +66,12 @@ const PAGES = [
   { id: 'lobi', label: 'Lobi' },
 ]
 // Oturum isteyen sayfalar: menüdekiler, Lobi'nin alt sayfaları (oda oluştur, girilen oda) ve hesap.
-// GitHub bağlantısının dönüş sayfası (GITHUB_PAGE) da oturum ister.
-const APP_PAGES = new Set([...PAGES.map((p) => p.id), 'olustur', 'oda', 'hesap', 'ayarlar', 'yardim', GITHUB_PAGE])
+// GitHub bağlantısının ve App kurulumunun dönüş sayfaları (GITHUB_PAGE, GITHUB_INSTALLED_PAGE) da oturum ister.
+const APP_PAGES = new Set([...PAGES.map((p) => p.id), 'olustur', 'oda', 'hesap', 'ayarlar', 'yardim', GITHUB_PAGE, GITHUB_INSTALLED_PAGE])
 // Commit bonuslu odalar GitHub bağlı olmadan girilmez / kurulmaz (sunucu: GITHUB_NOT_LINKED).
 const GITHUB_NOT_LINKED = 'GITHUB_NOT_LINKED'
+// Bağlı ama SameDesk GitHub App'i repolara kurulu değil: push gelmez, commit'ler sayılmaz.
+const GITHUB_APP_NOT_INSTALLED = 'GITHUB_APP_NOT_INSTALLED'
 // Sunucuda GitHub bağlama kapalı (ortam değişkenleri girilmemiş): bağlanılamaz, commit bonuslu oda kurulamaz.
 const GITHUB_NOT_CONFIGURED = 'GITHUB_NOT_CONFIGURED'
 const GITHUB_SITE_COPY = {
@@ -78,6 +80,9 @@ const GITHUB_SITE_COPY = {
   linked: 'GitHub hesabın bağlandı.',
   linkedCreate: 'GitHub hesabın bağlandı. Commit bonusunu şimdi seçebilirsin.',
   roomGone: 'GitHub hesabın bağlandı ama oda artık yok.',
+  installBlocked: 'Bu odaya girmek için SameDesk’i repolarına kur.',
+  installed: 'SameDesk repolarına kuruldu.',
+  installedRoomGone: 'SameDesk repolarına kuruldu ama oda artık yok.',
 }
 // Menüde hangi sekmenin seçili görüneceği: oda oluşturma Lobi'nin alt sayfası. Girilen ortak oda (/oda)
 // menüdeki hiçbir sekme değildir; orada hiçbiri seçili görünmez ("Lobi" ya da "Odam" sanılmasın).
@@ -402,12 +407,27 @@ export default function Site() {
     setFocusMode(false)
     window.scrollTo(0, 0)
   }
-  // Odadan Lobi'ye dönülür ve GitHub bağlama uyarısı açılır; bağlanınca odaya geri girilir.
-  const bounceToGithub = useEffectEvent((roomId) => {
+  // Commit bonuslu odanın GitHub reddi (GITHUB_NOT_LINKED / GITHUB_APP_NOT_INSTALLED) için uyarı penceresi:
+  // bağlama ya da App kurulumu. Kurulu değilse bundan sonraki girişler önceden sorulur. Reddi tanımazsa false.
+  const askGithub = (code, returnTo) => {
+    if (code === GITHUB_NOT_LINKED) {
+      setGithubAsk({ reason: 'enter', returnTo })
+      return true
+    }
+    if (code === GITHUB_APP_NOT_INSTALLED) {
+      setGithub((g) => g && { ...g, installed: false })
+      setGithubAsk({ reason: 'enter', step: 'install', returnTo })
+      return true
+    }
+    return false
+  }
+  const blockedText = (code) => (code === GITHUB_APP_NOT_INSTALLED ? GITHUB_SITE_COPY.installBlocked : GITHUB_SITE_COPY.enterBlocked)
+  // Odadan Lobi'ye dönülür ve GitHub uyarısı açılır; bağlanınca / kurulunca odaya geri girilir.
+  const bounceToGithub = useEffectEvent((roomId, code) => {
     setCurrentId(null)
     go('lobi', { force: true })
-    setNotice(GITHUB_SITE_COPY.enterBlocked)
-    setGithubAsk({ reason: 'enter', returnTo: { kind: 'enter', roomId } })
+    setNotice(blockedText(code))
+    askGithub(code, { kind: 'enter', roomId })
   })
   // Arka plandaki sekmede tarayıcı zamanlayıcıları yavaşlatır; sinyal gecikip sunucu oturumu kapatırsa
   // (SESSION_NOT_FOUND) odaya yeniden girilir (sunucu boşsa eski koltuğu geri verir). Sekme öne gelince
@@ -415,10 +435,11 @@ export default function Site() {
   useEffect(() => {
     if (!inRoomId) return undefined
     let stopped = false
-    // commit bonuslu oda ve GitHub bağlı değil (kurucu da olsa): oda gösterilmez, bağlama uyarısı açılır
+    // commit bonuslu oda ve GitHub bağlı değil ya da App kurulu değil (kurucu da olsa): oda gösterilmez,
+    // uyarı açılır
     const refused = (e) => {
-      if (stopped || e.code !== GITHUB_NOT_LINKED) return false
-      bounceToGithub(inRoomId)
+      if (stopped || (e.code !== GITHUB_NOT_LINKED && e.code !== GITHUB_APP_NOT_INSTALLED)) return false
+      bounceToGithub(inRoomId, e.code)
       return true
     }
     enterRoom(inRoomId)
@@ -467,15 +488,20 @@ export default function Site() {
   }
   // Odaya giriş. Davetli oda: önce üye olunur (zaten üyeysen bir şey değişmez). Herkese açık oda: üyelik
   // yok; içeri girilir, yer yoksa ROOM_FULL. Giriş yapmamış ziyaretçi girişe yönlendirilir.
-  // Commit bonuslu oda: GitHub bağlı değilse uyarı penceresi açılır (bağlayıp dönünce giriş yeniden denenir).
+  // Commit bonuslu oda: GitHub bağlı değilse ya da App kurulu değilse uyarı penceresi açılır (bağlayıp /
+  // kurup dönünce giriş yeniden denenir). githubOk: durum az önce değişti, önden sorma; sunucu karar verir.
   const enter = async (room, { githubOk = false } = {}) => {
     if (!user) {
       go('giris')
       return
     }
-    const askLink = () => setGithubAsk({ reason: 'enter', returnTo: { kind: 'enter', roomId: room.id } })
+    const returnTo = { kind: 'enter', roomId: room.id }
     if (!githubOk && needsGithubLink(room, github)) {
-      askLink()
+      askGithub(GITHUB_NOT_LINKED, returnTo)
+      return
+    }
+    if (!githubOk && needsGithubInstall(room, github)) {
+      askGithub(GITHUB_APP_NOT_INSTALLED, returnTo)
       return
     }
     try {
@@ -486,10 +512,7 @@ export default function Site() {
       await enterRoom(room.id)
     } catch (e) {
       if (showLimit(e.code)) return
-      if (e.code === GITHUB_NOT_LINKED) {
-        askLink()
-        return
-      }
+      if (askGithub(e.code, returnTo)) return
       const why = { ROOM_FULL: 'Oda dolu.', ROOM_NOT_FOUND: 'Oda bulunamadı ya da davet kodu yanlış.' }[e.code]
       setNotice(why ?? errorText(e, 'Odaya girilemedi.'))
       return
@@ -500,31 +523,28 @@ export default function Site() {
   }
   // Davet koduyla giriş: oda sunucuda koddan bulunur, üye olunur ve girilir. Başarısızsa hata metni
   // (lobideki kod kutusunda görünür), başarılıysa null. Davetli oda sınırında sınır penceresi açılır.
-  const enterByCode = async (code) => {
+  const enterByCode = async (code, { githubOk = false } = {}) => {
     let room
     try {
       room = await joinRoomByCode(code)
     } catch (e) {
-      // commit bonuslu oda: üye olmak da GitHub ister. Bağlanınca aynı kodla yeniden denenir.
-      if (e.code === GITHUB_NOT_LINKED) {
-        setGithubAsk({ reason: 'enter', returnTo: { kind: 'code', code } })
-        return GITHUB_SITE_COPY.enterBlocked
-      }
+      // commit bonuslu oda: üye olmak da GitHub (bağlı hesap + kurulu App) ister. Sonra aynı kodla yeniden denenir.
+      if (askGithub(e.code, { kind: 'code', code })) return blockedText(e.code)
       if (e.code === 'ROOM_NOT_FOUND') return 'Bu kodla bir oda bulunamadı. Kodu kontrol et.'
       if (e.code === 'ROOM_FULL') return 'Oda dolu.'
       if (showLimit(e.code)) return 'Davetli oda sınırına geldin. Birinden ayrılıp tekrar dene.'
       return errorText(e, 'Odaya girilemedi.')
     }
     setRooms((list) => [room, ...list.filter((r) => r.id !== room.id)])
-    // commit bonuslu oda: üyelik tamam, içeri girmek GitHub ister. Önce denenir; bağlı değilse uyarı açılır.
+    // commit bonuslu oda: üyelik tamam, içeri girmek GitHub ister. Önce denenir; bağlı / kurulu değilse uyarı açılır.
     if (room.commitBonus) {
       try {
-        if (github && !github.linked) throw Object.assign(new Error(), { code: GITHUB_NOT_LINKED })
+        if (!githubOk && needsGithubLink(room, github)) throw Object.assign(new Error(), { code: GITHUB_NOT_LINKED })
+        if (!githubOk && needsGithubInstall(room, github)) throw Object.assign(new Error(), { code: GITHUB_APP_NOT_INSTALLED })
         await enterRoom(room.id)
       } catch (e) {
-        if (e.code !== GITHUB_NOT_LINKED) return errorText(e, 'Odaya girilemedi.')
-        setGithubAsk({ reason: 'enter', returnTo: { kind: 'enter', roomId: room.id } })
-        return GITHUB_SITE_COPY.enterBlocked
+        if (!askGithub(e.code, { kind: 'enter', roomId: room.id })) return errorText(e, 'Odaya girilemedi.')
+        return blockedText(e.code)
       }
     }
     setJoined(recordJoin(user, room.id))
@@ -555,11 +575,12 @@ export default function Site() {
       return errorText(e, '')
     }
   }
-  // GitHub bağlama uyarısında "GitHub'ı bağla": tarayıcı GitHub'a (geliştirme modunda doğrudan dönüş
-  // sayfasına) gider. Dönüş: hata metni (sayfa değişmediyse).
+  // GitHub uyarısında "GitHub'ı bağla": tarayıcı GitHub'a (geliştirme modunda doğrudan dönüş sayfasına)
+  // gider; "Repolarına kur" (step: 'install'): GitHub'ın kurulum sayfasına. Dönüş: hata metni (sayfa değişmediyse).
   const linkGithubNow = async (ask) => {
     try {
-      await startGithubLink(ask.returnTo)
+      if (ask.step === 'install') await startGithubInstall(ask.returnTo, github?.installUrl)
+      else await startGithubLink(ask.returnTo)
       return null
     } catch (e) {
       // sunucuda bağlama kapalı: bundan sonra seçenekler kapalı görünür
@@ -567,8 +588,9 @@ export default function Site() {
       return githubErrorText(e) ?? errorText(e, 'GitHub bağlantısı başlatılamadı.')
     }
   }
-  // Bağlama bitti (dönüş sayfası): kaldığın yere dönülür; odaya giriyorsan giriş yeniden denenir.
-  const githubLinked = async (status, returnTo) => {
+  // Bağlama ya da App kurulumu bitti (dönüş sayfaları): kaldığın yere dönülür; odaya giriyorsan giriş
+  // yeniden denenir. installed: kurulumdan dönüldü (metinler ona göre).
+  const githubLinked = async (status, returnTo, { installed = false } = {}) => {
     setGithub(status)
     if (returnTo.kind === 'enter') {
       try {
@@ -576,12 +598,12 @@ export default function Site() {
         setRooms(list)
         const room = list.find((r) => r.id === returnTo.roomId)
         if (room) {
-          // enter bu çağrıda github durumunu eski hâliyle görür; bağ az önce kuruldu
+          // enter bu çağrıda github durumunu eski hâliyle görür; durum az önce değişti, karar sunucuda
           await enter(room, { githubOk: true })
           return
         }
         go('lobi')
-        setNotice(GITHUB_SITE_COPY.roomGone)
+        setNotice(installed ? GITHUB_SITE_COPY.installedRoomGone : GITHUB_SITE_COPY.roomGone)
       } catch (e) {
         go('lobi')
         setNotice(errorText(e, 'Odalar yüklenemedi.'))
@@ -590,13 +612,15 @@ export default function Site() {
     }
     if (returnTo.kind === 'code' && typeof returnTo.code === 'string') {
       go('lobi')
-      const problem = await enterByCode(returnTo.code)
+      const problem = await enterByCode(returnTo.code, { githubOk: true })
       if (problem) setNotice(problem)
       return
     }
     go(returnTo.kind === 'create' ? 'olustur' : 'hesap')
-    setNotice(returnTo.kind === 'create' ? GITHUB_SITE_COPY.linkedCreate : GITHUB_SITE_COPY.linked)
+    if (installed) setNotice(GITHUB_SITE_COPY.installed)
+    else setNotice(returnTo.kind === 'create' ? GITHUB_SITE_COPY.linkedCreate : GITHUB_SITE_COPY.linked)
   }
+  const githubInstalled = (status, returnTo) => githubLinked(status, returnTo, { installed: true })
   // Oda silme (sahip) ya da davetli odadan ayrılma (üye): listeden ve geçmişten çıkar. Hata metni ya da null.
   const forgetRoom = (roomId) => {
     setRooms((list) => list.filter((r) => r.id !== roomId))
@@ -821,7 +845,8 @@ export default function Site() {
           }}
         />
         <GithubLinkDialog ask={githubAsk} configured={githubAvailable(github)} onClose={() => setGithubAsk(null)} onLink={linkGithubNow} />
-        {page === GITHUB_PAGE && <GithubLinkedPage onDone={githubLinked} onGo={go} />}
+        {page === GITHUB_PAGE && <GithubLinkedPage onDone={githubLinked} onStatus={setGithub} onGo={go} />}
+        {page === GITHUB_INSTALLED_PAGE && <GithubInstalledPage onDone={githubInstalled} onGo={go} />}
         {page === 'olustur' && <CreateRoomPage onCreate={create} onBack={() => go('lobi')} isDark={isDark} githubConfigured={githubAvailable(github)} />}
         {page === 'avatar' && <AvatarPage avatar={myAvatar} onChange={changeAvatar} cloud={avatarCloudState} onEnterRoom={() => go('odam')} />}
         <UnsavedAvatarDialog

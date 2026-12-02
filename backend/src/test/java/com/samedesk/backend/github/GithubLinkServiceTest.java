@@ -36,13 +36,15 @@ class GithubLinkServiceTest {
     private final UserRepository users = mock(UserRepository.class);
     private final GithubOAuthClient github = mock(GithubOAuthClient.class);
     private final CommitCreditService commits = mock(CommitCreditService.class);
+    private final GithubAppClient app = mock(GithubAppClient.class);
     private final GithubLinkState states =
             new GithubLinkState(new JwtProperties("test-secret-0123456789abcdef0123456789", "t", 900, 14), CLOCK);
 
     private GithubLinkService service(boolean devMode, String clientId) {
         when(links.save(any(GithubLink.class))).thenAnswer(inv -> inv.getArgument(0));
-        return new GithubLinkService(links, users, github, states, commits,
-                GithubTestData.properties(devMode, clientId), CLOCK);
+        GithubProperties properties = GithubTestData.properties(devMode, clientId);
+        return new GithubLinkService(links, users, github, states, commits, properties,
+                new GithubInstallationService(links, app, properties, CLOCK), CLOCK);
     }
 
     @Test
@@ -127,6 +129,38 @@ class GithubLinkServiceTest {
                 .isInstanceOfSatisfying(BusinessRuleException.class,
                         e -> assertThat(e.getCode()).isEqualTo("GITHUB_STATE_INVALID"));
         verifyNoInteractions(github);
+    }
+
+    @Test
+    void statusAsksGithubWhetherTheAppIsInstalled() {
+        when(links.findById(ME)).thenReturn(Optional.of(new GithubLink(ME, 77, "alice", NOW)));
+        when(app.configured()).thenReturn(true);
+        when(app.installedOnUser("alice")).thenReturn(Optional.of(false), Optional.of(true));
+        GithubLinkService svc = service(false, "Iv1.abc");
+
+        assertThat(svc.status(ME).installed()).isFalse();
+        // asked again every time: the user may have just installed
+        assertThat(svc.status(ME).installed()).isTrue();
+    }
+
+    @Test
+    void statusSaysUnknownWithoutTheAppKeyAndNullWhenNotLinked() {
+        when(links.findById(ME)).thenReturn(Optional.of(new GithubLink(ME, 77, "alice", NOW)));
+        when(app.configured()).thenReturn(false);
+
+        assertThat(service(false, "Iv1.abc").status(ME).installed()).isNull();
+        when(links.findById(ME)).thenReturn(Optional.empty());
+        assertThat(service(false, "Iv1.abc").status(ME).installed()).isNull();
+        verify(app, never()).installedOnUser(anyString());
+    }
+
+    @Test
+    void theDevStandInAccountCountsAsInstalled() {
+        GithubLinkService svc = service(true, "");
+        when(users.findById(ME)).thenReturn(Optional.of(new User("a@b.c", "ayse", "x", NOW)));
+
+        assertThat(svc.link(ME, new GithubLinkRequest("dev", states.issue(ME))).installed()).isTrue();
+        verifyNoInteractions(app);
     }
 
     @Test

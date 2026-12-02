@@ -61,6 +61,7 @@ class GithubAppJwtTest {
 
         assertThat(client.configured()).isFalse();
         assertThat(client.commit(1, "a/b", "a".repeat(40))).isEmpty();
+        assertThat(client.installedOnUser("alice")).isEmpty();
     }
 
     private static String pem(String type, byte[] der) {

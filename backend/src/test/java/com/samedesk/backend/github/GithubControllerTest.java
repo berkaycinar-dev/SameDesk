@@ -58,7 +58,7 @@ class GithubControllerTest {
     @Test
     void statusHasTheContractFields() throws Exception {
         when(linkService.status(ME)).thenReturn(new GithubStatusResponse(true, "alice",
-                Instant.parse("2026-12-01T10:00:00Z"), "https://github.com/apps/samedesk/installations/new", false, true));
+                Instant.parse("2026-12-01T10:00:00Z"), "https://github.com/apps/samedesk/installations/new", false, true, false));
 
         mockMvc.perform(get("/api/v1/integrations/github"))
                 .andExpect(status().isOk())
@@ -66,7 +66,18 @@ class GithubControllerTest {
                 .andExpect(jsonPath("$.login").value("alice"))
                 .andExpect(jsonPath("$.installUrl").value("https://github.com/apps/samedesk/installations/new"))
                 .andExpect(jsonPath("$.devMode").value(false))
-                .andExpect(jsonPath("$.configured").value(true));
+                .andExpect(jsonPath("$.configured").value(true))
+                .andExpect(jsonPath("$.installed").value(false));
+    }
+
+    @Test
+    void anUnknownInstallationIsNull() throws Exception {
+        when(linkService.status(ME)).thenReturn(new GithubStatusResponse(true, "alice",
+                Instant.parse("2026-12-01T10:00:00Z"), "https://github.com/apps/samedesk/installations/new", false, true, null));
+
+        mockMvc.perform(get("/api/v1/integrations/github"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.installed").doesNotExist());
     }
 
     @Test

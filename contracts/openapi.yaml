@@ -165,6 +165,17 @@ tags:
       inside keeps working until they leave or reload. On a server without GitHub settings (`configured`
       false in `GET /api/v1/integrations/github`) such rooms cannot be created (409 `GITHUB_NOT_CONFIGURED`).
 
+      **App installation.** GitHub sends `push` webhooks only for repositories the App is installed on, so a
+      linked account also needs the App installed (`installUrl`). `installed` in `GET .../github` says whether
+      it is: the server asks GitHub as the App (`GET /users/{login}/installation`; 404 = not installed), keeps
+      the answer about 90 seconds and updates it at once on the `installation` and `installation_repositories`
+      webhooks. Joining or entering a commit-bonus room linked but without the App: 409
+      `GITHUB_APP_NOT_INSTALLED` (checked after `GITHUB_NOT_LINKED`; creating the room is not refused, entering
+      it is). The frontend sends the user to `installUrl` in the same tab; the App's Setup URL brings them back to
+      the frontend page `/github-kuruldu` (`installation_id`, `setup_action`), which reads the status again and
+      returns to the room. `installed` is null when not linked or unknown (the App's private key or slug not set,
+      GitHub unreachable): then nobody is blocked. Dev mode's stand-in account counts as installed.
+
       **When a commit counts (all checked on the server; the client cannot report commits).**
       The webhook must carry a valid `X-Hub-Signature-256` (HMAC-SHA256 of the raw body with the webhook
       secret). The pusher (`sender.id`) is a linked account, the commit is new to the repository
@@ -515,7 +526,8 @@ paths:
           description: |
             Room is full (`code` is ROOM_FULL), the caller is already in 5 other people's private rooms
             (`code` is JOIN_LIMIT), or the room has the commit bonus and the caller (owner included) has no
-            linked GitHub account (`code` is GITHUB_NOT_LINKED; for a private room checked after the invite code).
+            linked GitHub account (`code` is GITHUB_NOT_LINKED; for a private room checked after the invite code)
+            or is linked but the GitHub App is not installed on it (`code` is GITHUB_APP_NOT_INSTALLED).
           content:
             application/problem+json:
               schema:
@@ -562,7 +574,8 @@ paths:
           description: |
             Room is full (`code` is ROOM_FULL), the caller is already in 5 other people's private rooms
             (`code` is JOIN_LIMIT), or the room has the commit bonus and the caller (owner included) has no
-            linked GitHub account (`code` is GITHUB_NOT_LINKED; for a private room checked after the invite code).
+            linked GitHub account (`code` is GITHUB_NOT_LINKED; for a private room checked after the invite code)
+            or is linked but the GitHub App is not installed on it (`code` is GITHUB_APP_NOT_INSTALLED).
           content:
             application/problem+json:
               schema:
@@ -618,7 +631,8 @@ paths:
         seat. If the caller already has an open session in this room it is kept and refreshed, so a page
         reload does not create a second one. A commit-bonus room (`commitBonusEnabled`) needs a linked
         GitHub account, the owner included and also when an open session is refreshed (409
-        `GITHUB_NOT_LINKED`; see the `integrations` tag).
+        `GITHUB_NOT_LINKED`, then 409 `GITHUB_APP_NOT_INSTALLED` when the GitHub App is not installed on it; see the
+        `integrations` tag).
       security:
         - bearerAuth: []
       parameters:
@@ -637,7 +651,8 @@ paths:
         "409":
           description: |
             The room is full (`code` is ROOM_FULL), or it has the commit bonus and the caller has no linked
-            GitHub account (`code` is GITHUB_NOT_LINKED).
+            GitHub account (`code` is GITHUB_NOT_LINKED) or the GitHub App is not installed on it (`code` is
+            GITHUB_APP_NOT_INSTALLED).
           content:
             application/problem+json:
               schema:
@@ -950,8 +965,11 @@ paths:
       summary: GitHub App webhook (called by GitHub)
       description: |
         No bearer token: trusted only through `X-Hub-Signature-256` over the raw body. `ping` is answered,
-        `push` credits commits (rules: `integrations` tag), every other event is ignored (202). The App's
-        webhook content type must be `application/json`.
+        `push` credits commits (rules: `integrations` tag), `installation` (created, deleted, suspend, unsuspend,
+        new_permissions_accepted) and `installation_repositories` (added, removed) update whether the App is
+        installed on a linked account (202 when the account is not linked), every other event is ignored (202).
+        GitHub sends the installation events to every App without subscribing. The App's webhook content type
+        must be `application/json`.
       security: []
       parameters:
         - name: X-GitHub-Event
@@ -1434,7 +1452,8 @@ components:
           description: The room has a score race (standings at GET /api/v1/rooms/{roomId}/race).
         commitBonusEnabled:
           type: boolean
-          description: Commits count in the race; entering needs a linked GitHub account (409 GITHUB_NOT_LINKED).
+          description: Commits count in the race; entering needs a linked GitHub account (409 GITHUB_NOT_LINKED)
+            with the GitHub App installed (409 GITHUB_APP_NOT_INSTALLED).
 
     RoomSessionResponse:
       type: object
@@ -1793,6 +1812,13 @@ components:
             Linking works on this server (GitHub App OAuth settings, or dev mode). When false, `authorize` and
             `link` give 409 GITHUB_NOT_CONFIGURED and commit-bonus rooms cannot be created; the frontend
             disables the commit bonus option and the link buttons.
+        installed:
+          type: boolean
+          nullable: true
+          description: |
+            The GitHub App is installed on the linked account (asked from GitHub on every call). false:
+            commit-bonus rooms give 409 GITHUB_APP_NOT_INSTALLED and the frontend asks to install (`installUrl`).
+            null when not linked or unknown (App key or slug not set, GitHub unreachable): nobody is blocked.
 
     GithubAuthorizeResponse:
       type: object

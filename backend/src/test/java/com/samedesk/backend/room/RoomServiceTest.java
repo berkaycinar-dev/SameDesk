@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -12,6 +13,7 @@ import static org.mockito.Mockito.when;
 
 import com.samedesk.backend.common.error.BusinessRuleException;
 import com.samedesk.backend.common.error.NotFoundException;
+import com.samedesk.backend.github.GithubInstallationService;
 import com.samedesk.backend.github.GithubLinkRepository;
 import com.samedesk.backend.github.GithubProperties;
 import com.samedesk.backend.race.RaceService;
@@ -44,6 +46,7 @@ class RoomServiceTest {
     private final RoomEventPublisher events = mock(RoomEventPublisher.class);
     private final RaceService race = mock(RaceService.class);
     private final GithubLinkRepository githubLinks = mock(GithubLinkRepository.class);
+    private final GithubInstallationService githubInstallations = mock(GithubInstallationService.class);
     private final RoomService service = service(true);
 
     /** linking: GitHub linking set up on the server (here through dev mode) or not. */
@@ -51,7 +54,7 @@ class RoomServiceTest {
         GithubProperties github = new GithubProperties("", "", "", "", "", "", "http://localhost:5173/github-baglandi",
                 linking, new GithubProperties.Commit(5, 5, 100, 10, 3));
         return new RoomService(rooms, members, sessions, users, events, race, githubLinks, github,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                githubInstallations, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     // ---------- create ----------
@@ -582,6 +585,66 @@ class RoomServiceTest {
         when(githubLinks.existsById(ME)).thenReturn(true);
 
         assertThat(service.join(ME, room.getId(), "CODE2345").myRole()).isEqualTo(RoomRole.MEMBER);
+    }
+
+    @Test
+    void joiningACommitBonusRoomWithoutTheGithubAppIsRefused() {
+        Room room = commitRoom(RoomVisibility.PUBLIC, null, OTHER);
+        when(rooms.findByIdForUpdate(room.getId())).thenReturn(Optional.of(room));
+        when(githubLinks.existsById(ME)).thenReturn(true);
+        doThrow(GithubInstallationService.notInstalled()).when(githubInstallations).requireInstalled(ME);
+
+        assertThatThrownBy(() -> service.join(ME, room.getId(), null))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("GITHUB_APP_NOT_INSTALLED"));
+    }
+
+    @Test
+    void joiningAPrivateCommitBonusRoomByCodeWithoutTheGithubAppIsRefusedBeforeTheSeat() {
+        Room room = commitRoom(RoomVisibility.PRIVATE, "CODE2345", OTHER);
+        when(rooms.findByInviteCode("CODE2345")).thenReturn(Optional.of(room));
+        when(rooms.findByIdForUpdate(room.getId())).thenReturn(Optional.of(room));
+        when(members.findByRoomIdAndUserId(room.getId(), ME)).thenReturn(Optional.empty());
+        when(githubLinks.existsById(ME)).thenReturn(true);
+        doThrow(GithubInstallationService.notInstalled()).when(githubInstallations).requireInstalled(ME);
+
+        assertThatThrownBy(() -> service.joinByCode(ME, "code 2345"))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("GITHUB_APP_NOT_INSTALLED"));
+        verify(members, never()).save(any());
+    }
+
+    @Test
+    void notLinkedIsAnsweredBeforeTheGithubApp() {
+        Room room = commitRoom(RoomVisibility.PUBLIC, null, OTHER);
+        when(rooms.findByIdForUpdate(room.getId())).thenReturn(Optional.of(room));
+        when(githubLinks.existsById(ME)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.join(ME, room.getId(), null))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("GITHUB_NOT_LINKED"));
+        verify(githubInstallations, never()).requireInstalled(any());
+    }
+
+    @Test
+    void creatingACommitBonusRoomDoesNotAskForTheGithubApp() {
+        stubSaveAssignsId();
+        when(githubLinks.existsById(ME)).thenReturn(true);
+
+        assertThat(service.create(ME, new CreateRoomRequest("Kod", null, null, null, true, true)).commitBonusEnabled())
+                .isTrue();
+        verify(githubInstallations, never()).requireInstalled(any());
+    }
+
+    @Test
+    void roomsWithoutTheCommitBonusNeverAskForTheGithubApp() {
+        Room room = new Room("Sade", null, RoomVisibility.PUBLIC, null, 4, OTHER, NOW, true, false);
+        setId(room, UUID.randomUUID());
+        when(rooms.findByIdForUpdate(room.getId())).thenReturn(Optional.of(room));
+
+        service.join(ME, room.getId(), null);
+
+        verify(githubInstallations, never()).requireInstalled(any());
     }
 
     // ---------- helpers ----------
