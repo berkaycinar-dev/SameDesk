@@ -29,4 +29,19 @@ services:
         generateValue: true
       - key: CORS_ORIGINS
         value: https://samedesk.vercel.app
+      # GitHub commit bonus (optional; see backend/README.md). Secrets are typed into Render, never here.
+      - key: GITHUB_CLIENT_ID
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
+        sync: false
+      - key: GITHUB_WEBHOOK_SECRET
+        sync: false
+      - key: GITHUB_APP_ID
+        sync: false
+      - key: GITHUB_APP_PRIVATE_KEY
+        sync: false
+      - key: GITHUB_APP_SLUG
+        sync: false
+      - key: GITHUB_CALLBACK_URL
+        value: https://samedesk.vercel.app/github-baglandi
       # Do not add JAVA_TOOL_OPTIONS here: it would replace the JVM flags in the Dockerfile.

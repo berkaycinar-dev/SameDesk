@@ -1,0 +1,31 @@
+meta {
+  name: Finish GitHub linking (dev mode)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/integrations/github/link
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "code": "dev",
+    "state": "{{githubState}}"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.linked: eq true
+}
+
+docs {
+  Önce AuthorizeGithub. Gerçek modda code, GitHub'ın dönüş adresinden gelir (tek kullanımlık).
+}

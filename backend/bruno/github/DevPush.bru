@@ -1,0 +1,24 @@
+meta {
+  name: Simulate a push (dev mode)
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/integrations/github/dev/push
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Yalnızca geliştirme modu (sunucuda 404). Gerçek push ile aynı kurallar: commit bonuslu odada FOCUS
+  (ya da odak bittikten sonraki 10 dk), 5 dk'da 1, günde 100. outcome neden sayılıp sayılmadığını söyler.
+}

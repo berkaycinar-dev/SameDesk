@@ -1,0 +1,23 @@
+meta {
+  name: GitHub link status
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/integrations/github
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Bağlı mı (linked, login), App kurulum adresi (installUrl) ve geliştirme modu (devMode).
+}
