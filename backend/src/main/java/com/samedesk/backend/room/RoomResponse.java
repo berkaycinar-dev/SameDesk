@@ -8,6 +8,7 @@ import java.util.UUID;
  * memberCount: members of a private room (public rooms have none: 0). insideCount: people inside now.
  * myRole: OWNER for the creator, MEMBER for a private room's member, otherwise null.
  * raceEnabled: the room has a score race (standings: GET /rooms/{roomId}/race).
+ * commitBonusEnabled: commits count in the race; entering needs a linked GitHub (409 GITHUB_NOT_LINKED).
  */
 public record RoomResponse(
         UUID id,
@@ -21,12 +22,13 @@ public record RoomResponse(
         RoomRole myRole,
         String inviteCode,
         Instant createdAt,
-        boolean raceEnabled) {
+        boolean raceEnabled,
+        boolean commitBonusEnabled) {
 
     static RoomResponse of(Room room, long memberCount, long insideCount, RoomRole myRole) {
         String code = myRole == RoomRole.OWNER ? room.getInviteCode() : null;
         return new RoomResponse(room.getId(), room.getName(), room.getDescription(), room.getVisibility(),
                 room.getMaxMembers(), memberCount, insideCount, room.getOwnerId(), myRole, code, room.getCreatedAt(),
-                room.isRaceEnabled());
+                room.isRaceEnabled(), room.isCommitBonusEnabled());
     }
 }

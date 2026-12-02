@@ -33,6 +33,19 @@ public interface RaceScoreRepository extends JpaRepository<RaceScore, UUID> {
             @Param("focusSeconds") long focusSeconds, @Param("stopwatchSeconds") long stopwatchSeconds,
             @Param("pomodoros") int pomodoros, @Param("pomodoroPoints") int pomodoroPoints, @Param("now") Instant now);
 
+    /** Adds one counted commit to a person's period, creating the row the first time. */
+    @Modifying
+    @Query(nativeQuery = true, value = """
+            INSERT INTO room_race_scores (room_id, user_id, period_start, commits, commit_points, updated_at)
+            VALUES (:roomId, :userId, :periodStart, 1, :points, :now)
+            ON CONFLICT (room_id, period_start, user_id) DO UPDATE SET
+                commits       = room_race_scores.commits + 1,
+                commit_points = room_race_scores.commit_points + EXCLUDED.commit_points,
+                updated_at    = EXCLUDED.updated_at
+            """)
+    int addCommit(@Param("roomId") UUID roomId, @Param("userId") UUID userId, @Param("periodStart") LocalDate periodStart,
+                  @Param("points") int points, @Param("now") Instant now);
+
     /** Forgets one person's scores in a room (every period). */
     @Modifying
     @Query("delete from RaceScore s where s.roomId = :roomId and s.userId = :userId")

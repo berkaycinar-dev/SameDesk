@@ -98,3 +98,30 @@ app:
     zone: Europe/Istanbul
     # How often public rooms' rows of earlier days are deleted.
     cleanup-interval-ms: 3600000
+  github:
+    # Commit bonus: a GitHub App links accounts (OAuth) and sends push webhooks. See backend/README.md.
+    # Empty client id/secret = real linking is off; empty webhook secret = webhooks are refused.
+    client-id: ${GITHUB_CLIENT_ID:}
+    client-secret: ${GITHUB_CLIENT_SECRET:}
+    # The App's URL name, for the "install on your repositories" link.
+    app-slug: ${GITHUB_APP_SLUG:}
+    webhook-secret: ${GITHUB_WEBHOOK_SECRET:}
+    # The App id and private key read a pushed commit (merge? how many lines?). Optional: without them only
+    # the push payload is checked (at least one file touched). The key: PEM, one line with literal \n, or base64.
+    app-id: ${GITHUB_APP_ID:}
+    private-key: ${GITHUB_APP_PRIVATE_KEY:}
+    # Frontend page GitHub sends the user back to (must match the App's callback URL).
+    callback-url: ${GITHUB_CALLBACK_URL:http://localhost:5173/github-baglandi}
+    # Local testing without a GitHub App: linking makes a stand-in account and
+    # POST /api/v1/integrations/github/dev/push simulates a push. Always off in the prod profile.
+    dev-mode: ${GITHUB_DEV_MODE:true}
+    commit:
+      # Race points of one counted commit.
+      points: 5
+      # At most one commit counts in this many minutes, and dailyMax in a day (per person, race time zone).
+      min-gap-minutes: 5
+      daily-max: 100
+      # A commit pushed this long after a focus block ended still counts.
+      focus-grace-minutes: 10
+      # Added + deleted lines a commit needs (only checked with the App id and private key).
+      min-changed-lines: 3

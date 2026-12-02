@@ -50,12 +50,22 @@ public class Room {
     @Column(name = "race_enabled", nullable = false, updatable = false)
     private boolean raceEnabled;
 
+    // Commits pushed while focusing earn race points (V12). Only with the race; entering needs a linked GitHub.
+    @Column(name = "commit_bonus_enabled", nullable = false, updatable = false)
+    private boolean commitBonusEnabled;
+
     protected Room() {
         // for JPA
     }
 
     public Room(String name, String description, RoomVisibility visibility, String inviteCode,
                 int maxMembers, UUID ownerId, Instant createdAt, boolean raceEnabled) {
+        this(name, description, visibility, inviteCode, maxMembers, ownerId, createdAt, raceEnabled, false);
+    }
+
+    /** With the race and, on top of it, the commit bonus (ignored without the race). */
+    public Room(String name, String description, RoomVisibility visibility, String inviteCode,
+                int maxMembers, UUID ownerId, Instant createdAt, boolean raceEnabled, boolean commitBonusEnabled) {
         this.name = name;
         this.description = description;
         this.visibility = visibility;
@@ -64,6 +74,7 @@ public class Room {
         this.ownerId = ownerId;
         this.createdAt = createdAt;
         this.raceEnabled = raceEnabled;
+        this.commitBonusEnabled = raceEnabled && commitBonusEnabled;
     }
 
     /** Without the race. */
@@ -78,6 +89,10 @@ public class Room {
 
     public boolean isRaceEnabled() {
         return raceEnabled;
+    }
+
+    public boolean isCommitBonusEnabled() {
+        return commitBonusEnabled;
     }
 
     public String getName() {

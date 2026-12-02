@@ -89,6 +89,17 @@ public class RaceService {
         return true;
     }
 
+    /**
+     * Adds a counted commit to the room's current race period (see github.CommitCreditService for when a
+     * commit counts). Returns the period it went to.
+     */
+    @Transactional
+    public LocalDate creditCommit(Room room, UUID userId, int points, Instant now) {
+        LocalDate period = rules.periodStart(RacePeriod.of(room.getVisibility()), now);
+        scores.addCommit(room.getId(), userId, period, points, clock.instant());
+        return period;
+    }
+
     /** Exiting a public room on purpose clears your points there. Invite rooms keep them. */
     @Transactional
     public void exited(Room room, UUID userId) {
@@ -156,7 +167,8 @@ public class RaceService {
         List<Scored> scored = racers.stream().map(r -> {
             RaceScore s = byUser.get(r.userId());
             RaceRules.Score score = s == null ? rules.score(0, 0, 0, 0)
-                    : rules.score(s.getFocusSeconds(), s.getStopwatchSeconds(), s.getPomodoros(), s.getPomodoroPoints());
+                    : rules.score(s.getFocusSeconds(), s.getStopwatchSeconds(), s.getPomodoros(), s.getPomodoroPoints(),
+                            s.getCommits(), s.getCommitPoints());
             return new Scored(r, score);
         }).sorted(Comparator.comparingLong((Scored x) -> x.score().points()).reversed()
                 .thenComparing(Comparator.comparingLong((Scored x) -> x.score().focusMinutes()).reversed())
@@ -183,7 +195,7 @@ public class RaceService {
                 previous = x.score().points();
             }
             out.add(new RaceEntryResponse(rank, x.racer().userId(), x.racer().username(), x.score().points(),
-                    x.score().focusMinutes(), x.score().pomodoros(), x.score().stopwatchBonuses(),
+                    x.score().focusMinutes(), x.score().pomodoros(), x.score().stopwatchBonuses(), x.score().commits(),
                     x.racer().inside(), x.racer().userId().equals(me)));
         }
         return out;

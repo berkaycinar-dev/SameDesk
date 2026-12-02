@@ -1,0 +1,166 @@
+package com.samedesk.backend.github;
+
+import com.samedesk.backend.common.error.BusinessRuleException;
+import com.samedesk.backend.common.error.NotFoundException;
+import com.samedesk.backend.common.error.UnauthorizedException;
+import com.samedesk.backend.user.User;
+import com.samedesk.backend.user.UserRepository;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.util.HexFormat;
+import java.util.Optional;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Linking a SameDesk account to a GitHub account (one to one), and the dev-mode test push.
+ *
+ * Real mode (client id and secret set): the browser authorizes on GitHub, comes back to the frontend's
+ * callback page with code and state, and the frontend posts them to {@link #link}. Dev mode (no OAuth
+ * settings, app.github.dev-mode true): authorize sends the browser straight to the callback page with
+ * code "dev", and link makes a stand-in account. Neither configured: 409 GITHUB_NOT_CONFIGURED.
+ */
+@Service
+public class GithubLinkService {
+
+    public static final String NOT_LINKED = "GITHUB_NOT_LINKED";
+    static final String NOT_CONFIGURED = "GITHUB_NOT_CONFIGURED";
+    static final String ALREADY_LINKED = "GITHUB_ALREADY_LINKED";
+    static final int MAX_LOGIN = 39;
+
+    private static final Logger log = LoggerFactory.getLogger(GithubLinkService.class);
+
+    private final GithubLinkRepository links;
+    private final UserRepository users;
+    private final GithubOAuthClient github;
+    private final GithubLinkState states;
+    private final CommitCreditService commits;
+    private final GithubProperties properties;
+    private final Clock clock;
+    private final SecureRandom random = new SecureRandom();
+
+    public GithubLinkService(GithubLinkRepository links, UserRepository users, GithubOAuthClient github,
+                             GithubLinkState states, CommitCreditService commits, GithubProperties properties,
+                             Clock clock) {
+        this.links = links;
+        this.users = users;
+        this.github = github;
+        this.states = states;
+        this.commits = commits;
+        this.properties = properties;
+        this.clock = clock;
+    }
+
+    /** 409 GITHUB_NOT_LINKED, for actions that need a linked GitHub account (commit-bonus rooms). */
+    public static BusinessRuleException notLinked() {
+        return new BusinessRuleException(NOT_LINKED, "Link your GitHub account first.");
+    }
+
+    @Transactional(readOnly = true)
+    public GithubStatusResponse status(UUID userId) {
+        Optional<GithubLink> link = links.findById(userId);
+        return new GithubStatusResponse(link.isPresent(), link.map(GithubLink::getLogin).orElse(null),
+                link.map(GithubLink::getLinkedAt).orElse(null), installUrl(), properties.devMode());
+    }
+
+    /** The URL to send the browser to, with a fresh signed state. */
+    public GithubAuthorizeResponse authorize(UUID userId) {
+        String state = states.issue(userId);
+        if (properties.oauthConfigured()) {
+            return new GithubAuthorizeResponse("https://github.com/login/oauth/authorize"
+                    + "?client_id=" + encode(properties.clientId())
+                    + "&redirect_uri=" + encode(properties.callbackUrl())
+                    + "&state=" + encode(state));
+        }
+        if (properties.devMode()) {
+            String sep = properties.callbackUrl().contains("?") ? "&" : "?";
+            return new GithubAuthorizeResponse(properties.callbackUrl() + sep + "code=dev&state=" + encode(state));
+        }
+        throw notConfigured();
+    }
+
+    /**
+     * Finishes the linking. The state must be this user's and fresh. A GitHub account already linked to
+     * someone else: 409 GITHUB_ALREADY_LINKED. Linking again replaces the caller's previous account.
+     */
+    @Transactional
+    public GithubStatusResponse link(UUID userId, GithubLinkRequest request) {
+        states.verify(request.state(), userId);
+        GithubOAuthClient.GithubAccount account;
+        if (properties.oauthConfigured()) {
+            account = github.exchange(request.code());
+        } else if (properties.devMode()) {
+            account = devAccount(userId);
+        } else {
+            throw notConfigured();
+        }
+
+        Optional<GithubLink> taken = links.findByGithubUserId(account.id());
+        if (taken.isPresent() && !taken.get().getUserId().equals(userId)) {
+            throw new BusinessRuleException(ALREADY_LINKED,
+                    "This GitHub account is linked to another SameDesk account.");
+        }
+        links.findById(userId).ifPresent(old -> {
+            links.delete(old);
+            links.flush();
+        });
+        GithubLink link = links.save(new GithubLink(userId, account.id(), clipLogin(account.login()), clock.instant()));
+        log.info("github linked user={}", userId);
+        return new GithubStatusResponse(true, link.getLogin(), link.getLinkedAt(), installUrl(), properties.devMode());
+    }
+
+    /** Removes the link. Doing it twice changes nothing. Someone inside a commit-bonus room stays inside. */
+    @Transactional
+    public void unlink(UUID userId) {
+        links.findById(userId).ifPresent(links::delete);
+    }
+
+    /** Dev mode only (404 otherwise): a push of one new commit by the caller, now. */
+    public DevPushResponse devPush(UUID userId) {
+        if (!properties.devMode()) {
+            throw new NotFoundException("NOT_FOUND", "Not found.");
+        }
+        if (!links.existsById(userId)) {
+            return new DevPushResponse(CommitRules.Outcome.NOT_LINKED, 0, null);
+        }
+        byte[] sha = new byte[20];
+        random.nextBytes(sha);
+        CommitCreditService.Result result = commits.credit(userId, HexFormat.of().formatHex(sha), "dev/test-push");
+        return new DevPushResponse(result.outcome(), result.points(), result.roomId());
+    }
+
+    /** The stand-in account of dev mode: login "dev-<username>", an id that is the same for the same user. */
+    private GithubOAuthClient.GithubAccount devAccount(UUID userId) {
+        User user = users.findById(userId)
+                .orElseThrow(() -> new UnauthorizedException("UNAUTHENTICATED", "Account no longer exists."));
+        return new GithubOAuthClient.GithubAccount(devGithubId(userId), "dev-" + user.getUsername());
+    }
+
+    /** Negative, so it can never collide with a real GitHub id (those are positive). */
+    static long devGithubId(UUID userId) {
+        long bits = (userId.getMostSignificantBits() ^ userId.getLeastSignificantBits()) & Long.MAX_VALUE;
+        return -bits - 1;
+    }
+
+    static String clipLogin(String login) {
+        return login.length() > MAX_LOGIN ? login.substring(0, MAX_LOGIN) : login;
+    }
+
+    private String installUrl() {
+        String slug = properties.appSlug();
+        return slug == null || slug.isBlank() ? null : "https://github.com/apps/" + encode(slug) + "/installations/new";
+    }
+
+    private static String encode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
+    }
+
+    private static BusinessRuleException notConfigured() {
+        return new BusinessRuleException(NOT_CONFIGURED, "GitHub linking is not set up on this server.");
+    }
+}

@@ -40,6 +40,12 @@ public class RaceScore {
     @Column(name = "pomodoro_points", nullable = false)
     private int pomodoroPoints;
 
+    @Column(nullable = false)
+    private int commits;
+
+    @Column(name = "commit_points", nullable = false)
+    private int commitPoints;
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -86,6 +92,14 @@ public class RaceScore {
 
     public int getPomodoroPoints() {
         return pomodoroPoints;
+    }
+
+    public int getCommits() {
+        return commits;
+    }
+
+    public int getCommitPoints() {
+        return commitPoints;
     }
 
     public Instant getUpdatedAt() {

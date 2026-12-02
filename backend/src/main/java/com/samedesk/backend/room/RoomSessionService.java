@@ -2,6 +2,8 @@ package com.samedesk.backend.room;
 
 import com.samedesk.backend.common.error.BusinessRuleException;
 import com.samedesk.backend.common.error.NotFoundException;
+import com.samedesk.backend.github.GithubLinkRepository;
+import com.samedesk.backend.github.GithubLinkService;
 import com.samedesk.backend.race.RaceService;
 import java.time.Clock;
 import java.time.Instant;
@@ -30,21 +32,25 @@ public class RoomSessionService {
     private final RoomMemberRepository members;
     private final RoomSessionRepository sessions;
     private final RaceService race;
+    private final GithubLinkRepository githubLinks;
     private final Clock clock;
 
     public RoomSessionService(RoomRepository rooms, RoomMemberRepository members,
-                              RoomSessionRepository sessions, RaceService race, Clock clock) {
+                              RoomSessionRepository sessions, RaceService race, GithubLinkRepository githubLinks,
+                              Clock clock) {
         this.rooms = rooms;
         this.members = members;
         this.sessions = sessions;
         this.race = race;
+        this.githubLinks = githubLinks;
         this.clock = clock;
     }
 
     /**
      * Opens a session. If the caller already has an open one, it is kept and refreshed
      * (a page reload must not create a second row). The room row is locked so two requests
-     * cannot both take the last seat or insert twice.
+     * cannot both take the last seat or insert twice. A commit-bonus room needs a linked GitHub account
+     * to come in (409 GITHUB_NOT_LINKED); someone already inside who unlinks stays inside.
      */
     @Transactional
     public RoomSessionResponse enter(UUID userId, UUID roomId) {
@@ -54,6 +60,9 @@ public class RoomSessionService {
         Instant now = clock.instant();
         RoomSession session = sessions.findByRoomIdAndUserIdAndEndedAtIsNull(roomId, userId).orElse(null);
         if (session == null) {
+            if (room.isCommitBonusEnabled() && !githubLinks.existsById(userId)) {
+                throw GithubLinkService.notLinked();
+            }
             session = new RoomSession(roomId, userId, now);
             if (member != null) {
                 session.takeSeat(member.getSeat());
