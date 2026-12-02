@@ -5,6 +5,8 @@ import { activeMembers, codeMatches } from './roomStore'
 import useShortcut from './useShortcut'
 import RoomShot from './RoomShot'
 import Dotted from './Dotted'
+import { GithubBadge } from './RoomDialogs'
+import { GITHUB_COPY } from './github'
 import ThemeLabel from './ThemeLabel'
 import { revealEl } from './scroll'
 
@@ -476,6 +478,8 @@ function RoomCard({ room, people, onOpen, onRemove }) {
           <div className="lobby-room__title">
             <h3>
               <Dotted text={room.name} />
+              {/* commit bonuslu oda: girmek için GitHub bağlı olmalı */}
+              {room.commitBonus && <GithubBadge title={GITHUB_COPY.badgeTitle} />}
             </h3>
             <span className="lobby-room__fill">
               <Seats room={room} />
@@ -693,6 +697,7 @@ export default function LobbyPage({ rooms, joined, username, receipt, onCloseRec
                       >
                         {room.access === 'invite' && <LockIcon />}
                         <Dotted text={room.name} />
+                        {room.commitBonus && <GithubBadge title={GITHUB_COPY.badgeTitle} />}
                         <span className="lobby-quiet__meta">{isLocked(room) ? LOBBY_COPY.invite : LOBBY_COPY.empty}</span>
                       </button>
                       {/* kendi kurduğun boş odayı buradan silebilirsin */}

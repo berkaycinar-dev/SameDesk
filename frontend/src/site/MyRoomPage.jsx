@@ -14,7 +14,7 @@ import Icon from './AvatarIcons'
 import useFirstVisit from './useFirstVisit'
 import { activeMembers, setRoomStatus } from './roomStore'
 import PersonCard from './PersonCard'
-import { RaceInfo, RaceList, TrophyIcon } from './RacePanel'
+import { DevPushButton, RaceInfo, RaceList, TrophyIcon } from './RacePanel'
 import { RACE_COPY, listLayout, useRace } from './race'
 import WorkingOnField from './WorkingOnField'
 import useWorkingOn from './workingOn'
@@ -423,7 +423,7 @@ function StatusMenu({ status, away, onAway, spotName, aside, children }) {
   )
 }
 
-function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, onTimerModeChange, onLeave, onDelete, onGone, focusMode, onFocusModeChange, arriving }) {
+function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, onTimerModeChange, onLeave, onDelete, onGone, focusMode, onFocusModeChange, arriving, githubDevMode = false }) {
   const [spot, setSpot] = useState(null)
   const [spots, setSpots] = useState([])
   const [names, setNames] = useState(false)
@@ -744,7 +744,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
                 </button>
               )}
             </div>
-            <span className="desk-tabs__tools">{tab === 'race' && <RaceInfo period={race?.period} />}</span>
+            <span className="desk-tabs__tools">{tab === 'race' && <RaceInfo period={race?.period} commitBonus={!!room.commitBonus} />}</span>
           </div>
           {/* kartın boyu sekmeyle değişmez: sayaç alanı hep yer kaplar (başka sekmedeyken görünmez), liste
               sekmeleri bu alanın üstüne biner ve uzarsa içinde kayar */}
@@ -763,7 +763,9 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
             </div>
             {room.race && (
               <div id={`${tabsId}-panel-race`} className="desk-tabs__panel desk-tabs__panel--list" role="tabpanel" aria-labelledby={`${tabsId}-race`} hidden={tab !== 'race'}>
-                <RaceList race={race} failed={raceFailed} />
+                <RaceList race={race} failed={raceFailed} commits={!!room.commitBonus} />
+                {/* geliştirme modu: GitHub App olmadan commit bonusunu denemek için; sayılıp sayılmadığına sunucu karar verir */}
+                {room.commitBonus && githubDevMode && <DevPushButton onDone={() => setRaceTick((n) => n + 1)} />}
               </div>
             )}
             <div id={`${tabsId}-panel-people`} className="desk-tabs__panel desk-tabs__panel--list" role="tabpanel" aria-labelledby={`${tabsId}-people`} hidden={tab !== 'people'}>
