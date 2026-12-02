@@ -3695,3 +3695,24 @@ html:has(.site-stage-main) {
     min-height: 44px;
   }
 }
+
+/* tablet ve yatay telefon: sekmeler sığmazsa taşmaz, yana kayar (çubuksuz; seçili sekme görünür alana gelir) */
+@media (max-width: 900px), (orientation: landscape) and (max-height: 500px) {
+  .site-header--app .site-nav--dock {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .site-header--app .site-nav--dock::-webkit-scrollbar {
+    display: none;
+  }
+
+  .site-header--app .site-nav--dock button {
+    flex: none;
+  }
+}
