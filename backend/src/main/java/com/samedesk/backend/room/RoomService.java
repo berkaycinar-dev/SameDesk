@@ -3,6 +3,7 @@ package com.samedesk.backend.room;
 import com.samedesk.backend.common.error.BusinessRuleException;
 import com.samedesk.backend.common.error.NotFoundException;
 import com.samedesk.backend.common.error.UnauthorizedException;
+import com.samedesk.backend.github.GithubInstallationService;
 import com.samedesk.backend.github.GithubLinkRepository;
 import com.samedesk.backend.github.GithubLinkService;
 import com.samedesk.backend.github.GithubProperties;
@@ -54,12 +55,14 @@ public class RoomService {
     private final RaceService race;
     private final GithubLinkRepository githubLinks;
     private final GithubProperties github;
+    private final GithubInstallationService githubInstallations;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public RoomService(RoomRepository rooms, RoomMemberRepository members, RoomSessionRepository sessions,
                        UserRepository users, RoomEventPublisher events, RaceService race,
-                       GithubLinkRepository githubLinks, GithubProperties github, Clock clock) {
+                       GithubLinkRepository githubLinks, GithubProperties github,
+                       GithubInstallationService githubInstallations, Clock clock) {
         this.rooms = rooms;
         this.members = members;
         this.sessions = sessions;
@@ -68,6 +71,7 @@ public class RoomService {
         this.race = race;
         this.githubLinks = githubLinks;
         this.github = github;
+        this.githubInstallations = githubInstallations;
         this.clock = clock;
     }
 
@@ -75,7 +79,8 @@ public class RoomService {
      * The caller becomes the OWNER. A private room also gets the owner as its first member (seat 0).
      * 409 ROOM_LIMIT when the caller already created MAX_OWNED_ROOMS rooms. The commit bonus is kept only
      * together with the race, needs GitHub linking set up on the server (409 GITHUB_NOT_CONFIGURED) and the
-     * owner's linked GitHub account (409 GITHUB_NOT_LINKED).
+     * owner's linked GitHub account (409 GITHUB_NOT_LINKED). Whether the GitHub App is installed is not asked
+     * here: entering the new room is (GITHUB_APP_NOT_INSTALLED), so the room is not lost while the owner installs.
      */
     @Transactional
     public RoomResponse create(UUID userId, CreateRoomRequest request) {
@@ -248,10 +253,14 @@ public class RoomService {
         AfterCommit.run(() -> events.publish(roomId.toString(), RoomDeletedEvent.TYPE, event));
     }
 
-    /** 409 GITHUB_NOT_LINKED when the room has the commit bonus and the caller has no linked GitHub account. */
+    /**
+     * When the room has the commit bonus: 409 GITHUB_NOT_LINKED without a linked GitHub account, then 409
+     * GITHUB_APP_NOT_INSTALLED when the GitHub App is known not to be installed on it (unknown does not block).
+     */
     private void requireGithub(Room room, UUID userId) {
         if (room.isCommitBonusEnabled()) {
             requireGithub(userId);
+            githubInstallations.requireInstalled(userId);
         }
     }
 

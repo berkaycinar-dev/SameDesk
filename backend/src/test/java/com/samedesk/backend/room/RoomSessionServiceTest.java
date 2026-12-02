@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -12,6 +13,7 @@ import static org.mockito.Mockito.when;
 
 import com.samedesk.backend.common.error.BusinessRuleException;
 import com.samedesk.backend.common.error.NotFoundException;
+import com.samedesk.backend.github.GithubInstallationService;
 import com.samedesk.backend.github.GithubLinkRepository;
 import com.samedesk.backend.race.RaceService;
 import java.time.Clock;
@@ -35,8 +37,10 @@ class RoomSessionServiceTest {
     private final RoomSessionRepository sessions = mock(RoomSessionRepository.class);
     private final RaceService race = mock(RaceService.class);
     private final GithubLinkRepository githubLinks = mock(GithubLinkRepository.class);
+    private final GithubInstallationService githubInstallations = mock(GithubInstallationService.class);
     private final RoomSessionService service =
-            new RoomSessionService(rooms, members, sessions, race, githubLinks, Clock.fixed(NOW, ZoneOffset.UTC));
+            new RoomSessionService(rooms, members, sessions, race, githubLinks, githubInstallations,
+                    Clock.fixed(NOW, ZoneOffset.UTC));
 
     // ---------- enter ----------
 
@@ -574,6 +578,44 @@ class RoomSessionServiceTest {
                 .isInstanceOfSatisfying(BusinessRuleException.class,
                         e -> assertThat(e.getCode()).isEqualTo("GITHUB_NOT_LINKED"));
         verify(sessions, never()).save(any());
+    }
+
+    @Test
+    void aCommitBonusRoomCannotBeEnteredWithoutTheGithubApp() {
+        when(rooms.findByIdForUpdate(ROOM)).thenReturn(Optional.of(commitRoom()));
+        when(githubLinks.existsById(ME)).thenReturn(true);
+        doThrow(GithubInstallationService.notInstalled()).when(githubInstallations).requireInstalled(ME);
+
+        assertThatThrownBy(() -> service.enter(ME, ROOM))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("GITHUB_APP_NOT_INSTALLED"));
+        verify(sessions, never()).save(any());
+        verify(race, never()).entered(any(), any(), any());
+    }
+
+    @Test
+    void comingBackToAnOpenSessionAfterRemovingTheGithubAppIsRefused() {
+        when(rooms.findByIdForUpdate(ROOM)).thenReturn(Optional.of(commitRoom()));
+        RoomSession open = new RoomSession(ROOM, ME, NOW.minusSeconds(120));
+        when(sessions.findByRoomIdAndUserIdAndEndedAtIsNull(ROOM, ME)).thenReturn(Optional.of(open));
+        when(githubLinks.existsById(ME)).thenReturn(true);
+        doThrow(GithubInstallationService.notInstalled()).when(githubInstallations).requireInstalled(ME);
+
+        assertThatThrownBy(() -> service.enter(ME, ROOM))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("GITHUB_APP_NOT_INSTALLED"));
+        assertThat(open.getLastSeenAt()).isEqualTo(NOW.minusSeconds(120));
+    }
+
+    @Test
+    void enteringWithoutALinkIsAnsweredBeforeTheGithubApp() {
+        when(rooms.findByIdForUpdate(ROOM)).thenReturn(Optional.of(commitRoom()));
+        when(githubLinks.existsById(ME)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.enter(ME, ROOM))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("GITHUB_NOT_LINKED"));
+        verify(githubInstallations, never()).requireInstalled(any());
     }
 
     private static Room commitRoom() {

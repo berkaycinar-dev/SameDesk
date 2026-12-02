@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { githubAvailable, githubErrorText, needsGithubLink, pushResultText, takeGithubReturn, GITHUB_COPY } from '../src/site/github.js'
+import { githubAvailable, githubErrorText, githubInstallMissing, needsGithubInstall, needsGithubLink, pushResultText, startGithubInstall, takeGithubReturn, GITHUB_COPY } from '../src/site/github.js'
 
 function memoryStorage() {
   const data = new Map()
@@ -56,4 +56,39 @@ test('the return target can be an invite code', () => {
   globalThis.sessionStorage = memoryStorage()
   sessionStorage.setItem('samedesk.github-return', JSON.stringify({ kind: 'code', code: 'ABCD2345' }))
   assert.deepEqual(takeGithubReturn(), { kind: 'code', code: 'ABCD2345' })
+})
+
+test('a commit-bonus room asks to install the app only when it is known to be missing', () => {
+  const bonus = { id: 'r1', commitBonus: true }
+  assert.equal(needsGithubInstall(bonus, { linked: true, installed: false }), true)
+  assert.equal(needsGithubInstall(bonus, { linked: true, installed: true }), false)
+  // unknown (no App key on the server, GitHub unreachable) or an older server: the server decides
+  assert.equal(needsGithubInstall(bonus, { linked: true, installed: null }), false)
+  assert.equal(needsGithubInstall(bonus, { linked: true }), false)
+  assert.equal(needsGithubInstall(bonus, null), false)
+  // not linked: linking comes first
+  assert.equal(needsGithubInstall(bonus, { linked: false, installed: false }), false)
+  assert.equal(needsGithubInstall({ id: 'r2', commitBonus: false }, { linked: true, installed: false }), false)
+})
+
+test('the account card warns only when linked and known not installed', () => {
+  assert.equal(githubInstallMissing({ linked: true, installed: false }), true)
+  assert.equal(githubInstallMissing({ linked: true, installed: true }), false)
+  assert.equal(githubInstallMissing({ linked: true, installed: null }), false)
+  assert.equal(githubInstallMissing({ linked: false, installed: false }), false)
+  assert.equal(githubInstallMissing(null), false)
+})
+
+test('a missing installation has a readable sentence', () => {
+  assert.equal(githubErrorText({ code: 'GITHUB_APP_NOT_INSTALLED' }), GITHUB_COPY.installMissing)
+})
+
+test('installing keeps the return target and goes to the install page', async () => {
+  globalThis.sessionStorage = memoryStorage()
+  let went = null
+  globalThis.window = { location: { assign: (url) => (went = url) } }
+  await startGithubInstall({ kind: 'enter', roomId: 'r1' }, 'https://github.com/apps/samedesk/installations/new')
+  assert.equal(went, 'https://github.com/apps/samedesk/installations/new')
+  assert.deepEqual(takeGithubReturn(), { kind: 'enter', roomId: 'r1' })
+  delete globalThis.window
 })

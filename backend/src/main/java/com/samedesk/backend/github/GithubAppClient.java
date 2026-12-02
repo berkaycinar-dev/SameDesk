@@ -27,4 +27,11 @@ public interface GithubAppClient {
      * @param repository     "owner/name"
      */
     Optional<CommitDetails> commit(long installationId, String repository, String sha);
+
+    /**
+     * Whether the App is installed on this GitHub user's account (GET /users/{login}/installation as the App):
+     * true when installed and not suspended, false when GitHub answers 404 or the installation is suspended,
+     * empty when not configured, the login is odd or GitHub cannot be reached. Never throws.
+     */
+    Optional<Boolean> installedOnUser(String login);
 }

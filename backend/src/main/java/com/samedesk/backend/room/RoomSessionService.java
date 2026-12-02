@@ -2,6 +2,7 @@ package com.samedesk.backend.room;
 
 import com.samedesk.backend.common.error.BusinessRuleException;
 import com.samedesk.backend.common.error.NotFoundException;
+import com.samedesk.backend.github.GithubInstallationService;
 import com.samedesk.backend.github.GithubLinkRepository;
 import com.samedesk.backend.github.GithubLinkService;
 import com.samedesk.backend.race.RaceService;
@@ -33,16 +34,18 @@ public class RoomSessionService {
     private final RoomSessionRepository sessions;
     private final RaceService race;
     private final GithubLinkRepository githubLinks;
+    private final GithubInstallationService githubInstallations;
     private final Clock clock;
 
     public RoomSessionService(RoomRepository rooms, RoomMemberRepository members,
                               RoomSessionRepository sessions, RaceService race, GithubLinkRepository githubLinks,
-                              Clock clock) {
+                              GithubInstallationService githubInstallations, Clock clock) {
         this.rooms = rooms;
         this.members = members;
         this.sessions = sessions;
         this.race = race;
         this.githubLinks = githubLinks;
+        this.githubInstallations = githubInstallations;
         this.clock = clock;
     }
 
@@ -52,13 +55,18 @@ public class RoomSessionService {
      * cannot both take the last seat or insert twice. A commit-bonus room needs a linked GitHub account
      * to come in (409 GITHUB_NOT_LINKED), the owner too, also when coming back to an open session (page
      * reload). Someone who unlinks while inside keeps working until they leave or reload; then they are refused.
+     * Linked but the GitHub App known not to be installed on their account: 409 GITHUB_APP_NOT_INSTALLED
+     * (unknown does not block).
      */
     @Transactional
     public RoomSessionResponse enter(UUID userId, UUID roomId) {
         Room room = rooms.findByIdForUpdate(roomId).orElseThrow(RoomSessionService::roomNotFound);
         RoomMember member = room.getVisibility() == RoomVisibility.PRIVATE ? requireMember(room, userId) : null;
-        if (room.isCommitBonusEnabled() && !githubLinks.existsById(userId)) {
-            throw GithubLinkService.notLinked();
+        if (room.isCommitBonusEnabled()) {
+            if (!githubLinks.existsById(userId)) {
+                throw GithubLinkService.notLinked();
+            }
+            githubInstallations.requireInstalled(userId);
         }
 
         Instant now = clock.instant();

@@ -41,18 +41,20 @@ public class GithubLinkService {
     private final GithubLinkState states;
     private final CommitCreditService commits;
     private final GithubProperties properties;
+    private final GithubInstallationService installations;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public GithubLinkService(GithubLinkRepository links, UserRepository users, GithubOAuthClient github,
                              GithubLinkState states, CommitCreditService commits, GithubProperties properties,
-                             Clock clock) {
+                             GithubInstallationService installations, Clock clock) {
         this.links = links;
         this.users = users;
         this.github = github;
         this.states = states;
         this.commits = commits;
         this.properties = properties;
+        this.installations = installations;
         this.clock = clock;
     }
 
@@ -61,12 +63,19 @@ public class GithubLinkService {
         return new BusinessRuleException(NOT_LINKED, "Link your GitHub account first.");
     }
 
-    @Transactional(readOnly = true)
+    /** installed is asked from GitHub afresh: the user may have just installed the App. */
     public GithubStatusResponse status(UUID userId) {
         Optional<GithubLink> link = links.findById(userId);
-        return new GithubStatusResponse(link.isPresent(), link.map(GithubLink::getLogin).orElse(null),
-                link.map(GithubLink::getLinkedAt).orElse(null), installUrl(), properties.devMode(),
-                properties.linkingConfigured());
+        return response(link.orElse(null));
+    }
+
+    private GithubStatusResponse response(GithubLink link) {
+        if (link == null) {
+            return new GithubStatusResponse(false, null, null, installUrl(), properties.devMode(),
+                    properties.linkingConfigured(), null);
+        }
+        return new GithubStatusResponse(true, link.getLogin(), link.getLinkedAt(), installUrl(), properties.devMode(),
+                properties.linkingConfigured(), installations.refresh(link));
     }
 
     /** The URL to send the browser to, with a fresh signed state. */
@@ -112,14 +121,16 @@ public class GithubLinkService {
         });
         GithubLink link = links.save(new GithubLink(userId, account.id(), clipLogin(account.login()), clock.instant()));
         log.info("github linked user={}", userId);
-        return new GithubStatusResponse(true, link.getLogin(), link.getLinkedAt(), installUrl(), properties.devMode(),
-                properties.linkingConfigured());
+        return response(link);
     }
 
     /** Removes the link. Doing it twice changes nothing. Someone inside a commit-bonus room keeps working but cannot come back in. */
     @Transactional
     public void unlink(UUID userId) {
-        links.findById(userId).ifPresent(links::delete);
+        links.findById(userId).ifPresent(link -> {
+            links.delete(link);
+            installations.forget(link.getGithubUserId());
+        });
     }
 
     /** Dev mode only (404 otherwise): a push of one new commit by the caller, now. */

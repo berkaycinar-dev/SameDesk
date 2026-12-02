@@ -179,6 +179,9 @@ export const GithubIcon = ({ size = 14 }) => (
 
 const GITHUB_DIALOG_COPY = {
   title: 'GitHub hesabını bağla',
+  installTitle: 'SameDesk’i repolarına kur',
+  installEnter: 'Commit’lerinin sayılması için SameDesk’i commit attığın repolara kur.',
+  installAfter: 'Kurulum bitince bu odaya dönersin.',
   enter: 'Bu odada commit’ler puan sayılıyor. Girmek için önce GitHub hesabını bağla.',
   create: 'Commit bonuslu oda kurmak için önce GitHub hesabını bağla.',
   after: 'Bağlama bitince buraya dönersin; kaldığın yerden devam edilir.',
@@ -189,12 +192,16 @@ const GITHUB_DIALOG_COPY = {
 }
 
 /**
- * Commit bonuslu oda için GitHub bağlama uyarısı. ask: { reason: 'enter' | 'create', returnTo } | null.
+ * Commit bonuslu oda için GitHub uyarısı. ask: { reason: 'enter' | 'create', step?: 'install', returnTo } | null.
+ * step 'install': hesap bağlı ama SameDesk App'i repolara kurulu değil; düğme kurulum sayfasına götürür.
  * onLink(ask): Promise; tarayıcı GitHub'a gider. Hata metniyle reddedilirse pencerede gösterilir.
  * configured false: sunucuda bağlama kapalı; bağla düğmesi yerine nedeni yazılır.
  */
 export function GithubLinkDialog({ ask, configured = true, onClose, onLink }) {
   const ref = useModal(!!ask)
+  const install = ask?.step === 'install'
+  // kurulum adımında bağlama ayarı sorulmaz (hesap zaten bağlı); adres yoksa düğme hata metni gösterir
+  const ready = install || configured
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const close = () => {
@@ -226,21 +233,21 @@ export function GithubLinkDialog({ ask, configured = true, onClose, onLink }) {
           <span className="code-dialog__icon" aria-hidden="true">
             <GithubIcon size={22} />
           </span>
-          <h2 id="githubDialogTitle">{GITHUB_DIALOG_COPY.title}</h2>
-          <p className="site-muted">{ask.reason === 'create' ? GITHUB_DIALOG_COPY.create : GITHUB_DIALOG_COPY.enter}</p>
-          {configured ? <p className="site-muted">{GITHUB_DIALOG_COPY.after}</p> : <p className="form-error">{GITHUB_COPY.notConfigured}</p>}
+          <h2 id="githubDialogTitle">{install ? GITHUB_DIALOG_COPY.installTitle : GITHUB_DIALOG_COPY.title}</h2>
+          <p className="site-muted">{install ? GITHUB_DIALOG_COPY.installEnter : ask.reason === 'create' ? GITHUB_DIALOG_COPY.create : GITHUB_DIALOG_COPY.enter}</p>
+          {ready ? <p className="site-muted">{install ? GITHUB_DIALOG_COPY.installAfter : GITHUB_DIALOG_COPY.after}</p> : <p className="form-error">{GITHUB_COPY.notConfigured}</p>}
           {error && (
             <p className="form-error" role="alert">
               {error}
             </p>
           )}
           <div className="code-dialog__foot">
-            <button type="button" className="site-btn" onClick={close} disabled={busy} autoFocus={!configured}>
-              {configured ? GITHUB_DIALOG_COPY.cancel : GITHUB_DIALOG_COPY.ok}
+            <button type="button" className="site-btn" onClick={close} disabled={busy} autoFocus={!ready}>
+              {ready ? GITHUB_DIALOG_COPY.cancel : GITHUB_DIALOG_COPY.ok}
             </button>
-            {configured && (
+            {ready && (
               <button type="button" className="site-btn site-btn--primary" onClick={link} disabled={busy} autoFocus>
-                {busy ? GITHUB_DIALOG_COPY.busy : GITHUB_DIALOG_COPY.link}
+                {busy ? GITHUB_DIALOG_COPY.busy : install ? GITHUB_COPY.install : GITHUB_DIALOG_COPY.link}
               </button>
             )}
           </div>

@@ -33,8 +33,9 @@ class GithubWebhookServiceTest {
     private final CommitCreditService commits = mock(CommitCreditService.class);
     private final GithubAppClient app = mock(GithubAppClient.class);
     private final GithubProperties properties = GithubTestData.properties(false, "");
+    private final GithubInstallationService installations = mock(GithubInstallationService.class);
     private final GithubWebhookService service =
-            new GithubWebhookService(properties, links, commits, new CommitRules(properties), app);
+            new GithubWebhookService(properties, links, commits, new CommitRules(properties), app, installations);
 
     @BeforeEach
     void couldEarnPoints() {
@@ -69,7 +70,7 @@ class GithubWebhookServiceTest {
     void withoutAWebhookSecretEverythingIsRefused() {
         GithubProperties p = new GithubProperties("", "", "", "", "", "", "http://x", true,
                 new GithubProperties.Commit(5, 10, 100, 10, 3));
-        GithubWebhookService noSecret = new GithubWebhookService(p, links, commits, new CommitRules(p), app);
+        GithubWebhookService noSecret = new GithubWebhookService(p, links, commits, new CommitRules(p), app, installations);
         byte[] body = "{}".getBytes(StandardCharsets.UTF_8);
 
         assertThat(noSecret.handle("ping", WebhookSignature.sign("x", body), body).status()).isEqualTo(403);
@@ -193,6 +194,59 @@ class GithubWebhookServiceTest {
     @Test
     void aBrokenPayloadIsABadRequest() {
         assertThat(signed("push", "{not json").status()).isEqualTo(400);
+    }
+
+    // ---------- installation events ----------
+
+    @Test
+    void installingTheAppOnALinkedAccountIsRemembered() {
+        linked();
+
+        assertThat(signed("installation", installation("created")).status()).isEqualTo(200);
+        signed("installation", installation("unsuspend"));
+
+        verify(installations, times(2)).remember(GITHUB_ID, true);
+        verifyNoInteractions(commits);
+    }
+
+    @Test
+    void removingOrSuspendingTheAppIsRemembered() {
+        linked();
+
+        signed("installation", installation("deleted"));
+        signed("installation", installation("suspend"));
+
+        verify(installations, times(2)).remember(GITHUB_ID, false);
+    }
+
+    @Test
+    void changedRepositoriesMakeTheNextCheckAskGithub() {
+        linked();
+
+        assertThat(signed("installation_repositories", installation("added")).status()).isEqualTo(200);
+        signed("installation_repositories", installation("removed"));
+
+        verify(installations, times(2)).forget(GITHUB_ID);
+    }
+
+    @Test
+    void installationEventsOfAccountsNotLinkedAreIgnored() {
+        assertThat(signed("installation", installation("created")).status()).isEqualTo(202);
+        verifyNoInteractions(installations);
+    }
+
+    @Test
+    void anUnsignedInstallationEventIsRefused() {
+        byte[] body = installation("deleted").getBytes(StandardCharsets.UTF_8);
+
+        assertThat(service.handle("installation", "sha256=" + "0".repeat(64), body).status()).isEqualTo(401);
+        verifyNoInteractions(installations, links);
+    }
+
+    private static String installation(String action) {
+        return "{\"action\":\"" + action + "\",\"installation\":{\"id\":" + INSTALLATION
+                + ",\"account\":{\"id\":" + GITHUB_ID + ",\"login\":\"alice\",\"type\":\"User\"}},"
+                + "\"sender\":{\"id\":" + GITHUB_ID + ",\"login\":\"alice\"}}";
     }
 
     // ---------- helpers ----------

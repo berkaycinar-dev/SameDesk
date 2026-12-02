@@ -12,6 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import tools.jackson.core.JacksonException;
@@ -20,7 +21,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * {@link GithubAppClient} over HTTPS: an App JWT buys an installation token (kept in memory until shortly
- * before it expires), the token reads GET /repos/{owner}/{repo}/commits/{sha}. Tokens are never stored or logged.
+ * before it expires), the token reads GET /repos/{owner}/{repo}/commits/{sha}. The JWT alone reads
+ * GET /users/{login}/installation (is the App installed on that account). Tokens are never stored or logged.
  * A key that is set but cannot be read stops the application at startup, so a typo does not go unnoticed.
  */
 @Component
@@ -30,6 +32,7 @@ public class RestGithubAppClient implements GithubAppClient {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Pattern REPOSITORY = Pattern.compile("[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}");
     private static final Pattern SHA = Pattern.compile("[0-9a-f]{40}");
+    private static final Pattern LOGIN = Pattern.compile("[A-Za-z0-9][A-Za-z0-9-]{0,38}");
     private static final String API = "https://api.github.com";
 
     private record Token(String value, Instant expiresAt) {
@@ -90,6 +93,27 @@ public class RestGithubAppClient implements GithubAppClient {
         } catch (RestClientException | JacksonException | IllegalStateException e) {
             tokens.remove(installationId); // a revoked token is not tried again
             log.warn("github commit details unavailable: {}", e.getClass().getSimpleName());
+            return Optional.empty();
+        }
+    }
+
+    @Override
+    public Optional<Boolean> installedOnUser(String login) {
+        if (jwt == null || login == null || !LOGIN.matcher(login).matches()) {
+            return Optional.empty();
+        }
+        try {
+            String body = http.get()
+                    .uri("/users/{login}/installation", login)
+                    .header("Authorization", "Bearer " + jwt.create(clock.instant()))
+                    .retrieve()
+                    .body(String.class);
+            JsonNode suspended = JSON.readTree(body == null ? "{}" : body).path("suspended_at");
+            return Optional.of(suspended.isMissingNode() || suspended.isNull());
+        } catch (HttpClientErrorException.NotFound e) {
+            return Optional.of(false);
+        } catch (RestClientException | JacksonException | IllegalStateException e) {
+            log.warn("github installation unknown: {}", e.getClass().getSimpleName());
             return Optional.empty();
         }
     }

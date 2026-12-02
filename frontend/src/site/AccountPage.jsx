@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { passwordProblem, updateProfile } from './auth'
 import { Field, PasswordInput, PasswordStrength } from './AuthPages'
 import { errorText } from './api'
-import { GITHUB_COPY, githubAvailable, githubErrorText, startGithubLink, unlinkGithub } from './github'
+import { GITHUB_COPY, githubAvailable, githubErrorText, githubInstallMissing, startGithubInstall, startGithubLink, unlinkGithub } from './github'
 
 // Hesap: header'daki hesap menüsünden (Profilim) açılır. Tek sütun, okuma sırasıyla: kim olduğun (ad,
 // kullanıcı adı), giriş bilgileri (e-posta), şifre ve oturum. Görünüm ve dil Ayarlar sayfasında.
@@ -36,8 +36,8 @@ const GITHUB_CARD_COPY = {
   on: (login) => `@${login} olarak bağlı.`,
   link: 'GitHub’ı bağla',
   unlink: 'Bağlantıyı kaldır',
-  install: 'Uygulamayı repolarına kur',
   installNote: 'Commit’lerinin sayılması için SameDesk GitHub uygulaması, push ettiğin repolarda kurulu olmalı.',
+  manage: 'Repoları düzenle',
   devNote: 'Geliştirme modu: gerçek GitHub yerine deneme hesabı bağlanır.',
   unlinked: 'GitHub bağlantısı kaldırıldı.',
 }
@@ -58,12 +58,25 @@ function GithubCard({ github, onChange }) {
       setBusy(false)
     }
   }
+  // bağlı ama App kurulu değil: görünür uyarı ve "Repolarına kur" (aynı sekmede GitHub'a; dönüş /github-kuruldu)
+  const missing = githubInstallMissing(github)
+  const install = async () => {
+    setBusy(true)
+    setProblem('')
+    setSaved('')
+    try {
+      await startGithubInstall({ kind: 'account' }, github?.installUrl)
+    } catch (e) {
+      setProblem(githubErrorText(e) ?? errorText(e, 'GitHub kurulum sayfası açılamadı.'))
+      setBusy(false)
+    }
+  }
   const unlink = async () => {
     setBusy(true)
     setProblem('')
     try {
       await unlinkGithub()
-      onChange?.({ ...github, linked: false, login: null, linkedAt: null })
+      onChange?.({ ...github, linked: false, login: null, linkedAt: null, installed: null })
       setSaved(GITHUB_CARD_COPY.unlinked)
     } catch (e) {
       setProblem(errorText(e, 'Bağlantı kaldırılamadı.'))
@@ -91,13 +104,15 @@ function GithubCard({ github, onChange }) {
           )}
         </div>
         {github?.linked && github.installUrl && (
-          <div className="account__row">
+          <div className={`account__row${missing ? ' account__row--warn' : ''}`}>
             <div className="account__row-text">
-              <span className="account__row-label">{GITHUB_CARD_COPY.installNote}</span>
+              <span className="account__row-label">
+                {missing ? GITHUB_COPY.installMissing : github.installed === true ? GITHUB_COPY.installed : GITHUB_CARD_COPY.installNote}
+              </span>
             </div>
-            <a className="site-btn" href={github.installUrl} target="_blank" rel="noreferrer">
-              {GITHUB_CARD_COPY.install}
-            </a>
+            <button type="button" className={`site-btn${missing ? ' site-btn--primary' : ''}`} onClick={install} disabled={busy}>
+              {github.installed === true ? GITHUB_CARD_COPY.manage : GITHUB_COPY.install}
+            </button>
           </div>
         )}
       </div>
