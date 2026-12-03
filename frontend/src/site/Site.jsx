@@ -174,7 +174,7 @@ export default function Site() {
   const [avatarCloud, setAvatarCloud] = useState({ saving: false, error: '' })
   // Avatar sayfasından kaydetmeden çıkılmak istenen hedef sayfa (uyarı penceresi açık) ya da null.
   const [leaving, setLeaving] = useState(null)
-  // Oda silme / ayrılma onayı: { kind: 'delete' | 'leave', room } | null. Sınır penceresi: { kind, rooms } | null.
+  // Oda silme / ayrılma ya da sayaç çalışırken çıkış onayı: { kind: 'delete' | 'leave', room } | { kind: 'signout' } | null. Sınır penceresi: { kind, rooms } | null.
   const [confirm, setConfirm] = useState(null)
   const [limit, setLimit] = useState(null)
   // GitHub bağlantısı: { linked, login, linkedAt, installUrl, devMode } | null (henüz okunmadı / okunamadı).
@@ -706,7 +706,12 @@ export default function Site() {
     setNotice('')
     go('sayfam')
   }
+  // sayaç çalışırken çıkış önce sorulur (seans yarıda kalır); çalışmıyorsa sormadan çıkılır
   const signOut = () => {
+    if (timer.running || stopwatchRunning) setConfirm({ kind: 'signout' })
+    else signOutNow()
+  }
+  const signOutNow = () => {
     // ortak bilgisayarda sonraki kişi odaları görmesin
     if (user) clearRoomsCache(user.id)
     logout()
@@ -833,7 +838,11 @@ export default function Site() {
         <RoomConfirmDialog
           ask={confirm}
           onClose={() => setConfirm(null)}
-          onConfirm={async ({ room }) => {
+          onConfirm={async ({ kind, room }) => {
+            if (kind === 'signout') {
+              signOutNow()
+              return null
+            }
             const problem = await removeRoom(room)
             if (!problem && page === 'oda') go('lobi', { force: true })
             return problem

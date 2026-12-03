@@ -179,6 +179,12 @@
   --break: #245f58;
   --success: #1e6650;
   --success-soft: #ddede5;
+  /* hata ve geri dönüşsüz eylem: nar kırmızısı; terakotadan (birincil, odak halkası) ~30° pembeye ayrık,
+     ayrıca hata yazısının önünde simge durur (renge tek başına yaslanmaz). Zeminlerde ≥ 5.8:1. */
+  --danger: #a21f3f;
+  --danger-soft: #f9e1e4;
+  /* uyarı simgesi maskesi (.form-error önünde, rengi currentColor'dan): AvatarIcons çizgi dili (24 px ızgara, 2 px yuvarlak uç) */
+  --icon-alert: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 8v4M12 16h.01'/%3E%3C/svg%3E");
   /* durum noktası (oda listesi, sahnedeki avatar etiketi, lobi canlı işareti): odakta dolu yuvarlak, molada
      baklava, uzakta içi boş halka; biçim de ayırır. Açık zeminde (--surface ve beyaz halka) ≥ 3:1.
      --status-ring sahnedeki noktayı 3D zeminden ayıran halka; nokta halkaya karşı da ≥ 3:1. */
@@ -260,6 +266,9 @@
   --break: #9ad9ce;
   --success: #8fdcc6;
   --success-soft: #163029;
+  /* koyu modda dolgu koyu kalır (--danger-soft), açık ton yalnızca yazı ve kenarda: zeminlerde ≥ 5.4:1 */
+  --danger: #f590a3;
+  --danger-soft: #4d1f2b;
   /* durum noktası: koyu yüzeyde (#302c28) ve koyu halkada ≥ 4.9:1 */
   --status-focus: #3ddc84;
   --status-break: #f5a623;

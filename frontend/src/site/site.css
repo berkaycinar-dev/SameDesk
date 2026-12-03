@@ -2892,16 +2892,11 @@ html:has(.site-stage-main) {
 
 /* ---------- Avatar: sunucuya kaydet ---------- */
 .cloud-save {
-  --cloud-error: #b4432f;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 8px 14px;
-}
-
-:root[data-mode='dark'] .cloud-save {
-  --cloud-error: #f08a72;
 }
 
 /* kaydedilmemiş değişiklik: düğmenin solunda turuncu nokta + kısa not; hata olunca kırmızı */
@@ -2925,13 +2920,13 @@ html:has(.site-stage-main) {
 }
 
 .cloud-save__note[data-error] {
-  color: var(--cloud-error);
+  color: var(--danger);
   font-weight: 600;
 }
 
 .cloud-save__note[data-error]::before {
-  background: var(--cloud-error);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cloud-error) 20%, transparent);
+  background: var(--danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 20%, transparent);
 }
 
 /* genişlik durumlar arasında sabit: "Kaydet" → "Kaydediliyor…" → "Kaydedildi" düğmeyi oynatmaz */
@@ -3138,22 +3133,13 @@ html:has(.site-stage-main) {
 }
 
 .name-hint[data-tone='over'] {
-  color: #b4432f;
+  color: var(--danger);
   font-weight: 600;
 }
 
-:root[data-mode='dark'] .name-hint[data-tone='over'] {
-  color: #f08a6a;
-}
-
 .field input[aria-invalid='true'] {
-  border-color: #b4432f;
-  box-shadow: inset 0 0 0 1px #b4432f;
-}
-
-:root[data-mode='dark'] .field input[aria-invalid='true'] {
-  border-color: #f08a6a;
-  box-shadow: inset 0 0 0 1px #f08a6a;
+  border-color: var(--danger);
+  box-shadow: inset 0 0 0 1px var(--danger);
 }
 
 /* kapı tabelası: çok satırlı ad; satır sığmazsa alt satıra geçer, levha uzar, ad hiç kaymaz */
@@ -3182,7 +3168,7 @@ html:has(.site-stage-main) {
 }
 
 .create-room__sign .door-sign__plate:has(textarea[aria-invalid='true']) {
-  outline: 2px solid #f08a6a;
+  outline: 2px solid var(--danger);
   outline-offset: 3px;
 }
 
@@ -3342,9 +3328,9 @@ html:has(.site-stage-main) {
   margin: 0 0 12px;
   padding: 12px 14px;
   border-radius: var(--radius-block);
-  background: rgba(180, 67, 47, 0.1);
-  box-shadow: inset 0 0 0 1px rgba(180, 67, 47, 0.35);
-  color: #8a2f1f;
+  background: var(--danger-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 35%, transparent);
+  color: var(--danger);
   font-size: var(--text-label);
   line-height: 1.45;
 }
@@ -3359,12 +3345,6 @@ html:has(.site-stage-main) {
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-
-:root[data-mode='dark'] .create-room__error {
-  background: rgba(240, 138, 106, 0.12);
-  box-shadow: inset 0 0 0 1px rgba(240, 138, 106, 0.4);
-  color: #f6b9a3;
 }
 
 /* ---------- Atölye dengesi (masaüstü): düzenleyici sol sütunla (önizleme + kombinler) aynı yükseklikte

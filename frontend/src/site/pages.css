@@ -72,13 +72,22 @@
 }
 
 .form-error {
-  color: #b4432f;
+  color: var(--danger);
   font-size: var(--text-label);
   font-weight: 500;
 }
 
-:root[data-mode='dark'] .form-error {
-  color: #f08a6a;
+/* hata renge tek başına yaslanmaz: metnin önünde uyarı simgesi (theme.css --icon-alert, yazının rengini alır) */
+.form-error::before {
+  content: '';
+  display: inline-block;
+  width: 1.05em;
+  height: 1.05em;
+  margin-right: 6px;
+  vertical-align: -0.18em;
+  background: currentColor;
+  -webkit-mask: var(--icon-alert) center / contain no-repeat;
+  mask: var(--icon-alert) center / contain no-repeat;
 }
 
 /* kayıt: "N alan boş kaldı." Hata değil, sessiz bir sayım: Kayıt ol'un hemen üstünde, soluk yazı.
@@ -96,14 +105,10 @@
 .form-alert {
   padding: 12px 14px;
   border-radius: var(--radius-control);
-  background: rgba(180, 67, 47, 0.12);
-  color: #8a2f1f;
+  background: var(--danger-soft);
+  color: var(--danger);
   font-size: var(--text-label);
   line-height: 1.45;
-}
-
-:root[data-mode='dark'] .form-alert {
-  color: #f5a388;
 }
 
 .sr-only {
@@ -814,7 +819,7 @@
 }
 
 .auth-field input[aria-invalid='true'] {
-  border-color: #b4432f;
+  border-color: var(--danger);
 }
 
 .auth-field input::placeholder {
@@ -2821,7 +2826,7 @@
 }
 
 .lobby-code input[aria-invalid='true'] {
-  border-color: #b4432f;
+  border-color: var(--danger);
 }
 
 .lobby-code .site-btn {
@@ -2921,12 +2926,7 @@
 
 /* avatar: kaydetmeden çıkış uyarısı (davet kodu penceresinin kabuğu) */
 .unsaved-dialog {
-  --unsaved-warn: #b4432f;
   width: min(480px, calc(100vw - 32px));
-}
-
-:root[data-mode='dark'] .unsaved-dialog {
-  --unsaved-warn: #f08a72;
 }
 
 .unsaved-dialog__icon {
@@ -2936,12 +2936,12 @@
 
 /* atma düğmesi: geri dönüşü yok, uyarı renginde yazı */
 .unsaved-dialog__discard {
-  color: var(--unsaved-warn);
-  border-color: color-mix(in srgb, var(--unsaved-warn) 45%, var(--line-strong));
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--line-strong));
 }
 
 .unsaved-dialog__discard:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--unsaved-warn) 8%, transparent);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
 }
 
 /* Vazgeç solda, iki karar sağda */
@@ -3988,13 +3988,13 @@
   gap: 5px;
   min-height: 32px;
   border: 0;
-  color: var(--room-warn);
+  color: var(--danger);
   font-size: var(--text-meta);
 }
 
 .lobby-room__remove.link-btn:hover:not(:disabled) {
   background: none;
-  color: var(--room-warn);
+  color: var(--danger);
 }
 
 /* az oda varken: kendi odanı kur kartı (soluk ahşap dokulu, + ikonlu) */
@@ -4388,7 +4388,7 @@
 }
 
 .save-stamp:not([data-ok]) {
-  color: #b4432f;
+  color: var(--danger);
   white-space: normal;
   animation: none;
 }
@@ -5839,18 +5839,11 @@ button.people__row.people__row--me {
 }
 
 .help__message[aria-invalid='true'] {
-  border-color: #b4432f;
+  border-color: var(--danger);
 }
 
 
 /* ---------- Oda kuralları: davetli odaların bölümü, sil / ayrıl, onay ve sınır pencereleri ---------- */
-:root[data-mode='dark'] .lobby-room__remove,
-:root[data-mode='dark'] .desk__delete,
-:root[data-mode='dark'] .room-confirm,
-:root[data-mode='dark'] .room-limit {
-  --room-warn: #f08a72;
-}
-
 
 .lobby-room__actions {
   display: flex;
@@ -5863,27 +5856,35 @@ button.people__row.people__row--me {
 .lobby-room__remove,
 .desk__delete,
 .room-limit__remove {
-  --room-warn: #b4432f;
-  color: var(--room-warn);
-  border-color: color-mix(in srgb, var(--room-warn) 40%, var(--line-strong));
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--line-strong));
 }
 
 .lobby-room__remove:hover:not(:disabled),
 .desk__delete:hover:not(:disabled),
 .room-limit__remove:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--room-warn) 8%, transparent);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
 }
 
 .room-confirm,
 .room-limit {
-  --room-warn: #b4432f;
   width: min(460px, calc(100vw - 32px));
 }
 
-/* onayda birincil düğme silme / ayrılma: uyarı renginde dolgu */
-.room-confirm .room-confirm__yes:not(:disabled) {
-  background: var(--room-warn);
+/* onayda birincil düğme silme / ayrılma: uyarı renginde dolgu. Koyu modda dolgu koyu kalır (--danger-soft),
+   açık ton yalnızca yazı ve kenarda. */
+.room-confirm .room-confirm__yes:not(:disabled),
+.room-limit .room-limit__yes:not(:disabled) {
+  background: var(--danger);
   box-shadow: none;
+  color: var(--on-primary);
+}
+
+:root[data-mode='dark'] .room-confirm .room-confirm__yes:not(:disabled),
+:root[data-mode='dark'] .room-limit .room-limit__yes:not(:disabled) {
+  background: var(--danger-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 55%, transparent);
+  color: var(--danger);
 }
 
 .room-limit__list {
@@ -5903,6 +5904,34 @@ button.people__row.people__row--me {
   padding: 10px 12px;
   border-radius: var(--radius-control);
   background: var(--surface-2);
+}
+
+/* satır içi iki aşamalı silme: "Sil", sonra "Emin misin? Sil / Vazgeç". Dokunma hedefi 44 px. */
+.room-limit__item .site-btn {
+  min-height: 44px;
+}
+
+/* onay grubu bölünmez; satıra sığmazsa adın altına iner, sağa yaslı */
+.room-limit__item:has(.room-limit__ask) {
+  flex-wrap: wrap;
+}
+
+.room-limit__ask {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.room-limit__sure {
+  color: var(--text);
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+
+.room-limit__yes {
+  gap: 6px;
 }
 
 .room-limit__name {
@@ -6377,13 +6406,13 @@ ul.create-room__race-note li::before {
   align-items: center;
   gap: 5px;
   min-height: 32px;
-  color: var(--room-warn);
+  color: var(--danger);
   font-size: var(--text-meta);
 }
 
 .desk__delete.link-btn:hover:not(:disabled) {
   background: none;
-  color: var(--room-warn);
+  color: var(--danger);
 }
 
 /* Kişiler sekmesindeki sayı: küçük terakota rozet */

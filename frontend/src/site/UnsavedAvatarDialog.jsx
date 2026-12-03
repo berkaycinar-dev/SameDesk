@@ -52,13 +52,13 @@ export default function UnsavedAvatarDialog({ open, saving, error, onStay, onDis
             </p>
           )}
           <div className="code-dialog__foot unsaved-dialog__foot">
-            <button type="button" className="site-btn" onClick={onStay} disabled={saving}>
+            <button type="button" className="site-btn" onClick={onStay} disabled={saving} autoFocus>
               {COPY.stay}
             </button>
             <button type="button" className="site-btn unsaved-dialog__discard" onClick={onDiscard} disabled={saving}>
               {COPY.discard}
             </button>
-            <button type="button" className="site-btn site-btn--primary" onClick={onSave} disabled={saving} aria-busy={saving || undefined} autoFocus>
+            <button type="button" className="site-btn site-btn--primary" onClick={onSave} disabled={saving} aria-busy={saving || undefined}>
               {saving ? COPY.saving : COPY.save}
             </button>
           </div>
