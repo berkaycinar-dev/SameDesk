@@ -359,10 +359,46 @@ html:has(.site-stage-main) {
   font-family: var(--font-body);
 }
 
+/* koyu modda yüzey ile perde arası yalnızca 1.24:1: pencereyi ince bir kenar ayırır */
+:root[data-mode='dark'] :is(.code-dialog, .legal-dialog, .goal-dialog) {
+  box-shadow: inset 0 0 0 1px var(--line-strong), var(--shadow-dialog);
+}
+
 .code-dialog::backdrop,
-.legal-dialog::backdrop {
-  background: rgba(20, 22, 26, 0.55);
+.legal-dialog::backdrop,
+.goal-dialog::backdrop {
+  background: var(--scrim);
   backdrop-filter: blur(2px);
+}
+
+/* pencere ve alt sayfa hareketi (tek dil): açılışta motion-rise / sheetUp ve perde motion-fade;
+   kapanışta aynı yola, daha kısa ve hızlanarak döner. Kapanış CSS geçişidir: display ve overlay
+   allow-discrete ile pencere geçiş bitene kadar üst katmanda kalır (desteklemeyen tarayıcıda
+   anında kapanır). Hareketi azaltta --motion 0: yalnızca solma kalır. */
+:is(.code-dialog, .legal-dialog, .goal-dialog, .sheet),
+:is(.code-dialog, .legal-dialog, .goal-dialog, .sheet)::backdrop {
+  transition:
+    opacity var(--dur-fast) var(--ease-exit),
+    transform var(--dur-fast) var(--ease-exit),
+    overlay var(--dur-fast) var(--ease-exit) allow-discrete,
+    display var(--dur-fast) var(--ease-exit) allow-discrete;
+}
+
+:is(.code-dialog, .legal-dialog, .goal-dialog)[open] {
+  animation: motion-rise var(--dur-state) var(--ease-out);
+}
+
+:is(.code-dialog, .legal-dialog, .goal-dialog, .sheet)[open]::backdrop {
+  animation: motion-fade var(--dur-state) var(--ease-out);
+}
+
+:is(.code-dialog, .legal-dialog, .goal-dialog):not([open]) {
+  opacity: 0;
+  transform: translateY(calc(4px * var(--motion)));
+}
+
+:is(.code-dialog, .legal-dialog, .goal-dialog, .sheet):not([open])::backdrop {
+  opacity: 0;
 }
 
 /* seçenek bloğu: kart zemininde, koyu çizgili, altı gölgeli küçük blok. Yazılı seçenek (.choice-row),
@@ -1008,6 +1044,24 @@ html:has(.site-stage-main) {
   background: var(--status-away);
 }
 
+/* durum değişince nokta bir kez büyüyüp yerine oturur (ilk çizimde değil; bkz. StatusDot). scale ayrı
+   özellik: moladaki elmasın rotate'i bozulmaz. Hareketi azaltta yalnızca soluklaşır. */
+.roster__dot[data-pop] {
+  animation: dotPop var(--dur-reveal) var(--ease-out);
+}
+
+@keyframes dotPop {
+  50% {
+    scale: 1.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roster__dot[data-pop] {
+    animation-name: motion-fade-soft;
+  }
+}
+
 /* avatar atölyesi */
 
 .avatar-page__preview {
@@ -1624,6 +1678,13 @@ html:has(.site-stage-main) {
   }
 }
 
+/* hareketi azalt: zar dönmez, karışma boyunca bir kez soluklaşıp döner */
+@media (prefers-reduced-motion: reduce) {
+  .hud__dice[data-rolling] .icon {
+    animation: motion-fade-soft 680ms var(--ease-out);
+  }
+}
+
 /* avatar atölyesi hareketi: basışlar kısa geri bildirim verir, seçim halkası açılır, beliren
    öğeler yumuşakça gelir. Varsayılan hâl görünür; animasyon yalnızca "from" tanımlar. */
 .avatar-page .segmented button,
@@ -1777,12 +1838,23 @@ html:has(.site-stage-main) {
   color: var(--text);
 }
 
+/* alt sayfanın perdesi aynı sıcak token, hafif: üstteki önizleme seçilen pozu göstermeye devam eder */
 .sheet::backdrop {
-  background: rgba(30, 20, 10, 0.18);
+  background: var(--scrim);
+}
+
+.sheet[open]::backdrop {
+  opacity: 0.33;
 }
 
 .sheet[open] {
   animation: sheetUp var(--dur-reveal) var(--ease-out);
+}
+
+.sheet:not([open]) {
+  transform: translateY(calc(100% * var(--motion)));
+  /* hareketi azaltta (--motion 0) kaymak yerine söner */
+  opacity: var(--motion);
 }
 
 @keyframes sheetUp {
@@ -3580,7 +3652,9 @@ html:has(.site-stage-main) {
   height: 100%;
   border-radius: inherit;
   background: var(--timer);
-  transition: width 1s linear;
+  transform-origin: left;
+  /* 1 s: saniyede bir gelen değer arasında kesintisiz akar (token değil, sayacın tik aralığı) */
+  transition: transform 1s linear;
 }
 
 .hdr-timer__toggle {
@@ -3744,7 +3818,33 @@ html:has(.site-stage-main) {
     width: 52px;
     height: 30px;
     border-radius: var(--radius-pill);
-    transition: background-color var(--dur-fast) var(--ease-standard);
+    transition: color var(--dur-fast) var(--ease-standard);
+  }
+
+  /* seçili kapsül tek parça: sekmeler arasında kayar (genişlik bir sekme; dolgu nav'ın iç boşluğuyla aynı) */
+  .site-tabbar__slide {
+    position: absolute;
+    top: 6px;
+    left: max(6px, env(safe-area-inset-left));
+    width: calc((100% - max(6px, env(safe-area-inset-left)) - max(6px, env(safe-area-inset-right))) / var(--tab-n));
+    height: 30px;
+    transform: translateX(calc(var(--tab-i) * 100%));
+    transition: transform var(--dur-state) var(--ease-out);
+    pointer-events: none;
+  }
+
+  .site-tabbar__slide::before {
+    content: '';
+    display: block;
+    width: 52px;
+    height: 100%;
+    margin: 0 auto;
+    border-radius: var(--radius-pill);
+    background: var(--primary-soft);
+  }
+
+  .site-tabbar button {
+    position: relative;
   }
 
   .site-tabbar button[aria-current='page'] {
@@ -3752,7 +3852,6 @@ html:has(.site-stage-main) {
   }
 
   .site-tabbar button[aria-current='page'] .site-tabbar__pill {
-    background: var(--primary-soft);
     color: var(--primary);
   }
 
@@ -3770,7 +3869,8 @@ html:has(.site-stage-main) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hdr-timer__bar span {
+  .hdr-timer__bar span,
+  .site-tabbar__slide {
     transition: none;
   }
 }

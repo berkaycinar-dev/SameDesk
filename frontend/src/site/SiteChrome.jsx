@@ -283,7 +283,7 @@ function HeaderTimer({ timer, onOpen }) {
           </span>
           {timer.progress !== null && (
             <span className="hdr-timer__bar">
-              <span style={{ width: `${Math.round(timer.progress * 100)}%` }} />
+              <span style={{ transform: `scaleX(${timer.progress})` }} />
             </span>
           )}
         </span>
@@ -301,6 +301,7 @@ function HeaderTimer({ timer, onOpen }) {
 export function SiteHeader({ user, pages, page, navPage = page, onGo, onLogout, modePref, onModeChange, wide = false, timer = null, onTimerOpen }) {
   const ref = useHeaderHeight()
   const current = pages.find((p) => p.id === navPage)
+  const tabIndex = pages.findIndex((p) => p.id === navPage)
   // sekmeler sığmayınca (yatay telefon, tablet) kayar: seçili sekme görünür alana getirilir
   const dockRef = useRef(null)
   useEffect(() => {
@@ -359,7 +360,8 @@ export function SiteHeader({ user, pages, page, navPage = page, onGo, onLogout, 
 
       {/* telefon: alttaki sekme çubuğu (başparmakla ulaşılır); masaüstünde gizli */}
       {user && !NO_TABBAR.has(page) && (
-        <nav className="site-tabbar" aria-label="Ana menü">
+        <nav className="site-tabbar" aria-label="Ana menü" style={{ '--tab-n': pages.length, '--tab-i': tabIndex }}>
+          {tabIndex >= 0 && <span className="site-tabbar__slide" aria-hidden="true" />}
           {pages.map((p) => (
             <button key={p.id} type="button" aria-current={navPage === p.id ? 'page' : undefined} onClick={() => onGo(p.id)}>
               <span className="site-tabbar__pill">

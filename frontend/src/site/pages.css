@@ -104,6 +104,7 @@
 
 .form-alert {
   padding: 12px 14px;
+  animation: motion-drop var(--dur-state) var(--ease-out);
   border-radius: var(--radius-control);
   background: var(--danger-soft);
   color: var(--danger);
@@ -931,6 +932,8 @@
   background: radial-gradient(circle at 44% 59%, color-mix(in srgb, var(--status-break) 55%, transparent), transparent 12%);
   opacity: 0.25;
   pointer-events: none;
+  /* ham süre bilinçli: --dur-* tek seferlik geçişler içindir; bu, fener alevinin yavaş nefesi
+     (döngü, iskelet ışıltısı gibi token dışı). Hareketi azaltta durur. */
   animation: lampGlow 4s ease-in-out infinite alternate;
 }
 
@@ -1509,7 +1512,14 @@
 }
 
 .stage--focus .stage__panel {
+  --rise: 6px;
   justify-content: center;
+  animation: motion-rise var(--dur-reveal) var(--ease-out);
+}
+
+/* çıkış: panel aynı yoldan, daha kısa ve hızlanarak söner; bitince RoomStage odak modunu kapatır */
+.stage--focus[data-leaving] .stage__panel {
+  animation: motion-leave var(--dur-state) var(--ease-exit) forwards;
 }
 
 /* Odak modu tek işe iner: sayaç ve duraklat / devam. Sahne araçları, ipucu, sıfırla ve atla gizli;
@@ -1795,10 +1805,7 @@
   font-family: var(--font-body);
 }
 
-.goal-dialog::backdrop {
-  background: rgba(20, 22, 26, 0.55);
-  backdrop-filter: blur(2px);
-}
+/* perde, hareket ve koyu mod kenarı: site.css açılır pencere kuralları */
 
 .goal-dialog__panel {
   display: flex;
@@ -3824,8 +3831,13 @@
     animation-name: motion-fade;
   }
 
-  .status-pill__chevron {
+  .status-pill__chevron,
+  .user-chip__caret {
     transition: none;
+  }
+
+  .user-menu__pop {
+    animation-name: motion-fade;
   }
 
   /* hareketi azalt: çubuk kaymaz, yerinde söner */
@@ -4288,14 +4300,48 @@
   transition: opacity var(--dur-state) var(--ease-standard), color var(--dur-state) var(--ease-standard);
 }
 
-.timer-ring[data-state='run'] svg {
+/* nabız: halka hafifçe büyür, arkasındaki ışık katmanı (yalnızca opaklık) bir an yanar. 700 ms ham:
+   odanın lambası (RoomCanvas LAMP_MS) aynı süreyle parlar. done da aynı animasyonu taşır: bitişten
+   sonra koşmaya dönerken nabız yeniden başlamaz. */
+.timer-ring::before {
+  content: '';
+  position: absolute;
+  inset: -6%;
+  border-radius: 50%;
+  background: radial-gradient(circle, transparent 52%, color-mix(in srgb, var(--timer) 40%, transparent) 62%, transparent 72%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.timer-ring:is([data-state='run'], [data-state='done'])::before {
+  animation: ringGlow 700ms var(--ease-out);
+}
+
+.timer-ring:is([data-state='run'], [data-state='done']) svg {
   animation: ringPulse 700ms var(--ease-out);
+}
+
+@keyframes ringGlow {
+  35% {
+    opacity: 1;
+  }
 }
 
 @keyframes ringPulse {
   35% {
-    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--timer) 45%, transparent));
     transform: rotate(-90deg) scale(1.035);
+  }
+}
+
+/* odak bloku bitti: bütün halka bir kez büyüyüp söner, ardından "+25 dk" yükselir */
+.timer-ring[data-state='done'] {
+  animation: ringDone var(--dur-reveal) var(--ease-out);
+}
+
+@keyframes ringDone {
+  50% {
+    opacity: 0.7;
+    transform: scale(calc(1 + 0.04 * var(--motion)));
   }
 }
 
@@ -4320,7 +4366,9 @@
   background: color-mix(in srgb, var(--success) 14%, transparent);
   color: var(--success);
   font-weight: 700;
-  animation: gainRise 2.4s var(--ease-out) both;
+  /* süre ham: rozet okunacak kadar durur (≈1.5 sn görünür); --dur-* geçiş içindir, bu bir bekleme.
+     Halkanın bitiş nabzı bitince başlar. */
+  animation: gainRise 2.4s var(--ease-out) var(--dur-reveal) both;
 }
 
 @keyframes gainRise {
@@ -4414,7 +4462,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .timer-ring[data-state='run'] svg {
+  /* nabız: yalnızca ışık katmanının opaklığı kalır (ringDone ölçeği --motion ile zaten 0) */
+  .timer-ring:is([data-state='run'], [data-state='done']) svg {
     animation: none;
   }
   .timer-card__gain {
@@ -6051,6 +6100,12 @@ button.people__row.people__row--me {
 
 .desk-tabs__panel--timer:not([data-shown]) {
   visibility: hidden;
+}
+
+/* gelen sekme yerinde belirir (yer değiştirmez, hareketi azaltta da aynı) */
+.desk-tabs__panel--timer[data-shown],
+.desk-tabs__panel--list:not([hidden]) {
+  animation: motion-fade var(--dur-fast) var(--ease-out);
 }
 
 .desk-tabs__panel--list {

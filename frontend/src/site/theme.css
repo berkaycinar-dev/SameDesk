@@ -73,6 +73,11 @@
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1); /* gelen öğe: hızlı başlar, yumuşak durur */
   --ease-standard: cubic-bezier(0.2, 0, 0, 1); /* durum geçişi */
   --ease-exit: cubic-bezier(0.4, 0, 1, 1); /* giden öğe: hızlanarak çıkar */
+  /* yer değiştirme çarpanı: motion-* keyframe'lerindeki kayma bununla çarpılır; hareketi azaltta 0
+     olur ve aynı animasyon yalnızca solma olarak kalır */
+  --motion: 1;
+  /* açılır pencere perdesi: sıcak kahve, iki modda aynı (soğuk siyah değil) */
+  --scrim: rgba(30, 20, 12, 0.55);
   /* basış: büyük düğme blok gibi 1 px oturur, küçük seçenek hafifçe küçülür */
   --press-sink: translateY(1px);
   --press-shrink: scale(0.96);
@@ -289,6 +294,7 @@
   :root {
     --press-sink: none;
     --press-shrink: none;
+    --motion: 0;
   }
 }
 
@@ -306,19 +312,27 @@
   }
 }
 
-/* aşağıdan beliren küçük yüzey (bildirim) */
+/* aşağıdan beliren yüzey (bildirim, açılır pencere). Kayma --rise ile büyür (odak modu 6px). */
 @keyframes motion-rise {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(calc(var(--rise, 4px) * var(--motion)));
   }
 }
 
-/* yukarıdan açılan içerik (katlanır panel) */
+/* motion-rise'ın tersi: yüzey aşağı süzülerek söner (odak modundan çıkış). forwards ile kullanılır. */
+@keyframes motion-leave {
+  to {
+    opacity: 0;
+    transform: translateY(calc(var(--rise, 4px) * var(--motion)));
+  }
+}
+
+/* yukarıdan açılan içerik (katlanır panel, menü) */
 @keyframes motion-drop {
   from {
     opacity: 0;
-    transform: translateY(-6px);
+    transform: translateY(calc(-6px * var(--motion)));
   }
 }
 

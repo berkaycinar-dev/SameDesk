@@ -242,12 +242,24 @@ const AvatarChip = ({ avatar }) => (
   </span>
 )
 
+// Durum noktası: durum değişince bir kez büyüyüp oturur (site.css dotPop). İlk çizimde oynamaz; key ile
+// her değişimde yeniden çizilir ve animasyon baştan başlar.
+function StatusDot({ status }) {
+  const [seen, setSeen] = useState(status)
+  const [changed, setChanged] = useState(false)
+  if (status !== seen) {
+    setSeen(status)
+    setChanged(true)
+  }
+  return <span key={status} className="roster__dot" data-pop={changed || undefined} aria-hidden="true" />
+}
+
 // compact: dar (iki sütunlu) listede yalnızca durum noktası görünür; yazı ekran okuyucuda kalır
 function StatusText({ person, now, compact = false }) {
   const away = person.status === 'away' && person.since && now - person.since >= 60000 ? ` · ${Math.floor((now - person.since) / 60000)} dk` : ''
   return (
     <span className="people__status">
-      <span className="roster__dot" aria-hidden="true" />
+      <StatusDot status={person.status} />
       <span className={compact ? 'sr-only' : undefined}>
         {STATUS_LABELS[person.status]}
         {away}
@@ -401,7 +413,7 @@ function StatusMenu({ status, away, onAway, spotName, aside, children }) {
           aria-label={STATUS_COPY.chip(label)}
           onClick={() => setOpen((v) => !v)}
         >
-          <span className="roster__dot" aria-hidden="true" />
+          <StatusDot status={status} />
           {label}
           <svg className="status-pill__chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M6 9l6 6 6-6" />

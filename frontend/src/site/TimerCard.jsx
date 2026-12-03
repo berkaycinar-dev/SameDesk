@@ -63,6 +63,14 @@ const RunIcon = ({ running }) => (
 // ikisi görünmez; 1 / 2 / 3 kısayolu seans sürerken kilit notunu gösterir.
 export default function TimerCard({ timer, title = 'Sayaç', note, compact = false, showStats = true, hints = false, children }) {
   const isFocus = timer.phase === 'focus'
+  // odak bloku süresi dolarak bitti (completed arttı): halka bir kez "done" nabzı atar, animasyon
+  // bitince koşmaya döner. İlk çizimde değil, yalnızca artışta.
+  const [seenDone, setSeenDone] = useState(timer.completed)
+  const [done, setDone] = useState(false)
+  if (timer.completed !== seenDone) {
+    setSeenDone(timer.completed)
+    if (timer.completed > seenDone) setDone(true)
+  }
   const color = isFocus ? 'var(--timer)' : 'var(--break)'
   const offset = CIRC * (1 - timer.remaining / timer.total)
   const locked = !timer.fresh
@@ -107,10 +115,11 @@ export default function TimerCard({ timer, title = 'Sayaç', note, compact = fal
         <span className="site-muted">{note ?? (timer.running ? 'Sayaç çalışıyor' : `${timer.presetInfo.focus} dk odak · ${timer.presetInfo.break} dk mola`)}</span>
       </div>
 
-      {/* data-state: run (çalışıyor; başlarken bir kez nabız), paused (halka söner), idle */}
+      {/* data-state: run (çalışıyor; başlarken bir kez nabız), done (blok bitti, kısa nabız), paused (halka söner), idle */}
       <div
         className="timer-ring"
-        data-state={timer.running ? 'run' : timer.fresh ? 'idle' : 'paused'}
+        data-state={timer.running ? (done ? 'done' : 'run') : timer.fresh ? 'idle' : 'paused'}
+        onAnimationEnd={(e) => e.animationName === 'ringDone' && setDone(false)}
         data-late={(isFocus && !timer.fresh && timer.remaining <= LATE_S) || undefined}
       >
         <svg viewBox="0 0 240 240" aria-hidden="true">
