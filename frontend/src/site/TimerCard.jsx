@@ -36,6 +36,20 @@ const SKIP_COPY = {
 }
 
 const LOCK_MS = 3200
+// son dakikada halka biraz koyulaşır (data-late)
+const LATE_S = 60
+
+// Başlat düğmesinin simgeleri: oynat / duraklat üst üste; çalışırken biri söner, öteki belirir.
+const RunIcon = ({ running }) => (
+  <span className="timer-card__icon" data-running={running || undefined} aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M7 4.5v15l12-7.5z" />
+    </svg>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+      <path d="M9 5v14M15 5v14" />
+    </svg>
+  </span>
+)
 
 // Halkalı pomodoro sayacı. timer: usePomodoro() dönüşü. compact: odak modunda yalnızca halka ve tek
 // eylem kalır. hints: ilk ziyarette yardım satırları görünür. title / note: kartın üst satırı (oda
@@ -94,7 +108,11 @@ export default function TimerCard({ timer, title = 'Sayaç', note, compact = fal
       </div>
 
       {/* data-state: run (çalışıyor; başlarken bir kez nabız), paused (halka söner), idle */}
-      <div className="timer-ring" data-state={timer.running ? 'run' : timer.fresh ? 'idle' : 'paused'}>
+      <div
+        className="timer-ring"
+        data-state={timer.running ? 'run' : timer.fresh ? 'idle' : 'paused'}
+        data-late={(isFocus && !timer.fresh && timer.remaining <= LATE_S) || undefined}
+      >
         <svg viewBox="0 0 240 240" aria-hidden="true">
           <circle cx="120" cy="120" r={R} fill="none" strokeWidth="12" stroke="var(--ring-track, var(--surface-2))" />
           <circle
@@ -126,6 +144,7 @@ export default function TimerCard({ timer, title = 'Sayaç', note, compact = fal
       </span>
 
       <button type="button" className="site-btn site-btn--primary site-btn--wide timer-card__main" onClick={timer.toggle} aria-keyshortcuts="Space">
+        <RunIcon running={timer.running} />
         {timer.running ? TIMER_COPY.pause : timer.fresh ? TIMER_COPY.start : TIMER_COPY.resume}
       </button>
 
@@ -133,7 +152,12 @@ export default function TimerCard({ timer, title = 'Sayaç', note, compact = fal
         <div className="timer-card__quiet">
           {choosing ? (
             <span className="timer-card__durations">
-              <span className="segmented timer-card__presets" role="group" aria-label={TIMER_COPY.presets}>
+              <span
+                className="segmented timer-card__presets"
+                role="group"
+                aria-label={TIMER_COPY.presets}
+                style={{ '--n': PRESETS.length, '--i': Math.max(0, PRESETS.findIndex((p) => p.id === timer.preset)) }}
+              >
                 {PRESETS.map((p, i) => (
                   <button
                     key={p.id}
@@ -146,6 +170,8 @@ export default function TimerCard({ timer, title = 'Sayaç', note, compact = fal
                     {p.label}
                   </button>
                 ))}
+                {/* seçili çipin altındaki çizgi: çipler arasında kayar */}
+                <span className="timer-card__slide" aria-hidden="true" />
               </span>
               <span className="timer-card__unit" aria-hidden="true">
                 {TIMER_COPY.unit}

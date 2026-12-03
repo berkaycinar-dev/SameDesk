@@ -1,7 +1,7 @@
 import RoomShot from './RoomShot'
 
 // Bilinmeyen adres (#yanlis-sayfa): boş bir sayfa ya da sessizce ana sayfaya dönmek yerine ne olduğunu
-// söyler ve iki yol sunar. Görsel: kimsenin oturmadığı boş bir oda.
+// söyler ve iki yol sunar. Görsel: kimsenin oturmadığı boş bir oda; penceresinden bir bulut geçer.
 const NOT_FOUND_COPY = {
   title: 'Bu oda boş',
   text: (path) => `“${path}” adında bir sayfa yok. Bağlantı eski ya da yanlış yazılmış olabilir.`,
@@ -13,7 +13,13 @@ const NOT_FOUND_COPY = {
 export default function NotFoundPage({ path, user, onGo }) {
   return (
     <section className="site-card not-found" aria-labelledby="notFoundTitle">
-      <RoomShot theme="cabin" className="not-found__shot" />
+      <div className="not-found__shot">
+        <RoomShot theme="cabin" />
+        {/* sol duvarın arka penceresinden yavaşça geçen bulut (süs; hareketi azalt'ta yok) */}
+        <span className="not-found__window" aria-hidden="true">
+          <span className="not-found__cloud" />
+        </span>
+      </div>
       <div className="not-found__text">
         <h1 id="notFoundTitle">{NOT_FOUND_COPY.title}</h1>
         <p className="site-muted">{NOT_FOUND_COPY.text(path)}</p>

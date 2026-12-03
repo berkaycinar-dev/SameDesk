@@ -84,9 +84,8 @@ const GITHUB_SITE_COPY = {
   installed: 'SameDesk repolarına kuruldu.',
   installedRoomGone: 'SameDesk repolarına kuruldu ama oda artık yok.',
 }
-// Menüde hangi sekmenin seçili görüneceği: oda oluşturma Lobi'nin alt sayfası. Girilen ortak oda (/oda)
-// menüdeki hiçbir sekme değildir; orada hiçbiri seçili görünmez ("Lobi" ya da "Odam" sanılmasın).
-const NAV_OF = { olustur: 'lobi' }
+// Menüde hangi sekmenin seçili görüneceği: oda oluşturma ve girilen ortak oda (/oda) Lobi'nin alt sayfası.
+const NAV_OF = { olustur: 'lobi', oda: 'lobi' }
 // Eski adresler: Odaya katıl sayfası Lobi'ye taşındı.
 const MOVED = { katil: 'lobi' }
 const GUEST_PAGES = new Set(['giris', 'kayit', 'sifremi-unuttum'])

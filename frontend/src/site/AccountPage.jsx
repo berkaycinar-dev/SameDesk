@@ -1,11 +1,12 @@
 import { useState } from 'react'
+import Icon from './AvatarIcons'
 import { passwordProblem, updateProfile } from './auth'
 import { Field, PasswordInput, PasswordStrength } from './AuthPages'
 import { errorText } from './api'
 import { GITHUB_COPY, githubAvailable, githubErrorText, githubInstallMissing, startGithubInstall, startGithubLink, unlinkGithub } from './github'
 
-// Hesap: header'daki hesap menüsünden (Profilim) açılır. Tek sütun, okuma sırasıyla: kim olduğun (ad,
-// kullanıcı adı), giriş bilgileri (e-posta), şifre ve oturum. Görünüm ve dil Ayarlar sayfasında.
+// Hesap: header'daki hesap menüsünden (Profilim) açılır. Okuma sırasıyla: kim olduğun (ad, kullanıcı adı),
+// giriş bilgileri (e-posta), GitHub; geniş ekranda yanındaki sütunda şifre ve oturum. Görünüm ve dil Ayarlar sayfasında.
 // Şifre değiştirme formu hazırdır ama sunucuda ucu henüz yok (gönderince durum söylenir). E-posta
 // değiştirme ucu da yok: form gösterilmez, durum sessiz bir notla yerinde söylenir.
 const ACCOUNT_COPY = {
@@ -19,11 +20,15 @@ export default function AccountPage({ user, onUserChange, onLogout, github = nul
         <h1>{ACCOUNT_COPY.title}</h1>
       </div>
       <div className="account__stack">
-        <ProfileCard user={user} onUserChange={onUserChange} />
-        <LoginCard user={user} />
-        <PasswordCard user={user} />
-        <GithubCard github={github} onChange={onGithubChange} />
-        <SessionCard onLogout={onLogout} />
+        <div className="account__col">
+          <ProfileCard user={user} onUserChange={onUserChange} />
+          <LoginCard user={user} />
+          <GithubCard github={github} onChange={onGithubChange} />
+        </div>
+        <div className="account__col">
+          <PasswordCard user={user} />
+          <SessionCard onLogout={onLogout} />
+        </div>
       </div>
     </div>
   )
@@ -85,7 +90,10 @@ function GithubCard({ github, onChange }) {
   }
   return (
     <section className="site-card account__card" aria-labelledby="githubBaslik">
-      <h2 id="githubBaslik">{GITHUB_CARD_COPY.title}</h2>
+      <h2 id="githubBaslik">
+        <Icon name="github" size={20} />
+        {GITHUB_CARD_COPY.title}
+      </h2>
       <div className="account__rows">
         <div className="account__row">
           <div className="account__row-text">
@@ -137,7 +145,10 @@ const SESSION_COPY = {
 function SessionCard({ onLogout }) {
   return (
     <section className="site-card account__card" aria-labelledby="oturumBaslik">
-      <h2 id="oturumBaslik">{SESSION_COPY.title}</h2>
+      <h2 id="oturumBaslik">
+        <Icon name="logout" size={20} />
+        {SESSION_COPY.title}
+      </h2>
       <div className="account__rows">
         <div className="account__row">
           <div className="account__row-text">
@@ -211,7 +222,10 @@ function ProfileCard({ user, onUserChange }) {
 
   return (
     <section className="site-card account__card" aria-labelledby="profilBaslik">
-      <h2 id="profilBaslik">{PROFILE_COPY.title}</h2>
+      <h2 id="profilBaslik">
+        <Icon name="body" size={20} />
+        {PROFILE_COPY.title}
+      </h2>
       <form className="auth__form" onSubmit={submit} noValidate>
         <Field id="acc-displayName" label={PROFILE_COPY.displayName} error={f.errors.displayName}>
           <input {...inputProps('acc-displayName', f.errors, 'displayName')} value={f.form.displayName} onChange={f.set('displayName')} autoComplete="name" maxLength={40} />
@@ -277,7 +291,10 @@ function validatePasswords({ current, next, next2 }) {
 function LoginCard({ user }) {
   return (
     <section className="site-card account__card" aria-labelledby="girisBaslik">
-      <h2 id="girisBaslik">{LOGIN_COPY.title}</h2>
+      <h2 id="girisBaslik">
+        <Icon name="mail" size={20} />
+        {LOGIN_COPY.title}
+      </h2>
       <dl className="account__facts">
         <div>
           <dt>{LOGIN_COPY.email}</dt>
@@ -316,7 +333,10 @@ function PasswordCard({ user }) {
 
   return (
     <section className="site-card account__card" aria-labelledby="sifreBaslik">
-      <h2 id="sifreBaslik">{LOGIN_COPY.passwordTitle}</h2>
+      <h2 id="sifreBaslik">
+        <Icon name="lock" size={20} />
+        {LOGIN_COPY.passwordTitle}
+      </h2>
       <form className="auth__form" onSubmit={submit} noValidate aria-labelledby="sifreBaslik">
         {/* parola yöneticisi hangi hesabın şifresi olduğunu bilsin */}
         <input type="text" name="username" autoComplete="username" value={user.email} readOnly hidden />

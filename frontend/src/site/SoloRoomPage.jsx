@@ -71,10 +71,10 @@ export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode
         {timerCard}
         <div className="desk__foot">
           <div className="desk__foot-row">
-            <FocusModeButton onClick={() => onFocusModeChange(true)} hints={hints} />
+            <FocusModeButton onClick={() => onFocusModeChange(true)} />
             <ShortcutHelp />
           </div>
-          <FocusModeNote hints={hints} />
+          <FocusModeNote />
         </div>
       </div>
 

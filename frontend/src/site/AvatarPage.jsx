@@ -95,26 +95,35 @@ function Wardrobe({ avatar, onLoad }) {
     const t = setTimeout(() => setNotice(null), NOTICE_MS[notice.kind])
     return () => clearTimeout(t)
   }, [notice, hold])
+  // kaydet ikonu başarıda 1 sn onay işaretine döner; aynı slota yeniden basınca süre baştan başlar
+  const [done, setDone] = useState(null)
+  useEffect(() => {
+    if (!done) return
+    const t = setTimeout(() => setDone(null), 1000)
+    return () => clearTimeout(t)
+  }, [done])
   const write = (next, kind, slot, prev = null) => {
     setPresets(next)
     const ok = savePresets(next)
     setNotice((n) => ({ kind: ok ? kind : 'error', slot, prev, id: (n?.id ?? 0) + 1 }))
     if (kind !== 'overwrote') setHold(false)
+    return ok
   }
   const wear = (i) => onLoad(sanitizeAvatar({ ...presets[i], name: avatar.name }))
   const save = (i) => {
     const old = presets[i]
     if (old && sameLook(old, avatar)) {
       setNotice((n) => ({ kind: 'same', slot: i, id: (n?.id ?? 0) + 1 }))
+      setDone({ slot: i })
       return
     }
-    write(presets.map((p, k) => (k === i ? { ...avatar } : p)), old ? 'overwrote' : 'saved', i, old)
+    if (write(presets.map((p, k) => (k === i ? { ...avatar } : p)), old ? 'overwrote' : 'saved', i, old)) setDone({ slot: i })
   }
   const restore = () => {
     const { slot, prev } = notice
     write(presets.map((p, k) => (k === slot ? prev : p)), 'restored', slot)
   }
-  const justSaved = notice && (notice.kind === 'saved' || notice.kind === 'overwrote' || notice.kind === 'same') ? notice.slot : null
+  const justSaved = done?.slot ?? null
   const holdOn = { onMouseEnter: () => setHold(true), onMouseLeave: () => setHold(false), onFocus: () => setHold(true), onBlur: () => setHold(false) }
   return (
     <section className="wardrobe" aria-labelledby="wardrobe-title">
@@ -150,12 +159,13 @@ function Wardrobe({ avatar, onLoad }) {
                 onClick={() => (p ? wear(i) : save(i))}
                 title={p ? 'Bu kombini giy' : first ? 'Şu anki görünümü buraya kaydet' : undefined}
               >
-                <span className={p ? undefined : 'wardrobe__ghost'}>
+                {/* kaydedilince soluk silüet yerini gerçek küçük resme bırakır (yeniden kurulup belirir) */}
+                <span key={p ? 'real' : 'ghost'} className={p ? 'wardrobe__real' : 'wardrobe__ghost'}>
                   <AvatarPortrait avatar={p ?? avatar} />
                 </span>
                 <span className="wardrobe__name">
                   Kombin {i + 1}
-                  {(first || worn) && <small>{worn ? 'giyili' : 'Bu görünümü kaydet'}</small>}
+                  {(first || worn) && <small>{worn ? 'giyili' : 'Buraya kaydet'}</small>}
                 </span>
               </button>
               {/* ilk boş slotta gövdenin kendisi kaydeder; köşe ikonu yinelenen bir sekme durağı olurdu */}

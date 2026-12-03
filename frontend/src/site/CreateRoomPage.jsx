@@ -28,7 +28,7 @@ function AccessIcon({ id }) {
   )
 }
 
-// Puan yarışı seçeneğinin simgesi: kupa (açık) / çizgi (kapalı)
+// Puan yarışı seçeneğinin simgesi: kupa (açık; seçilince bir kez parlar) / çizgi (kapalı)
 function RaceIcon({ on }) {
   const common = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }
   if (!on)
@@ -39,8 +39,10 @@ function RaceIcon({ on }) {
       </svg>
     )
   return (
-    <svg {...common}>
+    <svg {...common} overflow="visible">
       <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3" />
+      {/* seçilince bir kez parlayan ışınlar (site.css .race-spark) */}
+      <path className="race-spark" d="M12 -3v2.5M3 0l1.8 1.8M21 0l-1.8 1.8M-1 11h2.5M25 11h-2.5" />
     </svg>
   )
 }
@@ -351,6 +353,7 @@ export default function CreateRoomPage({ onCreate, onBack, isDark = false, githu
               {failure && <p>{failure}</p>}
             </div>
             <button type="submit" className="site-btn site-btn--primary site-btn--wide" disabled={busy}>
+              {!busy && <Icon name="door" size={20} />}
               {busy ? 'Oda oluşturuluyor…' : failure ? 'Tekrar dene' : 'Odayı oluştur ve gir'}
             </button>
           </div>

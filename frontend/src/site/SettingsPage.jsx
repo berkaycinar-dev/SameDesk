@@ -1,8 +1,11 @@
 import { useState } from 'react'
+import Icon from './AvatarIcons'
 import { GoalDialog } from './GoalPanel'
+import { goalPercent } from './goals'
 import useNotifyPref from './notify'
 import { ModeChoice } from './SiteChrome'
 import { PRESETS, formatMinutes } from './usePomodoro'
+import { weekOf } from './weekStats'
 
 // Ayarlar: header'daki hesap menüsünden açılır. Siteyle ilgili tercihler tek yerde: görünüm, dil, sayaç ve
 // çalışma hedefleri. Hesapla ilgili olanlar (ad, şifre) Hesap ayarları'nda kalır.
@@ -31,6 +34,20 @@ const SETTINGS_COPY = {
   daily: 'Günlük hedef',
   weekly: 'Haftalık hedef',
   edit: 'Hedefleri değiştir',
+  progress: (label, pct) => `${label}: hedefin yüzde ${pct}’i tamam`,
+}
+
+// hedef değeri ve yanında ilerleme çubuğu (Sayfam'daki haftalık çubukla aynı)
+function GoalValue({ label, minutes, goal }) {
+  const pct = goalPercent(minutes, goal)
+  return (
+    <span className="settings__goal">
+      <span className="home__week-bar" role="img" aria-label={SETTINGS_COPY.progress(label, pct)}>
+        <span style={{ width: `${Math.min(100, pct)}%` }} />
+      </span>
+      <span className="settings__value">{formatMinutes(goal)}</span>
+    </span>
+  )
 }
 
 const LANGUAGES = [
@@ -70,27 +87,57 @@ export default function SettingsPage({ modePref, onModeChange, timer, timerMode,
         <h1>{SETTINGS_COPY.title}</h1>
       </div>
       <div className="account__grid">
-        <section className="site-card account__card" aria-labelledby="ayarGorunum">
-          <h2 id="ayarGorunum">{SETTINGS_COPY.look}</h2>
-          <div className="account__rows">
-            <Row label={SETTINGS_COPY.theme}>
-              <ModeChoice pref={modePref} onChange={onModeChange} />
-            </Row>
-            <Row label={SETTINGS_COPY.language}>
-              <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.languageGroup}>
-                {LANGUAGES.map((l) => (
-                  <button key={l.id} type="button" lang={l.id} aria-pressed={l.id === 'tr'} disabled={!l.ready} title={l.ready ? undefined : SETTINGS_COPY.soon}>
-                    {l.label}
-                    {!l.ready && <span className="settings__soon">{SETTINGS_COPY.soon}</span>}
-                  </button>
-                ))}
-              </div>
-            </Row>
-          </div>
-        </section>
+        {/* geniş ekranda solda Görünüm ve hedefler, sağda uzun Sayaç kartı: sütunlar yakın boyda biter */}
+        <div className="account__col">
+          <section className="site-card account__card" aria-labelledby="ayarGorunum">
+            <h2 id="ayarGorunum">
+              <Icon name="sunMoon" size={20} />
+              {SETTINGS_COPY.look}
+            </h2>
+            <div className="account__rows">
+              <Row label={SETTINGS_COPY.theme}>
+                <ModeChoice pref={modePref} onChange={onModeChange} />
+              </Row>
+              <Row label={SETTINGS_COPY.language}>
+                <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.languageGroup}>
+                  {LANGUAGES.map((l) => (
+                    <button key={l.id} type="button" lang={l.id} aria-pressed={l.id === 'tr'} disabled={!l.ready} title={l.ready ? undefined : SETTINGS_COPY.soon}>
+                      {l.label}
+                      {!l.ready && <span className="settings__soon">{SETTINGS_COPY.soon}</span>}
+                    </button>
+                  ))}
+                </div>
+              </Row>
+            </div>
+          </section>
+
+
+          <section className="site-card account__card" aria-labelledby="ayarHedef">
+            <h2 id="ayarHedef">
+              <Icon name="flag" size={20} />
+              {SETTINGS_COPY.goals}
+            </h2>
+            <div className="account__rows">
+              <Row label={SETTINGS_COPY.daily}>
+                <GoalValue label={SETTINGS_COPY.daily} minutes={timer.stats.minutes} goal={goals.daily} />
+              </Row>
+              <Row label={SETTINGS_COPY.weekly}>
+                <GoalValue label={SETTINGS_COPY.weekly} minutes={weekOf(timer.history ?? {}).total} goal={goals.weekly} />
+              </Row>
+            </div>
+            <div className="account__actions">
+              <button type="button" className="site-btn" onClick={() => setGoalsOpen(true)}>
+                {SETTINGS_COPY.edit}
+              </button>
+            </div>
+          </section>
+        </div>
 
         <section className="site-card account__card" aria-labelledby="ayarSayac">
-          <h2 id="ayarSayac">{SETTINGS_COPY.timer}</h2>
+          <h2 id="ayarSayac">
+            <Icon name="stopwatch" size={20} />
+            {SETTINGS_COPY.timer}
+          </h2>
           <div className="account__rows">
             <Row label={SETTINGS_COPY.mode}>
               <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.modeGroup}>
@@ -120,23 +167,6 @@ export default function SettingsPage({ modePref, onModeChange, timer, timerMode,
                 </button>
               </div>
             </Row>
-          </div>
-        </section>
-
-        <section className="site-card account__card account__session" aria-labelledby="ayarHedef">
-          <h2 id="ayarHedef">{SETTINGS_COPY.goals}</h2>
-          <div className="account__rows">
-            <Row label={SETTINGS_COPY.daily}>
-              <span className="settings__value">{formatMinutes(goals.daily)}</span>
-            </Row>
-            <Row label={SETTINGS_COPY.weekly}>
-              <span className="settings__value">{formatMinutes(goals.weekly)}</span>
-            </Row>
-          </div>
-          <div className="account__actions">
-            <button type="button" className="site-btn" onClick={() => setGoalsOpen(true)}>
-              {SETTINGS_COPY.edit}
-            </button>
           </div>
         </section>
       </div>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { EMAIL_RE, PASSWORD_RULES, lastLoginId, login, register, validateRegistration } from './auth'
+import Icon from './AvatarIcons'
 import { LegalDialog } from './LegalPages'
 import RoomShot from './RoomShot'
 
@@ -68,7 +69,8 @@ export function PasswordStrength({ value }) {
 export function PasswordInput({ id, value, onChange, onBlur, autoComplete, invalid, placeholder, describedBy }) {
   const [show, setShow] = useState(false)
   return (
-    <span className="pass">
+    <span className="pass iconed">
+      <Icon name="lock" />
       <input
         id={id}
         type={show ? 'text' : 'password'}
@@ -80,8 +82,8 @@ export function PasswordInput({ id, value, onChange, onBlur, autoComplete, inval
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy ?? (invalid ? `${id}-err` : undefined)}
       />
-      <button type="button" className="pass__toggle" onClick={() => setShow((v) => !v)} aria-pressed={show}>
-        {show ? 'Gizle' : 'Göster'}
+      <button type="button" className="pass__toggle" onClick={() => setShow((v) => !v)} aria-label={show ? 'Şifreyi gizle' : 'Şifreyi göster'}>
+        <Icon name={show ? 'eyeOff' : 'eye'} size={20} />
       </button>
     </span>
   )
@@ -138,7 +140,9 @@ export function LoginPage({ onDone, onGo }) {
           </div>
         )}
         <Field id="loginId" label="E-posta">
-          <input
+          <span className="iconed">
+            <Icon name="mail" />
+            <input
             id="loginId"
             value={identifier}
             onChange={(e) => {
@@ -150,7 +154,8 @@ export function LoginPage({ onDone, onGo }) {
             placeholder="ornek@posta.com"
             aria-invalid={bad.id || undefined}
             aria-describedby={bad.id && error ? 'loginErr' : undefined}
-          />
+            />
+          </span>
         </Field>
         <div className="auth-field">
           <span className="auth-field__label-row">
@@ -229,7 +234,9 @@ export function ForgotPasswordPage({ onGo }) {
       </div>
       <form className="auth__form" onSubmit={submit} noValidate>
         <Field id="forgotEmail" label="E-posta" error={error}>
-          <input
+          <span className="iconed">
+            <Icon name="mail" />
+            <input
             id="forgotEmail"
             value={email}
             onChange={(e) => {
@@ -242,10 +249,18 @@ export function ForgotPasswordPage({ onGo }) {
             placeholder="ornek@posta.com"
             aria-invalid={!!error || undefined}
             aria-describedby={error ? 'forgotEmail-err' : undefined}
-          />
+            />
+          </span>
         </Field>
         <p className="form-note form-note--inline" role="status" hidden={!sent}>
-          {sent && FORGOT_COPY.pending(sent)}
+          {sent && (
+            <>
+              <span className="form-note__icon" aria-hidden="true">
+                <Icon name="mail" size={22} />
+              </span>
+              {FORGOT_COPY.pending(sent)}
+            </>
+          )}
         </p>
         <button type="submit" className="site-btn site-btn--primary site-btn--wide">
           {FORGOT_COPY.submit}
@@ -330,6 +345,8 @@ export function RegisterPage({ onDone, onGo }) {
 
   // ilk gönderimden sonra canlı: alan doldukça azalır, hepsi dolunca kaybolur
   const emptyLeft = tried ? REG_ORDER.filter(isEmpty).length : 0
+  // mevcut kurallara uyan dolu kullanıcı adı: yeşil tik (sunucuya ayrıca sorulmaz)
+  const userOk = !isEmpty('username') && !errors.username && !validateRegistration(form).username
 
   const check = (key) => () => {
     if (isEmpty(key)) return
@@ -355,31 +372,48 @@ export function RegisterPage({ onDone, onGo }) {
         <h1>Hesap oluştur</h1>
       </div>
       <form className="auth__form" onSubmit={submit} noValidate>
-        <Field id="reg-displayName" label="Görünen ad" error={errors.displayName}>
-          {input('displayName', { autoComplete: 'name', placeholder: REG_COPY.namePlaceholder, maxLength: 40 })}
-        </Field>
-        <Field id="reg-username" label="Kullanıcı adı" error={errors.username}>
-          {input('username', { autoComplete: 'username', placeholder: REG_COPY.userPlaceholder, maxLength: 20, spellCheck: false })}
-        </Field>
+        <div className="auth__row auth__row--names">
+          <Field id="reg-displayName" label="Görünen ad" error={errors.displayName}>
+            {input('displayName', { autoComplete: 'name', placeholder: REG_COPY.namePlaceholder, maxLength: 40 })}
+          </Field>
+          <Field id="reg-username" label="Kullanıcı adı" error={errors.username}>
+            {/* @ yalnızca görsel; değere eklenmez */}
+            <span className="prefixed">
+              <span aria-hidden="true">@</span>
+              {input('username', { autoComplete: 'username', placeholder: REG_COPY.userPlaceholder, maxLength: 20, spellCheck: false })}
+              {userOk && (
+                <span className="field-ok" role="img" aria-label="Kullanıcı adı uygun">
+                  <Icon name="check" />
+                </span>
+              )}
+            </span>
+          </Field>
+        </div>
         <Field id="reg-email" label="E-posta" error={errors.email}>
-          {input('email', { type: 'email', autoComplete: 'email', placeholder: 'ornek@posta.com' })}
+          <span className="iconed">
+            <Icon name="mail" />
+            {input('email', { type: 'email', autoComplete: 'email', placeholder: 'ornek@posta.com' })}
+          </span>
         </Field>
         <Field id="reg-password" label="Şifre" error={errors.password}>
           <PasswordInput id="reg-password" value={form.password} onChange={set('password')} onBlur={check('password')} autoComplete="new-password" placeholder="En az 8 karakter" invalid={!!errors.password} />
           <PasswordStrength value={form.password} />
         </Field>
         <Field id="reg-password2" label="Şifre tekrar" error={errors.password2}>
-          <input
-            id="reg-password2"
-            type="password"
-            value={form.password2}
-            onChange={set('password2')}
-            onBlur={check('password2')}
-            autoComplete="new-password"
-            placeholder="Şifreni tekrar yaz"
-            aria-invalid={errors.password2 ? true : undefined}
-            aria-describedby={errors.password2 ? 'reg-password2-err' : undefined}
-          />
+          <span className="iconed">
+            <Icon name="lock" />
+            <input
+              id="reg-password2"
+              type="password"
+              value={form.password2}
+              onChange={set('password2')}
+              onBlur={check('password2')}
+              autoComplete="new-password"
+              placeholder="Şifreni tekrar yaz"
+              aria-invalid={errors.password2 ? true : undefined}
+              aria-describedby={errors.password2 ? 'reg-password2-err' : undefined}
+            />
+          </span>
         </Field>
         <div className="auth-terms">
           <label>

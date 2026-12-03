@@ -187,8 +187,8 @@ const FOCUS_MODE_COPY = {
   note: 'Tam ekran: yalnızca oda ve sayaç kalır. Kısayol F; Esc ile çık.',
   // dokunmatik cihaz (fare ve klavye yok sayılır): tuş anılmaz
   noteTouch: 'Tam ekran: yalnızca oda ve sayaç kalır. Çıkmak için “Odak modundan çık” düğmesine dokun.',
-  // simge düğmenin ipucu
-  iconTitle: 'Odak modu (F)',
+  // simge düğmenin ipucu: adı ve açıklaması (açıklama panelde yer kaplamaz)
+  iconTitle: 'Odak modu. Tam ekran: yalnızca oda ve sayaç kalır. Kısayol F; Esc ile çık.',
 }
 const FOCUS_NOTE_ID = 'focusModeNote'
 
@@ -205,10 +205,10 @@ function useTouch() {
   )
 }
 
-// İkincil eylem: panelde tek terracotta düğme sayacın Başlat'ıdır. Açıklaması FocusModeNote'ta; not
-// gizliyken (ilk ziyaretten sonra) fareyle üstüne gelince title olarak da okunur.
+// İkincil eylem: panelde tek terracotta düğme sayacın Başlat'ıdır. Açıklaması ekran okuyucuya
+// FocusModeNote'ta (aria-describedby), görene fareyle üstüne gelince title olarak.
 // compact: yalnızca simge (çok kişili odada durum satırında); adı aria-label, açıklaması title'da.
-export function FocusModeButton({ onClick, hints = false, compact = false }) {
+export function FocusModeButton({ onClick, compact = false }) {
   // F: odak moduna geç (çıkış Esc)
   useShortcut('f', onClick)
   return (
@@ -219,7 +219,7 @@ export function FocusModeButton({ onClick, hints = false, compact = false }) {
       aria-keyshortcuts="F"
       aria-label={compact ? FOCUS_MODE_COPY.button : undefined}
       aria-describedby={FOCUS_NOTE_ID}
-      title={compact ? FOCUS_MODE_COPY.iconTitle : hints ? undefined : FOCUS_MODE_COPY.note}
+      title={compact ? FOCUS_MODE_COPY.iconTitle : FOCUS_MODE_COPY.note}
     >
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
@@ -305,12 +305,12 @@ export function ShortcutHelp() {
   )
 }
 
-// Odak modu düğmesinin açıklaması; sayfada bir FocusModeButton ile birlikte bir kez. İlk ziyarette
-// (hints) görünür, sonra yalnızca ekran okuyucuya kalır.
-export function FocusModeNote({ hints = false }) {
+// Odak modu düğmesinin açıklaması; sayfada bir FocusModeButton ile birlikte bir kez. Yalnızca ekran
+// okuyucuya: görünür kopyası düğmenin title'ında, panelde yer kaplamaz.
+export function FocusModeNote() {
   const touch = useTouch()
   return (
-    <p id={FOCUS_NOTE_ID} className={hints ? 'stage-note' : 'sr-only'}>
+    <p id={FOCUS_NOTE_ID} className="sr-only">
       {touch ? FOCUS_MODE_COPY.noteTouch : FOCUS_MODE_COPY.note}
     </p>
   )

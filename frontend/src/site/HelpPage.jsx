@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Icon from './AvatarIcons'
 import { Field } from './AuthPages'
 
 // Yardım ve geri bildirim: header'daki hesap menüsünden açılır. Solda sık sorulan sorular (açılır kapanır),
@@ -20,9 +21,9 @@ const HELP_COPY = {
 }
 
 const KINDS = [
-  { id: 'idea', label: 'Öneri' },
-  { id: 'bug', label: 'Hata' },
-  { id: 'other', label: 'Diğer' },
+  { id: 'idea', label: 'Öneri', icon: 'bulb' },
+  { id: 'bug', label: 'Hata', icon: 'bug' },
+  { id: 'other', label: 'Diğer', icon: 'message' },
 ]
 
 const MIN_LENGTH = 10
@@ -80,7 +81,6 @@ export default function HelpPage({ onGo }) {
             <button type="button" className="link-btn" onClick={() => onGo('kosullar')}>
               {HELP_COPY.legal}
             </button>
-            {' · '}
             <button type="button" className="link-btn" onClick={() => onGo('gizlilik')}>
               {HELP_COPY.privacy}
             </button>
@@ -129,6 +129,7 @@ function FeedbackCard() {
                   setPending(false)
                 }}
               >
+                <Icon name={k.icon} size={16} />
                 {k.label}
               </button>
             ))}
