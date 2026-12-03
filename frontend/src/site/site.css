@@ -1419,6 +1419,12 @@ html:has(.site-stage-main) {
   background: var(--scene-base, var(--surface-sunken));
 }
 
+/* kayıtlı kombinin küçük resmi: silüetin yerine gelirken belirir */
+.wardrobe__real {
+  display: flex;
+  animation: motion-fade var(--dur-reveal) var(--ease-out);
+}
+
 /* soluk silüet: şu anki avatarın voxel büstü tek tona iner; yan yüz gölgesi (opacity) blok hissini korur */
 .wardrobe__ghost {
   display: flex;
@@ -2414,8 +2420,14 @@ html:has(.site-stage-main) {
     row-gap: 12px;
   }
 
+  /* satırın boyunu sahne belirler: raf boyuna katılmaz (contain: size), sahneyle aynı boyda uzar; sığmayan
+     ayarlar rafın kaydırma alanında kalır. Böylece 1280×720'de tema şeridi ilk ekranda biter. */
   .create-room__stage.room-frame {
-    min-height: clamp(300px, calc(100svh - 360px), 600px);
+    min-height: clamp(300px, calc(100svh - 336px), 600px);
+  }
+
+  .create-room__rail {
+    contain: size;
   }
 
   .create-room__themes .field__label {
@@ -2611,6 +2623,53 @@ html:has(.site-stage-main) {
 .theme-option[aria-pressed='true'] .theme-option__check {
   opacity: 1;
   transform: none;
+  animation: check-pop var(--dur-reveal) var(--ease-out);
+}
+
+/* seçilince onay rozeti kısa bir sıçramayla gelir */
+@keyframes check-pop {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/* üzerine gelince küçük resim hafifçe öne çıkar */
+@media (hover: hover) {
+  .theme-option:hover .theme-option__shot {
+    transform: scale(1.04);
+  }
+}
+
+/* Puan yarışı seçilince kupanın çevresinde tek seferlik parıltı */
+.race-spark {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.access-choice__opt[aria-pressed='true'] .race-spark {
+  animation: race-spark 700ms var(--ease-out) 1;
+}
+
+@keyframes race-spark {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.3);
+  }
 }
 
 @media (max-width: 900px) {
@@ -2639,6 +2698,12 @@ html:has(.site-stage-main) {
     left: auto;
     width: auto;
     margin: 0 10px -14px;
+  }
+
+  /* dar ekranda "Oda adı" çipi levhanın kenarına binmez: üstünde 2 px boşlukla durur */
+  .create-room__sign .door-sign__tag {
+    top: auto;
+    bottom: calc(100% + 2px);
   }
 
   .field.create-room__sign .door-sign__plate textarea {
@@ -2952,6 +3017,15 @@ html:has(.site-stage-main) {
 @media (prefers-reduced-motion: reduce) {
   .theme-option__check {
     transition: opacity var(--dur-fast) var(--ease-standard);
+    transform: none;
+  }
+
+  .theme-option[aria-pressed='true'] .theme-option__check,
+  .access-choice__opt[aria-pressed='true'] .race-spark {
+    animation: none;
+  }
+
+  .theme-option:hover .theme-option__shot {
     transform: none;
   }
 }

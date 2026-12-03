@@ -2764,14 +2764,11 @@
   --strength: var(--line-strong);
 }
 
-.strength--1 { --strength: #b4432f; }
-.strength--2 { --strength: #c27a12; }
-.strength--3 { --strength: #7a8f2e; }
+/* güç arttıkça kil, terakota, yeşil; yazı rengi (--strength-ink) zemine karşı ≥ 4.5:1 tutan tondan */
+.strength--1 { --strength: var(--badge); }
+.strength--2 { --strength: var(--timer-ink); }
+.strength--3 { --strength: var(--status-focus); --strength-ink: var(--success); }
 .strength--4 { --strength: var(--success); }
-
-:root[data-mode='dark'] .strength--1 { --strength: #f08a6a; }
-:root[data-mode='dark'] .strength--2 { --strength: #e8b04a; }
-:root[data-mode='dark'] .strength--3 { --strength: #b5c86a; }
 
 .strength__bars {
   display: grid;
@@ -2797,7 +2794,7 @@
 }
 
 .strength:not(.strength--0) .strength__text {
-  color: var(--strength);
+  color: var(--strength-ink, var(--strength));
 }
 
 /* giriş: şifre etiketi + "Şifremi unuttum" aynı satırda */
@@ -3081,9 +3078,22 @@
   margin: 0 auto;
 }
 
-/* Hesap ayarları: başlık diğer sayfalarla aynı sol kenarda; kartlar tek sütun, okunur genişlikte alt alta */
+/* Hesap ayarları: başlık diğer sayfalarla aynı sol kenarda. Dar ekranda kartlar tek sütun alt alta; geniş
+   ekranda iki sütun (Profil, Giriş bilgileri, GitHub | Şifre, Oturum), sağda boş alan kalmaz */
 .account--profile .account__stack {
-  max-width: 760px;
+  align-items: start;
+}
+
+.account__col {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+@media (min-width: 1000px) {
+  .account--profile .account__stack {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .account__stack {
@@ -3133,6 +3143,18 @@
 .site .account__card h2 {
   margin: 0;
   font-size: var(--text-title-s);
+}
+
+/* kart başlığı simgesi: başlıkla aynı satırda, terakota */
+.site .account__card h2:has(> .icon) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.account__card h2 > .icon {
+  flex: none;
+  color: var(--primary);
 }
 
 /* okunan değerler (kullanıcı adı, e-posta): etiket üstte, değer altta; alan değil */
@@ -5113,9 +5135,78 @@
   margin: clamp(24px, 14vh, 140px) auto;
 }
 
+.not-found__shot {
+  position: relative;
+}
+
 .not-found__shot img {
   width: 100%;
   height: auto;
+}
+
+/* kabin görselinde (480 × 360) sol duvarın arka penceresi: duvarla aynı eğimde paralelkenar */
+.not-found__window {
+  position: absolute;
+  left: 33.6%;
+  top: 19.5%;
+  width: 5.4%;
+  height: 12.5%;
+  overflow: hidden;
+  clip-path: polygon(0 22%, 100% 0, 100% 78%, 0 100%);
+  pointer-events: none;
+}
+
+.not-found__cloud {
+  position: absolute;
+  top: 42%;
+  left: 0;
+  width: 56%;
+  height: 16%;
+  border-radius: var(--radius-pill);
+  background: var(--sign-ink);
+  opacity: 0;
+  animation: not-found-cloud 16s linear infinite;
+}
+
+/* bulutun üst kabarığı */
+.not-found__cloud::before {
+  content: '';
+  position: absolute;
+  left: 22%;
+  bottom: 40%;
+  width: 46%;
+  height: 120%;
+  border-radius: 50%;
+  background: inherit;
+}
+
+/* koyu modda akşam görseli: bulut sönük */
+:root[data-mode='dark'] .not-found__cloud {
+  --cloud-alpha: 0.4;
+}
+
+@keyframes not-found-cloud {
+  0% {
+    transform: translate(-110%, 30%);
+    opacity: 0;
+  }
+  10% {
+    opacity: var(--cloud-alpha, 0.85);
+  }
+  60% {
+    opacity: var(--cloud-alpha, 0.85);
+  }
+  70%,
+  100% {
+    transform: translate(160%, -50%);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .not-found__cloud {
+    animation: none;
+  }
 }
 
 .not-found__text {
@@ -5278,17 +5369,37 @@ button.people__row.people__row--me {
 
 /* ---------- Ayarlar ---------- */
 
-/* kapalı dil seçeneği (henüz hazır değil): soluk, altında küçük "Yakında" */
+/* pasif seçenek (hazır olmayan dil, kilitli süre): soluklaştırılmaz, okunur kalır; kabartısı kalkar,
+   zemini batar, yazısı sessizleşir */
 .mode-choice button:disabled {
+  border-style: solid;
+  background: var(--surface-sunken);
+  box-shadow: none;
+  color: var(--muted);
   cursor: not-allowed;
-  opacity: 0.55;
+  opacity: 1;
 }
 
+/* "Yakında": düğmenin içinde küçük rozet */
 .settings__soon {
-  margin-left: 2px;
-  color: var(--muted);
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--badge-soft);
+  color: var(--badge);
   font-size: var(--text-micro);
   font-weight: 600;
+  line-height: 1.3;
+}
+
+/* hedef değeri ve yanında bu günün / haftanın ilerleme çubuğu */
+.settings__goal {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.settings__goal .home__week-bar {
+  width: 96px;
 }
 
 .settings__value {
@@ -5325,7 +5436,7 @@ button.people__row.people__row--me {
   display: none;
 }
 
-/* sağdaki artı işareti: açıkken eksiye döner */
+/* sağdaki artı işareti: açılınca 45° dönüp çarpı olur */
 .help__item summary::after {
   content: '+';
   flex: none;
@@ -5334,11 +5445,11 @@ button.people__row.people__row--me {
   font-size: 20px;
   font-weight: 500;
   text-align: center;
-  transition: transform var(--dur-fast) var(--ease-standard);
+  transition: transform var(--dur-state) var(--ease-standard);
 }
 
 .help__item[open] summary::after {
-  content: '−';
+  transform: rotate(45deg);
 }
 
 .site .help__item p {
@@ -5349,6 +5460,9 @@ button.people__row.people__row--me {
 }
 
 .site .help__legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
   margin: 0;
   font-size: var(--text-label);
 }
