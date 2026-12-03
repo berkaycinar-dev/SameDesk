@@ -262,6 +262,34 @@ function ResetGlyph() {
   )
 }
 
+// Gün zamanı simgeleri (aynı 24 px çizgi dili): Otomatik yarısı dolu güneş (saat karar verir), Gündüz
+// güneş, Akşam ufukta batan güneş, Gece ay.
+const TIME_GLYPHS = {
+  auto: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 8a4 4 0 0 0 0 8z" fill="currentColor" />
+      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </>
+  ),
+  day: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </>
+  ),
+  evening: <path d="M2 18h20M6 18a6 6 0 0 1 12 0M12 5v3M4.9 10.1l1.4 1.4M19.1 10.1l-1.4 1.4M8 22h8" />,
+  night: <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z" />,
+}
+
+function TimeGlyph({ mode, size = 16 }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
+      {TIME_GLYPHS[mode]}
+    </svg>
+  )
+}
+
 // Katlanır gün zamanı seçici: düğme o anki seçimi gösterir, menü yukarı açılır;
 // seçim, dışarı tıklama ya da Esc kapatır.
 function TimeMenu({ mode, onChange }) {
@@ -304,6 +332,7 @@ function TimeMenu({ mode, onChange }) {
               <svg className="room-canvas__time-check" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
                 <path d="M20 6 9 17l-5-5" />
               </svg>
+              <TimeGlyph mode={m} size={14} />
               {TIME_LABELS[m]}
             </button>
           ))}
@@ -318,10 +347,7 @@ function TimeMenu({ mode, onChange }) {
         aria-label={`Gün zamanı: ${TIME_LABELS[mode]}`}
         onClick={() => setOpen((o) => !o)}
       >
-        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-          <circle cx="12" cy="12" r="4" />
-          <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-        </svg>
+        <TimeGlyph mode={mode} />
         <span>{TIME_LABELS[mode]}</span>
         <svg className="room-canvas__time-chev" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
           <path d="m6 15 6-6 6 6" />

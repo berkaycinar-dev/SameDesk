@@ -193,7 +193,7 @@ const LEAVE = 'Odadan çık'
 const DELETE_ROOM = 'Odayı sil'
 // Kişi listesi yalnızca şu an odada olanları gösterir. Başkalarının bugünkü odak süresi sunucuda yok;
 // uydurulmaz (seninki sayaçtaki "Bugün" satırında).
-const PEOPLE_COPY = { title: 'Odadakiler', tab: 'Kişiler', list: 'Şu an buradakiler', tabs: 'Masa', timer: 'Sayaç' }
+const PEOPLE_COPY = { title: 'Odadakiler', tab: 'Kişiler', list: 'Şu an buradakiler', tabs: 'Masa', timer: 'Sayaç', emptySeat: 'Boş koltuk' }
 
 // Şimdiki zaman; every ms'de bir yenilenir (listede uzaktaki dakikası).
 function useClock(every) {
@@ -650,7 +650,9 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
   }
   const { race, failed: raceFailed } = useRace(room.id, !!room.race, raceTick)
   const myRace = race?.entries?.find((e) => e.me) ?? null
-  const peopleLayout = listLayout(people.length)
+  // oda kapasitesinden kalan koltuklar listede kesikli satır olarak durur (6 kişilik odada 4 kişi: 2 boş)
+  const emptySeats = Math.max(0, (room.capacity ?? 0) - people.length)
+  const peopleLayout = listLayout(people.length + emptySeats)
 
   const timerCard = <TimerArea mode={timerMode} timer={timer} stopwatch={stopwatch} compact={focusMode} hints={hints} />
 
@@ -722,9 +724,9 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
                 title={PEOPLE_COPY.timer}
                 onClick={() => pickTab('timer')}
               >
+                {/* kum saati: sekme hem pomodoroyu hem kronometreyi taşır; içindeki Kronometre kutusunun simgesinden ayrı */}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <circle cx="12" cy="13" r="8" />
-                  <path d="M12 9v4l2.5 2.5M9 2h6" />
+                  <path d="M5 2h14M5 22h14M17 2v4.2a2 2 0 0 1-.6 1.4L12 12l4.4 4.4a2 2 0 0 1 .6 1.4V22M7 2v4.2a2 2 0 0 0 .6 1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22" />
                 </svg>
                 <span className="desk-tabs__label">{PEOPLE_COPY.timer}</span>
               </button>
@@ -828,6 +830,11 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
                   <span className="people__name">{p.name}</span>
                   <StatusText person={p} now={now} compact={peopleLayout.wide} />
                 </button>
+              </li>
+            ))}
+            {Array.from({ length: emptySeats }, (_, i) => (
+              <li key={`empty-${i}`} className="people__item" aria-hidden="true">
+                <span className="people__row people__row--empty">{PEOPLE_COPY.emptySeat}</span>
               </li>
             ))}
           </ul>

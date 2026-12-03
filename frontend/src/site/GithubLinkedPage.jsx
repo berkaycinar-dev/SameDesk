@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { errorText } from './api'
+import RoomShot from './RoomShot'
 import { GITHUB_COPY, fetchGithub, githubErrorText, githubInstallMissing, linkGithub, startGithubInstall, startGithubLink, takeGithubReturn } from './github'
 
 const PAGE_COPY = {
@@ -73,6 +74,7 @@ export default function GithubLinkedPage({ onDone, onStatus, onGo }) {
         <h1>{PAGE_COPY.title}</h1>
       </div>
       <section className="site-card account__card">
+        <OfficeShot />
         {problem ? (
           <>
             <p className="form-error" role="alert">
@@ -100,6 +102,9 @@ export default function GithubLinkedPage({ onDone, onStatus, onGo }) {
   )
 }
 
+// GitHub dönüş sayfalarının küçük görseli: yazılım ofisi. Süs; alt boş.
+const OfficeShot = () => <RoomShot theme="office" className="github-return__shot" />
+
 // 2. adım: hesap bağlandı, SameDesk App'i repolara kurulmalı. Kurulumdan dönünce aynı returnTo ile devam edilir.
 function InstallStep({ status, returnTo, onLater, note = '' }) {
   const [busy, setBusy] = useState(false)
@@ -120,6 +125,7 @@ function InstallStep({ status, returnTo, onLater, note = '' }) {
         <h1>{GITHUB_COPY.installTitle}</h1>
       </div>
       <section className="site-card account__card">
+        <OfficeShot />
         {status?.login && <p className="site-muted">{`@${status.login} olarak bağlandın.`}</p>}
         {note && (
           <p className="form-error" role="alert">
@@ -188,6 +194,7 @@ export function GithubInstalledPage({ onDone, onGo }) {
         <h1>{PAGE_COPY.title}</h1>
       </div>
       <section className="site-card account__card">
+        <OfficeShot />
         {state.kind === 'failed' ? (
           <>
             <p className="form-error" role="alert">

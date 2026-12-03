@@ -18,6 +18,33 @@ import Icon from './AvatarIcons'
 // Varış levhasının metni (bkz. RoomStage).
 const ARRIVE_LEAD = 'Odana girdin'
 
+const BLOCKS_COPY = {
+  title: 'Bugünün blokları',
+  count: (n) => `${n} blok`,
+  none: 'Henüz blok yok',
+}
+
+// Bugün biten her odak bloğu için bir sayaç karesi (timer.stats.pomodoros). Sayfa açıkken biten blok
+// yerine oturarak gelir; açılışta var olanlar sakin durur.
+function DayBlocks({ count }) {
+  const [initial] = useState(count)
+  return (
+    <section className="stage-card day-blocks" aria-labelledby="gunBloklari">
+      <h2 id="gunBloklari" className="day-blocks__title">
+        {BLOCKS_COPY.title}
+        <span className="day-blocks__count">{count > 0 ? BLOCKS_COPY.count(count) : BLOCKS_COPY.none}</span>
+      </h2>
+      <ol className="day-blocks__row" aria-hidden="true">
+        {count > 0 ? (
+          Array.from({ length: count }, (_, i) => <li key={i} className="day-blocks__block" data-new={i >= initial || undefined} />)
+        ) : (
+          <li className="day-blocks__block day-blocks__block--empty" />
+        )}
+      </ol>
+    </section>
+  )
+}
+
 export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode, onTimerModeChange, goals, onGoalsChange, focusMode, onFocusModeChange, arriving, isDark = false }) {
   const [goalsOpen, setGoalsOpen] = useState(false)
   const weekMinutes = weekOf(timer.history ?? {}).total
@@ -164,6 +191,7 @@ export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode
           </fieldset>
         </div>
       </section>
+      <DayBlocks count={timer.stats.pomodoros} />
       <GoalDialog open={goalsOpen} goals={goals} onSave={onGoalsChange} onClose={() => setGoalsOpen(false)} />
     </>
   )

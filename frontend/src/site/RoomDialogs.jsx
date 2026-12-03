@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Dotted from './Dotted'
 import Icon from './AvatarIcons'
+import RoomShot from './RoomShot'
 import { MAX_JOINED_ROOMS, MAX_OWNED_ROOMS } from './roomStore'
 import { GITHUB_COPY } from './github'
 
@@ -198,6 +199,8 @@ export function RoomLimitDialog({ limit, onClose, onRemove }) {
               const action = owned ? LIMIT_COPY.delete : LIMIT_COPY.leave
               return (
                 <li key={room.id} className="room-limit__item" data-room={room.id}>
+                  {/* hangi oda olduğu adı okumadan da tanınsın: temanın küçük görseli */}
+                  <RoomShot theme={room.theme} className="room-limit__shot" />
                   <span className="room-limit__name">
                     <Dotted text={room.name} />
                     <span className="room-limit__meta">{room.access === 'invite' ? LIMIT_COPY.invite : LIMIT_COPY.open}</span>

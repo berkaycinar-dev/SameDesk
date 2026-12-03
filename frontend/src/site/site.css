@@ -103,6 +103,20 @@ html:has(dialog:modal) {
   margin: 0;
 }
 
+/* boş lobi: ortada sönük lambalı oda, başlık satırı ve tek eylem (görsel süzgeci pages.css .empty-lamp__img) */
+.empty-note--lamp {
+  align-items: center;
+  padding: 28px 20px;
+  text-align: center;
+}
+
+.site .empty-note--lamp .empty-lamp__title {
+  margin-top: 4px;
+  color: var(--text-2);
+  font-size: var(--text-lead);
+  font-weight: 600;
+}
+
 /* bir bütün kalan ifade ("7 kişilik", "herkese açık"): satır ancak çevresindeki ayraçlarda kırılır */
 .nobreak {
   white-space: nowrap;
@@ -229,6 +243,34 @@ html:has(dialog:modal) {
 
 .mode-btn:hover {
   border-color: var(--line-strong);
+}
+
+/* güneş ↔ ay: ikisi aynı hücrede; giden saat yönünde dönüp söner, gelen aynı yönden yerine oturur.
+   Hareketi azalt'ta (--motion: 0) dönüş yok, yalnızca solma. */
+.mode-btn__icons {
+  display: grid;
+}
+
+.mode-btn__icon {
+  display: grid;
+  grid-area: 1 / 1;
+  transition: opacity var(--dur-state) var(--ease-standard), transform var(--dur-reveal) var(--ease-out);
+}
+
+.mode-btn__icons[data-mode='dark'] .mode-btn__icon--light {
+  opacity: 0;
+  transform: rotate(calc(90deg * var(--motion))) scale(calc(1 - 0.4 * var(--motion)));
+}
+
+.mode-btn__icons[data-mode='light'] .mode-btn__icon--dark {
+  opacity: 0;
+  transform: rotate(calc(-90deg * var(--motion))) scale(calc(1 - 0.4 * var(--motion)));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mode-btn__icon {
+    transition: opacity var(--dur-state) var(--ease-standard);
+  }
 }
 
 /* Açık / Koyu: iki eşit parça */
@@ -2397,6 +2439,8 @@ html:has(dialog:modal) {
 
 .create-room__sign .door-sign__plate {
   padding: 6px 36px 4px;
+  /* yazarken üst kenarından asılı gibi sallanır (CreateRoomPage swingPlate) */
+  transform-origin: 50% 0;
 }
 
 /* tabela yazısı: 33 px; yer tutucu ile yazılan ad aynı yükseklikte */
@@ -3551,6 +3595,23 @@ html:has(dialog:modal) {
   overflow: hidden;
   border-radius: var(--radius-control);
   background: var(--lobby-shot-bg, var(--surface));
+}
+
+/* sayaç başlayınca Odam'ın görseli bir kez nefes alır (data-running gelince) */
+.hdr-timer[data-running] .hdr-timer__shot {
+  animation: hdr-shot-beat 420ms var(--ease-out);
+}
+
+@keyframes hdr-shot-beat {
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hdr-timer[data-running] .hdr-timer__shot {
+    animation: none;
+  }
 }
 
 .hdr-timer__img {

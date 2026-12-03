@@ -592,6 +592,58 @@
   min-height: 44px;
 }
 
+/* tema kartı kapısı: kartın tamamı tek düğme. Üzerine gelince yalnızca oda görseli 4 px yükselir;
+   kart, zemin ve ad yerinde kalır. Odak halkası kartın içine çizilir (kart overflow: hidden). */
+.lp-card__door {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.site .lp-card__door:focus-visible {
+  outline-offset: -3px;
+}
+
+.lp-card__door .lp-card__img {
+  transition: transform var(--dur-state) var(--ease-out);
+}
+
+.lp-card__door:hover .lp-card__img,
+.lp-card__door:focus-visible .lp-card__img {
+  transform: translateY(-4px);
+}
+
+/* "Kapıyı aç": basılınca ok kapıya doğru 2 px kayar */
+.lp-hero__go svg {
+  transition: transform var(--dur-press) var(--ease-out);
+}
+
+.lp-hero__go:active svg {
+  transform: translateX(2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-card__door .lp-card__img,
+  .lp-hero__go svg {
+    transition: none;
+  }
+
+  .lp-card__door:hover .lp-card__img,
+  .lp-card__door:focus-visible .lp-card__img,
+  .lp-hero__go:active svg {
+    transform: none;
+  }
+}
+
 /* kapanış: Sayfam'daki günün sözü kartı (kâğıt; koyu modda ahşap), yanında tek eylem */
 .lp-quote {
   display: flex;
@@ -1265,18 +1317,66 @@
   font-weight: 600;
 }
 
-/* lamba sönük: görsel soluk ve gölgede (ilk blokla Sayfam'da gerçek grafik gelir) */
-.home__chart-empty-img {
+/* lamba sönük: görsel soluk ve gölgede (ilk blokla Sayfam'da gerçek grafik gelir). Boş lobi aynı süzgeci kullanır. */
+.home__chart-empty-img,
+.empty-lamp__img {
   width: min(240px, 70%);
   aspect-ratio: 4 / 3;
   opacity: 0.72;
   filter: saturate(0.55) brightness(0.86);
 }
 
-.home__chart-empty-img img {
+.home__chart-empty-img img,
+.empty-lamp__img img {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+/* boş hafta, üzerine gelince ya da "Odama gir" odaklanınca: lamba yanar. Süzgeçsiz aynı görsel
+   üstte durur, yalnızca opaklığı değişir (süzgeç geçişi yok). */
+.home__lamp {
+  position: relative;
+  display: grid;
+  width: min(240px, 70%);
+}
+
+.home__lamp > .home__chart-empty-img {
+  grid-area: 1 / 1;
+  width: 100%;
+}
+
+.home__lamp > .home__chart-empty-img--lit {
+  opacity: 0;
+  filter: none;
+  transition: opacity var(--dur-reveal) var(--ease-out);
+}
+
+.home__chart-empty:hover .home__chart-empty-img--lit,
+.home__chart-empty:focus-within .home__chart-empty-img--lit {
+  opacity: 1;
+}
+
+/* ilk blok bitince bugünün çubuğu yerinden yükselir (günde bir kez; HomePage TodayFill data-rise verir) */
+.home__bar-fill[data-rise] {
+  transform-origin: bottom;
+  animation: home-bar-rise 700ms var(--ease-out) both;
+}
+
+@keyframes home-bar-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home__lamp > .home__chart-empty-img--lit {
+    transition: none;
+  }
+
+  .home__bar-fill[data-rise] {
+    animation: none;
+  }
 }
 
 .home__bars[data-empty] {
@@ -2686,6 +2786,67 @@
   animation: motion-drop var(--dur-state) var(--ease-out);
 }
 
+/* Odam: bugün biten her odak bloğu için sayaç renginde küçük kare (oda ayarlarının altında) */
+.day-blocks {
+  display: grid;
+  gap: 12px;
+}
+
+.site .day-blocks__title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  color: var(--text);
+  font: 700 var(--text-body) var(--font-display);
+}
+
+.day-blocks__count {
+  color: var(--muted);
+  font: 500 var(--text-label) var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.day-blocks__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day-blocks__block {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--timer);
+}
+
+.day-blocks__block--empty {
+  border: 1px dashed var(--line-strong);
+  background: none;
+}
+
+/* sayfa açıkken biten blok: kare yerine oturur */
+.day-blocks__block[data-new] {
+  animation: day-block-in var(--dur-reveal) var(--ease-out);
+}
+
+@keyframes day-block-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .day-blocks__block[data-new] {
+    animation: none;
+  }
+}
+
 /* başlık içindeki düğme: h2 yalnızca belge yapısı için, görünüm düğmede */
 .site .fold__heading {
   margin: 0;
@@ -3173,6 +3334,17 @@
   accent-color: var(--primary);
 }
 
+/* koşullar kabul edilince (kutudan ya da metnin "Kabul ediyorum"undan) tema kartı onayıyla aynı sıçrama */
+.auth-terms input:checked {
+  animation: check-pop var(--dur-reveal) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-terms input:checked {
+    animation: none;
+  }
+}
+
 /* metin içi bağlantı düğmesi (onay kutusu yazısı) */
 .inline-link {
   display: inline;
@@ -3407,6 +3579,18 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+/* GitHub dönüş sayfaları: kartın başında küçük ofis görseli */
+.github-return__shot {
+  width: 120px;
+  margin-bottom: 4px;
+}
+
+.github-return__shot img,
+.room-limit__shot img {
+  width: 100%;
+  height: auto;
 }
 
 .site .account__card h2 {
@@ -5600,28 +5784,27 @@
   height: auto;
 }
 
-/* kabin görselinde (480 × 360) sol duvarın arka penceresi: duvarla aynı eğimde paralelkenar */
-.not-found__window {
+/* kamp görselinde (480 × 360) ağaçların üstündeki açık gökyüzü şeridi: bulut buradan geçer */
+.not-found__sky {
   position: absolute;
-  left: 33.6%;
-  top: 19.5%;
-  width: 5.4%;
-  height: 12.5%;
+  left: 8%;
+  top: 4%;
+  width: 84%;
+  height: 20%;
   overflow: hidden;
-  clip-path: polygon(0 22%, 100% 0, 100% 78%, 0 100%);
   pointer-events: none;
 }
 
 .not-found__cloud {
   position: absolute;
-  top: 42%;
+  top: 46%;
   left: 0;
-  width: 56%;
+  width: 12%;
   height: 16%;
   border-radius: var(--radius-pill);
-  background: var(--sign-ink);
+  background: var(--line-strong);
   opacity: 0;
-  animation: not-found-cloud 16s linear infinite;
+  animation: not-found-cloud 22s linear infinite;
 }
 
 /* bulutun üst kabarığı */
@@ -5643,18 +5826,18 @@
 
 @keyframes not-found-cloud {
   0% {
-    transform: translate(-110%, 30%);
+    transform: translate(-120%, 20%);
     opacity: 0;
   }
   10% {
     opacity: var(--cloud-alpha, 0.85);
   }
-  60% {
+  80% {
     opacity: var(--cloud-alpha, 0.85);
   }
-  70%,
+  92%,
   100% {
-    transform: translate(160%, -50%);
+    transform: translate(780%, -30%);
     opacity: 0;
   }
 }
@@ -5706,6 +5889,13 @@ button.people__row {
 
 button.people__row.people__row--me {
   background: var(--primary-soft);
+}
+
+/* boş koltuk: kesikli kenarlı sessiz satır; avatar yerine boşluk, yazı soluk */
+.people__row--empty {
+  border: 1px dashed var(--line-strong);
+  color: var(--muted);
+  font-size: var(--text-label);
 }
 
 @media (hover: hover) {
@@ -6060,8 +6250,14 @@ button.people__row.people__row--me {
   gap: 6px;
 }
 
+.room-limit__shot {
+  flex: none;
+  width: 40px;
+}
+
 .room-limit__name {
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-width: 0;
   font-weight: 600;
@@ -6260,6 +6456,14 @@ button.people__row.people__row--me {
   color: var(--text-2);
   font: 700 var(--text-label) var(--font-numeric);
   font-variant-numeric: tabular-nums;
+}
+
+/* liderin adının yanında küçük kupa */
+.race__lead {
+  display: inline-flex;
+  margin-left: 6px;
+  color: var(--badge);
+  vertical-align: -1px;
 }
 
 .race__rank[data-rank='1'] {

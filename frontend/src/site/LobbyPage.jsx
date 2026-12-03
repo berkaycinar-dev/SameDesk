@@ -384,6 +384,7 @@ const LOBBY_COPY = {
   since: (min) => (min < 1 ? 'az önce geldi' : min < 60 ? `${min} dk’dır burada` : `${Math.floor(min / 60)} sa’tir burada`),
   more: (n) => `+${n} kişi`,
   noRooms: 'Şu an açık oda yok.',
+  firstLamp: 'İlk lambayı sen yak',
   pagerPublic: 'Herkese açık oda sayfaları',
   pagerInvite: 'Davetli oda sayfaları',
   prev: 'Önceki',
@@ -720,7 +721,7 @@ export default function LobbyPage({ rooms, joined, username, waking = false, rec
             {waking && !searching ? (
               <RoomSkeletons />
             ) : (
-            <div className="empty-note">
+            <div className={searching ? 'empty-note' : 'empty-note empty-note--lamp'}>
               {searching ? (
                 <>
                   <p>{SEARCH_COPY.noMatch(query.trim())}</p>
@@ -730,6 +731,9 @@ export default function LobbyPage({ rooms, joined, username, waking = false, rec
                 </>
               ) : (
                 <>
+                  {/* boş lobi: lambası sönük kütüphane (Sayfam'daki boş haftayla aynı süzgeç) */}
+                  <RoomShot theme="library" className="empty-lamp__img" />
+                  <p className="empty-lamp__title">{LOBBY_COPY.firstLamp}</p>
                   <p>{LOBBY_COPY.noRooms}</p>
                   <button type="button" className="site-btn" onClick={onCreate}>
                     <PlusIcon />

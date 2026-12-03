@@ -63,7 +63,15 @@ export function ModeToggle({ pref, onChange }) {
   const label = MODE_COPY.toggle[pref === 'dark' ? 'dark' : 'light']
   return (
     <button type="button" className="mode-btn" aria-label={label} title={label} onClick={() => onChange(next)}>
-      <ModeIcon id={pref === 'dark' ? 'dark' : 'light'} />
+      {/* iki ikon üst üste: geçişte biri dönerek söner, öbürü dönerek gelir (site.css .mode-btn__icon) */}
+      <span className="mode-btn__icons" data-mode={pref === 'dark' ? 'dark' : 'light'}>
+        <span className="mode-btn__icon mode-btn__icon--light">
+          <ModeIcon id="light" />
+        </span>
+        <span className="mode-btn__icon mode-btn__icon--dark">
+          <ModeIcon id="dark" />
+        </span>
+      </span>
     </button>
   )
 }

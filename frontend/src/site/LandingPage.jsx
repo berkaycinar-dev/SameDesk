@@ -81,6 +81,7 @@ const COPY = {
   corridorTitle: 'Bugün hangi odada çalışırsın?',
   build: 'Kendi odanı kur',
   doorsLabel: (n) => `${n} oda teması`,
+  doorLabel: (theme, signedIn) => (signedIn ? `${theme} temasıyla oda kur` : `${theme} odası için kayıt ol`),
   start: 'Hemen başla',
   quoteNote: 'Her 25 dakikalık blok bir damla. Masan seni bekliyor.',
 }
@@ -128,7 +129,7 @@ export default function LandingPage({ user, avatar, rooms = [], onGo, onEnter })
             <p className="lp-lead">{COPY.lead}</p>
             <div className="lp-hero__actions">
               {/* kapıyı aç: misafir kayda gider ("Hemen başla" ile aynı yer; hesabı olan oradan girişe geçer) */}
-              <button type="button" className="site-btn site-btn--primary site-btn--wide" onClick={start}>
+              <button type="button" className="site-btn site-btn--primary site-btn--wide lp-hero__go" onClick={start}>
                 {user ? COPY.home : COPY.open}
                 <Arrow />
               </button>
@@ -194,14 +195,17 @@ export default function LandingPage({ user, avatar, rooms = [], onGo, onEnter })
             </button>
           </div>
           <ul className="lp-cards lp-cards--themes" aria-label={COPY.doorsLabel(LISTED_THEMES.length)}>
-            {LISTED_THEMES.map(([key]) => (
+            {/* tema kartı bir kapı: misafiri kayda, oturum açmışı oda kurmaya götürür ("Kendi odanı kur" ile aynı yer) */}
+            {LISTED_THEMES.map(([key, t]) => (
               <li key={key} className="lp-card">
-                <div className="lp-card__shot">
-                  <RoomShot theme={key} className="lp-card__img" />
-                </div>
-                <div className="lp-card__body">
-                  <ThemeLabel theme={key} className="lp-card__theme" />
-                </div>
+                <button type="button" className="lp-card__door" onClick={() => onGo(user ? 'olustur' : 'kayit')} aria-label={COPY.doorLabel(t.label, Boolean(user))}>
+                  <span className="lp-card__shot">
+                    <RoomShot theme={key} className="lp-card__img" />
+                  </span>
+                  <span className="lp-card__body">
+                    <ThemeLabel theme={key} className="lp-card__theme" />
+                  </span>
+                </button>
               </li>
             ))}
           </ul>
