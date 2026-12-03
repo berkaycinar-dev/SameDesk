@@ -2348,14 +2348,6 @@
     gap: 8px;
   }
 
-  .stage:not(.stage--focus) .stage__panel:has(.desk-tabs) .timer-ring {
-    width: min(96px, 100%);
-  }
-
-  .stage:not(.stage--focus) .stage__panel:has(.desk-tabs) .timer-ring__clock {
-    font-size: var(--text-title-l);
-  }
-
   .stage:not(.stage--focus) .stage__panel:has(.desk-tabs) .timer-card__main {
     min-height: 44px;
   }
@@ -6485,7 +6477,7 @@ button.people__row.people__row--me {
   opacity: 0.55;
 }
 
-/* (i): kuralların kutusu, düğmenin üstünde sağa yaslı */
+/* (i): kuralların kutusu, düğmenin altında sağa yaslı */
 .race-info {
   position: relative;
   flex: none;
@@ -6511,8 +6503,8 @@ button.people__row.people__row--me {
 
 .race-info__pop {
   position: absolute;
-  /* yukarı açılır: altındaki sıralamayı örtmez, telefonda alttaki sayaç şeridinin altında kalmaz */
-  bottom: calc(100% + 6px);
+  /* aşağı açılır: yukarı açılınca panelin üst kenarında yarısı kesiliyordu */
+  top: calc(100% + 6px);
   right: 0;
   z-index: 6;
   width: min(280px, calc(100vw - 32px));
