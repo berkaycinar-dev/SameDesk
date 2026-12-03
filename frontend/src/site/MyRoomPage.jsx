@@ -683,24 +683,18 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
           aside={
             <span className="desk__quick">
               <ShortcutHelp />
-              <FocusModeButton compact onClick={() => onFocusModeChange(true)} hints={hints} />
+              <FocusModeButton compact onClick={() => onFocusModeChange(true)} />
               <button type="button" className="site-btn site-btn--small desk__leave" onClick={leave}>
                 {LEAVE}
               </button>
-              {/* yalnızca odanın sahibi odayı kapatabilir (onaylı) */}
-              {room.myRole === 'OWNER' && onDelete && (
-                <button type="button" className="site-btn site-btn--small desk__delete" onClick={onDelete}>
-                  {DELETE_ROOM}
-                </button>
-              )}
             </span>
           }
         >
           <SpotPicker spots={spots} value={spotValue} onPick={pickSpot} note={myStatus !== 'break' && spot ? STATUS_COPY.nextBreak : null} />
         </StatusMenu>
-        {/* odak modunun açıklaması: ilk ziyarette görünür, sonra yalnızca ekran okuyucuya */}
         <WorkingOnField username={username} className="desk__working" />
-        <FocusModeNote hints={hints} />
+        {/* odak modunun açıklaması: yalnızca ekran okuyucuya (görünür kopyası düğmenin title'ında) */}
+        <FocusModeNote />
         {/* masanın alt yarısı üç sekme: Sayaç (pomodoro / kronometre), Odadakiler ve (oda yarışla kurulduysa)
             Puan yarışı. Sekmeler ortada; yarışın kuralları sağdaki (i) düğmesinin kutusunda. */}
         <div className="desk-tabs">
@@ -828,6 +822,16 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
             </div>
           </div>
         </div>
+        {/* yalnızca odanın sahibi odayı kapatabilir (onaylı). Odadan çık'tan uzakta, masanın en altında
+            sessiz bir uyarı bağlantısı: yanlışlıkla basılmasın */}
+        {room.myRole === 'OWNER' && onDelete && (
+          <p className="desk__danger">
+            <button type="button" className="link-btn desk__delete" onClick={onDelete}>
+              <Icon name="trash" size={14} />
+              {DELETE_ROOM}
+            </button>
+          </p>
+        )}
       </div>
       {cardPerson &&<PersonCard id={cardId} person={cardPerson} anchor={card.anchor} prefer={card.prefer} />}
     </>

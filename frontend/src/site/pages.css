@@ -3461,7 +3461,6 @@
   display: inline-flex;
   flex: none;
   gap: 8px;
-  margin-left: auto;
 }
 
 .focus-btn--icon.site-btn,
@@ -6022,5 +6021,111 @@ ul.create-room__race-note li::before {
     color: var(--primary);
     font-size: var(--text-meta);
     font-variant-numeric: tabular-nums;
+  }
+}
+
+
+/* ---------- Oda / Odam: masa eylemleri, sayaç ayrıntıları ---------- */
+
+/* Odayı sil: Odadan çık'tan uzakta, masanın en altında sessiz uyarı bağlantısı */
+.desk__danger {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: -6px !important;
+}
+
+.desk__delete.link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  color: var(--room-warn);
+  font-size: var(--text-meta);
+}
+
+.desk__delete.link-btn:hover:not(:disabled) {
+  background: none;
+  color: var(--room-warn);
+}
+
+/* Kişiler sekmesindeki sayı: küçük terakota rozet */
+.desk-tabs__tab .fold__count {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+/* Ne üzerinde çalışıyorsun: alan yumuşakça açılır */
+.working-on__form {
+  animation: motion-drop var(--dur-state) var(--ease-out);
+}
+
+/* Başlat: oynat / duraklat simgeleri üst üste, aralarında yalnızca opaklık geçişi */
+.timer-card__icon {
+  display: inline-grid;
+  flex: none;
+}
+
+.timer-card__icon svg {
+  grid-area: 1 / 1;
+  transition: opacity var(--dur-state) var(--ease-standard);
+}
+
+.timer-card__icon svg:last-child,
+.timer-card__icon[data-running] svg:first-child {
+  opacity: 0;
+}
+
+.timer-card__icon[data-running] svg:last-child {
+  opacity: 1;
+}
+
+/* Süre çipleri eşit genişlikte; seçilinin altındaki çizgi çipler arasında kayar (transform) */
+.timer-card__presets {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
+}
+
+.timer-card__slide {
+  position: absolute;
+  bottom: 6px;
+  left: 3px;
+  width: calc((100% - 6px - (var(--n, 3) - 1) * 2px) / var(--n, 3));
+  height: 2px;
+  transform: translateX(calc(var(--i, 0) * (100% + 2px)));
+  transition: transform var(--dur-reveal) var(--ease-out);
+  pointer-events: none;
+}
+
+.timer-card__slide::after {
+  content: '';
+  position: absolute;
+  inset: 0 32%;
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+}
+
+/* Son dakika: odak halkası biraz koyulaşır (her tonda kendi renginden) */
+.timer-ring[data-late] svg circle:last-child {
+  stroke: color-mix(in srgb, var(--timer) 78%, var(--text));
+}
+
+@supports (color: oklch(from red l c h)) {
+  .timer-ring[data-late] svg circle:last-child {
+    stroke: oklch(from var(--timer) calc(l - 0.08) c h);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .working-on__form {
+    animation: none;
+  }
+
+  .timer-card__slide {
+    transition: none;
+  }
+
+  .timer-card__icon svg {
+    transition: none;
   }
 }
