@@ -245,7 +245,7 @@ export function FocusModeButton({ onClick, compact = false }) {
       aria-describedby={FOCUS_NOTE_ID}
       title={compact ? FOCUS_MODE_COPY.iconTitle : FOCUS_MODE_COPY.note}
     >
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
       </svg>
       {!compact && FOCUS_MODE_COPY.button}

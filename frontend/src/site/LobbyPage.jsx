@@ -13,7 +13,7 @@ import { revealEl } from './scroll'
 import Icon from './AvatarIcons'
 
 const LockIcon = () => (
-  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
     <rect x="5" y="11" width="14" height="10" rx="2" />
     <path d="M8 11V7a4 4 0 0 1 8 0v4" />
   </svg>
@@ -187,27 +187,27 @@ function CodeJoin({ rooms, onEnter, onEnterByCode }) {
 }
 
 const BoltIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M13 2L4 14h7l-1 8 9-12h-7z" />
   </svg>
 )
 
 const KeyIcon = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <circle cx="8" cy="15" r="4" />
     <path d="M11 12l9-9M17 6l3 3M15 8l2 2" />
   </svg>
 )
 
 const ClockIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <circle cx="12" cy="12" r="9" />
     <path d="M12 7v5l3 2" />
   </svg>
 )
 
 const PlusIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
     <path d="M12 5v14M5 12h14" />
   </svg>
 )
@@ -451,7 +451,7 @@ function Seats({ room }) {
     <span className="lobby-room__seats" aria-hidden="true">
       {Array.from({ length: room.capacity }, (_, i) => (
         <span key={i} className={i < n ? 'stepper__person stepper__person--on' : 'stepper__person'}>
-          <Icon name="body" size={13} />
+          <Icon name="body" size={16} />
         </span>
       ))}
     </span>
@@ -535,7 +535,7 @@ function RoomCard({ room, people, onOpen, onRemove }) {
         {onRemove && room.myRole && (
           <div className="lobby-room__danger">
             <button type="button" className="link-btn lobby-room__remove" onClick={() => onRemove(room)} aria-label={LOBBY_COPY.removeLabel(room)}>
-              <Icon name={room.myRole === 'OWNER' ? 'trash' : 'logout'} size={14} />
+              <Icon name={room.myRole === 'OWNER' ? 'trash' : 'logout'} size={16} />
               {LOBBY_COPY.remove(room)}
             </button>
           </div>
@@ -660,7 +660,7 @@ export default function LobbyPage({ rooms, joined, username, waking = false, rec
         </div>
         <div className="lobby-head__actions">
           <div className="lobby-search">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <circle cx="11" cy="11" r="7" />
               <path d="M20 20l-4-4" />
             </svg>

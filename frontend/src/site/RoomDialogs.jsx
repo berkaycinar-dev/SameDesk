@@ -308,7 +308,7 @@ export function GithubLinkDialog({ ask, configured = true, onClose, onLink }) {
           </span>
           <h2 id="githubDialogTitle">{install ? GITHUB_DIALOG_COPY.installTitle : GITHUB_DIALOG_COPY.title}</h2>
           <p className="site-muted">{install ? GITHUB_DIALOG_COPY.installEnter : ask.reason === 'create' ? GITHUB_DIALOG_COPY.create : GITHUB_DIALOG_COPY.enter}</p>
-          {ready ? <p className="site-muted">{install ? GITHUB_DIALOG_COPY.installAfter : GITHUB_DIALOG_COPY.after}</p> : <p className="form-error">{GITHUB_COPY.notConfigured}</p>}
+          {ready ? <p className="site-muted github-dialog__note">{install ? GITHUB_DIALOG_COPY.installAfter : GITHUB_DIALOG_COPY.after}</p> : <p className="form-error">{GITHUB_COPY.notConfigured}</p>}
           {error && (
             <p className="form-error" role="alert">
               {error}

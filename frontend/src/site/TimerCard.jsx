@@ -8,8 +8,8 @@ const CIRC = 2 * Math.PI * R
 
 // Sayacın metinleri. Sayılar ayrı değişken; çeviride sıra değişebilir.
 const TIMER_COPY = {
-  focus: 'ODAK',
-  break: 'MOLA',
+  focus: 'Odak',
+  break: 'Mola',
   start: 'Başlat',
   pause: 'Duraklat',
   resume: 'Devam et',
@@ -42,10 +42,10 @@ const LATE_S = 60
 // Başlat düğmesinin simgeleri: oynat / duraklat üst üste; çalışırken biri söner, öteki belirir.
 const RunIcon = ({ running }) => (
   <span className="timer-card__icon" data-running={running || undefined} aria-hidden="true">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M7 4.5v15l12-7.5z" />
     </svg>
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
       <path d="M9 5v14M15 5v14" />
     </svg>
   </span>
