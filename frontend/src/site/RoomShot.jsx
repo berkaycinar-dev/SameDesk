@@ -2,7 +2,7 @@ import { THEMES } from '../rooms/themes'
 import useImageState from './useImageState'
 import { thumbOf, tintOf, useDocumentDark } from './roomThumbs'
 
-function Shot({ theme, dark, className, eager, people }) {
+function Shot({ theme, dark, className, eager, people, solo }) {
   const [state, imgProps] = useImageState()
   const tint = tintOf(theme, dark)
   return (
@@ -13,15 +13,15 @@ function Shot({ theme, dark, className, eager, people }) {
           {THEMES[theme]?.label}
         </span>
       ) : (
-        <img src={thumbOf(theme, dark, people)} alt="" width="480" height="360" loading={eager ? 'eager' : 'lazy'} decoding="async" {...imgProps} />
+        <img src={thumbOf(theme, dark, people, solo)} alt="" width="480" height="360" loading={eager ? 'eager' : 'lazy'} decoding="async" {...imgProps} />
       )}
     </span>
   )
 }
 
 /** Tema görseli, açık / koyu ışığı dışarıdan verilen sürüm. */
-export function ThemeShot({ theme, dark, className = '', eager = false, people = false }) {
-  return <Shot key={`${theme}-${dark}-${people}`} theme={theme} dark={dark} className={className} eager={eager} people={people} />
+export function ThemeShot({ theme, dark, className = '', eager = false, people = false, solo = false }) {
+  return <Shot key={`${theme}-${dark}-${people}-${solo}`} theme={theme} dark={dark} className={className} eager={eager} people={people} solo={solo} />
 }
 
 /** Temanın izometrik oda görseli; açık modda gündüz, koyu modda akşam. Süs görselidir (alt boş).

@@ -8,6 +8,7 @@
 //   node scripts/render-room-thumbs.mjs [tema ...]
 // Ortam: CHROME_PATH (Chrome/Edge yolu), THUMB_CAPACITY (varsayılan 6), THUMB_TIME (day | evening | night),
 // THUMB_PEOPLE (focus: masalar çalışan avatarlarla dolu; dosya adına -people eklenir; tanıtım görseli).
+// THUMB_CAPACITY=1: tek kişilik oda (Odam tasarım kartları); dosya adına -solo eklenir.
 import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -62,7 +63,7 @@ try {
         html { scrollbar-gutter: auto !important; }`,
     })
     await new Promise((r) => setTimeout(r, 3500))
-    const out = resolve(outDir, `${theme}${people ? '-people' : ''}${time === 'day' ? '' : `-${time}`}.webp`)
+    const out = resolve(outDir, `${theme}${capacity === 1 ? '-solo' : ''}${people ? '-people' : ''}${time === 'day' ? '' : `-${time}`}.webp`)
     const canvas = await page.$('.room-canvas')
     await canvas.screenshot({ path: out, type: 'webp', quality: 82, omitBackground: true })
     console.log('yazıldı', out)

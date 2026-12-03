@@ -145,7 +145,7 @@ export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode
                   onClick={() => update({ theme: key })}
                 >
                   <span className="theme-option__shot">
-                    <ThemeShot theme={key} dark={isDark} />
+                    <ThemeShot theme={key} dark={isDark} solo />
                     <span className="theme-option__check" aria-hidden="true">
                       <Icon name="check" size={14} />
                     </span>
