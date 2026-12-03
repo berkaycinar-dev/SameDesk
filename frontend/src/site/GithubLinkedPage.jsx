@@ -1,11 +1,14 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { errorText } from './api'
-import { GITHUB_COPY, fetchGithub, githubErrorText, githubInstallMissing, linkGithub, startGithubInstall, takeGithubReturn } from './github'
+import { GITHUB_COPY, fetchGithub, githubErrorText, githubInstallMissing, linkGithub, startGithubInstall, startGithubLink, takeGithubReturn } from './github'
 
 const PAGE_COPY = {
   title: 'GitHub bağlantısı',
   working: 'GitHub hesabın bağlanıyor…',
   failed: 'GitHub hesabın bağlanamadı.',
+  relink: 'GitHub’ı yeniden bağla',
+  relinkBusy: 'Yönlendiriliyor…',
+  relinkFailed: 'GitHub bağlantısı başlatılamadı.',
   back: 'Hesap ayarlarına dön',
   lobby: 'Lobiye dön',
   checking: 'Kurulum kontrol ediliyor…',
@@ -30,11 +33,24 @@ export default function GithubLinkedPage({ onDone, onStatus, onGo }) {
   const missing = !params.code || !params.state
   const problem = failure || (missing ? (params.error ? GITHUB_COPY.cancelled : GITHUB_COPY.stateInvalid) : '')
   const started = useRef(false)
+  // Yeniden bağlama da aynı dönüş hedefini kullanır (takeGithubReturn okuyunca siler).
+  const returnRef = useRef(null)
+  const [relinking, setRelinking] = useState(false)
+  const relink = async () => {
+    setRelinking(true)
+    try {
+      await startGithubLink(returnRef.current)
+    } catch (e) {
+      setFailure(githubErrorText(e) ?? errorText(e, PAGE_COPY.relinkFailed))
+      setRelinking(false)
+    }
+  }
   useEffect(() => {
     if (started.current) return
     started.current = true
     window.history.replaceState(null, '', window.location.pathname)
     const returnTo = takeGithubReturn()
+    returnRef.current = returnTo
     if (missing) return
     linkGithub(params.code, params.state)
       .then((status) => {
@@ -63,10 +79,13 @@ export default function GithubLinkedPage({ onDone, onStatus, onGo }) {
               {problem}
             </p>
             <div className="account__actions">
-              <button type="button" className="site-btn site-btn--primary" onClick={() => onGo('hesap')}>
+              <button type="button" className="site-btn site-btn--primary" onClick={relink} disabled={relinking}>
+                {relinking ? PAGE_COPY.relinkBusy : PAGE_COPY.relink}
+              </button>
+              <button type="button" className="site-btn" onClick={() => onGo('hesap')} disabled={relinking}>
                 {PAGE_COPY.back}
               </button>
-              <button type="button" className="site-btn" onClick={() => onGo('lobi')}>
+              <button type="button" className="site-btn" onClick={() => onGo('lobi')} disabled={relinking}>
                 {PAGE_COPY.lobby}
               </button>
             </div>

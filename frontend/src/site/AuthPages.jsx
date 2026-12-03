@@ -16,7 +16,8 @@ function AuthShell({ rooms = ['cabin'], children }) {
           ))}
         </div>
         <div className="auth__brand-top">
-          <h2>Kamerasız, sessiz, birlikte.</h2>
+          {/* başlık değil: sayfanın ilk başlığı formdaki h1 */}
+          <p className="auth__tagline">Kamerasız, sessiz, birlikte.</p>
         </div>
       </section>
       <section className="auth__card">{children}</section>

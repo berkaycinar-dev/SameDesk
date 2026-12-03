@@ -127,8 +127,8 @@ export default function LandingPage({ user, avatar, rooms = [], onGo, onEnter })
             </div>
             <p className="lp-lead">{COPY.lead}</p>
             <div className="lp-hero__actions">
-              {/* kapıyı aç: misafir giriş yapar (hesabı olmayan giriş sayfasından kayda geçer) */}
-              <button type="button" className="site-btn site-btn--primary site-btn--wide" onClick={() => onGo(user ? 'sayfam' : 'giris')}>
+              {/* kapıyı aç: misafir kayda gider ("Hemen başla" ile aynı yer; hesabı olan oradan girişe geçer) */}
+              <button type="button" className="site-btn site-btn--primary site-btn--wide" onClick={start}>
                 {user ? COPY.home : COPY.open}
                 <Arrow />
               </button>

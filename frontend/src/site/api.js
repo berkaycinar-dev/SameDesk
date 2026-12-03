@@ -76,7 +76,10 @@ function parseJson(text) {
   }
 }
 
-async function send(path, { method = 'GET', body, token } = {}) {
+const GATEWAY_STATUSES = [502, 503, 504]
+const SERVER_WAKING_TEXT = 'Sunucu uyanıyor; bu 1-2 dakika sürebilir. Birazdan tekrar dene.'
+
+async function send(path,{ method = 'GET', body, token } = {}) {
   let res
   try {
     res = await fetch(API_URL + path, {
@@ -94,7 +97,9 @@ async function send(path, { method = 'GET', body, token } = {}) {
   if (res.status === 204) return null
   const data = parseJson(await res.text())
   if (!res.ok) {
-    throw new ApiError(res.status, data?.code ?? `HTTP_${res.status}`, data?.detail ?? `İstek başarısız (${res.status}).`, data?.fieldErrors ?? {})
+    // 502/503/504 barındırma servisinden gelir: sunucu uyuyor ya da uyanıyor (bkz. serverWaking).
+    const detail = GATEWAY_STATUSES.includes(res.status) ? SERVER_WAKING_TEXT : data?.detail ?? `İstek başarısız (${res.status}).`
+    throw new ApiError(res.status, data?.code ?? `HTTP_${res.status}`, detail, data?.fieldErrors ?? {})
   }
   return data
 }
@@ -164,7 +169,7 @@ export async function api(path, { method = 'GET', body, auth = true } = {}) {
 }
 
 /** Sunucu uyuyor ya da uyanıyor olabilir: ulaşılamadı veya barındırma servisi geçici hata verdi. */
-export const serverWaking = (e) => e instanceof ApiError && (e.status === 0 || e.status === 502 || e.status === 503 || e.status === 504)
+export const serverWaking = (e) => e instanceof ApiError && (e.status === 0 || GATEWAY_STATUSES.includes(e.status))
 
 /**
  * Uyuyan sunucuyu erkenden uyandırır (uyanma 1-2 dakika sürer); site açılınca bir kez çağrılır.

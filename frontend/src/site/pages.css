@@ -728,8 +728,13 @@
   gap: 10px;
 }
 
-.site .auth__brand h2 {
+.site .auth__brand .auth__tagline {
+  max-width: none;
   margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.015em;
   text-wrap: balance;
   font-size: var(--text-title-l);
   line-height: 1.15;
@@ -3792,7 +3797,7 @@
     max-width: none;
   }
 
-  .site .auth__brand h2 {
+  .site .auth__brand .auth__tagline {
     font-size: var(--text-body);
     line-height: 1.3;
   }
@@ -4963,6 +4968,56 @@
   .lobby-room__top .site-btn {
     min-height: 40px;
     padding: 0 14px;
+  }
+}
+
+/* sunucu uyanırken oda kartlarının yeri: aynı ızgara, içerik yerine soluk çubuklar; yalnızca opaklık
+   nabız atar, "hareketi azalt"ta durur */
+.lobby-room--skeleton .lobby-room__shot {
+  min-height: 160px;
+}
+
+.lobby-skeleton__bar {
+  display: block;
+  height: 12px;
+  border-radius: var(--radius-control-sm);
+  background: var(--line-strong);
+  opacity: 0.7;
+  animation: skeletonPulse 1.4s var(--ease-standard) infinite alternate;
+}
+
+.lobby-skeleton__bar--title {
+  width: min(60%, 220px);
+  height: 18px;
+}
+
+.lobby-skeleton__bar--meta {
+  width: min(40%, 160px);
+}
+
+.lobby-room--skeleton:nth-child(2) .lobby-skeleton__bar {
+  animation-delay: 0.2s;
+}
+
+.lobby-room--skeleton:nth-child(3) .lobby-skeleton__bar {
+  animation-delay: 0.4s;
+}
+
+@keyframes skeletonPulse {
+  to {
+    opacity: 0.35;
+  }
+}
+
+@media (max-width: 560px) {
+  .lobby-room--skeleton .lobby-room__shot {
+    min-height: 88px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lobby-skeleton__bar {
+    animation: none;
   }
 }
 

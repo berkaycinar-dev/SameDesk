@@ -150,7 +150,9 @@ function resolvePage(requestedId, user) {
 // Uyuyan sunucunun (ücretsiz barındırma) açılması 1-2 dakika sürer: liste bu süre boyunca aralıkla istenir.
 const WAKE_RETRY_MS = 5000
 const WAKE_WAIT_MS = 180_000
+// Listede önbellekten oda varsa söylenir; yoksa Lobi iskelet kart gösterir.
 const WAKING_NOTE = 'Sunucu uyanıyor, odalar birazdan güncellenecek. Bu 1-2 dakika sürebilir; listede son gördüğün odalar var.'
+const WAKING_NOTE_EMPTY = 'Sunucu uyanıyor, odalar birazdan gelecek. Bu 1-2 dakika sürebilir.'
 
 export default function Site() {
   const [user, setUser] = useState(currentUser)
@@ -756,7 +758,7 @@ export default function Site() {
 
       <main key={page} ref={mainRef} className={mainClass}>
         {notice && (
-          <div className="site-notice" role="alert">
+          <div className="site-notice" role="status">
             <span>{notice}</span>
             <button type="button" className="icon-btn" onClick={() => setNotice('')} aria-label={DELETED_COPY.close}>
               <Icon name="close" size={16} />
@@ -768,7 +770,7 @@ export default function Site() {
         )}
         {waking && (page === 'lobi' || page === 'sayfam') && (
           <div className="site-notice" role="status">
-            <span>{WAKING_NOTE}</span>
+            <span>{rooms.length ? WAKING_NOTE : WAKING_NOTE_EMPTY}</span>
           </div>
         )}
         {page === 'anasayfa' && deletedNote && (
@@ -818,6 +820,7 @@ export default function Site() {
             rooms={rooms}
             joined={joined}
             username={user?.username}
+            waking={waking}
             receipt={receipt}
             onCloseReceipt={() => setReceipt(null)}
             onEnter={enter}

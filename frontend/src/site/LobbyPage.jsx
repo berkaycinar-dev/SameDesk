@@ -114,8 +114,8 @@ function CodeDialog({ room, onClose, onSuccess }) {
             <button type="button" className="site-btn" onClick={close}>
               Vazgeç
             </button>
-            <button type="submit" className="site-btn site-btn--primary" disabled={!code.trim()}>
-              Odaya gir
+            <button type="submit" className="site-btn site-btn--primary" disabled={!code.trim()} aria-label={LOBBY_COPY.codeLabel(room.name)}>
+              {LOBBY_COPY.enterShort}
             </button>
           </div>
         </form>
@@ -174,8 +174,8 @@ function CodeJoin({ rooms, onEnter, onEnterByCode }) {
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? 'lobbyCode-err' : undefined}
       />
-      <button type="submit" className="site-btn site-btn--primary" disabled={!code.trim() || busy} aria-busy={busy || undefined}>
-        {busy ? 'Giriliyor…' : 'Gir'}
+      <button type="submit" className="site-btn site-btn--primary" disabled={!code.trim() || busy} aria-busy={busy || undefined} aria-label={busy ? undefined : LOBBY_COPY.codeJoinLabel}>
+        {busy ? 'Giriliyor…' : LOBBY_COPY.enterShort}
       </button>
       {error && (
         <span id="lobbyCode-err" className="form-error lobby-code__error" role="alert">
@@ -230,7 +230,8 @@ const SEARCH_COPY = {
 const QUICK_COPY = {
   idle: 'Hızlı gir',
   going: 'Seni bu odaya götürüyoruz',
-  now: 'Hemen gir',
+  now: 'Gir',
+  nowLabel: (name) => `${name} odasına şimdi gir`,
   other: 'Başka oda',
   cancel: 'Vazgeç',
   announce: (name) => `Seni bu odaya götürüyoruz: ${name}. Vazgeçmek için Esc.`,
@@ -251,7 +252,7 @@ const RECEIPT_COPY = {
   // çalışılmış oturumun sonunda yarına sessiz bir davet (bildirim, seri yok)
   tomorrow: 'Yarın aynı masa seni bekliyor.',
 }
-// Hızlı katılımda odaya geçmeden önce oda adının görünür kaldığı süre (Hemen gir ile kısalır).
+// Hızlı katılımda odaya geçmeden önce oda adının görünür kaldığı süre (Gir ile kısalır).
 const QUICK_MS = 1600
 
 // Hızlı katılım: rastgele seçilen oda girmeden önce söylenir; süre dolunca girilir. Başka oda seçilebilir
@@ -274,7 +275,7 @@ function QuickJoin({ rooms, onEnter }) {
   }
   return (
     <div className="quick-join" onKeyDown={(e) => e.key === 'Escape' && room && cancel()}>
-      <button type="button" className="site-btn site-btn--lg" onClick={room ? enterNow : pick} disabled={!rooms.length}>
+      <button type="button" className="site-btn site-btn--lg" onClick={room ? enterNow : pick} disabled={!rooms.length} aria-label={room ? QUICK_COPY.nowLabel(room.name) : undefined}>
         <BoltIcon />
         {room ? QUICK_COPY.now : QUICK_COPY.idle}
       </button>
@@ -361,9 +362,10 @@ const LOBBY_COPY = {
   recent: 'Son girdiğin odalar',
   working: 'Sen bugün ne üzerinde çalışacaksın?',
   invite: 'Davetli',
-  sitWith: 'Yanlarına otur',
+  // odaya giriş eyleminin görünen adı her yerde "Gir"; hangi odaya girildiği erişilebilir adda
   enter: (name) => `${name} odasına gir`,
-  enterShort: 'Odaya gir',
+  enterShort: 'Gir',
+  codeJoinLabel: 'Davet koduyla odaya gir',
   enterCode: 'Kodla gir',
   codeLabel: (name) => `${name} odasına davet koduyla gir`,
   // herkese açık odada üyelik yok: doluluk içeride olanlarla; davetli odada üye sayısı da yazılır
@@ -506,7 +508,7 @@ function RoomCard({ room, people, onOpen, onRemove }) {
           <div className="lobby-room__actions">
             <button type="button" className="site-btn site-btn--primary" onClick={() => onOpen(room)} aria-label={locked ? LOBBY_COPY.codeLabel(room.name) : LOBBY_COPY.enter(room.name)}>
               {locked && <LockIcon />}
-              {locked ? LOBBY_COPY.enterCode : inside?.length ? LOBBY_COPY.sitWith : LOBBY_COPY.enterShort}
+              {locked ? LOBBY_COPY.enterCode : LOBBY_COPY.enterShort}
             </button>
           </div>
         </div>
@@ -541,6 +543,21 @@ function RoomCard({ room, people, onOpen, onRemove }) {
       </div>
     </article>
   )
+}
+
+// Sunucu uyanırken liste henüz gelmedi: "açık oda yok" demek yerine kartların yeri tutulur. Süs;
+// durum Site'taki uyanma notuyla (role="status") okunur.
+const SKELETON_CARDS = 3
+function RoomSkeletons() {
+  return Array.from({ length: SKELETON_CARDS }, (_, i) => (
+    <div key={i} className="lobby-room lobby-room--skeleton" aria-hidden="true">
+      <div className="lobby-room__shot" />
+      <div className="lobby-room__body">
+        <span className="lobby-skeleton__bar lobby-skeleton__bar--title" />
+        <span className="lobby-skeleton__bar lobby-skeleton__bar--meta" />
+      </div>
+    </div>
+  ))
 }
 
 // Sayfa düğmeleri: Önceki, sayfa numaraları, Sonraki; hangi odaların gösterildiği yazılır.
@@ -605,7 +622,7 @@ function RoomSection({ id, title, icon, rooms, page, onPage, people, onOpen, onR
 // oluştur. Solda üstte herkese açık odalar (kalabalıktan sessize), altta davetli odalar; ikisi de kart
 // (solda görsel, sağda ad, doluluk, içeridekiler ve tek eylem), bölüm başına sayfada en fazla PAGE_SIZE
 // oda. Sağda "ne üzerinde çalışıyorum", davet koduyla giriş ve son girilen odalar.
-export default function LobbyPage({ rooms, joined, username, receipt, onCloseReceipt, onEnter, onEnterByCode, onForget, onCreate, onRemove }) {
+export default function LobbyPage({ rooms, joined, username, waking = false, receipt, onCloseReceipt, onEnter, onEnterByCode, onForget, onCreate, onRemove }) {
   const [asking, setAsking] = useState(null)
   const [query, setQuery] = useState('')
   const [publicPage, setPublicPage] = useState(0)
@@ -700,6 +717,9 @@ export default function LobbyPage({ rooms, joined, username, receipt, onCloseRec
             onRemove={onRemove}
             pagerLabel={LOBBY_COPY.pagerPublic}
           >
+            {waking && !searching ? (
+              <RoomSkeletons />
+            ) : (
             <div className="empty-note">
               {searching ? (
                 <>
@@ -718,6 +738,7 @@ export default function LobbyPage({ rooms, joined, username, receipt, onCloseRec
                 </>
               )}
             </div>
+            )}
           </RoomSection>
 
           {inviteRooms.length > 0 && (
@@ -786,7 +807,7 @@ export default function LobbyPage({ rooms, joined, username, receipt, onCloseRec
                       </span>
                     </span>
                     <button type="button" className="site-btn site-btn--primary lobby-recent__go" onClick={() => onEnter(room)} aria-label={LOBBY_COPY.enter(room.name)}>
-                      Gir
+                      {LOBBY_COPY.enterShort}
                     </button>
                     <button type="button" className="lobby-recent__remove" aria-label={`${room.name} odasını listeden kaldır`} title="Listeden kaldır" onClick={() => onForget(room.id)}>
                       ×

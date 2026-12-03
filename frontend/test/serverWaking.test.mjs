@@ -10,3 +10,20 @@ test('answers from the backend itself are not retried as waking', () => {
   for (const status of [400, 401, 404, 409, 429, 500]) assert.equal(serverWaking(new ApiError(status, 'X', '')), false, String(status))
   assert.equal(serverWaking(new Error('boom')), false)
 })
+
+test('host gateway errors say the server is waking, not a raw status code', async () => {
+  const { api } = await import('../src/site/api.js')
+  const realFetch = globalThis.fetch
+  try {
+    for (const status of [502, 503, 504]) {
+      globalThis.fetch = async () => new Response('<html>Service Unavailable</html>', { status })
+      const e = await api('/x', { auth: false }).catch((err) => err)
+      assert.match(e.message, /Sunucu uyanıyor/, String(status))
+      assert.equal(serverWaking(e), true)
+    }
+    globalThis.fetch = async () => new Response(JSON.stringify({ detail: 'Oda bulunamadı.' }), { status: 404 })
+    assert.equal((await api('/x', { auth: false }).catch((err) => err)).message, 'Oda bulunamadı.')
+  } finally {
+    globalThis.fetch = realFetch
+  }
+})
