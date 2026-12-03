@@ -773,8 +773,8 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
               {room.race && <RaceInfo period={race?.period} commitBonus={!!room.commitBonus} />}
             </span>
           </div>
-          {/* kartın boyu sekmeyle değişmez: sayaç alanı hep yer kaplar (başka sekmedeyken görünmez), liste
-              sekmeleri bu alanın üstüne biner ve uzarsa içinde kayar */}
+          {/* sayaç sekmesindeyken liste panelleri gizli; liste sekmesinde sayaç alanı yer tutmaz, masa
+              listenin boyuna kısalır (pages.css .desk-tabs__body:has) */}
           <div className="desk-tabs__body">
             <div
               id={`${tabsId}-panel-timer`}

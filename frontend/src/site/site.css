@@ -15,6 +15,14 @@ html:has(.site-stage-main) {
   scrollbar-gutter: auto;
 }
 
+/* modal pencere açıkken arka sayfa kaymaz. Perde (::backdrop) görünür alanı kaplar ama ayrılan kaydırma
+   şeridine uzanamaz: şerit, perdenin sayfa zemini üstündeki tonuyla boyanır, sağda krem şerit kalmaz. */
+html:has(dialog:modal) {
+  overflow: hidden;
+  /* şerit yalnızca düz zemin rengini alır (görsel katman uzanmaz): --scrim'in rengi ve %55 örtüsü kâğıtla karışır */
+  background: color-mix(in srgb, rgb(from var(--scrim) r g b) 55%, var(--page-base));
+}
+
 .site-header.site-header--wide {
   --wide-inline: max(var(--page-gutter), calc((100% - var(--sbw, 0px) - var(--page-max)) / 2));
   padding-left: var(--wide-inline);
@@ -594,13 +602,14 @@ html:has(.site-stage-main) {
 }
 
 .theme-option__shot {
+  position: relative;
   display: block;
   margin-bottom: 6px;
   overflow: hidden;
   border-radius: var(--radius-block);
   background: radial-gradient(circle at 50% 45%, var(--surface), var(--surface-sunken));
-  box-shadow: inset 0 0 0 1px var(--line), var(--voxel-face);
-  transition: box-shadow var(--dur-fast) var(--ease-standard), transform var(--dur-state) var(--ease-out);
+  box-shadow: inset 0 0 0 1px var(--line-strong), var(--voxel-face);
+  transition: box-shadow var(--dur-fast) var(--ease-standard);
 }
 
 .theme-option__shot img {
@@ -631,9 +640,10 @@ html:has(.site-stage-main) {
 }
 
 .theme-option:hover .theme-option__shot {
-  box-shadow: inset 0 0 0 1px var(--line-strong), var(--voxel-face);
+  box-shadow: inset 0 0 0 1px var(--muted), var(--voxel-face);
 }
 
+/* üzerine gelince yalnızca görsel büyür; kutu yerinde kalır (iki ölçek üst üste binmez) */
 .theme-option:hover .theme-option__shot img {
   transform: scale(1.12);
 }
@@ -2224,14 +2234,6 @@ html:has(.site-stage-main) {
   color: var(--text-2);
 }
 
-.theme-option__shot {
-  box-shadow: inset 0 0 0 1px var(--line-strong), var(--voxel-face);
-}
-
-.theme-option:hover .theme-option__shot {
-  box-shadow: inset 0 0 0 1px var(--muted), var(--voxel-face);
-}
-
 .theme-option[aria-pressed='true'] .theme-option__shot {
   box-shadow: inset 0 0 0 2px var(--sel-ring), var(--voxel-face);
 }
@@ -2675,10 +2677,6 @@ html:has(.site-stage-main) {
 }
 
 /* tema kartı: seçili = 2 px terracotta halka (diğer kontrollerle aynı) + köşede onay rozeti */
-.theme-option__shot {
-  position: relative;
-}
-
 .theme-option__check {
   position: absolute;
   top: 6px;
@@ -2716,13 +2714,6 @@ html:has(.site-stage-main) {
   }
   100% {
     transform: none;
-  }
-}
-
-/* üzerine gelince küçük resim hafifçe öne çıkar */
-@media (hover: hover) {
-  .theme-option:hover .theme-option__shot {
-    transform: scale(1.04);
   }
 }
 
@@ -3098,10 +3089,6 @@ html:has(.site-stage-main) {
   .theme-option[aria-pressed='true'] .theme-option__check,
   .access-choice__opt[aria-pressed='true'] .race-spark {
     animation: none;
-  }
-
-  .theme-option:hover .theme-option__shot {
-    transform: none;
   }
 }
 
@@ -3596,20 +3583,9 @@ html:has(.site-stage-main) {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  /* boşta da sabit: sayaç başlayınca ya da tür değişince sekmeler kaymaz */
   width: 150px;
   min-width: 0;
-}
-
-/* boşta: durum yazısı yok, kapsül süre kadar daralır */
-.hdr-timer[data-idle] .hdr-timer__body {
-  width: auto;
-}
-
-/* odalarda görünmez yer tutucu sabit genişlik: pomodoro ↔ kronometre geçişi sekmeleri kaydırmasın */
-@media (min-width: 1181px) {
-  .hdr-timer[data-ghost] .hdr-timer__body {
-    width: 150px;
-  }
 }
 
 .hdr-timer__row {
