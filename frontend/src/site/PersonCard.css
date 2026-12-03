@@ -19,7 +19,7 @@
   font-size: var(--text-label);
   line-height: 1.4;
   pointer-events: none;
-  animation: motion-fade 140ms ease-out;
+  animation: motion-fade var(--dur-fast) var(--ease-out);
 }
 
 .person-card__shot {

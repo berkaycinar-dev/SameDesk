@@ -155,7 +155,14 @@ export default function CreateRoomPage({ onCreate, onBack, isDark = false, githu
   const baseStatus = nameStatus(name, NAME_MAX, `Boş bırakırsan adı “${fallbackName}” olur.`)
   const status = emojiDropped && baseStatus.tone !== 'over' ? { ...baseStatus, tone: 'warn', message: EMOJI_NOTE } : baseStatus
   const nameRef = useRef(null)
+  const plateRef = useRef(null)
   const heroRef = useRef(null)
+  // yazarken tabela çivisinden hafifçe sallanıp yerine asılır (-1° → 0; --dur-reveal, --ease-out).
+  // Hareketi azalt'ta sallanmaz.
+  const swingPlate = () => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    plateRef.current?.animate?.([{ transform: 'rotate(-1deg)' }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' })
+  }
   // telefonda mini önizlemeye dokununca canlı sahneye çıkar (azaltılmış harekette anında)
   const showStage = () => {
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -208,7 +215,7 @@ export default function CreateRoomPage({ onCreate, onBack, isDark = false, githu
           <div className="field door-sign create-room__sign">
             <label className="door-sign__label">
               <span className="door-sign__tag">Oda adı</span>
-              <span className="door-sign__plate material-sign material-sign--adaptive">
+              <span ref={plateRef} className="door-sign__plate material-sign material-sign--adaptive">
                 <textarea
                   ref={nameRef}
                   rows={1}
@@ -221,6 +228,7 @@ export default function CreateRoomPage({ onCreate, onBack, isDark = false, githu
                     setEmojiDropped(dropped)
                     // emojinin iki yanındaki boşluklar tek boşluğa iner
                     setName(dropped ? clean.replace(/ {2,}/g, ' ') : clean)
+                    swingPlate()
                   }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {

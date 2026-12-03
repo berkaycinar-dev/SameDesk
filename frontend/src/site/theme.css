@@ -73,6 +73,11 @@
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1); /* gelen öğe: hızlı başlar, yumuşak durur */
   --ease-standard: cubic-bezier(0.2, 0, 0, 1); /* durum geçişi */
   --ease-exit: cubic-bezier(0.4, 0, 1, 1); /* giden öğe: hızlanarak çıkar */
+  /* yer değiştirme çarpanı: motion-* keyframe'lerindeki kayma bununla çarpılır; hareketi azaltta 0
+     olur ve aynı animasyon yalnızca solma olarak kalır */
+  --motion: 1;
+  /* açılır pencere perdesi: sıcak kahve, iki modda aynı (soğuk siyah değil) */
+  --scrim: rgba(30, 20, 12, 0.55);
   /* basış: büyük düğme blok gibi 1 px oturur, küçük seçenek hafifçe küçülür */
   --press-sink: translateY(1px);
   --press-shrink: scale(0.96);
@@ -179,6 +184,14 @@
   --break: #245f58;
   --success: #1e6650;
   --success-soft: #ddede5;
+  /* hata ve geri dönüşsüz eylem: nar kırmızısı; terakotadan (birincil, odak halkası) ~30° pembeye ayrık,
+     ayrıca hata yazısının önünde simge durur (renge tek başına yaslanmaz). Zeminlerde ≥ 5.8:1. */
+  --danger: #a21f3f;
+  --danger-soft: #f9e1e4;
+  /* uyarı simgesi maskesi (.form-error önünde, rengi currentColor'dan): AvatarIcons çizgi dili (24 px ızgara, 2 px yuvarlak uç) */
+  /* artı simgesi maskesi (SSS açılır satırı); AvatarIcons "plus" ile aynı çizgi */
+  --icon-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E");
+  --icon-alert: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 8v4M12 16h.01'/%3E%3C/svg%3E");
   /* durum noktası (oda listesi, sahnedeki avatar etiketi, lobi canlı işareti): odakta dolu yuvarlak, molada
      baklava, uzakta içi boş halka; biçim de ayırır. Açık zeminde (--surface ve beyaz halka) ≥ 3:1.
      --status-ring sahnedeki noktayı 3D zeminden ayıran halka; nokta halkaya karşı da ≥ 3:1. */
@@ -260,6 +273,9 @@
   --break: #9ad9ce;
   --success: #8fdcc6;
   --success-soft: #163029;
+  /* koyu modda dolgu koyu kalır (--danger-soft), açık ton yalnızca yazı ve kenarda: zeminlerde ≥ 5.4:1 */
+  --danger: #f590a3;
+  --danger-soft: #4d1f2b;
   /* durum noktası: koyu yüzeyde (#302c28) ve koyu halkada ≥ 4.9:1 */
   --status-focus: #3ddc84;
   --status-break: #f5a623;
@@ -280,6 +296,7 @@
   :root {
     --press-sink: none;
     --press-shrink: none;
+    --motion: 0;
   }
 }
 
@@ -297,19 +314,27 @@
   }
 }
 
-/* aşağıdan beliren küçük yüzey (bildirim) */
+/* aşağıdan beliren yüzey (bildirim, açılır pencere). Kayma --rise ile büyür (odak modu 6px). */
 @keyframes motion-rise {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(calc(var(--rise, 4px) * var(--motion)));
   }
 }
 
-/* yukarıdan açılan içerik (katlanır panel) */
+/* motion-rise'ın tersi: yüzey aşağı süzülerek söner (odak modundan çıkış). forwards ile kullanılır. */
+@keyframes motion-leave {
+  to {
+    opacity: 0;
+    transform: translateY(calc(var(--rise, 4px) * var(--motion)));
+  }
+}
+
+/* yukarıdan açılan içerik (katlanır panel, menü) */
 @keyframes motion-drop {
   from {
     opacity: 0;
-    transform: translateY(-6px);
+    transform: translateY(calc(-6px * var(--motion)));
   }
 }
 

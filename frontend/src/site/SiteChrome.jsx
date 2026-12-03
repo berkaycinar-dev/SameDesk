@@ -63,7 +63,15 @@ export function ModeToggle({ pref, onChange }) {
   const label = MODE_COPY.toggle[pref === 'dark' ? 'dark' : 'light']
   return (
     <button type="button" className="mode-btn" aria-label={label} title={label} onClick={() => onChange(next)}>
-      <ModeIcon id={pref === 'dark' ? 'dark' : 'light'} />
+      {/* iki ikon üst üste: geçişte biri dönerek söner, öbürü dönerek gelir (site.css .mode-btn__icon) */}
+      <span className="mode-btn__icons" data-mode={pref === 'dark' ? 'dark' : 'light'}>
+        <span className="mode-btn__icon mode-btn__icon--light">
+          <ModeIcon id="light" />
+        </span>
+        <span className="mode-btn__icon mode-btn__icon--dark">
+          <ModeIcon id="dark" />
+        </span>
+      </span>
     </button>
   )
 }
@@ -156,7 +164,7 @@ function UserMenu({ user, page, onGo, onLogout }) {
           {initials(user.displayName)}
         </span>
         <span className="user-chip__name">{user.displayName}</span>
-        <svg className="user-chip__caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <svg className="user-chip__caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M6 9l6 6 6-6" />
         </svg>
       </button>
@@ -283,7 +291,7 @@ function HeaderTimer({ timer, onOpen }) {
           </span>
           {timer.progress !== null && (
             <span className="hdr-timer__bar">
-              <span style={{ width: `${Math.round(timer.progress * 100)}%` }} />
+              <span style={{ transform: `scaleX(${timer.progress})` }} />
             </span>
           )}
         </span>
@@ -301,6 +309,7 @@ function HeaderTimer({ timer, onOpen }) {
 export function SiteHeader({ user, pages, page, navPage = page, onGo, onLogout, modePref, onModeChange, wide = false, timer = null, onTimerOpen }) {
   const ref = useHeaderHeight()
   const current = pages.find((p) => p.id === navPage)
+  const tabIndex = pages.findIndex((p) => p.id === navPage)
   // sekmeler sığmayınca (yatay telefon, tablet) kayar: seçili sekme görünür alana getirilir
   const dockRef = useRef(null)
   useEffect(() => {
@@ -359,7 +368,8 @@ export function SiteHeader({ user, pages, page, navPage = page, onGo, onLogout, 
 
       {/* telefon: alttaki sekme çubuğu (başparmakla ulaşılır); masaüstünde gizli */}
       {user && !NO_TABBAR.has(page) && (
-        <nav className="site-tabbar" aria-label="Ana menü">
+        <nav className="site-tabbar" aria-label="Ana menü" style={{ '--tab-n': pages.length, '--tab-i': tabIndex }}>
+          {tabIndex >= 0 && <span className="site-tabbar__slide" aria-hidden="true" />}
           {pages.map((p) => (
             <button key={p.id} type="button" aria-current={navPage === p.id ? 'page' : undefined} onClick={() => onGo(p.id)}>
               <span className="site-tabbar__pill">

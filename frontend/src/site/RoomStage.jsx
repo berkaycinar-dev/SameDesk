@@ -137,6 +137,24 @@ export default function RoomStage({ renderRoom, panel, focusPanel, focusMode, on
   const panelRef = useRef(null)
   const { tone, color } = useRoomTone(roomRef)
   const mainInView = useMainInView(panelRef, !!timer && !focusMode)
+  // Çıkış iki adım: önce panel söner (data-leaving, pages.css motion-leave), bitince odak modu kapanır.
+  // Odak modu dışarıdan kapandıysa (sayfa değişimi) bekleyen çıkış unutulur.
+  const [leaving, setLeaving] = useState(false)
+  if (leaving && !focusMode) setLeaving(false)
+  const exitFocus = () => {
+    setLeaving(false)
+    onFocusModeChange(false)
+  }
+
+  // animationend gelmezse (sekme arka planda, animasyon kapalı) kısa süre sonra yine kapanır
+  useEffect(() => {
+    if (!leaving) return undefined
+    const t = setTimeout(() => {
+      setLeaving(false)
+      onFocusModeChange(false)
+    }, 400)
+    return () => clearTimeout(t)
+  }, [leaving, onFocusModeChange])
 
   // Tam ekran: tarayıcı izin verirse gerçek tam ekran, vermezse yalnızca sayfa içi tam boy.
   useEffect(() => {
@@ -144,10 +162,10 @@ export default function RoomStage({ renderRoom, panel, focusPanel, focusMode, on
     const root = document.documentElement
     if (!document.fullscreenElement && root.requestFullscreen) root.requestFullscreen().catch(() => {})
     const onChange = () => {
-      if (!document.fullscreenElement) onFocusModeChange(false)
+      if (!document.fullscreenElement) setLeaving(true)
     }
     const onKey = (e) => {
-      if (e.key === 'Escape') onFocusModeChange(false)
+      if (e.key === 'Escape') setLeaving(true)
     }
     document.addEventListener('fullscreenchange', onChange)
     window.addEventListener('keydown', onKey)
@@ -156,19 +174,25 @@ export default function RoomStage({ renderRoom, panel, focusPanel, focusMode, on
       window.removeEventListener('keydown', onKey)
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
     }
-  }, [focusMode, onFocusModeChange])
+  }, [focusMode])
 
   return (
-    <div className={`stage${focusMode ? ' stage--focus' : ''}`} style={color ? { '--stage-bg': color } : undefined}>
+    <div className={`stage${focusMode ? ' stage--focus' : ''}`} data-leaving={leaving || undefined} style={color ? { '--stage-bg': color } : undefined}>
       <div className="stage__room" ref={roomRef}>
         {renderRoom({ width: 'var(--stage-canvas-w, 100%)' })}
         {arrival && !focusMode && <ArrivalSign lead={arrival.lead} name={arrival.name} />}
       </div>
-      <aside ref={panelRef} className="stage__panel" data-tone={focusMode ? tone : undefined} aria-label={focusMode ? 'Sayaç' : 'Oda paneli'}>
+      <aside
+        ref={panelRef}
+        className="stage__panel"
+        data-tone={focusMode ? tone : undefined}
+        aria-label={focusMode ? 'Sayaç' : 'Oda paneli'}
+        onAnimationEnd={(e) => leaving && e.target === e.currentTarget && exitFocus()}
+      >
         {focusMode ? (
           <>
             {focusPanel}
-            <button type="button" className="site-btn stage__exit" onClick={() => onFocusModeChange(false)}>
+            <button type="button" className="site-btn stage__exit" onClick={() => setLeaving(true)}>
               Odak modundan çık
             </button>
           </>
@@ -221,7 +245,7 @@ export function FocusModeButton({ onClick, compact = false }) {
       aria-describedby={FOCUS_NOTE_ID}
       title={compact ? FOCUS_MODE_COPY.iconTitle : FOCUS_MODE_COPY.note}
     >
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
       </svg>
       {!compact && FOCUS_MODE_COPY.button}

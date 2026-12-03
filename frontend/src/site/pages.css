@@ -72,13 +72,22 @@
 }
 
 .form-error {
-  color: #b4432f;
+  color: var(--danger);
   font-size: var(--text-label);
   font-weight: 500;
 }
 
-:root[data-mode='dark'] .form-error {
-  color: #f08a6a;
+/* hata renge tek başına yaslanmaz: metnin önünde uyarı simgesi (theme.css --icon-alert, yazının rengini alır) */
+.form-error::before {
+  content: '';
+  display: inline-block;
+  width: 1.05em;
+  height: 1.05em;
+  margin-right: 6px;
+  vertical-align: -0.18em;
+  background: currentColor;
+  -webkit-mask: var(--icon-alert) center / contain no-repeat;
+  mask: var(--icon-alert) center / contain no-repeat;
 }
 
 /* kayıt: "N alan boş kaldı." Hata değil, sessiz bir sayım: Kayıt ol'un hemen üstünde, soluk yazı.
@@ -95,15 +104,12 @@
 
 .form-alert {
   padding: 12px 14px;
+  animation: motion-drop var(--dur-state) var(--ease-out);
   border-radius: var(--radius-control);
-  background: rgba(180, 67, 47, 0.12);
-  color: #8a2f1f;
+  background: var(--danger-soft);
+  color: var(--danger);
   font-size: var(--text-label);
   line-height: 1.45;
-}
-
-:root[data-mode='dark'] .form-alert {
-  color: #f5a388;
 }
 
 .sr-only {
@@ -298,7 +304,7 @@
 }
 
 .user-menu__item--logout {
-  color: var(--primary);
+  color: var(--muted);
 }
 
 .user-menu__item--logout svg {
@@ -586,6 +592,58 @@
   min-height: 44px;
 }
 
+/* tema kartı kapısı: kartın tamamı tek düğme. Üzerine gelince yalnızca oda görseli 4 px yükselir;
+   kart, zemin ve ad yerinde kalır. Odak halkası kartın içine çizilir (kart overflow: hidden). */
+.lp-card__door {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.site .lp-card__door:focus-visible {
+  outline-offset: -3px;
+}
+
+.lp-card__door .lp-card__img {
+  transition: transform var(--dur-state) var(--ease-out);
+}
+
+.lp-card__door:hover .lp-card__img,
+.lp-card__door:focus-visible .lp-card__img {
+  transform: translateY(-4px);
+}
+
+/* "Kapıyı aç": basılınca ok kapıya doğru 2 px kayar */
+.lp-hero__go svg {
+  transition: transform var(--dur-press) var(--ease-out);
+}
+
+.lp-hero__go:active svg {
+  transform: translateX(2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-card__door .lp-card__img,
+  .lp-hero__go svg {
+    transition: none;
+  }
+
+  .lp-card__door:hover .lp-card__img,
+  .lp-card__door:focus-visible .lp-card__img,
+  .lp-hero__go:active svg {
+    transform: none;
+  }
+}
+
 /* kapanış: Sayfam'daki günün sözü kartı (kâğıt; koyu modda ahşap), yanında tek eylem */
 .lp-quote {
   display: flex;
@@ -593,7 +651,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding: 32px 36px;
+  padding: 32px;
   border-radius: var(--radius-card);
   /* Sayfam'daki günün sözü kartıyla aynı malzeme: kâğıt dokusu ve meşe pervaz */
   background: var(--grain), var(--surface-2);
@@ -728,8 +786,13 @@
   gap: 10px;
 }
 
-.site .auth__brand h2 {
+.site .auth__brand .auth__tagline {
+  max-width: none;
   margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.015em;
   text-wrap: balance;
   font-size: var(--text-title-l);
   line-height: 1.15;
@@ -809,7 +872,7 @@
 }
 
 .auth-field input[aria-invalid='true'] {
-  border-color: #b4432f;
+  border-color: var(--danger);
 }
 
 .auth-field input::placeholder {
@@ -921,6 +984,8 @@
   background: radial-gradient(circle at 44% 59%, color-mix(in srgb, var(--status-break) 55%, transparent), transparent 12%);
   opacity: 0.25;
   pointer-events: none;
+  /* ham süre bilinçli: --dur-* tek seferlik geçişler içindir; bu, fener alevinin yavaş nefesi
+     (döngü, iskelet ışıltısı gibi token dışı). Hareketi azaltta durur. */
   animation: lampGlow 4s ease-in-out infinite alternate;
 }
 
@@ -1252,18 +1317,66 @@
   font-weight: 600;
 }
 
-/* lamba sönük: görsel soluk ve gölgede (ilk blokla Sayfam'da gerçek grafik gelir) */
-.home__chart-empty-img {
+/* lamba sönük: görsel soluk ve gölgede (ilk blokla Sayfam'da gerçek grafik gelir). Boş lobi aynı süzgeci kullanır. */
+.home__chart-empty-img,
+.empty-lamp__img {
   width: min(240px, 70%);
   aspect-ratio: 4 / 3;
   opacity: 0.72;
   filter: saturate(0.55) brightness(0.86);
 }
 
-.home__chart-empty-img img {
+.home__chart-empty-img img,
+.empty-lamp__img img {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+/* boş hafta, üzerine gelince ya da "Odama gir" odaklanınca: lamba yanar. Süzgeçsiz aynı görsel
+   üstte durur, yalnızca opaklığı değişir (süzgeç geçişi yok). */
+.home__lamp {
+  position: relative;
+  display: grid;
+  width: min(240px, 70%);
+}
+
+.home__lamp > .home__chart-empty-img {
+  grid-area: 1 / 1;
+  width: 100%;
+}
+
+.home__lamp > .home__chart-empty-img--lit {
+  opacity: 0;
+  filter: none;
+  transition: opacity var(--dur-reveal) var(--ease-out);
+}
+
+.home__chart-empty:hover .home__chart-empty-img--lit,
+.home__chart-empty:focus-within .home__chart-empty-img--lit {
+  opacity: 1;
+}
+
+/* ilk blok bitince bugünün çubuğu yerinden yükselir (günde bir kez; HomePage TodayFill data-rise verir) */
+.home__bar-fill[data-rise] {
+  transform-origin: bottom;
+  animation: home-bar-rise 700ms var(--ease-out) both;
+}
+
+@keyframes home-bar-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home__lamp > .home__chart-empty-img--lit {
+    transition: none;
+  }
+
+  .home__bar-fill[data-rise] {
+    animation: none;
+  }
 }
 
 .home__bars[data-empty] {
@@ -1499,7 +1612,14 @@
 }
 
 .stage--focus .stage__panel {
+  --rise: 6px;
   justify-content: center;
+  animation: motion-rise var(--dur-reveal) var(--ease-out);
+}
+
+/* çıkış: panel aynı yoldan, daha kısa ve hızlanarak söner; bitince RoomStage odak modunu kapatır */
+.stage--focus[data-leaving] .stage__panel {
+  animation: motion-leave var(--dur-state) var(--ease-exit) forwards;
 }
 
 /* Odak modu tek işe iner: sayaç ve duraklat / devam. Sahne araçları, ipucu, sıfırla ve atla gizli;
@@ -1785,10 +1905,7 @@
   font-family: var(--font-body);
 }
 
-.goal-dialog::backdrop {
-  background: rgba(20, 22, 26, 0.55);
-  backdrop-filter: blur(2px);
-}
+/* perde, hareket ve koyu mod kenarı: site.css açılır pencere kuralları */
 
 .goal-dialog__panel {
   display: flex;
@@ -2047,7 +2164,12 @@
   padding: 14px;
   border-radius: var(--radius-control-lg);
   background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line-strong), 0 18px 36px -18px rgba(30, 20, 10, 0.6);
+  /* kâğıt masanın üstünde ayrı bir yaprak: koyu kenar, yakın gölge ve geniş yumuşak gölge; alttaki sayaç
+     türü şeridini kesik değil, üstüne binmiş gösterir */
+  box-shadow:
+    inset 0 0 0 1px var(--line-field),
+    0 2px 4px rgba(60, 40, 20, 0.14),
+    0 20px 40px -10px rgba(60, 40, 20, 0.45);
   animation: motion-drop var(--dur-state) var(--ease-out);
 }
 
@@ -2191,6 +2313,57 @@
     font-size: 36px;
   }
 
+}
+
+/* alçak masaüstü (1280×720 gibi), yalnızca oda masası (Odam paneli değişmez): masa iç kaydırmasız sığar; "Bugün…" ve "Odayı sil" görünür kalır */
+@media (min-width: 901px) and (max-height: 800px) {
+  .stage:not(.stage--focus) .stage__panel:has(.desk-tabs) .desk {
+    --desk-pad-y: 12px;
+    gap: 8px;
+  }
+
+  .stage:not(.stage--focus) .stage__panel:has(.desk-tabs) .stage-card.desk {
+    padding-block: 12px;
+  }
+
+  .stage:not(.stage--focus) .stage__panel:has(.desk-tabs) .desk__sign {
+    padding-block: 6px 4px;
+  }
+
+  /* Atla'nın ilk ziyaret notu burada yer kaplamaz; düğme aria-describedby ile yine okutur */
+  .stage:not(.stage--focus) .stage__panel:has(.desk-tabs) .timer-card__note {
+    display: none;
+  }
+
+  .stage:not(.stage--focus) .stage__panel:has(.desk-tabs) .desk-tabs {
+    margin-top: 4px;
+    padding-top: 8px;
+  }
+
+  .stage:not(.stage--focus) .stage__panel:has(.desk-tabs) .desk-tabs__head {
+    margin-bottom: 8px;
+  }
+
+  .stage:not(.stage--focus) .stage__panel:has(.desk-tabs) .timer-card {
+    gap: 8px;
+  }
+
+  .stage:not(.stage--focus) .stage__panel:has(.desk-tabs) .timer-ring {
+    width: min(96px, 100%);
+  }
+
+  .stage:not(.stage--focus) .stage__panel:has(.desk-tabs) .timer-ring__clock {
+    font-size: var(--text-title-l);
+  }
+
+  .stage:not(.stage--focus) .stage__panel:has(.desk-tabs) .timer-card__main {
+    min-height: 44px;
+  }
+
+  .stage:not(.stage--focus) .stage__panel:has(.desk-tabs) .timer-card__stats {
+    min-height: 28px;
+    padding-block: 4px;
+  }
 }
 
 .room-legend__ring {
@@ -2379,6 +2552,7 @@
   font-size: var(--text-label);
   font-weight: 700;
   letter-spacing: 3px;
+  text-transform: uppercase;
 }
 
 .timer-ring__clock {
@@ -2612,6 +2786,67 @@
   animation: motion-drop var(--dur-state) var(--ease-out);
 }
 
+/* Odam: bugün biten her odak bloğu için sayaç renginde küçük kare (oda ayarlarının altında) */
+.day-blocks {
+  display: grid;
+  gap: 12px;
+}
+
+.site .day-blocks__title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  color: var(--text);
+  font: 700 var(--text-body) var(--font-display);
+}
+
+.day-blocks__count {
+  color: var(--muted);
+  font: 500 var(--text-label) var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.day-blocks__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day-blocks__block {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--timer);
+}
+
+.day-blocks__block--empty {
+  border: 1px dashed var(--line-strong);
+  background: none;
+}
+
+/* sayfa açıkken biten blok: kare yerine oturur */
+.day-blocks__block[data-new] {
+  animation: day-block-in var(--dur-reveal) var(--ease-out);
+}
+
+@keyframes day-block-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .day-blocks__block[data-new] {
+    animation: none;
+  }
+}
+
 /* başlık içindeki düğme: h2 yalnızca belge yapısı için, görünüm düğmede */
 .site .fold__heading {
   margin: 0;
@@ -2816,7 +3051,7 @@
 }
 
 .lobby-code input[aria-invalid='true'] {
-  border-color: #b4432f;
+  border-color: var(--danger);
 }
 
 .lobby-code .site-btn {
@@ -2887,6 +3122,11 @@
   line-height: 1.2;
 }
 
+/* GitHub penceresinin ikinci paragrafı: bağlandıktan sonrasını anlatan kısa not */
+.code-dialog .github-dialog__note {
+  font-size: var(--text-meta);
+}
+
 .code-dialog p {
   margin: 0;
   line-height: 1.5;
@@ -2916,12 +3156,7 @@
 
 /* avatar: kaydetmeden çıkış uyarısı (davet kodu penceresinin kabuğu) */
 .unsaved-dialog {
-  --unsaved-warn: #b4432f;
   width: min(480px, calc(100vw - 32px));
-}
-
-:root[data-mode='dark'] .unsaved-dialog {
-  --unsaved-warn: #f08a72;
 }
 
 .unsaved-dialog__icon {
@@ -2931,12 +3166,12 @@
 
 /* atma düğmesi: geri dönüşü yok, uyarı renginde yazı */
 .unsaved-dialog__discard {
-  color: var(--unsaved-warn);
-  border-color: color-mix(in srgb, var(--unsaved-warn) 45%, var(--line-strong));
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--line-strong));
 }
 
 .unsaved-dialog__discard:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--unsaved-warn) 8%, transparent);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
 }
 
 /* Vazgeç solda, iki karar sağda */
@@ -3099,6 +3334,17 @@
   accent-color: var(--primary);
 }
 
+/* koşullar kabul edilince (kutudan ya da metnin "Kabul ediyorum"undan) tema kartı onayıyla aynı sıçrama */
+.auth-terms input:checked {
+  animation: check-pop var(--dur-reveal) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-terms input:checked {
+    animation: none;
+  }
+}
+
 /* metin içi bağlantı düğmesi (onay kutusu yazısı) */
 .inline-link {
   display: inline;
@@ -3239,7 +3485,7 @@
 .legal-dialog h2 {
   margin: 0 0 8px;
   font-family: var(--font-display);
-  font-size: var(--text-lead);
+  font-size: var(--text-title-s);
 }
 
 .legal-dialog__foot {
@@ -3335,12 +3581,24 @@
   gap: 16px;
 }
 
+/* GitHub dönüş sayfaları: kartın başında küçük ofis görseli */
+.github-return__shot {
+  width: 120px;
+  margin-bottom: 4px;
+}
+
+.github-return__shot img,
+.room-limit__shot img {
+  width: 100%;
+  height: auto;
+}
+
 .site .account__card h2 {
   margin: 0;
   font-size: var(--text-title-s);
 }
 
-/* kart başlığı simgesi: başlıkla aynı satırda, terakota */
+/* kart başlığı simgesi: başlıkla aynı satırda, sessiz */
 .site .account__card h2:has(> .icon) {
   display: flex;
   align-items: center;
@@ -3349,7 +3607,7 @@
 
 .account__card h2 > .icon {
   flex: none;
-  color: var(--primary);
+  color: var(--muted);
 }
 
 /* okunan değerler (kullanıcı adı, e-posta): etiket üstte, değer altta; alan değil */
@@ -3792,7 +4050,7 @@
     max-width: none;
   }
 
-  .site .auth__brand h2 {
+  .site .auth__brand .auth__tagline {
     font-size: var(--text-body);
     line-height: 1.3;
   }
@@ -3819,8 +4077,13 @@
     animation-name: motion-fade;
   }
 
-  .status-pill__chevron {
+  .status-pill__chevron,
+  .user-chip__caret {
     transition: none;
+  }
+
+  .user-menu__pop {
+    animation-name: motion-fade;
   }
 
   /* hareketi azalt: çubuk kaymaz, yerinde söner */
@@ -3968,7 +4231,10 @@
 }
 
 :root[data-mode='dark'] .status-menu__pop {
-  box-shadow: inset 0 0 0 1px var(--line-strong), 0 18px 36px -14px rgba(0, 0, 0, 0.85);
+  box-shadow:
+    inset 0 0 0 1px var(--line-field),
+    0 2px 4px rgba(0, 0, 0, 0.4),
+    0 20px 40px -10px rgba(0, 0, 0, 0.85);
 }
 
 /* sil / ayrıl: kartın altında, giriş düğmesinden uzak sessiz bağlantı (onay penceresi açılır) */
@@ -3983,13 +4249,13 @@
   gap: 5px;
   min-height: 32px;
   border: 0;
-  color: var(--room-warn);
+  color: var(--danger);
   font-size: var(--text-meta);
 }
 
 .lobby-room__remove.link-btn:hover:not(:disabled) {
   background: none;
-  color: var(--room-warn);
+  color: var(--danger);
 }
 
 /* az oda varken: kendi odanı kur kartı (soluk ahşap dokulu, + ikonlu) */
@@ -4283,14 +4549,48 @@
   transition: opacity var(--dur-state) var(--ease-standard), color var(--dur-state) var(--ease-standard);
 }
 
-.timer-ring[data-state='run'] svg {
+/* nabız: halka hafifçe büyür, arkasındaki ışık katmanı (yalnızca opaklık) bir an yanar. 700 ms ham:
+   odanın lambası (RoomCanvas LAMP_MS) aynı süreyle parlar. done da aynı animasyonu taşır: bitişten
+   sonra koşmaya dönerken nabız yeniden başlamaz. */
+.timer-ring::before {
+  content: '';
+  position: absolute;
+  inset: -6%;
+  border-radius: 50%;
+  background: radial-gradient(circle, transparent 52%, color-mix(in srgb, var(--timer) 40%, transparent) 62%, transparent 72%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.timer-ring:is([data-state='run'], [data-state='done'])::before {
+  animation: ringGlow 700ms var(--ease-out);
+}
+
+.timer-ring:is([data-state='run'], [data-state='done']) svg {
   animation: ringPulse 700ms var(--ease-out);
+}
+
+@keyframes ringGlow {
+  35% {
+    opacity: 1;
+  }
 }
 
 @keyframes ringPulse {
   35% {
-    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--timer) 45%, transparent));
     transform: rotate(-90deg) scale(1.035);
+  }
+}
+
+/* odak bloku bitti: bütün halka bir kez büyüyüp söner, ardından "+25 dk" yükselir */
+.timer-ring[data-state='done'] {
+  animation: ringDone var(--dur-reveal) var(--ease-out);
+}
+
+@keyframes ringDone {
+  50% {
+    opacity: 0.7;
+    transform: scale(calc(1 + 0.04 * var(--motion)));
   }
 }
 
@@ -4315,7 +4615,9 @@
   background: color-mix(in srgb, var(--success) 14%, transparent);
   color: var(--success);
   font-weight: 700;
-  animation: gainRise 2.4s var(--ease-out) both;
+  /* süre ham: rozet okunacak kadar durur (≈1.5 sn görünür); --dur-* geçiş içindir, bu bir bekleme.
+     Halkanın bitiş nabzı bitince başlar. */
+  animation: gainRise 2.4s var(--ease-out) var(--dur-reveal) both;
 }
 
 @keyframes gainRise {
@@ -4383,7 +4685,7 @@
 }
 
 .save-stamp:not([data-ok]) {
-  color: #b4432f;
+  color: var(--danger);
   white-space: normal;
   animation: none;
 }
@@ -4409,7 +4711,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .timer-ring[data-state='run'] svg {
+  /* nabız: yalnızca ışık katmanının opaklığı kalır (ringDone ölçeği --motion ile zaten 0) */
+  .timer-ring:is([data-state='run'], [data-state='done']) svg {
     animation: none;
   }
   .timer-card__gain {
@@ -4456,9 +4759,9 @@
   gap: 8px;
   margin: 0;
   color: var(--sign-ink);
-  font-family: var(--font-pixel);
-  font-size: var(--text-body);
-  font-weight: 500;
+  font-family: var(--font-display);
+  font-size: var(--text-lead);
+  font-weight: 600;
 }
 
 .lobby-key__title svg {
@@ -4510,9 +4813,9 @@
   gap: 8px;
   margin: 0;
   color: var(--text);
-  font-family: var(--font-pixel);
-  font-size: var(--text-body);
-  font-weight: 500;
+  font-family: var(--font-display);
+  font-size: var(--text-lead);
+  font-weight: 600;
 }
 
 .lobby-recent__title svg {
@@ -4691,7 +4994,7 @@
   margin: 0;
   color: var(--text);
   font-family: var(--font-pixel);
-  font-size: var(--text-title);
+  font-size: var(--pixel-l);
   font-weight: 500;
 }
 
@@ -4777,7 +5080,7 @@
   min-width: 0;
   margin: 0;
   font-family: var(--font-pixel);
-  font-size: var(--text-title-s);
+  font-size: var(--pixel-l);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -4914,9 +5217,9 @@
 
 .site .lobby-working h2 {
   margin: 0;
-  font-family: var(--font-pixel);
-  font-size: var(--text-body);
-  font-weight: 500;
+  font-family: var(--font-display);
+  font-size: var(--text-lead);
+  font-weight: 600;
 }
 
 .site .lobby-working p {
@@ -4963,6 +5266,56 @@
   .lobby-room__top .site-btn {
     min-height: 40px;
     padding: 0 14px;
+  }
+}
+
+/* sunucu uyanırken oda kartlarının yeri: aynı ızgara, içerik yerine soluk çubuklar; yalnızca opaklık
+   nabız atar, "hareketi azalt"ta durur */
+.lobby-room--skeleton .lobby-room__shot {
+  min-height: 160px;
+}
+
+.lobby-skeleton__bar {
+  display: block;
+  height: 12px;
+  border-radius: var(--radius-control-sm);
+  background: var(--line-strong);
+  opacity: 0.7;
+  animation: skeletonPulse 1.4s var(--ease-standard) infinite alternate;
+}
+
+.lobby-skeleton__bar--title {
+  width: min(60%, 220px);
+  height: 18px;
+}
+
+.lobby-skeleton__bar--meta {
+  width: min(40%, 160px);
+}
+
+.lobby-room--skeleton:nth-child(2) .lobby-skeleton__bar {
+  animation-delay: 0.2s;
+}
+
+.lobby-room--skeleton:nth-child(3) .lobby-skeleton__bar {
+  animation-delay: 0.4s;
+}
+
+@keyframes skeletonPulse {
+  to {
+    opacity: 0.35;
+  }
+}
+
+@media (max-width: 560px) {
+  .lobby-room--skeleton .lobby-room__shot {
+    min-height: 88px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lobby-skeleton__bar {
+    animation: none;
   }
 }
 
@@ -5172,7 +5525,7 @@
 .lp-demo__step-title {
   color: var(--text);
   font-size: var(--text-lead);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .lp-demo__step-body {
@@ -5295,6 +5648,11 @@
   box-shadow:
     inset 0 -3px 0 rgba(0, 0, 0, 0.22),
     inset 0 2px 0 rgba(255, 240, 220, 0.08);
+}
+
+/* oda masası (sekmeli): yanlarda 24 px, ad çivilere (kenardan 6 px + 6 px) değmez */
+.desk:has(.desk-tabs) > .desk__sign {
+  padding-inline: 24px;
 }
 
 /* iki çivi: levhanın asılı olduğu yer */
@@ -5426,28 +5784,27 @@
   height: auto;
 }
 
-/* kabin görselinde (480 × 360) sol duvarın arka penceresi: duvarla aynı eğimde paralelkenar */
-.not-found__window {
+/* kamp görselinde (480 × 360) ağaçların üstündeki açık gökyüzü şeridi: bulut buradan geçer */
+.not-found__sky {
   position: absolute;
-  left: 33.6%;
-  top: 19.5%;
-  width: 5.4%;
-  height: 12.5%;
+  left: 8%;
+  top: 4%;
+  width: 84%;
+  height: 20%;
   overflow: hidden;
-  clip-path: polygon(0 22%, 100% 0, 100% 78%, 0 100%);
   pointer-events: none;
 }
 
 .not-found__cloud {
   position: absolute;
-  top: 42%;
+  top: 46%;
   left: 0;
-  width: 56%;
+  width: 12%;
   height: 16%;
   border-radius: var(--radius-pill);
-  background: var(--sign-ink);
+  background: var(--line-strong);
   opacity: 0;
-  animation: not-found-cloud 16s linear infinite;
+  animation: not-found-cloud 22s linear infinite;
 }
 
 /* bulutun üst kabarığı */
@@ -5469,18 +5826,18 @@
 
 @keyframes not-found-cloud {
   0% {
-    transform: translate(-110%, 30%);
+    transform: translate(-120%, 20%);
     opacity: 0;
   }
   10% {
     opacity: var(--cloud-alpha, 0.85);
   }
-  60% {
+  80% {
     opacity: var(--cloud-alpha, 0.85);
   }
-  70%,
+  92%,
   100% {
-    transform: translate(160%, -50%);
+    transform: translate(780%, -30%);
     opacity: 0;
   }
 }
@@ -5532,6 +5889,13 @@ button.people__row {
 
 button.people__row.people__row--me {
   background: var(--primary-soft);
+}
+
+/* boş koltuk: kesikli kenarlı sessiz satır; avatar yerine boşluk, yazı soluk */
+.people__row--empty {
+  border: 1px dashed var(--line-strong);
+  color: var(--muted);
+  font-size: var(--text-label);
 }
 
 @media (hover: hover) {
@@ -5720,18 +6084,25 @@ button.people__row.people__row--me {
 
 /* sağdaki artı işareti: açılınca 45° dönüp çarpı olur */
 .help__item summary::after {
-  content: '+';
+  content: '';
   flex: none;
-  width: 24px;
-  color: var(--muted);
-  font-size: 20px;
-  font-weight: 500;
-  text-align: center;
+  width: 18px;
+  height: 18px;
+  margin-right: 3px;
+  background: var(--muted);
+  -webkit-mask: var(--icon-plus) center / contain no-repeat;
+  mask: var(--icon-plus) center / contain no-repeat;
   transition: transform var(--dur-state) var(--ease-standard);
 }
 
 .help__item[open] summary::after {
   transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .help__item summary::after {
+    transition: none;
+  }
 }
 
 .site .help__item p {
@@ -5784,18 +6155,11 @@ button.people__row.people__row--me {
 }
 
 .help__message[aria-invalid='true'] {
-  border-color: #b4432f;
+  border-color: var(--danger);
 }
 
 
 /* ---------- Oda kuralları: davetli odaların bölümü, sil / ayrıl, onay ve sınır pencereleri ---------- */
-:root[data-mode='dark'] .lobby-room__remove,
-:root[data-mode='dark'] .desk__delete,
-:root[data-mode='dark'] .room-confirm,
-:root[data-mode='dark'] .room-limit {
-  --room-warn: #f08a72;
-}
-
 
 .lobby-room__actions {
   display: flex;
@@ -5808,27 +6172,35 @@ button.people__row.people__row--me {
 .lobby-room__remove,
 .desk__delete,
 .room-limit__remove {
-  --room-warn: #b4432f;
-  color: var(--room-warn);
-  border-color: color-mix(in srgb, var(--room-warn) 40%, var(--line-strong));
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--line-strong));
 }
 
 .lobby-room__remove:hover:not(:disabled),
 .desk__delete:hover:not(:disabled),
 .room-limit__remove:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--room-warn) 8%, transparent);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
 }
 
 .room-confirm,
 .room-limit {
-  --room-warn: #b4432f;
   width: min(460px, calc(100vw - 32px));
 }
 
-/* onayda birincil düğme silme / ayrılma: uyarı renginde dolgu */
-.room-confirm .room-confirm__yes:not(:disabled) {
-  background: var(--room-warn);
+/* onayda birincil düğme silme / ayrılma: uyarı renginde dolgu. Koyu modda dolgu koyu kalır (--danger-soft),
+   açık ton yalnızca yazı ve kenarda. */
+.room-confirm .room-confirm__yes:not(:disabled),
+.room-limit .room-limit__yes:not(:disabled) {
+  background: var(--danger);
   box-shadow: none;
+  color: var(--on-primary);
+}
+
+:root[data-mode='dark'] .room-confirm .room-confirm__yes:not(:disabled),
+:root[data-mode='dark'] .room-limit .room-limit__yes:not(:disabled) {
+  background: var(--danger-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 55%, transparent);
+  color: var(--danger);
 }
 
 .room-limit__list {
@@ -5850,8 +6222,42 @@ button.people__row.people__row--me {
   background: var(--surface-2);
 }
 
+/* satır içi iki aşamalı silme: "Sil", sonra "Emin misin? Sil / Vazgeç". Dokunma hedefi 44 px. */
+.room-limit__item .site-btn {
+  min-height: 44px;
+}
+
+/* onay grubu bölünmez; satıra sığmazsa adın altına iner, sağa yaslı */
+.room-limit__item:has(.room-limit__ask) {
+  flex-wrap: wrap;
+}
+
+.room-limit__ask {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.room-limit__sure {
+  color: var(--text);
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+
+.room-limit__yes {
+  gap: 6px;
+}
+
+.room-limit__shot {
+  flex: none;
+  width: 40px;
+}
+
 .room-limit__name {
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-width: 0;
   font-weight: 600;
@@ -5924,14 +6330,12 @@ button.people__row.people__row--me {
   color: var(--text);
 }
 
+/* seçili sekme bir blok yükselir (Raised Selection); terakota masada yalnızca Başlat'ta */
 .desk-tabs__tab[aria-selected='true'] {
-  border-color: var(--chip-on-edge);
-  background: var(--chip-on-bg);
-  color: var(--chip-on-fg);
-}
-
-.desk-tabs__tab[aria-selected='true'] svg {
-  color: var(--primary);
+  border-color: var(--line-strong);
+  background: var(--surface);
+  box-shadow: var(--voxel-face);
+  color: var(--text);
 }
 
 .desk-tabs__label {
@@ -5969,6 +6373,12 @@ button.people__row.people__row--me {
 
 .desk-tabs__panel--timer:not([data-shown]) {
   visibility: hidden;
+}
+
+/* gelen sekme yerinde belirir (yer değiştirmez, hareketi azaltta da aynı) */
+.desk-tabs__panel--timer[data-shown],
+.desk-tabs__panel--list:not([hidden]) {
+  animation: motion-fade var(--dur-fast) var(--ease-out);
 }
 
 .desk-tabs__panel--list {
@@ -6017,6 +6427,16 @@ button.people__row.people__row--me {
   display: none;
 }
 
+/* Kişiler / Yarış açıkken sayaç alanı yer tutmaz: liste kendi boyunda durur, altında boşluk kalmaz.
+   Sekmeler üstte olduğu için yerinden oynamaz; yalnızca masanın alt kenarı kısalır. */
+.desk-tabs__body:has(> .desk-tabs__panel--list:not([hidden])) > .desk-tabs__panel--timer {
+  display: none;
+}
+
+.desk-tabs__panel--list:not([hidden]) {
+  position: static;
+}
+
 /* puan yarışı: sıra rozeti, ad, puan. Lider rozeti kil dolgulu. */
 .race__note {
   margin: 0;
@@ -6038,6 +6458,14 @@ button.people__row.people__row--me {
   font-variant-numeric: tabular-nums;
 }
 
+/* liderin adının yanında küçük kupa */
+.race__lead {
+  display: inline-flex;
+  margin-left: 6px;
+  color: var(--badge);
+  vertical-align: -1px;
+}
+
 .race__rank[data-rank='1'] {
   background: var(--chip-on-bg);
   box-shadow: inset 0 0 0 1px var(--chip-on-edge);
@@ -6057,7 +6485,7 @@ button.people__row.people__row--me {
   opacity: 0.55;
 }
 
-/* (i): kuralların kutusu, düğmenin altında sağa yaslı */
+/* (i): kuralların kutusu, düğmenin üstünde sağa yaslı */
 .race-info {
   position: relative;
   flex: none;
@@ -6083,7 +6511,8 @@ button.people__row.people__row--me {
 
 .race-info__pop {
   position: absolute;
-  top: calc(100% + 6px);
+  /* yukarı açılır: altındaki sıralamayı örtmez, telefonda alttaki sayaç şeridinin altında kalmaz */
+  bottom: calc(100% + 6px);
   right: 0;
   z-index: 6;
   width: min(280px, calc(100vw - 32px));
@@ -6093,7 +6522,7 @@ button.people__row.people__row--me {
   box-shadow: inset 0 0 0 1px var(--line-strong), 0 18px 36px -18px rgba(30, 20, 10, 0.6);
   color: var(--text-2);
   font-size: var(--text-label);
-  animation: motion-drop var(--dur-state) var(--ease-out);
+  animation: motion-rise var(--dur-state) var(--ease-out);
 }
 
 .race-info__pop[hidden] {
@@ -6322,19 +6751,13 @@ ul.create-room__race-note li::before {
   align-items: center;
   gap: 5px;
   min-height: 32px;
-  color: var(--room-warn);
+  color: var(--danger);
   font-size: var(--text-meta);
 }
 
 .desk__delete.link-btn:hover:not(:disabled) {
   background: none;
-  color: var(--room-warn);
-}
-
-/* Kişiler sekmesindeki sayı: küçük terakota rozet */
-.desk-tabs__tab .fold__count {
-  background: var(--primary-soft);
-  color: var(--primary);
+  color: var(--danger);
 }
 
 /* Ne üzerinde çalışıyorsun: alan yumuşakça açılır */
@@ -6385,7 +6808,7 @@ ul.create-room__race-note li::before {
   position: absolute;
   inset: 0 32%;
   border-radius: var(--radius-pill);
-  background: var(--primary);
+  background: var(--text-2);
 }
 
 /* Son dakika: odak halkası biraz koyulaşır (her tonda kendi renginden) */

@@ -13,7 +13,7 @@ import { revealEl } from './scroll'
 import Icon from './AvatarIcons'
 
 const LockIcon = () => (
-  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
     <rect x="5" y="11" width="14" height="10" rx="2" />
     <path d="M8 11V7a4 4 0 0 1 8 0v4" />
   </svg>
@@ -114,8 +114,8 @@ function CodeDialog({ room, onClose, onSuccess }) {
             <button type="button" className="site-btn" onClick={close}>
               Vazgeç
             </button>
-            <button type="submit" className="site-btn site-btn--primary" disabled={!code.trim()}>
-              Odaya gir
+            <button type="submit" className="site-btn site-btn--primary" disabled={!code.trim()} aria-label={LOBBY_COPY.codeLabel(room.name)}>
+              {LOBBY_COPY.enterShort}
             </button>
           </div>
         </form>
@@ -174,8 +174,8 @@ function CodeJoin({ rooms, onEnter, onEnterByCode }) {
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? 'lobbyCode-err' : undefined}
       />
-      <button type="submit" className="site-btn site-btn--primary" disabled={!code.trim() || busy} aria-busy={busy || undefined}>
-        {busy ? 'Giriliyor…' : 'Gir'}
+      <button type="submit" className="site-btn site-btn--primary" disabled={!code.trim() || busy} aria-busy={busy || undefined} aria-label={busy ? undefined : LOBBY_COPY.codeJoinLabel}>
+        {busy ? 'Giriliyor…' : LOBBY_COPY.enterShort}
       </button>
       {error && (
         <span id="lobbyCode-err" className="form-error lobby-code__error" role="alert">
@@ -187,27 +187,27 @@ function CodeJoin({ rooms, onEnter, onEnterByCode }) {
 }
 
 const BoltIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M13 2L4 14h7l-1 8 9-12h-7z" />
   </svg>
 )
 
 const KeyIcon = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <circle cx="8" cy="15" r="4" />
     <path d="M11 12l9-9M17 6l3 3M15 8l2 2" />
   </svg>
 )
 
 const ClockIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <circle cx="12" cy="12" r="9" />
     <path d="M12 7v5l3 2" />
   </svg>
 )
 
 const PlusIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
     <path d="M12 5v14M5 12h14" />
   </svg>
 )
@@ -230,7 +230,8 @@ const SEARCH_COPY = {
 const QUICK_COPY = {
   idle: 'Hızlı gir',
   going: 'Seni bu odaya götürüyoruz',
-  now: 'Hemen gir',
+  now: 'Gir',
+  nowLabel: (name) => `${name} odasına şimdi gir`,
   other: 'Başka oda',
   cancel: 'Vazgeç',
   announce: (name) => `Seni bu odaya götürüyoruz: ${name}. Vazgeçmek için Esc.`,
@@ -251,7 +252,7 @@ const RECEIPT_COPY = {
   // çalışılmış oturumun sonunda yarına sessiz bir davet (bildirim, seri yok)
   tomorrow: 'Yarın aynı masa seni bekliyor.',
 }
-// Hızlı katılımda odaya geçmeden önce oda adının görünür kaldığı süre (Hemen gir ile kısalır).
+// Hızlı katılımda odaya geçmeden önce oda adının görünür kaldığı süre (Gir ile kısalır).
 const QUICK_MS = 1600
 
 // Hızlı katılım: rastgele seçilen oda girmeden önce söylenir; süre dolunca girilir. Başka oda seçilebilir
@@ -274,7 +275,7 @@ function QuickJoin({ rooms, onEnter }) {
   }
   return (
     <div className="quick-join" onKeyDown={(e) => e.key === 'Escape' && room && cancel()}>
-      <button type="button" className="site-btn site-btn--lg" onClick={room ? enterNow : pick} disabled={!rooms.length}>
+      <button type="button" className="site-btn site-btn--lg" onClick={room ? enterNow : pick} disabled={!rooms.length} aria-label={room ? QUICK_COPY.nowLabel(room.name) : undefined}>
         <BoltIcon />
         {room ? QUICK_COPY.now : QUICK_COPY.idle}
       </button>
@@ -361,9 +362,10 @@ const LOBBY_COPY = {
   recent: 'Son girdiğin odalar',
   working: 'Sen bugün ne üzerinde çalışacaksın?',
   invite: 'Davetli',
-  sitWith: 'Yanlarına otur',
+  // odaya giriş eyleminin görünen adı her yerde "Gir"; hangi odaya girildiği erişilebilir adda
   enter: (name) => `${name} odasına gir`,
-  enterShort: 'Odaya gir',
+  enterShort: 'Gir',
+  codeJoinLabel: 'Davet koduyla odaya gir',
   enterCode: 'Kodla gir',
   codeLabel: (name) => `${name} odasına davet koduyla gir`,
   // herkese açık odada üyelik yok: doluluk içeride olanlarla; davetli odada üye sayısı da yazılır
@@ -382,6 +384,7 @@ const LOBBY_COPY = {
   since: (min) => (min < 1 ? 'az önce geldi' : min < 60 ? `${min} dk’dır burada` : `${Math.floor(min / 60)} sa’tir burada`),
   more: (n) => `+${n} kişi`,
   noRooms: 'Şu an açık oda yok.',
+  firstLamp: 'İlk lambayı sen yak',
   pagerPublic: 'Herkese açık oda sayfaları',
   pagerInvite: 'Davetli oda sayfaları',
   prev: 'Önceki',
@@ -449,7 +452,7 @@ function Seats({ room }) {
     <span className="lobby-room__seats" aria-hidden="true">
       {Array.from({ length: room.capacity }, (_, i) => (
         <span key={i} className={i < n ? 'stepper__person stepper__person--on' : 'stepper__person'}>
-          <Icon name="body" size={13} />
+          <Icon name="body" size={16} />
         </span>
       ))}
     </span>
@@ -506,7 +509,7 @@ function RoomCard({ room, people, onOpen, onRemove }) {
           <div className="lobby-room__actions">
             <button type="button" className="site-btn site-btn--primary" onClick={() => onOpen(room)} aria-label={locked ? LOBBY_COPY.codeLabel(room.name) : LOBBY_COPY.enter(room.name)}>
               {locked && <LockIcon />}
-              {locked ? LOBBY_COPY.enterCode : inside?.length ? LOBBY_COPY.sitWith : LOBBY_COPY.enterShort}
+              {locked ? LOBBY_COPY.enterCode : LOBBY_COPY.enterShort}
             </button>
           </div>
         </div>
@@ -533,7 +536,7 @@ function RoomCard({ room, people, onOpen, onRemove }) {
         {onRemove && room.myRole && (
           <div className="lobby-room__danger">
             <button type="button" className="link-btn lobby-room__remove" onClick={() => onRemove(room)} aria-label={LOBBY_COPY.removeLabel(room)}>
-              <Icon name={room.myRole === 'OWNER' ? 'trash' : 'logout'} size={14} />
+              <Icon name={room.myRole === 'OWNER' ? 'trash' : 'logout'} size={16} />
               {LOBBY_COPY.remove(room)}
             </button>
           </div>
@@ -541,6 +544,21 @@ function RoomCard({ room, people, onOpen, onRemove }) {
       </div>
     </article>
   )
+}
+
+// Sunucu uyanırken liste henüz gelmedi: "açık oda yok" demek yerine kartların yeri tutulur. Süs;
+// durum Site'taki uyanma notuyla (role="status") okunur.
+const SKELETON_CARDS = 3
+function RoomSkeletons() {
+  return Array.from({ length: SKELETON_CARDS }, (_, i) => (
+    <div key={i} className="lobby-room lobby-room--skeleton" aria-hidden="true">
+      <div className="lobby-room__shot" />
+      <div className="lobby-room__body">
+        <span className="lobby-skeleton__bar lobby-skeleton__bar--title" />
+        <span className="lobby-skeleton__bar lobby-skeleton__bar--meta" />
+      </div>
+    </div>
+  ))
 }
 
 // Sayfa düğmeleri: Önceki, sayfa numaraları, Sonraki; hangi odaların gösterildiği yazılır.
@@ -605,7 +623,7 @@ function RoomSection({ id, title, icon, rooms, page, onPage, people, onOpen, onR
 // oluştur. Solda üstte herkese açık odalar (kalabalıktan sessize), altta davetli odalar; ikisi de kart
 // (solda görsel, sağda ad, doluluk, içeridekiler ve tek eylem), bölüm başına sayfada en fazla PAGE_SIZE
 // oda. Sağda "ne üzerinde çalışıyorum", davet koduyla giriş ve son girilen odalar.
-export default function LobbyPage({ rooms, joined, username, receipt, onCloseReceipt, onEnter, onEnterByCode, onForget, onCreate, onRemove }) {
+export default function LobbyPage({ rooms, joined, username, waking = false, receipt, onCloseReceipt, onEnter, onEnterByCode, onForget, onCreate, onRemove }) {
   const [asking, setAsking] = useState(null)
   const [query, setQuery] = useState('')
   const [publicPage, setPublicPage] = useState(0)
@@ -643,7 +661,7 @@ export default function LobbyPage({ rooms, joined, username, receipt, onCloseRec
         </div>
         <div className="lobby-head__actions">
           <div className="lobby-search">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <circle cx="11" cy="11" r="7" />
               <path d="M20 20l-4-4" />
             </svg>
@@ -700,7 +718,10 @@ export default function LobbyPage({ rooms, joined, username, receipt, onCloseRec
             onRemove={onRemove}
             pagerLabel={LOBBY_COPY.pagerPublic}
           >
-            <div className="empty-note">
+            {waking && !searching ? (
+              <RoomSkeletons />
+            ) : (
+            <div className={searching ? 'empty-note' : 'empty-note empty-note--lamp'}>
               {searching ? (
                 <>
                   <p>{SEARCH_COPY.noMatch(query.trim())}</p>
@@ -710,6 +731,9 @@ export default function LobbyPage({ rooms, joined, username, receipt, onCloseRec
                 </>
               ) : (
                 <>
+                  {/* boş lobi: lambası sönük kütüphane (Sayfam'daki boş haftayla aynı süzgeç) */}
+                  <RoomShot theme="library" className="empty-lamp__img" />
+                  <p className="empty-lamp__title">{LOBBY_COPY.firstLamp}</p>
                   <p>{LOBBY_COPY.noRooms}</p>
                   <button type="button" className="site-btn" onClick={onCreate}>
                     <PlusIcon />
@@ -718,6 +742,7 @@ export default function LobbyPage({ rooms, joined, username, receipt, onCloseRec
                 </>
               )}
             </div>
+            )}
           </RoomSection>
 
           {inviteRooms.length > 0 && (
@@ -786,7 +811,7 @@ export default function LobbyPage({ rooms, joined, username, receipt, onCloseRec
                       </span>
                     </span>
                     <button type="button" className="site-btn site-btn--primary lobby-recent__go" onClick={() => onEnter(room)} aria-label={LOBBY_COPY.enter(room.name)}>
-                      Gir
+                      {LOBBY_COPY.enterShort}
                     </button>
                     <button type="button" className="lobby-recent__remove" aria-label={`${room.name} odasını listeden kaldır`} title="Listeden kaldır" onClick={() => onForget(room.id)}>
                       ×

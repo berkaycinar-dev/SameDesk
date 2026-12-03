@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { RACE_COPY, listLayout, resetMinutesLeft } from './race'
 import { errorText } from './api'
 import { devPush, pushResultText } from './github'
@@ -10,17 +10,42 @@ import { devPush, pushResultText } from './github'
 export function RaceList({ race, failed, commits = false }) {
   const entries = race?.entries ?? []
   const layout = listLayout(entries.length)
+  const listRef = useRef(null)
+  const lastPos = useRef(new Map())
+  // FLIP: sıra değişince satır eski yerinden yenisine kayar (yalnızca transform). Hareketi azalt'ta atlar.
+  useLayoutEffect(() => {
+    const rows = listRef.current?.querySelectorAll('[data-user]') ?? []
+    const prev = lastPos.current
+    const next = new Map()
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    rows.forEach((row) => {
+      const box = row.getBoundingClientRect()
+      next.set(row.dataset.user, box)
+      const old = prev.get(row.dataset.user)
+      if (still || !old || !row.animate || !box.width || !old.width) return
+      const dx = old.left - box.left
+      const dy = old.top - box.top
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return
+      row.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' })
+    })
+    lastPos.current = next
+  }, [race])
   if (failed && !race) return <p className="race__note">{RACE_COPY.failed}</p>
   if (race && entries.length === 0) return <p className="race__note">{RACE_COPY.empty}</p>
   return (
-    <ol className={`people__list race__list desk-list${layout.wide ? ' desk-list--wide' : ''}`} style={layout.style} aria-label={RACE_COPY.list}>
+    <ol ref={listRef} className={`people__list race__list desk-list${layout.wide ? ' desk-list--wide' : ''}`} style={layout.style} aria-label={RACE_COPY.list}>
       {entries.map((e) => (
-        <li key={e.userId} className={`people__row race__row${e.me ? ' people__row--me' : ''}${e.inside ? '' : ' race__row--away'}`}>
+        <li key={e.userId} data-user={e.userId} className={`people__row race__row${e.me ? ' people__row--me' : ''}${e.inside ? '' : ' race__row--away'}`}>
           <span className="race__rank" data-rank={e.rank === 1 ? 1 : undefined}>
             {e.rank}
           </span>
           <span className="people__name">
             {e.me ? RACE_COPY.me : e.username}
+            {e.rank === 1 && (
+              <span className="race__lead">
+                <TrophyIcon size={12} />
+              </span>
+            )}
             {!e.inside && <span className="sr-only"> ({RACE_COPY.away})</span>}
           </span>
           <span className="race__stat">{commits ? RACE_COPY.commits(e.commits ?? 0) : RACE_COPY.focus(e.focusMinutes ?? 0)}</span>

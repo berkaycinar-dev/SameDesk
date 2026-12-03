@@ -1,11 +1,15 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { errorText } from './api'
-import { GITHUB_COPY, fetchGithub, githubErrorText, githubInstallMissing, linkGithub, startGithubInstall, takeGithubReturn } from './github'
+import RoomShot from './RoomShot'
+import { GITHUB_COPY, fetchGithub, githubErrorText, githubInstallMissing, linkGithub, startGithubInstall, startGithubLink, takeGithubReturn } from './github'
 
 const PAGE_COPY = {
   title: 'GitHub bağlantısı',
   working: 'GitHub hesabın bağlanıyor…',
   failed: 'GitHub hesabın bağlanamadı.',
+  relink: 'GitHub’ı yeniden bağla',
+  relinkBusy: 'Yönlendiriliyor…',
+  relinkFailed: 'GitHub bağlantısı başlatılamadı.',
   back: 'Hesap ayarlarına dön',
   lobby: 'Lobiye dön',
   checking: 'Kurulum kontrol ediliyor…',
@@ -30,11 +34,24 @@ export default function GithubLinkedPage({ onDone, onStatus, onGo }) {
   const missing = !params.code || !params.state
   const problem = failure || (missing ? (params.error ? GITHUB_COPY.cancelled : GITHUB_COPY.stateInvalid) : '')
   const started = useRef(false)
+  // Yeniden bağlama da aynı dönüş hedefini kullanır (takeGithubReturn okuyunca siler).
+  const returnRef = useRef(null)
+  const [relinking, setRelinking] = useState(false)
+  const relink = async () => {
+    setRelinking(true)
+    try {
+      await startGithubLink(returnRef.current)
+    } catch (e) {
+      setFailure(githubErrorText(e) ?? errorText(e, PAGE_COPY.relinkFailed))
+      setRelinking(false)
+    }
+  }
   useEffect(() => {
     if (started.current) return
     started.current = true
     window.history.replaceState(null, '', window.location.pathname)
     const returnTo = takeGithubReturn()
+    returnRef.current = returnTo
     if (missing) return
     linkGithub(params.code, params.state)
       .then((status) => {
@@ -57,16 +74,20 @@ export default function GithubLinkedPage({ onDone, onStatus, onGo }) {
         <h1>{PAGE_COPY.title}</h1>
       </div>
       <section className="site-card account__card">
+        <OfficeShot />
         {problem ? (
           <>
             <p className="form-error" role="alert">
               {problem}
             </p>
             <div className="account__actions">
-              <button type="button" className="site-btn site-btn--primary" onClick={() => onGo('hesap')}>
+              <button type="button" className="site-btn site-btn--primary" onClick={relink} disabled={relinking}>
+                {relinking ? PAGE_COPY.relinkBusy : PAGE_COPY.relink}
+              </button>
+              <button type="button" className="site-btn" onClick={() => onGo('hesap')} disabled={relinking}>
                 {PAGE_COPY.back}
               </button>
-              <button type="button" className="site-btn" onClick={() => onGo('lobi')}>
+              <button type="button" className="site-btn" onClick={() => onGo('lobi')} disabled={relinking}>
                 {PAGE_COPY.lobby}
               </button>
             </div>
@@ -80,6 +101,9 @@ export default function GithubLinkedPage({ onDone, onStatus, onGo }) {
     </div>
   )
 }
+
+// GitHub dönüş sayfalarının küçük görseli: yazılım ofisi. Süs; alt boş.
+const OfficeShot = () => <RoomShot theme="office" className="github-return__shot" />
 
 // 2. adım: hesap bağlandı, SameDesk App'i repolara kurulmalı. Kurulumdan dönünce aynı returnTo ile devam edilir.
 function InstallStep({ status, returnTo, onLater, note = '' }) {
@@ -101,6 +125,7 @@ function InstallStep({ status, returnTo, onLater, note = '' }) {
         <h1>{GITHUB_COPY.installTitle}</h1>
       </div>
       <section className="site-card account__card">
+        <OfficeShot />
         {status?.login && <p className="site-muted">{`@${status.login} olarak bağlandın.`}</p>}
         {note && (
           <p className="form-error" role="alert">
@@ -169,6 +194,7 @@ export function GithubInstalledPage({ onDone, onGo }) {
         <h1>{PAGE_COPY.title}</h1>
       </div>
       <section className="site-card account__card">
+        <OfficeShot />
         {state.kind === 'failed' ? (
           <>
             <p className="form-error" role="alert">

@@ -4,8 +4,9 @@ import { useEffect, useState } from 'react'
 // Koyu modda akşam ışığında çizilmiş varyant (<tema>-evening.webp): krem gündüz duvarları koyu
 // zeminde parlak kutu gibi durmaz, kart canlı sahneyle aynı ışıkta görünür.
 // people: masaları çalışan avatarlarla dolu tanıtım varyantı (<tema>-people[-evening].webp; THUMB_PEOPLE=focus).
-export const thumbOf = (theme, isDark, people = false) =>
-  `${import.meta.env.BASE_URL}room-thumbs/${theme}${people ? '-people' : ''}${isDark ? '-evening' : ''}.webp`
+// solo: tek kişilik oda varyantı (<tema>-solo[-evening].webp; THUMB_CAPACITY=1), Odam tasarım kartları.
+export const thumbOf = (theme, isDark, people = false, solo = false) =>
+  `${import.meta.env.BASE_URL}room-thumbs/${theme}${solo ? '-solo' : ''}${people ? '-people' : ''}${isDark ? '-evening' : ''}.webp`
 
 // Görsel yüklenemezse yer tutucunun zemini: her temanın kendi görselinin (opak piksellerin) ortalama
 // rengi, [gündüz, akşam]. Görseller yeniden üretilirse bu değerler de yeniden ölçülmeli.

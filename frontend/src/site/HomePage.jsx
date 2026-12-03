@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import AvatarPreview from '../avatars/AvatarPreview'
 import { THEMES } from '../rooms/themes'
 import { loadMyRoom } from './myRoom'
@@ -44,7 +45,7 @@ const ROOMS_SHOWN = 3
 
 // Gir / Lobiye git yanındaki ok (yazının rengini alır)
 const Arrow = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M5 12h14M13 6l6 6-6 6" />
   </svg>
 )
@@ -56,6 +57,30 @@ function greeting(hour = new Date().getHours()) {
   if (hour >= 12 && hour < 18) return 'İyi günler'
   if (hour >= 18 && hour < 22) return 'İyi akşamlar'
   return 'İyi geceler'
+}
+
+// Bugünün çubuğu gün içinde ilk kez dolu görününce bir kez yükselir; hangi gün yükseldiği saklanır.
+const RISE_KEY = 'samedesk.bar-risen'
+const readRisen = () => {
+  try {
+    return localStorage.getItem(RISE_KEY)
+  } catch {
+    return null
+  }
+}
+
+// Dolu gün çubuğu kendi bileşeninde: ilk blok bitince (0'dan doluya geçiş) yeniden kurulur ve o an yükselir.
+function TodayFill({ day, height }) {
+  const [rise] = useState(() => readRisen() !== day)
+  useEffect(() => {
+    if (!rise) return
+    try {
+      localStorage.setItem(RISE_KEY, day)
+    } catch {
+      // depolama kapalı: çubuk her ziyarette yükselir
+    }
+  }, [rise, day])
+  return <span className="home__bar-fill" data-rise={rise || undefined} style={{ height }} />
 }
 
 // Dar sütunda "2:30", genişte "2 sa 30 dk"
@@ -195,7 +220,11 @@ export default function HomePage({ user, avatar, timer, goals = GOAL_DEFAULTS, r
           {/* boş hafta: uzun boş sütunlar yerine sönük lambalı masa, tek satır ve odaya giriş; sütunlar alçalır */}
           {week.total === 0 && (
             <div className="home__chart-empty">
-              <RoomShot theme={myTheme} className="home__chart-empty-img" />
+              {/* sönük masa; üzerine gelince ya da düğme odaklanınca süzgeçsiz kopya belirir: lamba yanar */}
+              <span className="home__lamp">
+                <RoomShot theme={myTheme} className="home__chart-empty-img" />
+                <RoomShot theme={myTheme} className="home__chart-empty-img home__chart-empty-img--lit" />
+              </span>
               <p>{COPY.emptyWeek}</p>
               <button type="button" className="site-btn home__enter" onClick={() => onGo('odam')}>
                 <Icon name="door" size={18} />
@@ -222,7 +251,11 @@ export default function HomePage({ user, avatar, timer, goals = GOAL_DEFAULTS, r
                   )}
                 </span>
                 <span className="home__bar-track" aria-hidden="true">
-                  <span className="home__bar-fill" style={{ height: d.minutes > 0 ? `${Math.max(3, (d.minutes / scale) * 100)}%` : undefined }} />
+                  {d.today && d.minutes > 0 ? (
+                    <TodayFill day={d.key} height={`${Math.max(3, (d.minutes / scale) * 100)}%`} />
+                  ) : (
+                    <span className="home__bar-fill" style={{ height: d.minutes > 0 ? `${Math.max(3, (d.minutes / scale) * 100)}%` : undefined }} />
+                  )}
                 </span>
                 <span className="home__bar-day" aria-hidden="true">
                   {d.today ? COPY.todayBar : d.short}

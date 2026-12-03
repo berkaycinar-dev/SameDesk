@@ -82,7 +82,7 @@ export default function WorkingOnField({ username, className = '' }) {
           {WORKING_COPY.count(draft.length, WORKING_ON_MAX)}
         </span>
         <span className="working-on__actions">
-          <button type="submit" className="site-btn site-btn--small site-btn--primary">
+          <button type="submit" className="site-btn site-btn--small">
             {WORKING_COPY.save}
           </button>
           <button type="button" className="link-btn" onClick={close}>

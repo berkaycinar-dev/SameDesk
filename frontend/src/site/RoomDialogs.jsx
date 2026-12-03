@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Dotted from './Dotted'
+import Icon from './AvatarIcons'
+import RoomShot from './RoomShot'
 import { MAX_JOINED_ROOMS, MAX_OWNED_ROOMS } from './roomStore'
 import { GITHUB_COPY } from './github'
 
@@ -7,30 +9,59 @@ import { GITHUB_COPY } from './github'
 // sınırına gelince hangi odanın silineceğini ya da hangisinden ayrılınacağını seçtiren pencere ve commit
 // bonuslu oda için GitHub bağlama uyarısı.
 
+// Pencereyi açan düğme istek sürerken devre dışı kalır ve odak body'ye düşer; tarayıcı kapanışta odağı oraya
+// döndürür. Bunun yerine pencere dışında son odaklanan öğe (tetikleyici) tutulur ve kapanınca odak ona döner.
+let lastFocus = null
+document.addEventListener('focusin', (e) => {
+  if (!e.target.closest?.('dialog')) lastFocus = e.target
+})
+
 function useModal(open) {
   const ref = useRef(null)
+  const back = useRef(null)
   useEffect(() => {
     const d = ref.current
-    if (open && !d.open) d.showModal()
-    if (!open && d.open) d.close()
+    if (open && !d.open) {
+      back.current = lastFocus
+      d.showModal()
+    }
+    if (!open && d.open) {
+      d.close()
+      const el = back.current
+      back.current = null
+      if (el?.isConnected && !el.disabled) el.focus()
+    }
   }, [open])
   return ref
 }
 
 const CONFIRM_COPY = {
-  deleteTitle: 'Oda silinsin mi?',
-  deleteBody: (name) => `“${name}” kalıcı olarak silinir. İçeride olanlar Lobi’ye döner. Bu geri alınamaz.`,
-  deleteYes: 'Odayı sil',
-  leaveTitle: 'Odadan ayrılınsın mı?',
-  leaveBody: (name) => `“${name}” odasının üyeliğinden çıkarsın. Yeniden girmek için davet kodu gerekir.`,
-  leaveYes: 'Ayrıl',
+  delete: {
+    title: 'Oda silinsin mi?',
+    body: (ask) => `“${ask.room.name}” kalıcı olarak silinir. İçeride olanlar Lobi’ye döner. Bu geri alınamaz.`,
+    yes: 'Odayı sil',
+    icon: 'trash',
+  },
+  leave: {
+    title: 'Odadan ayrılınsın mı?',
+    body: (ask) => `“${ask.room.name}” odasının üyeliğinden çıkarsın. Yeniden girmek için davet kodu gerekir.`,
+    yes: 'Ayrıl',
+    icon: 'logout',
+  },
+  signout: {
+    title: 'Çıkış yapılsın mı?',
+    body: () => 'Sayaç çalışıyor; çıkış yaparsan bu seans yarıda kalır.',
+    yes: 'Çıkış yap',
+    icon: 'logout',
+  },
   cancel: 'Vazgeç',
   busy: 'Bekle…',
 }
 
 /**
- * Oda silme ya da ayrılma onayı. ask: { kind: 'delete' | 'leave', room } | null. onConfirm: Promise döner;
- * hata metniyle reddedilirse pencerede gösterilir.
+ * Oda silme / ayrılma ya da sayaç çalışırken çıkış onayı. ask: { kind: 'delete' | 'leave', room } |
+ * { kind: 'signout' } | null. onConfirm: Promise döner; hata metniyle reddedilirse pencerede gösterilir.
+ * Odak "Vazgeç"te açılır: Enter'a basmak geri dönüşsüz eylemi yapmaz.
  */
 export function RoomConfirmDialog({ ask, onClose, onConfirm }) {
   const ref = useModal(!!ask)
@@ -49,7 +80,7 @@ export function RoomConfirmDialog({ ask, onClose, onConfirm }) {
     if (problem) setError(problem)
     else onClose()
   }
-  const del = ask?.kind === 'delete'
+  const copy = ask && CONFIRM_COPY[ask.kind]
   return (
     <dialog
       ref={ref}
@@ -63,19 +94,20 @@ export function RoomConfirmDialog({ ask, onClose, onConfirm }) {
     >
       {ask && (
         <div className="code-dialog__panel">
-          <h2 id="roomConfirmTitle">{del ? CONFIRM_COPY.deleteTitle : CONFIRM_COPY.leaveTitle}</h2>
-          <p className="site-muted">{del ? CONFIRM_COPY.deleteBody(ask.room.name) : CONFIRM_COPY.leaveBody(ask.room.name)}</p>
+          <h2 id="roomConfirmTitle">{copy.title}</h2>
+          <p className="site-muted">{copy.body(ask)}</p>
           {error && (
             <p className="form-error" role="alert">
               {error}
             </p>
           )}
           <div className="code-dialog__foot">
-            <button type="button" className="site-btn" onClick={close} disabled={busy}>
+            <button type="button" className="site-btn" onClick={close} disabled={busy} autoFocus>
               {CONFIRM_COPY.cancel}
             </button>
-            <button type="button" className="site-btn site-btn--primary room-confirm__yes" onClick={yes} disabled={busy} autoFocus>
-              {busy ? CONFIRM_COPY.busy : del ? CONFIRM_COPY.deleteYes : CONFIRM_COPY.leaveYes}
+            <button type="button" className="site-btn site-btn--primary room-confirm__yes" onClick={yes} disabled={busy}>
+              {!busy && <Icon name={copy.icon} size={18} />}
+              {busy ? CONFIRM_COPY.busy : copy.yes}
             </button>
           </div>
         </div>
@@ -91,6 +123,8 @@ const LIMIT_COPY = {
   joinedBody: `Başkalarının en fazla ${MAX_JOINED_ROOMS} davetli odasında olabilirsin. Yenisine katılmak için birinden ayrıl.`,
   delete: 'Sil',
   leave: 'Ayrıl',
+  sure: 'Emin misin?',
+  cancel: 'Vazgeç',
   invite: 'Davetli',
   open: 'Herkese açık',
   close: 'Kapat',
@@ -100,26 +134,47 @@ const LIMIT_COPY = {
 /**
  * Sınır penceresi. limit: { kind: 'owned' | 'joined', rooms } | null. rooms: silinebilecek (kurduğun) ya da
  * ayrılınabilecek (üyesi olduğun) odalar. onRemove(room): Promise<hata metni | null>.
+ * Silme / ayrılma iki aşamalı: satırdaki "Sil" yerinde "Emin misin? Sil / Vazgeç" açar; ikinci "Sil" uygular.
  */
 export function RoomLimitDialog({ limit, onClose, onRemove }) {
   const ref = useModal(!!limit)
   const [busyId, setBusyId] = useState(null)
+  // onay bekleyen satırın oda id'si
+  const [armedId, setArmedId] = useState(null)
   const [error, setError] = useState('')
   const [freed, setFreed] = useState(false)
+  const closeRef = useRef(null)
+  const panelRef = useRef(null)
   const close = () => {
     if (busyId) return
     setError('')
     setFreed(false)
+    setArmedId(null)
     onClose()
+  }
+  const arm = (room) => {
+    setError('')
+    setArmedId(room.id)
+  }
+  // Vazgeç: odak aynı satırın ilk düğmesine döner
+  const disarm = (room) => {
+    setArmedId(null)
+    requestAnimationFrame(() => panelRef.current?.querySelector(`[data-room="${CSS.escape(String(room.id))}"] button`)?.focus())
   }
   const remove = async (room) => {
     setBusyId(room.id)
     setError('')
     const problem = await onRemove(room)
     setBusyId(null)
+    setArmedId(null)
     if (problem) setError(problem)
     else setFreed(true)
   }
+  // silinen satır listeden kalkınca odak body'ye düşer; "Kapat"a taşınır
+  const left = limit?.rooms.length
+  useEffect(() => {
+    if (freed && document.activeElement === document.body) closeRef.current?.focus()
+  }, [freed, left])
   const owned = limit?.kind === 'owned'
   return (
     <dialog
@@ -128,26 +183,47 @@ export function RoomLimitDialog({ limit, onClose, onRemove }) {
       aria-labelledby="roomLimitTitle"
       onCancel={(e) => {
         e.preventDefault()
-        close()
+        // Esc önce açık onayı kapatır, sonra pencereyi
+        const armed = armedId && !busyId && limit?.rooms.find((r) => r.id === armedId)
+        if (armed) disarm(armed)
+        else close()
       }}
       onClick={(e) => e.target === e.currentTarget && close()}
     >
       {limit && (
-        <div className="code-dialog__panel">
+        <div className="code-dialog__panel" ref={panelRef}>
           <h2 id="roomLimitTitle">{owned ? LIMIT_COPY.ownedTitle : LIMIT_COPY.joinedTitle}</h2>
           <p className="site-muted">{owned ? LIMIT_COPY.ownedBody : LIMIT_COPY.joinedBody}</p>
           <ul className="room-limit__list">
-            {limit.rooms.map((room) => (
-              <li key={room.id} className="room-limit__item">
-                <span className="room-limit__name">
-                  <Dotted text={room.name} />
-                  <span className="room-limit__meta">{room.access === 'invite' ? LIMIT_COPY.invite : LIMIT_COPY.open}</span>
-                </span>
-                <button type="button" className="site-btn site-btn--small room-limit__remove" onClick={() => remove(room)} disabled={!!busyId}>
-                  {busyId === room.id ? '…' : owned ? LIMIT_COPY.delete : LIMIT_COPY.leave}
-                </button>
-              </li>
-            ))}
+            {limit.rooms.map((room) => {
+              const action = owned ? LIMIT_COPY.delete : LIMIT_COPY.leave
+              return (
+                <li key={room.id} className="room-limit__item" data-room={room.id}>
+                  {/* hangi oda olduğu adı okumadan da tanınsın: temanın küçük görseli */}
+                  <RoomShot theme={room.theme} className="room-limit__shot" />
+                  <span className="room-limit__name">
+                    <Dotted text={room.name} />
+                    <span className="room-limit__meta">{room.access === 'invite' ? LIMIT_COPY.invite : LIMIT_COPY.open}</span>
+                  </span>
+                  {armedId === room.id ? (
+                    <span className="room-limit__ask" role="group" aria-label={`${room.name}: ${LIMIT_COPY.sure}`}>
+                      <span className="room-limit__sure">{LIMIT_COPY.sure}</span>
+                      <button type="button" className="site-btn site-btn--small site-btn--primary room-limit__yes" onClick={() => remove(room)} disabled={!!busyId} aria-busy={busyId === room.id || undefined}>
+                        <Icon name={owned ? 'trash' : 'logout'} size={16} />
+                        {busyId === room.id ? '…' : action}
+                      </button>
+                      <button type="button" className="site-btn site-btn--small" onClick={() => disarm(room)} disabled={!!busyId} autoFocus>
+                        {LIMIT_COPY.cancel}
+                      </button>
+                    </span>
+                  ) : (
+                    <button type="button" className="site-btn site-btn--small room-limit__remove" onClick={() => arm(room)} disabled={!!busyId}>
+                      {action}
+                    </button>
+                  )}
+                </li>
+              )
+            })}
           </ul>
           {error && (
             <p className="form-error" role="alert">
@@ -160,7 +236,7 @@ export function RoomLimitDialog({ limit, onClose, onRemove }) {
             </p>
           )}
           <div className="code-dialog__foot">
-            <button type="button" className="site-btn" onClick={close} disabled={!!busyId}>
+            <button type="button" className="site-btn" onClick={close} disabled={!!busyId} ref={closeRef}>
               {LIMIT_COPY.close}
             </button>
           </div>
@@ -235,18 +311,18 @@ export function GithubLinkDialog({ ask, configured = true, onClose, onLink }) {
           </span>
           <h2 id="githubDialogTitle">{install ? GITHUB_DIALOG_COPY.installTitle : GITHUB_DIALOG_COPY.title}</h2>
           <p className="site-muted">{install ? GITHUB_DIALOG_COPY.installEnter : ask.reason === 'create' ? GITHUB_DIALOG_COPY.create : GITHUB_DIALOG_COPY.enter}</p>
-          {ready ? <p className="site-muted">{install ? GITHUB_DIALOG_COPY.installAfter : GITHUB_DIALOG_COPY.after}</p> : <p className="form-error">{GITHUB_COPY.notConfigured}</p>}
+          {ready ? <p className="site-muted github-dialog__note">{install ? GITHUB_DIALOG_COPY.installAfter : GITHUB_DIALOG_COPY.after}</p> : <p className="form-error">{GITHUB_COPY.notConfigured}</p>}
           {error && (
             <p className="form-error" role="alert">
               {error}
             </p>
           )}
           <div className="code-dialog__foot">
-            <button type="button" className="site-btn" onClick={close} disabled={busy} autoFocus={!ready}>
+            <button type="button" className="site-btn" onClick={close} disabled={busy} autoFocus>
               {ready ? GITHUB_DIALOG_COPY.cancel : GITHUB_DIALOG_COPY.ok}
             </button>
             {ready && (
-              <button type="button" className="site-btn site-btn--primary" onClick={link} disabled={busy} autoFocus>
+              <button type="button" className="site-btn site-btn--primary" onClick={link} disabled={busy}>
                 {busy ? GITHUB_DIALOG_COPY.busy : install ? GITHUB_COPY.install : GITHUB_DIALOG_COPY.link}
               </button>
             )}

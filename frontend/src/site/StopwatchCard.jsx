@@ -6,8 +6,8 @@ const R = 104
 const CIRC = 2 * Math.PI * R
 
 const COPY = {
-  ring: 'SÜRE',
-  breakRing: 'MOLA',
+  ring: 'Süre',
+  breakRing: 'Mola',
   takeBreak: 'Molaya çık',
   endBreak: 'Moladan dön',
   onBreak: 'Moladasın; süre duruyor',
