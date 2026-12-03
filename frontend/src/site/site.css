@@ -143,6 +143,14 @@ html:has(.site-stage-main) {
   background: var(--header-bg);
 }
 
+/* misafir ve uygulama header'ı aynı boyda: giriş yapınca logo ve içerik aşağı kaymaz (uygulamadaki
+   mini sayaç satırı 89 px) */
+@media (min-width: 901px) {
+  .site-header {
+    min-height: 89px;
+  }
+}
+
 /* oda sayfalarında da header sayfa kabına hizalı kalır: lobi ↔ oda geçişinde logo ve araçlar yerinden
    sıçramaz (sahne tam genişlik, header değil) */
 
@@ -3687,9 +3695,27 @@ html:has(.site-stage-main) {
     gap: 6px;
   }
 
+  /* görünür boy küçük kalır; dokunma alanı görünmez katmanla 44 px'e çıkar */
   .hdr-timer__toggle {
+    position: relative;
     width: 32px;
     height: 32px;
+  }
+
+  .hdr-timer__toggle::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
+
+  .hdr-timer__open {
+    position: relative;
+  }
+
+  .hdr-timer__open::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
   }
 
   .site:has(.site-tabbar) {
@@ -3719,7 +3745,8 @@ html:has(.site-stage-main) {
     padding: 0;
     border: 0;
     background: none;
-    color: var(--header-muted);
+    /* --header-muted 12 px yazıda 4.5:1'in altında kalıyordu; seçili sekmeyi dolgulu kapsül ayırır */
+    color: color-mix(in srgb, var(--header-text) 80%, var(--header-bg));
     font: 600 var(--text-micro) var(--font-body);
     cursor: pointer;
   }

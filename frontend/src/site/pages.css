@@ -669,8 +669,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding-top: 40px;
-  padding-bottom: 56px;
+  /* 1280x720'de giriş formu kaydırmasız sığar */
+  padding-top: 16px;
+  padding-bottom: 32px;
 }
 
 .auth {
@@ -713,7 +714,7 @@
 
 .auth__rooms--pair .auth__room + .auth__room {
   align-self: flex-end;
-  margin-top: -40px;
+  margin-top: -72px;
 }
 
 .auth__room img {
@@ -749,7 +750,7 @@
   flex-direction: column;
   /* kısa form (şifremi unuttum) marka panelinin boyuna uzar: içerik altta boşluk bırakmaz, ortada durur */
   justify-content: center;
-  gap: 22px;
+  gap: 18px;
   min-width: 0;
   padding: var(--pad-card-lg);
   border-radius: var(--radius-card-lg);
@@ -758,7 +759,7 @@
 }
 
 .auth__head h1 {
-  margin: 0 0 6px;
+  margin: 0;
   text-wrap: balance;
 }
 
@@ -770,7 +771,7 @@
 .auth__form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
 .auth__row {
@@ -822,16 +823,37 @@
 }
 
 .pass input {
-  padding-right: 76px;
+  padding-right: 52px;
+}
+
+/* alanın solunda soluk ikon (zarf, kilit); tıklamayı inputa bırakır */
+.iconed {
+  position: relative;
+  display: block;
+}
+
+.iconed > .icon {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  color: var(--muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.auth-field .iconed input {
+  padding-left: 42px;
 }
 
 .pass__toggle {
   position: absolute;
   top: 50%;
   right: 2px;
-  min-width: 56px;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
   min-height: 44px;
-  padding: 0 8px;
+  padding: 0;
   border-radius: var(--radius-control-sm);
   border: none;
   background: none;
@@ -853,7 +875,78 @@
   align-items: center;
   min-height: 44px;
   padding: 0 4px;
-  vertical-align: middle;
+  /* cümleyle aynı taban çizgisi ve boy */
+  font-size: inherit;
+  vertical-align: baseline;
+}
+
+.pass__toggle:hover {
+  color: var(--text);
+}
+
+/* kayıt: geniş ekranda görünen ad ve kullanıcı adı yan yana (form 720 px yükseklikte sığar) */
+.auth__row--names {
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 1100px) {
+  .auth__row--names {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* kullanıcı adı kurallara uyunca sağda yeşil tik */
+.prefixed > .field-ok {
+  /* translate yok: check-pop transform'u ezmesin */
+  top: 0;
+  bottom: 0;
+  left: auto;
+  right: 14px;
+  display: grid;
+  align-content: center;
+  transform: none;
+  color: var(--success);
+  animation: check-pop var(--dur-reveal) var(--ease-out);
+}
+
+.auth-field .prefixed:has(.field-ok) input {
+  padding-right: 42px;
+}
+
+/* kabin görselindeki masa fenerleri yavaşça parlar */
+.auth__room:first-child::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 44% 59%, color-mix(in srgb, var(--status-break) 55%, transparent), transparent 12%);
+  opacity: 0.25;
+  pointer-events: none;
+  animation: lampGlow 4s ease-in-out infinite alternate;
+}
+
+.auth__room[data-state='error']::after {
+  display: none;
+}
+
+@keyframes lampGlow {
+  to {
+    opacity: 0.85;
+  }
+}
+
+/* şifremi unuttum: gönderildi notunda zarf kısa bir büyümeyle gelir */
+.form-note__icon {
+  display: grid;
+  color: var(--info);
+  animation: check-pop var(--dur-reveal) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth__room:first-child::after,
+  .prefixed > .field-ok,
+  .form-note__icon {
+    animation: none;
+  }
 }
 
 /* ---------- Sayfam ---------- */
@@ -2879,13 +2972,6 @@
   margin-top: 4px;
 }
 
-/* satır içi koşul bağlantıları: düğme inline-block davrandığı için dolgu satırı açar; dokunma alanı
-   görünmez bir katmanla 44px'e çıkar. Çoğu yukarı taşar, alttaki satırın tıklamasını çalmasın. */
-.auth-terms .inline-link::after {
-  content: '';
-  position: absolute;
-  inset: -20px 0 -4px;
-}
 
 .auth-terms label {
   display: flex;
@@ -2914,6 +3000,9 @@
   padding: 0;
   border: none;
   background: none;
+  /* satır içi dolgu satırı açmaz; basılan alan 44 px'e büyür */
+  padding-block: 12px;
+  margin-block: -12px;
   color: var(--primary);
   font: inherit;
   font-weight: 600;
