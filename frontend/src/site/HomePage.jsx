@@ -8,6 +8,7 @@ import { QUOTES, quoteForDay } from './quotes'
 import RoomShot from './RoomShot'
 import Dotted from './Dotted'
 import { membersLabel } from './access'
+import Icon from './AvatarIcons'
 
 const COPY = {
   quote: 'Günün sözü',
@@ -16,7 +17,6 @@ const COPY = {
   todayMeta: (goal, n) => `Hedef ${goal} · ${n} pomodoro`,
   goalLabel: (pct) => `Günlük hedefin yüzde ${pct}'i`,
   week: 'Bu hafta',
-  weekZero: 'Bu hafta henüz blok yok',
   weekGoal: (goal, pct) => `Hedef ${goal} · %${pct}`,
   weekGoalLabel: (pct) => `Haftalık hedefin yüzde ${pct}'i`,
   more: (d) => `Geçen haftanın aynı günlerinden ${d} fazla`,
@@ -25,6 +25,8 @@ const COPY = {
   chart: 'Haftalık çalışma',
   todayBar: 'Bugün',
   noFocus: 'çalışma yok',
+  emptyWeek: 'İlk blokla lamba yanar',
+  enter: 'Odama gir',
 }
 
 // Odalar kartı. Sayı ve ad ayrı değişken; çeviride sıra değişebilir.
@@ -59,7 +61,8 @@ function greeting(hour = new Date().getHours()) {
 // Dar sütunda "2:30", genişte "2 sa 30 dk"
 const shortTime = (min) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`
 
-// Bugünün hedef halkası: çizgi hedefe ulaşınca dolar, yüzde metni 100'ü geçebilir.
+// Bugünün hedef halkası: çizgi hedefe ulaşınca dolar, yüzde metni 100'ü geçebilir. Açılışta 0'dan dolar
+// (--ring-from: dolu uzunluk; dashoffset bu kadar kayınca çizgi görünmez).
 function GoalRing({ minutes, goal }) {
   const pct = goalPercent(minutes, goal)
   const r = 50
@@ -68,7 +71,7 @@ function GoalRing({ minutes, goal }) {
   return (
     <svg className="home__ring" width="112" height="112" viewBox="0 0 120 120" role="img" aria-label={COPY.goalLabel(pct)}>
       <circle className="home__ring-track" cx="60" cy="60" r={r} />
-      {filled > 0 && <circle className="home__ring-fill" cx="60" cy="60" r={r} strokeDasharray={`${filled} ${len}`} transform="rotate(-90 60 60)" />}
+      {filled > 0 && <circle className="home__ring-fill" cx="60" cy="60" r={r} strokeDasharray={`${filled} ${len}`} style={{ '--ring-from': filled }} transform="rotate(-90 60 60)" />}
       <text x="60" y="67" textAnchor="middle">
         %{pct}
       </text>
@@ -80,7 +83,8 @@ function GoalRing({ minutes, goal }) {
 // o anki durumu); altında günün sözü. Sağda bugünkü ve bu haftaki odak süresi ile gün gün haftalık grafik. En altta
 // son girilen odalar (ilk gelene lobideki açık odalar), her biri kendi "Gir" düğmesiyle.
 export default function HomePage({ user, avatar, timer, goals = GOAL_DEFAULTS, rooms, joined = [], onGo, onEnter }) {
-  const roomLabel = THEMES[loadMyRoom(user).theme]?.label ?? 'Kütüphane'
+  const myTheme = loadMyRoom(user).theme
+  const roomLabel = THEMES[myTheme]?.label ?? 'Kütüphane'
   const firstName = user.displayName.split(' ')[0]
   const open = rooms.filter((r) => r.access === 'public')
   // geri dönen kişiye son girdiği odalar, ilk gelene lobideki açık odalar
@@ -115,8 +119,9 @@ export default function HomePage({ user, avatar, timer, goals = GOAL_DEFAULTS, r
                 {greeting()}, <span className="accent">{firstName}</span>
               </h1>
             </div>
-            <button type="button" className="site-btn site-btn--primary site-btn--lg site-btn--wide" onClick={() => onGo('odam')}>
-              Odama gir
+            <button type="button" className="site-btn site-btn--primary site-btn--lg site-btn--wide home__enter" onClick={() => onGo('odam')}>
+              <Icon name="door" size={20} />
+              {COPY.enter}
             </button>
             <span className="home__timer" role="status">
               {roomLabel} · {timerText}
@@ -125,7 +130,12 @@ export default function HomePage({ user, avatar, timer, goals = GOAL_DEFAULTS, r
         </section>
 
         <figure className="site-card home__quote">
-          <span className="home__quote-label">{COPY.quote}</span>
+          <span className="home__quote-label">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M4 20v-6.5C4 9 6.2 5.6 10 4l1 1.8C8.7 7 7.6 8.9 7.4 11H10v9zm10 0v-6.5C14 9 16.2 5.6 20 4l1 1.8c-2.3 1.2-3.4 3.1-3.6 5.2H20v9z" />
+            </svg>
+            {COPY.quote}
+          </span>
           <blockquote>“{quote}”</blockquote>
           <figcaption className="site-muted">{by}</figcaption>
         </figure>
@@ -153,9 +163,9 @@ export default function HomePage({ user, avatar, timer, goals = GOAL_DEFAULTS, r
           <section className="site-card home__stat" aria-label={COPY.week}>
             <div className="home__stat-text">
               <span className="site-muted">{COPY.week}</span>
+              <span className="stat__value">{formatMinutes(week.total)}</span>
               {week.total > 0 ? (
                 <>
-                  <span className="stat__value">{formatMinutes(week.total)}</span>
                   <span className="home__week-goal">
                     <span className="home__week-bar" role="img" aria-label={COPY.weekGoalLabel(weekPct)}>
                       <span style={{ width: `${Math.min(100, weekPct)}%` }} />
@@ -171,10 +181,7 @@ export default function HomePage({ user, avatar, timer, goals = GOAL_DEFAULTS, r
                   )}
                 </>
               ) : (
-                <>
-                  <span className="stat__value stat__value--zero">{COPY.weekZero}</span>
-                  <span className="site-muted">{COPY.weekGoal(formatMinutes(goals.weekly), 0)}</span>
-                </>
+                <span className="site-muted">{COPY.weekGoal(formatMinutes(goals.weekly), 0)}</span>
               )}
             </div>
           </section>
@@ -185,7 +192,18 @@ export default function HomePage({ user, avatar, timer, goals = GOAL_DEFAULTS, r
             <h2 id="sayfamHafta">{COPY.chart}</h2>
             <span className="site-muted">{week.range}</span>
           </div>
-          <ol className="home__bars">
+          {/* boş hafta: uzun boş sütunlar yerine sönük lambalı masa, tek satır ve odaya giriş; sütunlar alçalır */}
+          {week.total === 0 && (
+            <div className="home__chart-empty">
+              <RoomShot theme={myTheme} className="home__chart-empty-img" />
+              <p>{COPY.emptyWeek}</p>
+              <button type="button" className="site-btn home__enter" onClick={() => onGo('odam')}>
+                <Icon name="door" size={18} />
+                {COPY.enter}
+              </button>
+            </div>
+          )}
+          <ol className="home__bars" data-empty={week.total === 0 || undefined}>
             {week.days.map((d) => (
               <li key={d.key} className="home__bar" data-today={d.today || undefined} data-future={d.future || undefined}>
                 <span className="visually-hidden">
@@ -229,7 +247,7 @@ export default function HomePage({ user, avatar, timer, goals = GOAL_DEFAULTS, r
           </p>
         )}
         {listed.length > 0 && (
-          <ul className="home__room-grid">
+          <ul className="home__room-grid" data-single={listed.length === 1 || undefined}>
             {listed.map((room) => (
               <li key={room.id} className="home__room-card">
                 <span className="home__room-shot">

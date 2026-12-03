@@ -1005,6 +1005,10 @@
   font-size: var(--pixel-xl);
 }
 
+.home__enter {
+  gap: 8px;
+}
+
 .home__timer {
   color: var(--muted);
   font-family: var(--font-numeric);
@@ -1023,6 +1027,9 @@
 }
 
 .home__quote-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: var(--badge);
   font-size: var(--text-meta);
   font-weight: 600;
@@ -1093,6 +1100,20 @@
 .home__ring-fill {
   stroke: var(--timer);
   stroke-linecap: round;
+  animation: home-ring-fill var(--dur-scene) var(--ease-out) both;
+}
+
+/* açılışta halka 0'dan değere dolar */
+@keyframes home-ring-fill {
+  from {
+    stroke-dashoffset: var(--ring-from);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home__ring-fill {
+    animation: none;
+  }
 }
 
 .home__ring text {
@@ -1121,6 +1142,10 @@
 
   .home__bars {
     flex: 1;
+  }
+
+  .home__bars[data-empty] {
+    flex: none;
   }
 
   /* sağ sütun uzunsa sol sütunun altı da boş kalmasın: söz kartı uzar, metni ortada */
@@ -1208,6 +1233,53 @@
   font-size: var(--text-label);
 }
 
+/* boş hafta: ortada sönük lambalı masa ve tek satır; altta alçak gün şeridi */
+.home__chart-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 16px;
+  text-align: center;
+}
+
+.home__chart-empty p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--text-lead);
+  font-weight: 600;
+}
+
+/* lamba sönük: görsel soluk ve gölgede (ilk blokla Sayfam'da gerçek grafik gelir) */
+.home__chart-empty-img {
+  width: min(240px, 70%);
+  aspect-ratio: 4 / 3;
+  opacity: 0.72;
+  filter: saturate(0.55) brightness(0.86);
+}
+
+.home__chart-empty-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.home__bars[data-empty] {
+  margin-top: 20px;
+}
+
+.home__bars[data-empty] .home__bar-value {
+  display: none;
+}
+
+.site .home__bars[data-empty] .home__bar-track {
+  flex: none;
+  height: 12px;
+  min-height: 0;
+}
+
 @media (max-width: 560px) {
   .home__bar-long {
     display: none;
@@ -1248,7 +1320,7 @@
 
 .home__room-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 16px;
   margin: 20px 0 0;
   padding: 0;
@@ -1263,6 +1335,35 @@
   border-radius: var(--radius-control-lg);
   background: var(--surface-2);
   box-shadow: inset 0 0 0 1px var(--line);
+  transition: transform var(--dur-state) var(--ease-out), box-shadow var(--dur-fast) var(--ease-standard);
+}
+
+.home__room-card:hover {
+  box-shadow: inset 0 0 0 1px var(--line-strong), 0 12px 24px -16px color-mix(in srgb, var(--text) 40%, transparent);
+  transform: translateY(-2px);
+}
+
+/* tek oda: kart tam genişlikte yatay (görsel solda), alanın üçte ikisi boş kalmaz */
+@media (min-width: 561px) {
+  .home__room-grid[data-single] {
+    grid-template-columns: 1fr;
+  }
+
+  .home__room-grid[data-single] .home__room-card {
+    flex-direction: row;
+  }
+
+  .home__room-grid[data-single] .home__room-shot {
+    flex: none;
+    width: min(42%, 360px);
+    height: auto;
+    min-height: 160px;
+  }
+
+  .home__room-grid[data-single] .home__room-row {
+    flex: 1;
+    padding: 20px 24px;
+  }
 }
 
 .home__room-shot {
@@ -1334,12 +1435,17 @@
   transition: transform var(--dur-fast) var(--ease-out);
 }
 
-.home__room-enter:hover svg {
-  transform: translateX(2px);
+.home__room-enter:hover svg,
+.home__room-card:hover .home__room-enter svg {
+  transform: translateX(3px);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .home__room-enter:hover svg {
+  .home__room-card,
+  .home__room-card:hover,
+  .home__room-enter:hover svg,
+  .home__room-card:hover .home__room-enter svg {
+    transition: none;
     transform: none;
   }
 }
@@ -3865,6 +3971,92 @@
   box-shadow: inset 0 0 0 1px var(--line-strong), 0 18px 36px -14px rgba(0, 0, 0, 0.85);
 }
 
+/* sil / ayrıl: kartın altında, giriş düğmesinden uzak sessiz bağlantı (onay penceresi açılır) */
+.lobby-room__danger {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.lobby-room__remove.link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  border: 0;
+  color: var(--room-warn);
+  font-size: var(--text-meta);
+}
+
+.lobby-room__remove.link-btn:hover:not(:disabled) {
+  background: none;
+  color: var(--room-warn);
+}
+
+/* az oda varken: kendi odanı kur kartı (soluk ahşap dokulu, + ikonlu) */
+.lobby-own {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  /* kolonun 40px bölüm aralığı yerine kartlar arası 16px */
+  margin-top: -24px;
+  padding: 22px var(--pad-card);
+  border: 0;
+  border-radius: var(--radius-card);
+  background:
+    repeating-linear-gradient(180deg, transparent 0 22px, color-mix(in srgb, var(--sign-edge) 8%, transparent) 22px 23px),
+    color-mix(in srgb, var(--sign-wood) 10%, var(--surface-2));
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--dur-state) var(--ease-out), box-shadow var(--dur-fast) var(--ease-standard);
+}
+
+.lobby-own:hover {
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  transform: translateY(-2px);
+}
+
+.lobby-own:active {
+  transform: var(--press-sink);
+}
+
+.lobby-own__plus {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-control-lg);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--primary);
+}
+
+.lobby-own__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--muted);
+  font-size: var(--text-label);
+}
+
+.lobby-own__text strong {
+  color: var(--text);
+  font-size: var(--text-body);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lobby-own,
+  .lobby-own:hover,
+  .lobby-own:active {
+    transition: none;
+    transform: none;
+  }
+}
+
 /* hızlı katılım: düğmenin altına açılan kart düzeni itmez (yüzer); şerit kalan süreyi gösterir */
 .quick-join {
   position: relative;
@@ -4271,6 +4463,18 @@
 
 .lobby-key__title svg {
   color: var(--badge);
+  transition: transform var(--dur-state) var(--ease-out);
+}
+
+/* kod yazılınca anahtar kilide girer gibi hafifçe döner */
+.lobby-key:has(.lobby-code input:not(:placeholder-shown)) .lobby-key__title svg {
+  transform: rotate(-30deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lobby-key__title svg {
+    transition: none;
+  }
 }
 
 .lobby-key .lobby-code {
@@ -4618,18 +4822,8 @@
 .lobby-room__seats {
   display: flex;
   flex-wrap: wrap;
-  gap: 3px;
-}
-
-.lobby-room__seats span {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  background: var(--line);
-}
-
-.lobby-room__seats span[data-on] {
-  background: #e08a66;
+  gap: 1px;
+  color: var(--glyph-off);
 }
 
 .site .lobby-room__note {

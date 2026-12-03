@@ -10,6 +10,7 @@ import { RaceBadge } from './RacePanel'
 import { GITHUB_COPY } from './github'
 import ThemeLabel from './ThemeLabel'
 import { revealEl } from './scroll'
+import Icon from './AvatarIcons'
 
 const LockIcon = () => (
   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
@@ -273,7 +274,7 @@ function QuickJoin({ rooms, onEnter }) {
   }
   return (
     <div className="quick-join" onKeyDown={(e) => e.key === 'Escape' && room && cancel()}>
-      <button type="button" className="site-btn site-btn--primary site-btn--lg" onClick={room ? enterNow : pick} disabled={!rooms.length}>
+      <button type="button" className="site-btn site-btn--lg" onClick={room ? enterNow : pick} disabled={!rooms.length}>
         <BoltIcon />
         {room ? QUICK_COPY.now : QUICK_COPY.idle}
       </button>
@@ -377,6 +378,7 @@ const LOBBY_COPY = {
   full: 'Dolu',
   inside: 'Şu an içeride',
   nobody: 'Şu an içeride kimse yok.',
+  onlyYou: 'Yalnızca sen varsın.',
   since: (min) => (min < 1 ? 'az önce geldi' : min < 60 ? `${min} dk’dır burada` : `${Math.floor(min / 60)} sa’tir burada`),
   more: (n) => `+${n} kişi`,
   noRooms: 'Şu an açık oda yok.',
@@ -387,6 +389,8 @@ const LOBBY_COPY = {
   pageLabel: (n) => `${n}. sayfa`,
   range: (from, to, total) => `${total} odadan ${from}–${to} arası`,
   create: 'Yeni oda oluştur',
+  own: 'Kendi odanı kur',
+  ownHint: 'Temasını, kaç kişilik olacağını ve kimlerin gireceğini sen seç.',
 }
 
 const isLocked = (room) => room.access === 'invite' && !room.myRole
@@ -401,7 +405,7 @@ const AV_COLORS = ['#e8b77a', '#9fc7c0', '#e0a08a', '#c8b6e2', '#b9d08f']
 const colorOf = (name) => AV_COLORS[[...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 997, 7) % AV_COLORS.length]
 const minutesSince = (iso) => Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000))
 
-// Odalarda şu an içeride olanlar: { [roomId]: [{ userId, username, startedAt }] }. Herkese açık odaların
+// Odalarda şu an içeride olanlar: { [roomId]: { others: [{ userId, username, startedAt }], self } }. Herkese açık odaların
 // listesini herkes görür; davetli odanınkini yalnızca üyeler (orada içeride olmayan üyeler uzakta
 // gelir, burada sayılmaz). Lobi açıkken düzenli yenilenir.
 function useActivePeople(rooms, username) {
@@ -417,7 +421,13 @@ function useActivePeople(rooms, username) {
       Promise.all(
         ids.split(',').map((id) =>
           activeMembers(id)
-            .then((list) => [id, Array.isArray(list) ? list.filter((p) => p.online !== false && p.username !== username) : null])
+            .then((list) => {
+              if (!Array.isArray(list)) return [id, null]
+              const here = list.filter((p) => p.online !== false)
+              const others = here.filter((p) => p.username !== username)
+              // sunucunun içeride sayısı seni de sayar; liste seni göstermez: "yalnızca sen" notu için ayrı tutulur
+              return [id, { others, self: others.length < here.length }]
+            })
             .catch(() => [id, null]),
         ),
       ).then((pairs) => {
@@ -438,7 +448,9 @@ function Seats({ room }) {
   return (
     <span className="lobby-room__seats" aria-hidden="true">
       {Array.from({ length: room.capacity }, (_, i) => (
-        <span key={i} data-on={i < n || undefined} />
+        <span key={i} className={i < n ? 'stepper__person stepper__person--on' : 'stepper__person'}>
+          <Icon name="body" size={13} />
+        </span>
       ))}
     </span>
   )
@@ -463,7 +475,8 @@ function Person({ person }) {
 function RoomCard({ room, people, onOpen, onRemove }) {
   const locked = isLocked(room)
   const full = countOf(room) >= room.capacity
-  const inside = people ?? null
+  const inside = people?.others ?? null
+  const selfIn = Boolean(people?.self)
   return (
     <article className="lobby-room">
       <div className="lobby-room__shot">
@@ -491,21 +504,20 @@ function RoomCard({ room, people, onOpen, onRemove }) {
             </span>
           </div>
           <div className="lobby-room__actions">
-            {/* sahibi siler, davetli odanın üyesi ayrılır (onaylı) */}
-            {onRemove && room.myRole && (
-              <button type="button" className="site-btn lobby-room__remove" onClick={() => onRemove(room)} aria-label={LOBBY_COPY.removeLabel(room)}>
-                {LOBBY_COPY.remove(room)}
-              </button>
-            )}
             <button type="button" className="site-btn site-btn--primary" onClick={() => onOpen(room)} aria-label={locked ? LOBBY_COPY.codeLabel(room.name) : LOBBY_COPY.enter(room.name)}>
               {locked && <LockIcon />}
               {locked ? LOBBY_COPY.enterCode : inside?.length ? LOBBY_COPY.sitWith : LOBBY_COPY.enterShort}
             </button>
           </div>
         </div>
-        {/* içeridekiler yalnızca üyesi olunan odalarda gelir (sunucu kuralı); diğerlerinde satır yok */}
+        {/* içeridekiler yalnızca üyesi olunan odalarda gelir (sunucu kuralı); diğerlerinde satır yok.
+            Liste boş ama sayı sıfırdan büyükse: sen içerideysen "yalnızca sen", değilse (liste gecikmeli) not yok. */}
         {inside === null ? null : inside.length === 0 ? (
-          <p className="lobby-room__note">{LOBBY_COPY.nobody}</p>
+          selfIn ? (
+            <p className="lobby-room__note">{LOBBY_COPY.onlyYou}</p>
+          ) : countOf(room) === 0 ? (
+            <p className="lobby-room__note">{LOBBY_COPY.nobody}</p>
+          ) : null
         ) : (
           <div className="lobby-room__people">
             <span className="lobby-room__label">{LOBBY_COPY.inside}</span>
@@ -515,6 +527,15 @@ function RoomCard({ room, people, onOpen, onRemove }) {
               ))}
             </ul>
             {inside.length > PEOPLE_SHOWN && <span className="lobby-room__more">{LOBBY_COPY.more(inside.length - PEOPLE_SHOWN)}</span>}
+          </div>
+        )}
+        {/* sahibi siler, davetli odanın üyesi ayrılır (onaylı); giriş düğmesinden uzak, sessiz bağlantı */}
+        {onRemove && room.myRole && (
+          <div className="lobby-room__danger">
+            <button type="button" className="link-btn lobby-room__remove" onClick={() => onRemove(room)} aria-label={LOBBY_COPY.removeLabel(room)}>
+              <Icon name={room.myRole === 'OWNER' ? 'trash' : 'logout'} size={14} />
+              {LOBBY_COPY.remove(room)}
+            </button>
           </div>
         )}
       </div>
@@ -712,6 +733,19 @@ export default function LobbyPage({ rooms, joined, username, receipt, onCloseRec
               onRemove={onRemove}
               pagerLabel={LOBBY_COPY.pagerInvite}
             />
+          )}
+
+          {/* az oda varken altta boşluk kalmasın: kendi odanı kur kartı */}
+          {!searching && publicRooms.length > 0 && publicRooms.length + inviteRooms.length <= 2 && (
+            <button type="button" className="lobby-own" onClick={onCreate}>
+              <span className="lobby-own__plus" aria-hidden="true">
+                <Icon name="plus" size={22} />
+              </span>
+              <span className="lobby-own__text">
+                <strong>{LOBBY_COPY.own}</strong>
+                <span>{LOBBY_COPY.ownHint}</span>
+              </span>
+            </button>
           )}
         </div>
 
