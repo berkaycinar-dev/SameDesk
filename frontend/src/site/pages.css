@@ -303,7 +303,7 @@
 }
 
 .user-menu__item--logout {
-  color: var(--primary);
+  color: var(--muted);
 }
 
 .user-menu__item--logout svg {
@@ -3345,7 +3345,7 @@
   font-size: var(--text-title-s);
 }
 
-/* kart başlığı simgesi: başlıkla aynı satırda, terakota */
+/* kart başlığı simgesi: başlıkla aynı satırda, sessiz */
 .site .account__card h2:has(> .icon) {
   display: flex;
   align-items: center;
@@ -3354,7 +3354,7 @@
 
 .account__card h2 > .icon {
   flex: none;
-  color: var(--primary);
+  color: var(--muted);
 }
 
 /* okunan değerler (kullanıcı adı, e-posta): etiket üstte, değer altta; alan değil */
@@ -6008,14 +6008,12 @@ button.people__row.people__row--me {
   color: var(--text);
 }
 
+/* seçili sekme bir blok yükselir (Raised Selection); terakota masada yalnızca Başlat'ta */
 .desk-tabs__tab[aria-selected='true'] {
-  border-color: var(--chip-on-edge);
-  background: var(--chip-on-bg);
-  color: var(--chip-on-fg);
-}
-
-.desk-tabs__tab[aria-selected='true'] svg {
-  color: var(--primary);
+  border-color: var(--line-strong);
+  background: var(--surface);
+  box-shadow: var(--voxel-face);
+  color: var(--text);
 }
 
 .desk-tabs__label {
@@ -6415,12 +6413,6 @@ ul.create-room__race-note li::before {
   color: var(--danger);
 }
 
-/* Kişiler sekmesindeki sayı: küçük terakota rozet */
-.desk-tabs__tab .fold__count {
-  background: var(--primary-soft);
-  color: var(--primary);
-}
-
 /* Ne üzerinde çalışıyorsun: alan yumuşakça açılır */
 .working-on__form {
   animation: motion-drop var(--dur-state) var(--ease-out);
@@ -6469,7 +6461,7 @@ ul.create-room__race-note li::before {
   position: absolute;
   inset: 0 32%;
   border-radius: var(--radius-pill);
-  background: var(--primary);
+  background: var(--text-2);
 }
 
 /* Son dakika: odak halkası biraz koyulaşır (her tonda kendi renginden) */

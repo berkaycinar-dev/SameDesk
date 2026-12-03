@@ -3533,6 +3533,13 @@ html:has(.site-stage-main) {
   width: auto;
 }
 
+/* odalarda görünmez yer tutucu sabit genişlik: pomodoro ↔ kronometre geçişi sekmeleri kaydırmasın */
+@media (min-width: 1181px) {
+  .hdr-timer[data-ghost] .hdr-timer__body {
+    width: 150px;
+  }
+}
+
 .hdr-timer__row {
   display: flex;
   align-items: baseline;
