@@ -7,6 +7,7 @@
 // koyulaşmaz (parça parça kurulmuş düz duvarda dikiş görünmesin).
 const EDGE_WIDTH = '0.025'
 const EDGE_DARK = '0.2'
+const EDGE_LIGHT = '0.25'
 const VARYINGS = `varying vec3 vBoxPos;
 varying vec3 vBoxHalf;
 varying vec3 vJoinNeg;
@@ -45,7 +46,12 @@ export function shadeEdges(shader) {
     // yüzün kendi ekseninde gap ~0; kenara uzaklık kalan ikisinin küçüğü (üçünün ortancası)
     float edge = gap.x + gap.y + gap.z - min(gap.x, min(gap.y, gap.z)) - max(gap.x, max(gap.y, gap.z));
     float width = min(${EDGE_WIDTH}, 0.45 * min(vBoxHalf.x, min(vBoxHalf.y, vBoxHalf.z)));
-    outgoingLight *= mix(1.0 - ${EDGE_DARK}, 1.0, smoothstep(0.0, width, edge));
+    float shade = mix(1.0 - ${EDGE_DARK}, 1.0, smoothstep(0.0, width, edge));
+    // kenar vurgusu: koyu bandın en dışında ~1.5 piksel açık çizgi (pahlı kenar). Kalınlık ekran pikseliyle
+    // (fwidth); ekranda koyu bandı 5 pikselden dar olan küçük kutularda çizgi yok.
+    float px = fwidth(edge);
+    float rim = (1.0 - smoothstep(px, 2.0 * px, edge)) * step(5.0 * px, width);
+    outgoingLight *= mix(shade, 1.0 + ${EDGE_LIGHT}, rim);
     #include <opaque_fragment>`,
   )
 }
