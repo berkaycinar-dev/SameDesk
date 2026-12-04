@@ -777,7 +777,8 @@ export default function Site() {
           </div>
         )}
         {waking && (page === 'lobi' || page === 'sayfam') && (
-          <div className="site-notice" role="status">
+          <div className="site-notice site-notice--waking" role="status">
+            <span className="site-notice__pulse" aria-hidden="true" />
             <span>{rooms.length ? WAKING_NOTE : WAKING_NOTE_EMPTY}</span>
           </div>
         )}
