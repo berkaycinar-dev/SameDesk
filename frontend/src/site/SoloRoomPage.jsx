@@ -9,6 +9,7 @@ import { TimerArea, TimerModePicker } from './TimerModePicker'
 import { focusStateOf, stageTimerOf } from './timerMode'
 import { GoalDialog, GoalSummary } from './GoalPanel'
 import { weekOf } from './weekStats'
+import { localDay } from './usePomodoro'
 import Dotted from './Dotted'
 import useFirstVisit from './useFirstVisit'
 import { ThemeShot } from './RoomShot'
@@ -20,27 +21,100 @@ const ARRIVE_LEAD = 'Odana girdin'
 
 const BLOCKS_COPY = {
   title: 'Bugünün blokları',
-  count: (n) => `${n} blok`,
-  none: 'Henüz blok yok',
+  count: (n, target) => `${n} / ${target} blok`,
+  first: (min) => `İlk blok günün en zoru. ${min} dk yeter.`,
+  left: (n) => `Hedefe ${n} blok kaldı.`,
+  done: 'Bugünün hedefi tamam. Bir blok daha bonus.',
+  start: 'Bloğu başlat',
+  badge: 'Hedef tamam',
 }
 
-// Bugün biten her odak bloğu için bir sayaç karesi (timer.stats.pomodoros). Sayfa açıkken biten blok
-// yerine oturarak gelir; açılışta var olanlar sakin durur.
-function DayBlocks({ count }) {
+// Hedef süpürmesi gün başına bir kez oynar (sekme oturumu boyunca); değer o günün tarihi.
+const SWEEP_KEY = 'samedesk.goal-sweep'
+const sweptToday = () => {
+  try {
+    return sessionStorage.getItem(SWEEP_KEY) === localDay()
+  } catch {
+    return false
+  }
+}
+
+// Bugün biten odak blokları (timer.stats.pomodoros), günlük hedef kadar yuvada. Sayfa açıkken biten blok
+// yerine oturarak gelir; açılışta var olanlar sakin durur. Pomodoro odak aşamasındayken ilk boş yuva
+// "canlı blok" olur ve sayaçla birlikte alttan dolar.
+function DayBlocks({ timer, pomodoro, dailyGoal }) {
+  const count = timer.stats.pomodoros
   const [initial] = useState(count)
+  const [swept] = useState(sweptToday)
+  const focusMin = timer.presetInfo.focus
+  const target = Math.max(1, Math.ceil(dailyGoal / focusMin))
+  const live = pomodoro && timer.phase === 'focus' && (timer.running || timer.remaining < timer.total)
+  const slots = Math.max(target, count + (live ? 1 : 0))
+  const left = target - count
+  const guide = count === 0 ? BLOCKS_COPY.first(focusMin) : left > 0 ? BLOCKS_COPY.left(left) : BLOCKS_COPY.done
+  const done = left <= 0
+  // hedef bu sayfa açıkken tamamlandıysa: hedef blokları üzerinde bir kez ışık geçer
+  const sweep = done && initial < target && !swept
+  const canStart = pomodoro && timer.phase === 'focus' && !timer.running
+
+  useEffect(() => {
+    if (!sweep) return
+    try {
+      sessionStorage.setItem(SWEEP_KEY, localDay())
+    } catch {
+      /* yok say */
+    }
+  }, [sweep])
+
   return (
     <section className="stage-card day-blocks" aria-labelledby="gunBloklari">
       <h2 id="gunBloklari" className="day-blocks__title">
-        {BLOCKS_COPY.title}
-        <span className="day-blocks__count">{count > 0 ? BLOCKS_COPY.count(count) : BLOCKS_COPY.none}</span>
+        <span className="day-blocks__heading">
+          {BLOCKS_COPY.title}
+          {done && (
+            <span className="day-blocks__badge" data-in={sweep || undefined}>
+              <Icon name="check" size={14} />
+              {BLOCKS_COPY.badge}
+            </span>
+          )}
+        </span>
+        {/* key: sayı değişince yeniden takılır, sayfa açıkken artış kısa bir tik yapar */}
+        <span key={count} className="day-blocks__count" data-tick={count > initial || undefined}>
+          {BLOCKS_COPY.count(count, target)}
+        </span>
       </h2>
       <ol className="day-blocks__row" aria-hidden="true">
-        {count > 0 ? (
-          Array.from({ length: count }, (_, i) => <li key={i} className="day-blocks__block" data-new={i >= initial || undefined} />)
-        ) : (
-          <li className="day-blocks__block day-blocks__block--empty" />
-        )}
+        {Array.from({ length: slots }, (_, i) => {
+          if (i < count)
+            return (
+              <li
+                key={i}
+                className="day-blocks__block"
+                data-new={i >= initial || undefined}
+                data-sweep={(sweep && i < target) || undefined}
+                style={sweep ? { '--i': i } : undefined}
+              />
+            )
+          if (live && i === count)
+            return (
+              <li
+                key={i}
+                className="day-blocks__block day-blocks__block--live"
+                data-paused={!timer.running || undefined}
+                style={{ '--fill': `${(1 - timer.remaining / timer.total) * 100}%` }}
+              />
+            )
+          return <li key={i} className="day-blocks__block day-blocks__block--empty" />
+        })}
       </ol>
+      <div className="day-blocks__foot">
+        <p className="day-blocks__guide">{guide}</p>
+        {canStart && (
+          <button type="button" className="site-btn site-btn--small" onClick={timer.toggle}>
+            {BLOCKS_COPY.start}
+          </button>
+        )}
+      </div>
     </section>
   )
 }
@@ -191,7 +265,7 @@ export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode
           </fieldset>
         </div>
       </section>
-      <DayBlocks count={timer.stats.pomodoros} />
+      <DayBlocks timer={timer} pomodoro={timerMode === 'pomodoro'} dailyGoal={goals.daily} />
       <GoalDialog open={goalsOpen} goals={goals} onSave={onGoalsChange} onClose={() => setGoalsOpen(false)} />
     </>
   )
