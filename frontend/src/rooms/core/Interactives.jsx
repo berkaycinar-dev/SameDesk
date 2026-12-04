@@ -24,12 +24,11 @@ const SWAY = { amp: 0.13, maxAmp: 0.32, tip: 0.04, freq: 1.5, damp: 2.2, dur: 2.
 const SHAKE = { dur: 0.5, travel: 0.045, maxAmp: 0.12, hop: 0.035, hopBelow: 0.8 }
 const PUFF = { count: 6, life: 1.3, spread: 0.12 }
 const PARTICLES = 18
-const PUFF_COLORS = { steam: '#f3f0ea', bubbles: '#e4f5ff', potion: '#9dff8a', notes: '#ffd27a' }
+const PUFF_COLORS = { steam: '#f3f0ea', bubbles: '#e4f5ff', notes: '#ffd27a' }
 // parçacık türü: yükselme (m), sona doğru büyüme, yana salınım, sabit boy
 const PUFF_KINDS = {
   steam: { rise: 0.4, grow: 0.07, size: 0.04, sway: 1, depth: true },
   bubbles: { rise: 0.3, grow: 0, size: 0.028, sway: 0.4, depth: false },
-  potion: { rise: 0.35, grow: 0, size: 0.035, sway: 0.5, depth: true, ring: 0.22 },
   notes: { rise: 0.55, grow: 0, size: 0.05, sway: 2.2, depth: false },
 }
 // tepki sürerken yeni tıklama ancak bu kadar sonra yeniden başlatır (titremesin)
@@ -280,14 +279,11 @@ export default function Interactives({ getLayer, interactives, layers, animated 
       const k = PUFF_KINDS[p.kind]
       const fade = life > 0.6 ? (1 - life) / 0.4 : Math.min(1, life / 0.1)
       const size = (k.size + k.grow * life) * fade
-      // iksir: kazan ağzında rastgele bir yerden çıkar
-      const rx = k.ring ? Math.cos(p.seed * 2.3) * k.ring * (p.seed % 1) : 0
-      const rz = k.ring ? Math.sin(p.seed * 2.3) * k.ring * (p.seed % 1) : 0
       pos.set(
-        x + rx + PUFF.spread * 0.5 * Math.sin(p.seed + life * 5) * k.sway * (k.grow ? life : 0.4),
+        x + PUFF.spread * 0.5 * Math.sin(p.seed + life * 5) * k.sway * (k.grow ? life : 0.4),
         y + life * k.rise,
         // kabarcık ve notalar önde, kameraya dönük düzlemde kalır (damacananın içi opak)
-        z + rz + (k.depth ? PUFF.spread * 0.4 * Math.cos(p.seed * 1.7 + life * 4) * (k.grow ? life : 0.4) : 0),
+        z + (k.depth ? PUFF.spread * 0.4 * Math.cos(p.seed * 1.7 + life * 4) * (k.grow ? life : 0.4) : 0),
       )
       puff.setMatrixAt(i, m.compose(pos, quat.identity(), scl.setScalar(Math.max(size, 1e-4))))
       puff.setColorAt(i, color.set(PUFF_COLORS[p.kind]))

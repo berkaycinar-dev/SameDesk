@@ -51,7 +51,7 @@ export function createVoxelBuilder() {
        * opts: bend (bitki: sallanmanın başladığı yerel yükseklik; altındaki saksı kıpırdamaz), each
        * (bitki: her kutu kendi yerinde sallanır, sıra sıra fide ve asılı otlar için; pivot yüksekliği
        * çerçevenin orijini), puff (makine: { at: [x, y, z] yerel, kind: 'steam' | 'bubbles' |
-       * 'potion' | 'notes' }).
+       * 'notes' }).
        */
       interactive(kind, x = 0, y = 0, z = 0, yaw = 0, opts = {}) {
         const id = interactives.length

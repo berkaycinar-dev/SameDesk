@@ -966,21 +966,6 @@ export function crystalPose(t, seed) {
   return p
 }
 
-// Simya tezgâhı: elde şişe, çalkalayıp ışığa tutar.
-export function potionPose(t, seed) {
-  const p = standPose(t, seed)
-  const lift = pulse(t, 6, 2.5, seed * 2)
-  const swirl = Math.sin(t * 7) * (1 - lift)
-  p.bones[TORSO][0] = 0.12
-  p.bones[HEAD][0] = 0.25 - 0.4 * lift
-  set(p, ARM_R, -0.6 - 0.7 * lift, 0, 0.25 + 0.06 * swirl)
-  set(p, FORE_R, -1.1 - 0.5 * lift, 0, 0.1 * swirl)
-  set(p, ARM_L, -0.75, 0, -0.15)
-  set(p, FORE_L, -0.5)
-  p.show = 'flask'
-  return p
-}
-
 // VR: gözlük takılı, kollar havada bir şeyleri tutup çevirir, baş etrafa bakar.
 export function vrPose(t, seed) {
   const p = standPose(t, seed)
@@ -1207,7 +1192,6 @@ export const STAND_POSES = {
   telescope: telescopePose,
   stir: stirPose,
   crystal: crystalPose,
-  potion: potionPose,
   vr: vrPose,
   water: waterPose,
   fish: fishPose,

@@ -45,7 +45,7 @@ export const HEAD_CROWN = 0.5 * SCALE
 // Elde tutulan ve giyilen eşyalar; parça yalnızca pozun istediği etiketle görünür.
 export const PROPS = [
   'book', 'bookChest', 'tablet', 'pen', 'quill', 'mug', 'teaGlass', 'paperCup', 'simit', 'ramen', 'phone',
-  'dart', 'cue', 'paddle', 'ladle', 'flask', 'vr', 'watering', 'rod', 'stone', 'newspaper',
+  'dart', 'cue', 'paddle', 'ladle', 'vr', 'watering', 'rod', 'stone', 'newspaper',
 ]
 
 // Kitap kapakları: herkesin kitabı farklı renkte olsun diye kişiye göre seçilir.
@@ -705,10 +705,6 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
   if (want('ladle')) {
     add('foreR', [0, -0.28, -0.24], [0.025, 0.025, 0.56], '#6b4a2e', { show: 'ladle' })
     add('foreR', [0, -0.28, -0.53], [0.09, 0.05, 0.05], '#4a3a2e', { show: 'ladle' })
-  }
-  if (want('flask')) {
-    add('foreR', [0, -0.27, 0.08], [0.08, 0.09, 0.08], '#9b59d0', { show: 'flask', rot: upright })
-    add('foreR', [0, -0.27, 0.15], [0.03, 0.05, 0.03], '#cfe8f0', { show: 'flask', rot: upright })
   }
   if (want('vr')) {
     add('head', [0, 0.22, 0.2], [0.3, 0.11, 0.09], '#2a2a2e', { show: 'vr' })
