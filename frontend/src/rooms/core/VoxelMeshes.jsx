@@ -1,6 +1,7 @@
-import { useCallback, useLayoutEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import Interactives from './Interactives'
-import { AdditiveBlending, BoxGeometry, Color, Matrix4, Vector3 } from 'three'
+import { AdditiveBlending, BoxGeometry, Color, InstancedBufferAttribute, Matrix4, Vector3 } from 'three'
+import { edgeJoins, jitterColor, shadeJoinedEdges } from './edgeShade'
 import { FLAT_PLANE, getGlowTexture } from './glow'
 import { useTimeOfDay } from './roomContext'
 
@@ -22,8 +23,12 @@ const frontToBack = (items) =>
 
 // onReady(name, mesh, sorted): çizim sırasındaki kutular ve mesh bildirilir; tıklanabilir eşyalar
 // (Interactives) kendi kutularını buradan bulup oynatır.
-function InstancedLayer({ items, geometry, onReady, name, children, ...props }) {
+// shaded: kutu başına hafif parlaklık farkı ve kenar koyuluğu için bitişiklik (edgeShade); katman
+// geometrinin kendi kopyasını alır (aJoin örnek başına).
+function InstancedLayer({ items, geometry, onReady, name, shaded = false, children, ...props }) {
   const ref = useRef(null)
+  const geom = useMemo(() => (shaded ? geometry.clone() : geometry), [geometry, shaded])
+  useEffect(() => () => geom !== geometry && geom.dispose(), [geom, geometry])
 
   useLayoutEffect(() => {
     const mesh = ref.current
@@ -34,15 +39,17 @@ function InstancedLayer({ items, geometry, onReady, name, children, ...props }) 
     onReady(name, mesh, sorted)
     sorted.forEach((item, i) => {
       mesh.setMatrixAt(i, matrix.compose(item.center, item.quat, scale.fromArray(item.size)))
-      mesh.setColorAt(i, color.set(item.color))
+      color.set(item.color)
+      mesh.setColorAt(i, shaded ? jitterColor(color, item.center, item.size) : color)
     })
+    if (shaded) geom.setAttribute('aJoin', new InstancedBufferAttribute(edgeJoins(sorted), 1))
     mesh.instanceMatrix.needsUpdate = true
     mesh.instanceColor.needsUpdate = true
     mesh.computeBoundingSphere()
-  }, [items, onReady, name])
+  }, [items, onReady, name, shaded, geom])
 
   return (
-    <instancedMesh ref={ref} args={[geometry, undefined, items.length]} {...props}>
+    <instancedMesh ref={ref} args={[geom, undefined, items.length]} {...props}>
       {children}
     </instancedMesh>
   )
@@ -66,8 +73,8 @@ export default function VoxelMeshes({ layers, reducedMotion }) {
   return (
     <>
       {solid.length > 0 && (
-        <InstancedLayer items={solid} geometry={BOX} onReady={onReady} name="solid" castShadow receiveShadow>
-          <meshLambertMaterial />
+        <InstancedLayer items={solid} geometry={BOX} onReady={onReady} name="solid" shaded castShadow receiveShadow>
+          <meshLambertMaterial onBeforeCompile={shadeJoinedEdges} />
         </InstancedLayer>
       )}
       {glass.length > 0 && (

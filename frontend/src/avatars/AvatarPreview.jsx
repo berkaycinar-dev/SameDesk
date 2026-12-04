@@ -5,6 +5,7 @@ import { BoxGeometry, Color, Euler, Matrix4, Quaternion, Vector3 } from 'three'
 import { BONE_INDEX, SCALE, buildAvatarParts } from './model'
 import { OVER_HEAD } from './options'
 import { GESTURES, STAND_POSES, blendPose, blinking, faceOf, fidgetAt, fidgetEyesClosed, fidgetPose, deskReadPose, gesturePose, sleepDeskPose, smooth, standPose, typePose, walkPose, writePose } from './poses'
+import { shadeEdges } from '../rooms/core/edgeShade'
 import usePinchDpr from '../rooms/core/usePinchDpr'
 import { computeBones, createBoneMatrices, headTop, writeParts } from './render'
 import './AvatarPreview.css'
@@ -437,11 +438,11 @@ function Figure({ avatar, mode, activity, animated, view, focus, anchorsRef, api
   return (
     <>
       <instancedMesh ref={sceneRef} key={statics.length} args={[BOX, undefined, statics.length]} frustumCulled={false}>
-        <meshLambertMaterial />
+        <meshLambertMaterial onBeforeCompile={shadeEdges} />
       </instancedMesh>
       <group ref={bodyRef}>
         <instancedMesh ref={meshRef} key={parts.length} args={[BOX, undefined, parts.length]} frustumCulled={false}>
-          <meshLambertMaterial />
+          <meshLambertMaterial onBeforeCompile={shadeEdges} />
         </instancedMesh>
       </group>
       <instancedMesh ref={zzzRef} args={[BOX, undefined, 9]} frustumCulled={false}>
