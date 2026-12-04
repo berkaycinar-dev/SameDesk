@@ -142,6 +142,7 @@ Yeni tema: `core/`'u kullanan yeni bir klasör, kendi `parts.js` + `buildX.js` +
 - `frameloop="demand"`: sahne yalnızca sürükleme, zoom veya gün zamanı değişince çizilir; boştayken 0 GPU işi.
 - Tüm oda 4 `InstancedMesh` (solid, cam, ampul, ışık havuzu) + halkalar: kare başına 5 draw call.
 - Kenar koyuluğu (`core/edgeShade.js`): solid katmanın Lambert malzemesine shader yaması; her kutu yüzü kenarına 2.5 cm kala %20 kararır (köşe gölgesi hissi), en dış kenarda ~1.5 piksellik açık çizgi (%25, pahlı kenar; ekranda küçük kutularda yok), aynı renkli bitişik ya da biraz iç içe kutuların ortak kenarı (`aJoin`, odanın açılışında bir kez hesaplanır, en büyük odada ~15 ms) kararmaz. 80 cm'den küçük kutulara ±%4 parlaklık farkı. Draw call artmaz. Avatarlar ve atölye sahnesi aynı yamayı (bitişiklik olmadan) kullanır.
+- Ton eşleme: `NeutralToneMapping` (RoomCanvas ve atölye). Ana renkler korunur; lamba, şömine, akvaryum gibi parlak yüzler beyaza patlamak yerine doyar. Pozlama gün zamanı ayarında (`exposure`: gündüz 1.15, akşam 1.2, gece 1.4); eğrinin dibi koyu tonları kıstığı için gece daha çok açılır. Portre görüntüleri (`portraitShot`) ton eşlemesiz kalır.
   En büyük oda (10 kişi) ~1200 kutu / ~15k üçgen.
 - Kutular kameraya yakından uzağa sıralı yüklenir (`VoxelMeshes`): arkadaki zemin/duvar pikselleri
   derinlik testinde elenir. Büyük odada yakınlaşınca GPU süresi ~%40–55 düşer; yeni kutu katmanları

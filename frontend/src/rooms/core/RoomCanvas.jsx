@@ -1,7 +1,7 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import './quietClock'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Vector3 } from 'three'
+import { NeutralToneMapping, Vector3 } from 'three'
 import { TimeOfDayContext } from './roomContext'
 import { TIME_LABELS, TIME_MODES, TIME_PRESETS, autoTimeOfDay } from './timeOfDay'
 import usePinchDpr from './usePinchDpr'
@@ -156,6 +156,11 @@ function Lighting({ bounds, preset, lamps, lampBoost }) {
     lampRefs.current.forEach((l) => l && (l.intensity = preset.lamp * g.value))
     if (t < 1) invalidate()
   })
+  useLayoutEffect(() => {
+    const { gl, invalidate } = getState()
+    gl.toneMappingExposure = preset.exposure ?? 1
+    invalidate()
+  }, [preset.exposure, getState])
   // Gün zamanı (preset.lamp) ya da lambalar değişince çarpan yeniden uygulanır.
   useLayoutEffect(() => {
     lampRefs.current.forEach((l) => l && (l.intensity = preset.lamp * glow.current.value))
@@ -448,9 +453,10 @@ export default function RoomCanvas({
         style={canvasStyle}
         frameloop="demand"
         shadows="percentage"
-        flat
         dpr={dpr}
-        gl={{ antialias: true, alpha: true, stencil: false, powerPreference: 'high-performance' }}
+        // nötr ton eşleme: ana renkler aynı kalır, lamba ve pencere ışığındaki parlak yüzler beyaza
+        // patlamak yerine yumuşakça doyar
+        gl={{ antialias: true, alpha: true, stencil: false, powerPreference: 'high-performance', toneMapping: NeutralToneMapping }}
         camera={{ near: 0.1, far: CAMERA_DISTANCE * 2.5 }}
         onCreated={(state) => {
           state.gl.shadowMap.autoUpdate = false

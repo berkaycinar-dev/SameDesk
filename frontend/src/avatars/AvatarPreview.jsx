@@ -1,7 +1,7 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import '../rooms/core/quietClock'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { BoxGeometry, Color, Euler, Matrix4, Quaternion, Vector3 } from 'three'
+import { BoxGeometry, Color, Euler, Matrix4, NeutralToneMapping, Quaternion, Vector3 } from 'three'
 import { BONE_INDEX, SCALE, buildAvatarParts } from './model'
 import { OVER_HEAD } from './options'
 import { GESTURES, STAND_POSES, blendPose, blinking, faceOf, fidgetAt, fidgetEyesClosed, fidgetPose, deskReadPose, gesturePose, sleepDeskPose, smooth, standPose, typePose, walkPose, writePose } from './poses'
@@ -522,9 +522,9 @@ export default function AvatarPreview({ avatar, mode = 'focus', activity = 'read
       <Canvas
         orthographic
         frameloop="demand"
-        flat
         dpr={dpr}
-        gl={{ antialias: true, alpha: true, stencil: false }}
+        // odayla aynı ton eşleme (RoomCanvas)
+        gl={{ antialias: true, alpha: true, stencil: false, toneMapping: NeutralToneMapping, toneMappingExposure: 1.15 }}
         camera={{ near: 0.1, far: 50 }}
         onCreated={(state) => {
           store.current = state
