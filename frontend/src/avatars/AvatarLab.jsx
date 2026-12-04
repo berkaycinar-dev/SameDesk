@@ -6,6 +6,7 @@ import { buildAvatarParts } from './model'
 import { randomAvatar } from './options'
 import {
   STAND_POSES,
+  blinking,
   deskReadPose,
   liePose,
   loungePose,
@@ -149,7 +150,7 @@ function Scene() {
     SHOWN.forEach(([, pose], i) => {
       const p = pose(t, i * 0.37)
       computeBones(bones, p, (i % COLS) * GAP, Math.floor(i / COLS) * GAP, 0)
-      writeParts(mesh.current, start, looks[i], bones, p.show)
+      writeParts(mesh.current, start, looks[i], bones, p.show, blinking(t, i * 0.37))
       start += looks[i].length
       headTop(bones, head)
       head.y += 0.25

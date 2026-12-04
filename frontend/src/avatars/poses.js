@@ -36,6 +36,15 @@ function base(hipY = HIP_HEIGHT) {
   return { hipY, hipX: 0, hipZ: 0, bones, show: null }
 }
 
+// Göz kırpma: her 4 sn'lik dilimde kişiye göre rastgele bir anda ~0.16 sn kapalı (aralık 0.6–7 sn).
+export function blinking(t, seed) {
+  const k = t / 4 + seed * 0.37
+  const n = Math.floor(k)
+  const h = Math.sin(n * 127.1 + seed * 311.7) * 43758.5453
+  const c = k - n - (h - Math.floor(h)) * 0.9
+  return c >= 0 && c < 0.04
+}
+
 // Nefes: gövde ve baş çok hafif iner kalkar.
 function breathe(p, t, seed, k = 1) {
   const w = Math.sin(t * 1.6 + seed) * k

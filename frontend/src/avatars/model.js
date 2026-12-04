@@ -92,8 +92,8 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
   const add = (bone, c, s, color, extra = {}) => {
     const q = extra.rot ? new Quaternion().setFromEuler(new Euler(...extra.rot)) : new Quaternion()
     const m = new Matrix4().compose(new Vector3(...c).multiplyScalar(SCALE), q, scale.set(...s).multiplyScalar(SCALE))
-    parts.push({ bone: BONE_INDEX[bone], matrix: m, color, show: extra.show })
-    if (bone === 'head' && !extra.show) crown = Math.max(crown, c[1] + s[1] / 2)
+    parts.push({ bone: BONE_INDEX[bone], matrix: m, color, show: extra.show, lid: extra.lid })
+    if (bone === 'head' && !extra.show && !extra.lid) crown = Math.max(crown, c[1] + s[1] / 2)
   }
   // min/max aralıklarıyla kutu
   const box = (bone, x, y, z, color, extra) => add(bone, [(x[0] + x[1]) / 2, (y[0] + y[1]) / 2, (z[0] + z[1]) / 2], [x[1] - x[0], y[1] - y[0], z[1] - z[0]], color, extra)
@@ -377,6 +377,9 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
   for (const s of [-1, 1]) {
     add('head', [s * 0.075, 0.2, 0.166], [0.052, 0.062, 0.012], eye)
     add('head', [s * 0.075 + 0.012, 0.215, 0.172], [0.018, 0.018, 0.004], '#ffffff')
+    // göz kapağı ve alt kenarında kirpik çizgisi: yalnızca göz kırpınca ve uykuda görünür (lid)
+    box('head', [s * 0.075 - 0.03, s * 0.075 + 0.03], [0.167, 0.233], [0.16, 0.1765], darker(skin, 0.06), { lid: true })
+    box('head', [s * 0.075 - 0.032, s * 0.075 + 0.032], [0.163, 0.1755], [0.1735, 0.1805], female ? '#241a18' : darker(skin, 0.45), { lid: true })
     const brow = darker(browColorOf(config), 0.1)
     if (female) {
       box('head', sx(s, 0.045, 0.092), [0.25, 0.262], [0.162, 0.174], brow)

@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { BoxGeometry, Color, Euler, Matrix4, Quaternion, Vector3 } from 'three'
 import { BONE_INDEX, SCALE, buildAvatarParts } from './model'
 import { OVER_HEAD } from './options'
-import { GESTURES, STAND_POSES, blendPose, deskReadPose, gesturePose, sleepDeskPose, smooth, standPose, typePose, walkPose, writePose } from './poses'
+import { GESTURES, STAND_POSES, blendPose, blinking, deskReadPose, gesturePose, sleepDeskPose, smooth, standPose, typePose, walkPose, writePose } from './poses'
 import usePinchDpr from '../rooms/core/usePinchDpr'
 import { computeBones, createBoneMatrices, headTop, writeParts } from './render'
 import './AvatarPreview.css'
@@ -401,7 +401,7 @@ function Figure({ avatar, mode, activity, animated, view, focus, anchorsRef, api
     a.legs.copy(LEGS_POINT).applyMatrix4(bones[HIPS])
     a.feet.copy(SHOE_CENTER).applyMatrix4(bones[SHIN_L]).add(scratch.copy(SHOE_CENTER).applyMatrix4(bones[SHIN_R])).multiplyScalar(0.5)
     a.feet.y += 0.06
-    writeParts(meshRef.current, 0, parts, bones, pose.show)
+    writeParts(meshRef.current, 0, parts, bones, pose.show, mode === 'away' || (animated && blinking(t, 0.3)))
     meshRef.current.instanceMatrix.needsUpdate = true
     if (shuffling && bodyRef.current) {
       shuffleStep(bodyRef.current, shuffle, swapAt.current, mode === 'focus' || mode === 'away')

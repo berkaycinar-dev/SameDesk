@@ -45,11 +45,11 @@ export function transformBones(bones, matrix) {
 }
 
 // Parçaları mesh'e start indeksinden başlayarak yazar; görünmeyen eşyalar sıfır ölçekle gizlenir.
-// Dönüş: yazılan parça sayısı.
-export function writeParts(mesh, start, parts, bones, show) {
+// closed: göz kapakları (lid) iner. Dönüş: yazılan parça sayısı.
+export function writeParts(mesh, start, parts, bones, show, closed = false) {
   for (let i = 0; i < parts.length; i++) {
     const p = parts[i]
-    if (p.show && p.show !== show) mesh.setMatrixAt(start + i, HIDDEN)
+    if (p.lid ? !closed : p.show && p.show !== show) mesh.setMatrixAt(start + i, HIDDEN)
     else mesh.setMatrixAt(start + i, out.multiplyMatrices(bones[p.bone], p.matrix))
   }
   return parts.length

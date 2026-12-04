@@ -8,6 +8,7 @@ import { buildAvatarParts } from './model'
 import { BODY, RADIUS, buildNav, deskHeight, deskInfo, findPath, findRefuge, floorAt, nearestWalkable, seatExit, seatFront, spotSlots, walkableAt } from './nav'
 import {
   GESTURES,
+  blinking,
   STAND_POSES,
   blendPose,
   deskReadPose,
@@ -331,13 +332,13 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
         swingM.makeTranslation(px, py, pz).multiply(tmpM.makeRotationAxis(axis.fromArray(swing.axis).normalize(), angle)).multiply(matrix.makeTranslation(-px, -py, -pz))
         transformBones(a.bones, swingM)
       }
+      const sleeping = hidden || (a.mode === 'seated' && a.on?.home && a.occ.status === 'away')
       if (hidden) hideParts(mesh, look.start, look.parts.length)
-      else writeParts(mesh, look.start, look.parts, a.bones, a.pose.show)
+      else writeParts(mesh, look.start, look.parts, a.bones, a.pose.show, sleeping || (animated && blinking(t, a.seed)))
       if (hidden) head.set(a.bed.top[0], a.bed.top[1] - 0.25, a.bed.top[2])
       else headTop(a.bones, head, look.parts.crown)
 
       // zZz: uyuyanın (ya da çadırın) üstünde yükselip kaybolan üç Z
-      const sleeping = hidden || (a.mode === 'seated' && a.on?.home && a.occ.status === 'away')
       for (let k = 0; k < ZZZ_PER_AVATAR; k++) {
         if (!sleeping) {
           for (let p = 0; p < 3; p++) zzzRef.current.setMatrixAt(z++, HIDDEN)
