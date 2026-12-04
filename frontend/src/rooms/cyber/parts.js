@@ -305,6 +305,9 @@ export function serverRacks(root, rnd, fx) {
     f.box(x0, 2.0, 0.02, 0.6, 0.03, 0.48, C.trim)
     f.box(x0 + 0.05, 2.03, 0.1, 0.5, 0.005, 0.3, N.violet, BULB)
   }
+  // sağ rafın yanından inen kablo demeti, cırt bantlı
+  ;[C.black, C.metal, N.violet].forEach((color, k) => f.box(0.62 + k * 0.012, 0, 0.12 + k * 0.03, 0.012, 2.0, 0.014, color, color === C.metal || color === C.black ? {} : BULB))
+  for (const y of [0.45, 1.05, 1.65]) f.box(0.615, y, 0.11, 0.045, 0.03, 0.08, C.hazard)
   ;[[-0.45, N.cyan], [-0.1, C.metal], [0.3, N.magenta]].forEach(([x, color], i) => {
     stick(f, [x, 2.03, 0.25 - i * 0.05], [x + 0.08, CROWN, 0.04], 0.035, color, color === C.metal ? {} : BULB)
   })
@@ -505,6 +508,15 @@ function studyItems(t, i, fx) {
   }
 }
 
+// Masa altında şarj istasyonunda robot süpürge; orijin istasyonun duvar dibi ortası, +z oda.
+function robotVacuum(f) {
+  f.box(-0.08, 0, 0, 0.16, 0.12, 0.06, C.body)
+  f.box(-0.05, 0.09, 0.06, 0.1, 0.008, 0.002, N.green, BULB)
+  diskXZ(f.frame(0, 0, 0.2), 0, 0.13, 0.065, 0.06, C.shell)
+  diskXZ(f.frame(0, 0, 0.2), 0.06, 0.1, 0.05, 0.008, C.metal)
+  f.box(-0.02, 0.068, 0.24, 0.04, 0.004, 0.04, N.cyan, BULB)
+}
+
 // Kapsül sandalye; oturan +z yönüne bakar. Tek ayak, beyaz kabuk, eflatun minder, başlıkta LED.
 export function podChair(f) {
   diskXZ(f, 0, 0.24, 0.08, 0.03, C.metal)
@@ -544,6 +556,8 @@ export function podDesk(f, room, fx, light) {
   }
   f.glow(-0.55, TABLE_HEIGHT + 0.003, 0.05, 1.1, DESK_DEPTH, N.cyan)
   if (light) room.lights.push({ position: f.point(0, 1.55, 0.55).toArray(), color: LIGHT.magenta })
+
+  robotVacuum(f.frame(0.36, 0, 0.06))
 
   const seat = f.frame(0, 0, DESK_CHAIR, Math.PI)
   podChair(seat)

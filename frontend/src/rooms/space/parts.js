@@ -79,6 +79,7 @@ export const C = {
   bags: ['#e8e2d4', '#ddd6c6', '#e4e7ea'],
   strap: '#5b6370',
   pouch: '#c7ccd3',
+  alien: '#7ed957',
 }
 
 // Efekt kutusu: katmana değil efekt listesine gider. Merkez ve dönüş dünyada saklanır.
@@ -481,6 +482,13 @@ export function cargoRack(f, length) {
       f.box(x + 0.06, y + 0.32, 0.49, 0.12, 0.08, 0.004, C.ui[(i + k * 2) % 4])
     }
   })
+  // üst çantanın üstünde peluş uzaylı
+  const a = f.frame(-L / 2 + 0.05 + Math.min(0.46, L - 0.1) / 2, 1.78, 0.25)
+  a.box(-0.06, 0, -0.05, 0.12, 0.1, 0.1, C.alien)
+  a.box(-0.07, 0.1, -0.06, 0.14, 0.1, 0.12, C.alien)
+  for (const x of [-0.04, 0.015]) a.box(x, 0.13, 0.06, 0.025, 0.03, 0.004, C.dark)
+  for (const x of [-0.045, 0.035]) a.box(x, 0.2, -0.005, 0.01, 0.06, 0.01, C.alien)
+  for (const x of [-0.05, 0.03]) a.box(x, 0.26, -0.01, 0.02, 0.02, 0.02, C.alien)
 }
 
 // ---------------------------------------------------------------- çalışma alanı
@@ -543,7 +551,19 @@ function tablet(t, i) {
   if (i % 2 === 0) {
     t.box(0.22, 0, 0.12, 0.08, 0.13, 0.05, C.pouch)
     t.box(0.255, 0.13, 0.14, 0.012, 0.04, 0.012, C.orange)
-  }
+  } else rocket(t.frame(0.26, 0, 0.16))
+}
+
+// Masa üstü roket maketi; orijin ayağının ortası.
+function rocket(f) {
+  f.box(-0.04, 0, -0.04, 0.08, 0.012, 0.08, C.trim)
+  f.box(-0.006, 0.012, -0.006, 0.012, 0.03, 0.012, C.steel)
+  f.box(-0.025, 0.04, -0.025, 0.05, 0.14, 0.05, C.white)
+  f.box(-0.026, 0.11, -0.026, 0.052, 0.015, 0.052, C.orange)
+  f.box(-0.017, 0.18, -0.017, 0.034, 0.035, 0.034, C.orange)
+  f.box(-0.008, 0.215, -0.008, 0.016, 0.02, 0.016, C.orange)
+  f.box(-0.045, 0.04, -0.004, 0.09, 0.04, 0.008, C.accent)
+  f.box(-0.004, 0.04, -0.045, 0.008, 0.04, 0.09, C.accent)
 }
 
 // Döner koltuk; oturan +z yönüne bakar, sırtlık -z tarafında.

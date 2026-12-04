@@ -90,6 +90,8 @@ export const C = {
   frosted: '#e6dcc2',
   fridge: '#9fc3cf',
   exit: '#3fe07a',
+  cork: '#c49a6c',
+  nuts: '#c8894a',
 }
 
 // Efekt kutusu: katmana değil efekt listesine gider. Merkez ve dönüş dünyada saklanır.
@@ -454,7 +456,8 @@ function studyItems(t, i, fx) {
     fx.steams.push(t.point(0.25, 0.09, 0.16).toArray())
   } else {
     const drink = kind === 1 ? C.drink.lemon : C.drink.cola
-    t.box(0.22, 0, 0.13, 0.065, 0.14, 0.065, drink)
+    t.box(0.2, 0, 0.11, 0.105, 0.005, 0.105, C.cork)
+    t.box(0.22, 0.005, 0.13, 0.065, 0.135, 0.065, drink)
     t.box(0.215, 0.14, 0.125, 0.075, 0.008, 0.075, C.fridge, GLASS)
     t.box(0.25, 0.14, 0.15, 0.008, 0.08, 0.008, kind === 1 ? C.red : C.white)
   }
@@ -510,6 +513,13 @@ export function barCounter(f, { length, stools }, room, fx) {
     f.box(tx - 0.11 + i * 0.1, COUNTER_HEIGHT + 0.33, 0.18, 0.03, 0.14, 0.03, color)
     f.box(tx - 0.105 + i * 0.1, COUNTER_HEIGHT + 0.2, 0.2, 0.02, 0.08, 0.02, C.brassDark)
   })
+
+  // barmen tarafında çerez kâsesi ve peçetelik
+  const bx = -L / 2 + 0.2
+  f.box(bx - 0.08, COUNTER_HEIGHT, 0.1, 0.16, 0.05, 0.16, C.white)
+  f.box(bx - 0.065, COUNTER_HEIGHT + 0.05, 0.115, 0.13, 0.012, 0.13, C.nuts)
+  f.box(bx + 0.12, COUNTER_HEIGHT, 0.12, 0.1, 0.012, 0.08, C.chrome)
+  f.box(bx + 0.13, COUNTER_HEIGHT + 0.012, 0.13, 0.08, 0.09, 0.06, C.paper)
 
   // sarkıt lambalar
   const lamps = Math.max(1, Math.round(L / 1.0))

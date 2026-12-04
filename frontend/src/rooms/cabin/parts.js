@@ -259,6 +259,16 @@ export function fireplace(f, rnd, room) {
   m.box(0.57, 0.02, -0.095, 0.2, 0.16, 0.012, C.sage, { rot: [-0.15, 0, 0] })
 
   antlers(f.frame(0, 2.3, 0.46))
+
+  // ocak taşının sağ ucunda ateş takımı: ayaklı askı, maşa, kürek, fırça
+  const t = f.frame(0.98, 0.13, 0.82)
+  t.box(-0.07, 0, -0.07, 0.14, 0.02, 0.14, C.iron)
+  t.box(-0.012, 0.02, -0.012, 0.024, 0.72, 0.024, C.iron)
+  t.box(-0.09, 0.66, -0.012, 0.18, 0.02, 0.024, C.iron)
+  for (const [x, head] of [[-0.075, C.iron], [0.075, C.brass]]) {
+    t.box(x - 0.008, 0.16, -0.008, 0.016, 0.5, 0.016, C.iron)
+    t.box(x - 0.025, 0.08, -0.008, 0.05, 0.08, 0.016, head)
+  }
 }
 
 function antlers(f) {
@@ -521,6 +531,14 @@ export function skis(f) {
     p.box(-0.012, 0, -0.012, 0.024, 1.3, 0.024, C.iron)
     p.box(-0.06, 0.1, -0.06, 0.12, 0.012, 0.12, C.ink)
     p.box(-0.02, 1.15, -0.02, 0.04, 0.15, 0.04, C.skiBlue)
+  }
+  // kayakların dibinde karlı botlar
+  for (const [x, yaw] of [[-0.12, 0.1], [0.04, -0.15]]) {
+    const b = f.frame(x, 0, 0.5, yaw)
+    b.box(-0.05, 0, -0.08, 0.1, 0.06, 0.2, C.woodDark)
+    b.box(-0.05, 0.06, -0.08, 0.1, 0.12, 0.1, C.rust)
+    b.box(-0.055, 0.17, -0.085, 0.11, 0.025, 0.11, C.wool)
+    b.box(-0.04, 0.06, 0.08, 0.08, 0.012, 0.03, C.snow)
   }
 }
 
