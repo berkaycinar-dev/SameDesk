@@ -42,6 +42,7 @@ const { occupants, setMyStatus } = useRoomPeople({ capacity: 6, seed: 42, me: my
   - Uyuma: masaya kapanma, arkaya yaslanma (eller kucakta), yüzde gazete, göğüste kitap, hamakta yatma.
   - Mola (`STAND_POSES`): etrafa bakınma, gerinme, içecek, yemek, manzara, cama uzanma, eğilip bakma, çömelme, panel, pano, katalog, el ısıtma, telefon, dans, dart, bilardo, masa tenisi, teleskop, kazan karıştırma, kristal küre, iksir, VR, sulama, olta, taş sektirme, çeşmeden içme, koşu.
   - Pozlar arası geçiş `blendPose` ile yumuşar.
+  - Masada boşta hareketler (`fidgetAt`, `fidgetPose`): kişiye göre 20-40 sn'de bir boyun esnetme, etrafa bakınma, kıpırdanma ya da esneme (ağız açık, gözler ortada kapalı). Yalnızca baş ve gövde oynar, eller yerinde kalır. Odada kendi koltuğunda odakta ya da masada olanlarda ve atölyede Odakta pozunda; hareket azaltılmışsa yok. `check_desk.mjs` `FIDGET=shift@0.25` ile uç noktaları ölçer.
   - Yüz ifadesi `faceOf(durum, uyuyor, jest)`: el sallarken ve sevinirken gülüp kaşlar kalkar, uyurken ağız açık, molada gülümser, çalışırken düz. Portrede gülümser. Lab'de `?face=smile,up` ile seçilir.
   - Göz kırpma `blinking(t, seed)`: kişiye göre 0.6–7 sn arayla ~0.16 sn. Odada uyuyanın, önizlemede Uzakta pozunun gözü kapalı; hareket azaltılmışsa kırpmaz.
 - `activities.js`: oda ve yere göre davranış.

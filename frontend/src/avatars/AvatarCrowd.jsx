@@ -10,6 +10,9 @@ import {
   GESTURES,
   blinking,
   faceOf,
+  fidgetAt,
+  fidgetEyesClosed,
+  fidgetPose,
   STAND_POSES,
   blendPose,
   deskReadPose,
@@ -349,7 +352,7 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
       const a = agents.get(look.id)
       if (!a) continue
       const hidden = a.mode === 'inside'
-      let target = targetPose(a, t)
+      let target = targetPose(a, t, animated)
       if (a.cheer) {
         const e = t - a.cheer.start
         if (e >= GESTURES.cheer) a.cheer = null
@@ -373,8 +376,9 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
       }
       if (hidden) hideParts(mesh, look.start, look.parts.length)
       else {
-        const face = faceOf(a.occ.status, sleeping, a.cheer ? 'cheer' : null)
-        writeParts(mesh, look.start, look.parts, a.bones, a.pose.show, sleeping || (animated && blinking(t, a.seed)), face.mouth, face.brow)
+        const face = faceOf(a.occ.status, sleeping, a.cheer ? 'cheer' : a.fidget?.kind)
+        const closed = sleeping || fidgetEyesClosed(a.fidget) || (animated && blinking(t, a.seed))
+        writeParts(mesh, look.start, look.parts, a.bones, a.pose.show, closed, face.mouth, face.brow)
       }
       if (hidden) head.set(a.bed.top[0], a.bed.top[1] - 0.25, a.bed.top[2])
       else headTop(a.bones, head, look.parts.crown)
@@ -1086,8 +1090,10 @@ function stationPose(seat, activity, t, seed) {
 }
 
 // Avatarın o anki hedef pozu.
-function targetPose(a, t) {
+// animated: hareket azaltılmışsa boşta hareket (a.fidget) yok
+function targetPose(a, t, animated) {
   const seed = a.seed
+  a.fidget = null
   switch (a.mode) {
     case 'walking':
       return walkPose(a.phase)
@@ -1107,7 +1113,9 @@ function targetPose(a, t) {
   const status = a.occ.status
   if (status === 'away') return awayPose(b, t, seed)
   if (status === 'break') return sitPose(b.sit, t, seed)
-  return focusPose(b, t, seed)
+  // masada (odakta ya da boşta) arada boyun esnetir, etrafa bakar, kıpırdanır, esner
+  if (animated) a.fidget = fidgetAt(t, seed)
+  return fidgetPose(focusPose(b, t, seed), a.fidget)
 }
 
 // ---------------------------------------------------------------- etiketler

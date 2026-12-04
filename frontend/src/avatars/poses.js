@@ -36,13 +36,54 @@ function base(hipY = HIP_HEIGHT) {
   return { hipY, hipX: 0, hipZ: 0, bones, show: null }
 }
 
+// n. dilim ve kişi için 0..1 arası sabit rastgele sayı
+const hash01 = (n, seed) => {
+  const h = Math.sin(n * 127.1 + seed * 311.7) * 43758.5453
+  return h - Math.floor(h)
+}
+
 // Göz kırpma: her 4 sn'lik dilimde kişiye göre rastgele bir anda ~0.16 sn kapalı (aralık 0.6–7 sn).
 export function blinking(t, seed) {
   const k = t / 4 + seed * 0.37
   const n = Math.floor(k)
-  const h = Math.sin(n * 127.1 + seed * 311.7) * 43758.5453
-  const c = k - n - (h - Math.floor(h)) * 0.9
+  const c = k - n - hash01(n, seed) * 0.9
   return c >= 0 && c < 0.04
+}
+
+// Masada boşta hareketler: kişiye göre 20-40 sn'de bir kısa hareket (süre saniye). Yalnızca baş ve gövde
+// oynar; eller klavyede, kitapta kalır. fidgetAt: { kind, k } (k: 0..1 ilerleme) ya da null.
+const FIDGETS = { neck: 2.2, look: 2.6, shift: 1.6, yawn: 2.4 }
+const FIDGET_KINDS = Object.keys(FIDGETS)
+export function fidgetAt(t, seed) {
+  const period = 20 + 20 * hash01(-1, seed)
+  const c = t / period + hash01(-2, seed)
+  const n = Math.floor(c)
+  const kind = FIDGET_KINDS[Math.floor(hash01(n, seed) * FIDGET_KINDS.length)]
+  const e = (c - n) * period
+  return e < FIDGETS[kind] ? { kind, k: e / FIDGETS[kind] } : null
+}
+
+// Esnerken gözler ortada kapanır.
+export const fidgetEyesClosed = (f) => f?.kind === 'yawn' && f.k > 0.3 && f.k < 0.75
+
+// Pozun üstüne boşta hareketi ekler (pozu değiştirir). Başta ve sonda hız sıfır: zarf sin(πk).
+export function fidgetPose(p, f) {
+  if (!f) return p
+  const w = Math.sin(f.k * Math.PI)
+  const s = Math.sin(f.k * TAU) * w
+  const b = p.bones
+  if (f.kind === 'neck') {
+    b[HEAD][2] += 0.4 * s
+    b[HEAD][0] -= 0.08 * w
+  } else if (f.kind === 'look') b[HEAD][1] += 0.7 * s
+  else if (f.kind === 'shift') {
+    p.hipX = (p.hipX ?? 0) + 0.015 * s
+    b[TORSO][2] += 0.05 * s
+  } else if (f.kind === 'yawn') {
+    b[HEAD][0] -= 0.3 * w * w
+    b[TORSO][0] -= 0.04 * w
+  }
+  return p
 }
 
 // Yüz ifadesi (render.writeParts'ın mouth ve brow'u): el sallarken ve sevinirken gülüp kaşlar kalkar,
@@ -55,7 +96,7 @@ const FACES = {
 }
 export function faceOf(status, asleep = false, gesture = null) {
   if (gesture === 'wave' || gesture === 'cheer') return FACES.cheer
-  if (asleep) return FACES.sleep
+  if (asleep || gesture === 'yawn') return FACES.sleep
   return status === 'break' ? FACES.break : FACES.rest
 }
 
