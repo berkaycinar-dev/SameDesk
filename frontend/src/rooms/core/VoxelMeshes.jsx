@@ -3,8 +3,9 @@ import Interactives from './Interactives'
 import { AdditiveBlending, BoxGeometry, Color, InstancedBufferAttribute, Matrix4, Vector3 } from 'three'
 import { edgeJoins, jitterColor, shadeJoinedEdges } from './edgeShade'
 import { FLAT_PLANE, getGlowTexture } from './glow'
-import { useShafts } from './quality'
+import { useQuality, useShafts } from './quality'
 import { useTimeOfDay } from './roomContext'
+import SeasonWindows from './SeasonWindows'
 import SunShafts from './SunShafts'
 
 // Tüm odalar aynı geometriyi paylaşır; GPU'ya bir kez yüklenir.
@@ -62,7 +63,8 @@ const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion:
 // Oda katmanlarını çizer: solid + glass + bulb + glow (+ akşam/gece night) = en fazla 5 draw call.
 // Tıklanabilir eşya varsa (lamba, bitki, makine) iki çağrı daha: görünmez çarpışma kutuları ve buhar.
 // reducedMotion: true iken lamba anında açılıp kapanır, bitki ve makine kıpırdamaz.
-export default function VoxelMeshes({ layers, reducedMotion }) {
+// season: false ise pencerelerde mevsim efekti yok (dışı dünya olmayan temalar: uzay, sualtı).
+export default function VoxelMeshes({ layers, reducedMotion, season = true }) {
   const preset = useTimeOfDay()
   const { solid, glass, bulb, glow, night } = layers
   const registry = useRef({})
@@ -72,6 +74,7 @@ export default function VoxelMeshes({ layers, reducedMotion }) {
   }, [])
   const getLayer = useCallback((name) => registry.current[name], [])
   const shafts = useShafts()
+  const quality = useQuality()
   const animated = !(reducedMotion ?? prefersReducedMotion())
 
   return (
@@ -111,6 +114,7 @@ export default function VoxelMeshes({ layers, reducedMotion }) {
       {interactives.length > 0 && (
         <Interactives getLayer={getLayer} interactives={interactives} layers={layers} animated={animated} />
       )}
+      {season && quality === 'high' && glass.length > 0 && <SeasonWindows glass={glass} solid={solid} animated={animated} />}
       {shafts && glass.length > 0 && (
         <SunShafts glass={glass} solid={solid} sun={preset.sun} strength={preset.shaft ?? 0} animated={animated} />
       )}

@@ -1,6 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Vector3 } from 'three'
+import { findWindows } from './windows'
 
 // Yüksek kalitede pencereden giren güneş huzmesi ve içinde süzülen toz (VoxelMeshes çizer).
 // Huzmeler glass katmanından türetilir: duvardaki (dikey, odanın kenarındaki) her cam bölmesi, güneşin
@@ -9,9 +10,7 @@ import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, V
 // Güç gün zamanına göre (preset.shaft); 0 ise hiç çizilmez. Toz hareket azaltılmışsa durur.
 
 const MAX_DUST = 40
-const MIN_PANE = 0.03 // m²: küçük camlar (gösterge, lamba camı) huzme vermez
 const MAX_LENGTH = 3.5 // m: huzme en fazla bu kadar uzanır (sonunda söner)
-const EDGE = 0.45 // m: zeminin kenarına bu kadar yakın cam pencere sayılır
 
 const rnd = (n) => {
   const h = Math.sin(n * 91.345 + 7.13) * 43758.5453
@@ -26,47 +25,12 @@ function sunTravel({ azimuth, elevation }) {
 }
 
 // Her pencere bölmesi için: iç yüzdeki dört köşe ve zemine düştükleri dört nokta.
-// Kutunun dünya eksenlerindeki boyu; y çevresinde 90°'nin katı dışında dönükse null.
-const axis = new Vector3()
-function worldSize(it) {
-  const q = it.quat
-  if (Math.abs(q.x) + Math.abs(q.z) > 1e-4) return null
-  axis.set(1, 0, 0).applyQuaternion(q)
-  if (Math.abs(axis.x) > 0.999) return it.size
-  if (Math.abs(axis.z) > 0.999) return [it.size[2], it.size[1], it.size[0]]
-  return null
-}
-
 function buildShafts(glass, solid, sun) {
   const d = sunTravel(sun)
   if (d.y > -0.1) return []
-  // zemin: üstü y=0 civarında, ince, geniş solid kutular; pencere bu dikdörtgenin kenarındaki camdır
-  const lo = [Infinity, 0, Infinity]
-  const hi = [-Infinity, 0, -Infinity]
-  for (const it of solid) {
-    const size = worldSize(it)
-    if (!size || Math.abs(it.center.y + size[1] / 2) > 0.05 || size[1] > 0.4 || size[0] * size[2] < 0.5) continue
-    for (const k of [0, 2]) {
-      lo[k] = Math.min(lo[k], it.center.getComponent(k) - size[k] / 2)
-      hi[k] = Math.max(hi[k], it.center.getComponent(k) + size[k] / 2)
-    }
-  }
-  if (!Number.isFinite(lo[0])) return []
   const floor = 0
   const shafts = []
-  for (const it of glass) {
-    const size = worldSize(it)
-    if (!size) continue
-    const k = size[0] < size[2] ? 0 : 2
-    const j = 2 - k
-    if (size[k] > 0.2 || size[j] * size[1] < MIN_PANE) continue
-    const c = it.center.toArray()
-    // odanın kenarında değilse (dolap camı, akvaryum) pencere değil
-    const toLo = Math.abs(c[k] - lo[k])
-    const toHi = Math.abs(c[k] - hi[k])
-    if (Math.min(toLo, toHi) > EDGE) continue
-    // içe bakan normal
-    const n = toLo < toHi ? 1 : -1
+  for (const { c, size, k, j, n } of findWindows(glass, solid)) {
     if (d.getComponent(k) * n < 0.15) continue
     const face = c[k] + (n * size[k]) / 2
     const corners = []

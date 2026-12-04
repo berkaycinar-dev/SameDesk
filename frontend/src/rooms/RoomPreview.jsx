@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import AvatarCrowd from '../avatars/AvatarCrowd'
 import useRoomPeople from '../avatars/useRoomPeople'
+import { setSeasonOverride } from './core/season'
 import { TIME_MODES } from './core/timeOfDay'
 import { LISTED_THEMES, THEMES } from './themes'
 import './RoomPreview.css'
@@ -9,12 +10,15 @@ import './RoomPreview.css'
 // people: koltukları dolduran avatarlar (mix: durumlar kendi değişir; focus | break | away: herkes o
 // durumda sabit; wave: herkes 12 saniyede bir birlikte molaya kalkıp geri oturur, kalabalık testi).
 // names=1: herkesin adı görünür. party=1: herkes 8 saniyede bir konfetiyle sevinir (hedef kutlaması).
+// season=winter|spring|summer|autumn: pencerelerdeki mevsim efektini sabitler (yüksek kalitede).
 // Örnek: ?theme=library&c=8&people=mix
 function readParams() {
   const params = new URLSearchParams(window.location.search)
   const theme = THEMES[params.get('theme')] ? params.get('theme') : 'library'
   const capacity = Number(params.get('c'))
   const time = params.get('t')
+  const season = params.get('season')
+  if (['winter', 'spring', 'summer', 'autumn'].includes(season)) setSeasonOverride(season)
   return {
     theme,
     capacity: capacity >= 1 && capacity <= THEMES[theme].max ? capacity : 4,

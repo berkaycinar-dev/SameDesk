@@ -67,7 +67,7 @@ export default function UnderwaterScene({ layout, onSpotClick, reducedMotion, ch
 
   return (
     <RoomCanvas bounds={room.bounds} lamps={room.lights} presets={UNDERWATER_PRESETS} {...canvasProps}>
-      <VoxelMeshes layers={room.layers} />
+      <VoxelMeshes layers={room.layers} season={false} />
       <ReefEffect fx={room.fx} animated={animated} />
       {room.fx.steams.length > 0 && <SteamEffect steams={room.fx.steams} animated={animated} />}
       {animated && <AnimationTicker fps={ANIMATION_FPS} />}

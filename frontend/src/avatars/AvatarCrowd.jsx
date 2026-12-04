@@ -1,6 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
-import { BoxGeometry, Color, Euler, Matrix4, Quaternion, Sphere, Vector3 } from 'three'
+import { AdditiveBlending, BoxGeometry, Color, Euler, Matrix4, Quaternion, Sphere, Vector3 } from 'three'
 import { shadeEdges } from '../rooms/core/edgeShade'
 import { FLAT_PLANE, getGlowTexture } from '../rooms/core/glow'
 import { useRoom } from '../rooms/core/roomContext'
@@ -76,6 +76,11 @@ const prefersReducedMotion = () => window.matchMedia?.(REDUCED_MOTION).matches ?
 const angleTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
 const lerp = (a, b, k) => a + (b - a) * k
 const frac = (v) => v - Math.floor(v)
+
+// odak aurası 25 dakikada tam güce ulaşır
+const FOCUS_FULL = 25 * 60
+const AURA_COLOR = new Color('#6fe8b8')
+const auraColor = new Color()
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
 // Bakış: oturan ya da duran, yakınından (2.5 m) yürüyerek geçen birine 1-2 sn başını çevirir, sonra 3-7 sn
@@ -219,11 +224,12 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
   const meshRef = useRef(null)
   const zzzRef = useRef(null)
   const shadowRef = useRef(null)
+  const auraRef = useRef(null)
   const confettiRef = useRef(null)
   const ringRef = useRef(null)
   // renk tamponu ilk çizimden önce oluşsun (yoksa malzeme örnek rengi olmadan derlenir)
   useLayoutEffect(() => {
-    for (const mesh of [confettiRef.current, ringRef.current]) mesh?.setColorAt(0, new Color())
+    for (const mesh of [confettiRef.current, ringRef.current, auraRef.current]) mesh?.setColorAt(0, new Color())
   }, [])
   const latest = useRef({ occupants, showNames, highlight, onPersonPoint, onMyTarget })
   const sim = useRef({ bursts: createBursts(), agents: new Map(), slots: new Map(), beds: new Map(), labels: null, hoverMesh: null, hoverLabel: null, pointed: null })
@@ -341,6 +347,8 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
         agents.set(o.id, a)
         snap(state, world, a)
         a.lastStatus = o.status
+        // odakta gelen bir süredir çalışıyor sayılır (aura sıfırdan başlamasın)
+        a.focusSince = t - FOCUS_FULL * 0.6 * frac(a.seed * 3.17)
         // sonradan gelen el sallar, uyanık en yakın kişi karşılık verir (ilk karede gelenler değil)
         if (state.synced && !known && animated && o.status !== 'away') greet(a, agents, t)
       }
@@ -448,7 +456,14 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
       // gölge zeminin (halı, kilim) 5 mm üstünde: yüzeyle aynı düzleme düşmesin
       const shadow = hidden ? 0 : 0.7 * a.scale
       const ground = a.y > 0 ? a.y : floorAt(world.nav, a.x, a.z)
-      shadowRef.current.setMatrixAt(s++, matrix.compose(pos.set(a.x, ground + 0.005, a.z), quat.identity(), scl.set(shadow, 1, shadow)))
+      shadowRef.current.setMatrixAt(s, matrix.compose(pos.set(a.x, ground + 0.005, a.z), quat.identity(), scl.set(shadow, 1, shadow)))
+      // odak aurası: masasında odaklanan kişinin altında yumuşak ışık; odak sürdükçe güçlenir, yavaşça nefes alır
+      const focusing = !hidden && a.occ.status === 'focus' && a.mode === 'seated' && a.on?.home
+      const grow = focusing ? 0.35 + 0.65 * Math.min(1, (t - (a.focusSince ?? t)) / FOCUS_FULL) : 0
+      const breath = animated ? 0.85 + 0.15 * Math.sin(t * 1.1 + a.seed * 9) : 1
+      a.aura = (a.aura ?? 0) + (grow - (a.aura ?? 0)) * (animated ? 1 - Math.exp(-dt * 1.5) : 1)
+      auraRef.current.setMatrixAt(s, matrix.compose(pos.set(a.x, ground + 0.007, a.z), quat.identity(), scl.setScalar(1.9 * a.scale)))
+      auraRef.current.setColorAt(s++, auraColor.copy(AURA_COLOR).multiplyScalar(0.6 * a.aura * breath))
       // durum değişince ayak altında durum renginde halka
       if (a.ringAt != null) {
         if (animated && !hidden) spawnRing(state.bursts, [a.x, ground, a.z], t, RING_COLORS[a.occ.status] ?? RING_COLORS.focus)
@@ -461,6 +476,8 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
     mesh.instanceMatrix.needsUpdate = true
     zzzRef.current.instanceMatrix.needsUpdate = true
     shadowRef.current.instanceMatrix.needsUpdate = true
+    auraRef.current.instanceMatrix.needsUpdate = true
+    if (auraRef.current.instanceColor) auraRef.current.instanceColor.needsUpdate = true
     if (writeBursts(state.bursts, t, confettiRef.current, ringRef.current)) next()
   })
 
@@ -498,6 +515,9 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
       </instancedMesh>
       <instancedMesh ref={zzzRef} args={[BOX, undefined, looks.length * ZZZ_PER_AVATAR * 3]} frustumCulled={false} raycast={() => null}>
         <meshBasicMaterial color="#e6eeff" />
+      </instancedMesh>
+      <instancedMesh ref={auraRef} args={[FLAT_PLANE, undefined, looks.length]} frustumCulled={false} renderOrder={1} raycast={() => null}>
+        <meshBasicMaterial map={getGlowTexture()} transparent depthWrite={false} blending={AdditiveBlending} />
       </instancedMesh>
       <instancedMesh ref={shadowRef} args={[FLAT_PLANE, undefined, looks.length]} frustumCulled={false} renderOrder={1} raycast={() => null}>
         <meshBasicMaterial map={getGlowTexture()} color="#000000" transparent opacity={0.3} depthWrite={false} />
@@ -924,6 +944,7 @@ function step(state, world, a, t, dt) {
       a.holdUntil = t + GESTURES.stretch
     }
     if (atDesk && a.lastStatus && o.status === 'away') a.yawnStart = t
+    if (o.status === 'focus') a.focusSince = t
     a.lastStatus = o.status
     // varışta çakışıp kaçınılan yerler yalnızca o mola için geçerli
     if (o.status !== 'break') a.avoid = null
