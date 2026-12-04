@@ -14,6 +14,7 @@ import {
   fidgetAt,
   fidgetEyesClosed,
   fidgetPose,
+  YAWN_TIME,
   STAND_POSES,
   blendPose,
   deskReadPose,
@@ -81,6 +82,26 @@ const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
 const GLANCE_RANGE = 2.5
 const GLANCE_ARC = 1.4
 const HEAD_BONE = BONE_INDEX.head
+
+// Sonradan gelen el sallar (oturduktan hemen sonra); uyanık ve jest yapmayan en yakın kişi 1 sn sonra
+// karşılık verir. Kalkışları el sallama bitene dek bekler.
+function greet(a, agents, t) {
+  a.gesture = { kind: 'wave', start: t + 0.3 }
+  a.holdUntil = t + 0.3 + GESTURES.wave
+  let best = null
+  let bestD = Infinity
+  for (const b of agents.values()) {
+    if (b === a || b.occ.status === 'away' || b.mode === 'walking' || b.mode === 'inside' || b.gesture) continue
+    const d = Math.hypot(b.x - a.x, b.z - a.z)
+    if (d < bestD) {
+      best = b
+      bestD = d
+    }
+  }
+  if (!best) return
+  best.gesture = { kind: 'wave', start: t + 1.3 }
+  best.holdUntil = Math.max(best.holdUntil ?? 0, t + 1.3 + GESTURES.wave)
+}
 function glanceAt(a, agents, t) {
   if (a.mode === 'walking') {
     a.glance = null
@@ -301,6 +322,7 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
     }
     people.forEach((o, order) => {
       let a = agents.get(o.id)
+      const known = !!a
       // koltuk değişti (sunucu koltuk numarasını verdi): kişi yeni koltuğunda yeniden başlar
       if (a && a.seatIndex !== o.seat) {
         release(state, a)
@@ -312,18 +334,22 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
         agents.set(o.id, a)
         snap(state, world, a)
         a.lastStatus = o.status
+        // sonradan gelen el sallar, uyanık en yakın kişi karşılık verir (ilk karede gelenler değil)
+        if (state.synced && !known && animated && o.status !== 'away') greet(a, agents, t)
       }
       a.order = order
       a.occ = o
       // sevinç sayacı arttıysa (odak bloku bitti): yerinde sevinir, kalkışı sevinç bitene dek bekler
       if (a.cheerKey !== o.cheer) {
         if (a.cheerKey !== undefined && o.cheer && animated) {
-          a.cheer = { start: t }
+          a.gesture = { kind: 'cheer', start: t }
           a.holdUntil = t + GESTURES.cheer
         }
         a.cheerKey = o.cheer
       }
     })
+    // ilk karede odada olanlar "gelmiş" sayılmaz (el sallamaz)
+    state.synced = true
 
     for (const a of agents.values()) {
       if (animated) step(state, world, a, t, dt)
@@ -354,16 +380,16 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
       if (!a) continue
       const hidden = a.mode === 'inside'
       let target = targetPose(a, t, animated)
-      if (a.cheer) {
-        const e = t - a.cheer.start
-        if (e >= GESTURES.cheer) a.cheer = null
-        else target = gesturePose(target, 'cheer', e)
+      if (a.gesture) {
+        const e = t - a.gesture.start
+        if (e >= GESTURES[a.gesture.kind]) a.gesture = null
+        else target = gesturePose(target, a.gesture.kind, e)
       }
       a.pose = a.pose ? blendPose(a.pose, target, animated ? 1 - Math.exp(-dt * 12) : 1) : target
       if (a.trans) a.pose = blendPose(a.trans.fromPose, target, smooth(a.trans.k))
-      const sleeping = hidden || (a.mode === 'seated' && a.on?.home && a.occ.status === 'away')
+      const sleeping = hidden || (a.mode === 'seated' && a.on?.home && a.occ.status === 'away' && !a.yawning)
       // bakış pozun üstüne yalnızca bu karede eklenir (a.pose bir sonraki karede yeniden karışır)
-      const glance = animated && !sleeping && !a.cheer ? glanceAt(a, agents, t) : 0
+      const glance = animated && !sleeping && !a.gesture ? glanceAt(a, agents, t) : 0
       a.gaze = (a.gaze ?? 0) + (glance - (a.gaze ?? 0)) * (animated ? 1 - Math.exp(-dt * 5) : 1)
       a.pose.bones[HEAD_BONE][1] += a.gaze
       computeBones(a.bones, a.pose, a.x, a.z, a.yaw, a.y, a.scale)
@@ -377,7 +403,7 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
       }
       if (hidden) hideParts(mesh, look.start, look.parts.length)
       else {
-        const face = faceOf(a.occ.status, sleeping, a.cheer ? 'cheer' : a.fidget?.kind)
+        const face = faceOf(a.occ.status, sleeping, a.gesture?.kind ?? a.fidget?.kind)
         const closed = sleeping || fidgetEyesClosed(a.fidget) || (animated && blinking(t, a.seed))
         writeParts(mesh, look.start, look.parts, a.bones, a.pose.show, closed, face.mouth, face.brow)
       }
@@ -855,6 +881,13 @@ function step(state, world, a, t, dt) {
   // durum değişince herkes aynı anda kalkmasın: kişiye göre 0.2-1.8 sn gecikme
   if (o.status !== a.lastStatus) {
     if (a.lastStatus) a.departAt = t + 0.2 + 1.6 * frac(a.seed * 7.31)
+    // kendi koltuğunda: odaktan molaya geçen kalkmadan gerinir (sevinmiyorsa); uzağa geçen önce esner
+    const atDesk = a.mode === 'seated' && a.on?.home
+    if (atDesk && a.lastStatus === 'focus' && o.status === 'break' && !(a.gesture && t - a.gesture.start < GESTURES[a.gesture.kind])) {
+      a.gesture = { kind: 'stretch', start: t }
+      a.holdUntil = t + GESTURES.stretch
+    }
+    if (atDesk && a.lastStatus && o.status === 'away') a.yawnStart = t
     a.lastStatus = o.status
     // varışta çakışıp kaçınılan yerler yalnızca o mola için geçerli
     if (o.status !== 'break') a.avoid = null
@@ -1112,6 +1145,12 @@ function targetPose(a, t, animated) {
   if (!a.on.home) return stationPose(a.on, a.target.activity ?? {}, t, seed)
   const b = a.seat.behavior
   const status = a.occ.status
+  a.yawning = status === 'away' && animated && t - (a.yawnStart ?? -Infinity) < YAWN_TIME
+  if (a.yawning) {
+    // uyumadan önce esner (masadaki pozunda)
+    a.fidget = { kind: 'yawn', k: (t - a.yawnStart) / YAWN_TIME }
+    return fidgetPose(focusPose(b, t, seed), a.fidget)
+  }
   if (status === 'away') return awayPose(b, t, seed)
   if (status === 'break') return sitPose(b.sit, t, seed)
   // masada (odakta ya da boşta) arada boyun esnetir, etrafa bakar, kıpırdanır, esner

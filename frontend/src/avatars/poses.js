@@ -63,6 +63,8 @@ export function fidgetAt(t, seed) {
   return e < FIDGETS[kind] ? { kind, k: e / FIDGETS[kind] } : null
 }
 
+export const YAWN_TIME = FIDGETS.yawn
+
 // Esnerken gözler ortada kapanır.
 export const fidgetEyesClosed = (f) => f?.kind === 'yawn' && f.k > 0.3 && f.k < 0.75
 
@@ -87,7 +89,7 @@ export function fidgetPose(p, f) {
 }
 
 // Yüz ifadesi (render.writeParts'ın mouth ve brow'u): el sallarken ve sevinirken gülüp kaşlar kalkar,
-// uyurken ağız açık, molada gülümser, çalışırken düz.
+// uyurken, esnerken ve gerinirken ağız açık, molada gülümser, çalışırken düz.
 const FACES = {
   cheer: { mouth: 'smile', brow: 'up' },
   sleep: { mouth: 'open', brow: 'rest' },
@@ -96,7 +98,7 @@ const FACES = {
 }
 export function faceOf(status, asleep = false, gesture = null) {
   if (gesture === 'wave' || gesture === 'cheer') return FACES.cheer
-  if (asleep || gesture === 'yawn') return FACES.sleep
+  if (asleep || gesture === 'yawn' || gesture === 'stretch') return FACES.sleep
   return status === 'break' ? FACES.break : FACES.rest
 }
 
@@ -1075,9 +1077,9 @@ export { TAU }
 //   hat: başını hafifçe ele yatırıp başlığın yanını (kepte siperin kenarını) tutup oturtur
 //   cheer: iki kol havada sevinir (odak bloku bitince)
 
-export const GESTURES = { wave: 2.1, glasses: 1.35, hat: 1.5, cheer: 2.6 }
+export const GESTURES = { wave: 2.1, glasses: 1.35, hat: 1.5, cheer: 2.6, stretch: 2.4 }
 // giriş süresi: el sallamada kol masadan baş üstüne uzun yol gider
-const GESTURE_IN = { wave: 0.5, glasses: 0.3, hat: 0.32, cheer: 0.35 }
+const GESTURE_IN = { wave: 0.5, glasses: 0.3, hat: 0.32, cheer: 0.35, stretch: 0.6 }
 const GESTURE_OUT = 0.4
 // El küpünün merkezinin değeceği noktalar, baş kemiğine göre (tasarım birimi; model.js ölçüleri).
 // Gözlük menteşesi x 0.178, y 0.226, z 0.17; el küpü 0.09: yüzü menteşeye dayanır.
@@ -1109,6 +1111,18 @@ function gestureTarget(base, kind, e, opts) {
     // baş selamı: önce eğilir, sonra hafif yana yatık kalır
     p.bones[HEAD][0] += 0.24 * bump(e, 0.15, 0.75) - 0.04
     p.bones[HEAD][2] -= 0.1
+  } else if (kind === 'stretch') {
+    // oturduğu yerde gerinme: iki kol baş üstüne uzanır, gövde ve baş geriye yaslanır, kollar yavaşça
+    // biraz daha uzayıp geri gelir
+    const reachUp = 0.06 * Math.sin((e - GESTURE_IN.stretch) * Math.PI * 0.8)
+    for (const [arm, fore, side] of [[ARM_L, FORE_L, 1], [ARM_R, FORE_R, -1]]) {
+      set(p, arm, -2.9 - reachUp, 0, side * 0.6)
+      set(p, fore, -0.2, 0, 0)
+    }
+    p.bones[TORSO][0] -= 0.12
+    p.bones[HEAD][0] = -0.25
+    p.bones[HEAD][1] *= 0.3
+    p.show = null
   } else if (kind === 'glasses') {
     p.bones[HEAD][0] += 0.05
     const push = bump(e, 0.45, 0.95)
