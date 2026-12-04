@@ -2810,10 +2810,15 @@
 }
 
 .day-blocks__block {
-  width: 14px;
-  height: 14px;
-  border-radius: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
   background: var(--timer);
+}
+
+/* 4'lü gruplar: uzun mola ritmi */
+.day-blocks__block:nth-child(4n):not(:last-child) {
+  margin-inline-end: 6px;
 }
 
 .day-blocks__block--empty {
@@ -2821,9 +2826,82 @@
   background: none;
 }
 
-/* sayfa açıkken biten blok: kare yerine oturur */
+/* canlı blok: süren odak bloğu, sayaçla alttan dolar (--fill) */
+.day-blocks__block--live {
+  border: 1px solid var(--timer);
+  background: linear-gradient(to top, var(--timer) var(--fill), transparent var(--fill));
+}
+
+.day-blocks__block--live[data-paused] {
+  opacity: 0.6;
+}
+
+.day-blocks__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.day-blocks__foot .site-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.site .day-blocks__guide {
+  margin: 0;
+  color: var(--muted);
+  font: 500 var(--text-label) var(--font-body);
+}
+
+/* sayfa açıkken biten blok: kare yerine oturur, sonra sayaç renginde bir halka dışa doğru söner */
 .day-blocks__block[data-new] {
-  animation: day-block-in var(--dur-reveal) var(--ease-out);
+  animation:
+    day-block-in var(--dur-reveal) var(--ease-out),
+    day-block-ring 600ms var(--ease-out) var(--dur-reveal);
+}
+
+/* hedef bu sayfada tamamlandı: hedef blokları üzerinde soldan sağa bir kez ışık geçer */
+.day-blocks__block[data-sweep] {
+  animation: day-block-glint 500ms var(--ease-out) calc(var(--dur-reveal) + var(--i) * 60ms) both;
+}
+
+.day-blocks__block[data-new][data-sweep] {
+  animation:
+    day-block-in var(--dur-reveal) var(--ease-out),
+    day-block-ring 600ms var(--ease-out) var(--dur-reveal),
+    day-block-glint 500ms var(--ease-out) calc(var(--dur-reveal) + var(--i) * 60ms) both;
+}
+
+.day-blocks__heading {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.day-blocks__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--text);
+  font: 600 var(--text-label) var(--font-body);
+}
+
+.day-blocks__badge svg {
+  color: var(--timer);
+}
+
+.day-blocks__badge[data-in] {
+  animation: day-block-badge var(--dur-reveal) var(--ease-out) 900ms both;
+}
+
+.day-blocks__count[data-tick] {
+  display: inline-block;
+  animation: day-block-tick 400ms var(--ease-out) var(--dur-reveal);
 }
 
 @keyframes day-block-in {
@@ -2833,8 +2911,41 @@
   }
 }
 
+@keyframes day-block-ring {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--timer) 55%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 8px transparent;
+  }
+}
+
+@keyframes day-block-glint {
+  50% {
+    filter: brightness(1.45);
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes day-block-badge {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+@keyframes day-block-tick {
+  40% {
+    transform: translateY(-3px);
+    color: var(--text);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .day-blocks__block[data-new] {
+  .day-blocks__block[data-new],
+  .day-blocks__block[data-sweep],
+  .day-blocks__badge[data-in],
+  .day-blocks__count[data-tick] {
     animation: none;
   }
 }
@@ -3565,6 +3676,70 @@
   border-radius: var(--radius-control-lg);
   background: var(--info-soft);
   color: var(--text);
+}
+
+/* lobi/Sayfam: sunucu uyanırken kısa, ortada duran hap; tüm genişliğe yayılmaz */
+.site-notice--waking {
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 10px;
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--page-gutter));
+  /* üst boşluğu .site-main veriyor (32px); alt boşluk ona eşit */
+  margin: 0 auto 32px;
+  padding: 9px 18px 9px 14px;
+  border: 1px solid color-mix(in srgb, var(--info) 28%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--info-soft) 82%, transparent);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  animation: wakingIn 0.35s ease-out both;
+}
+
+.site-notice__pulse {
+  position: relative;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--info);
+}
+
+.site-notice__pulse::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--info);
+  animation: wakingPulse 1.6s ease-out infinite;
+}
+
+@keyframes wakingIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes wakingPulse {
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-notice--waking,
+  .site-notice__pulse::after {
+    animation: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .site-notice--waking {
+    border-radius: var(--radius-control-lg);
+    text-align: left;
+  }
 }
 
 .account__card {

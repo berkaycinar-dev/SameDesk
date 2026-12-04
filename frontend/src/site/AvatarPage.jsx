@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import AvatarPreview from '../avatars/AvatarPreview'
 import {
   DEFAULT_AVATAR,
@@ -240,34 +240,37 @@ function useCompact() {
   )
 }
 
-// Sayfa kaydırılırken true, kaydırma SCROLL_IDLE_MS durunca false. Telefonda yapışkan önizlemenin üstündeki
-// kontrol barları bu sürede saydamlaşır: menüde gezinirken avatar görünür kalır. Kapalıyken (geniş ekran)
-// dinlemez.
+// Telefonda yapışkan önizlemenin üstündeki kontrol barları, kullanıcı menüyle uğraşırken saydamlaşır:
+// avatar görünür kalır. Kaydırırken SCROLL_IDLE_MS, menüde bir seçeneğe dokununca PICK_IDLE_MS boyunca
+// saydam kalır (seçimin sonucu görünsün); önizlemeye dokunmak barları hemen geri getirir.
+// Kapalıyken (geniş ekran) dinlemez. Dönüş: [saydam mı, menüye dokunuldu, önizlemeye dokunuldu].
 const SCROLL_IDLE_MS = 700
-function useScrolling(enabled) {
-  const [scrolling, setScrolling] = useState(false)
+const PICK_IDLE_MS = 2500
+function useHudFade(enabled) {
+  const [faded, setFaded] = useState(false)
+  const timer = useRef(0)
+  const fade = useCallback((ms) => {
+    setFaded(true)
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => setFaded(false), ms)
+  }, [])
   useEffect(() => {
     if (!enabled) return undefined
-    let timer = 0
-    let on = false
-    const onScroll = () => {
-      if (!on) {
-        on = true
-        setScrolling(true)
-      }
-      clearTimeout(timer)
-      timer = setTimeout(() => {
-        on = false
-        setScrolling(false)
-      }, SCROLL_IDLE_MS)
-    }
+    const onScroll = () => fade(SCROLL_IDLE_MS)
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => {
-      clearTimeout(timer)
+      clearTimeout(timer.current)
       window.removeEventListener('scroll', onScroll)
     }
-  }, [enabled])
-  return enabled && scrolling
+  }, [enabled, fade])
+  const onMenuTouch = enabled ? () => fade(PICK_IDLE_MS) : undefined
+  const onPreviewTouch = enabled
+    ? () => {
+        clearTimeout(timer.current)
+        setFaded(false)
+      }
+    : undefined
+  return [enabled && faded, onMenuTouch, onPreviewTouch]
 }
 
 // Otomatik kayıt duyurusu (ekran okuyucu): her değişiklikte değil, değişiklikler SAVE_ANNOUNCE_MS
@@ -368,7 +371,7 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
   const [hatShown, setHatShown] = useState(false)
   // telefonda poz ve kombinler alt sayfada
   const compact = useCompact()
-  const scrolling = useScrolling(compact)
+  const [hudFaded, onMenuTouch, onPreviewTouch] = useHudFade(compact)
   const [sheetOpen, setSheetOpen] = useState(false)
   // zar: karışma sürerken önizlemede geçici görünüm; sonuç tek adımda kaydedilir (tek geri alma)
   const [roll, setRoll] = useState(null)
@@ -499,7 +502,7 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
       </div>
       <div className="create avatar-page">
         <section className="create-preview" aria-label="Önizleme" ref={previewRef}>
-          <div className="room-frame avatar-page__preview" data-scrolling={scrolling || undefined}>
+          <div className="room-frame avatar-page__preview" data-scrolling={hudFaded || undefined} onPointerDown={onPreviewTouch}>
             <AvatarPreview avatar={roll?.look ?? avatar} shuffle={roll?.shuffle ?? null} mode={mode} activity={activity} focus={zone} hideHeadwear={hideHeadwear} hint={false} resetKey={resetKey} />
             {/* yüzen kontrol barları. Sol üst: poz ve altında çalışma türü (oturmayan pozda yeri korunur,
                 gizlenir). Sağ üst: geri al / ileri al ve saç satırında başlık gizle. Alt: görünümü sıfırla. */}
@@ -593,7 +596,7 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
           )}
         </section>
 
-        <div className="site-card create-form avatar-page__editor avatar-page__editor--menu">
+        <div className="site-card create-form avatar-page__editor avatar-page__editor--menu" onPointerDown={onMenuTouch}>
           <CharacterMenu
             avatar={avatar}
             set={set}

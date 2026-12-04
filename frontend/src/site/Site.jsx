@@ -157,6 +157,8 @@ const WAKING_NOTE_EMPTY = 'Sunucu uyanıyor, odalar birazdan gelecek. Bu 1-2 dak
 export default function Site() {
   const [user, setUser] = useState(currentUser)
   const [requested, setRequested] = useState(urlPage)
+  // Ana sayfadaki tema kapısından gelince oluşturma sayfasında seçili gelecek tema; başka her geçişte sıfırlanır.
+  const [createTheme, setCreateTheme] = useState()
   // Sunucudaki odalar; yalnızca oturum varken yüklenir. Misafire uydurma oda gösterilmez. Sunucu
   // yanıt verene kadar (ör. uyurken) bu tarayıcıdaki son liste gösterilir.
   const [rooms, setRooms] = useState(() => (user ? loadRoomsCache(user.id) : []))
@@ -395,13 +397,14 @@ export default function Site() {
   }, [page, navTarget, currentId, currentName])
 
   // force: kaydedilmemiş avatar uyarısını atla (uyarıda karar verildi ya da çıkış yapılıyor).
-  const go = (id, { force = false } = {}) => {
+  const go = (id, { force = false, theme } = {}) => {
     if (!force && leaveGuard.current && id !== 'avatar') {
       setLeaving(id)
       return
     }
     if (!atUrl(id)) window.history.pushState(null, '', urlOf(id))
     setRequested(id)
+    setCreateTheme(theme)
     setNavTarget(id)
     setReceipt(null)
     setAnnounce('')
@@ -774,7 +777,8 @@ export default function Site() {
           </div>
         )}
         {waking && (page === 'lobi' || page === 'sayfam') && (
-          <div className="site-notice" role="status">
+          <div className="site-notice site-notice--waking" role="status">
+            <span className="site-notice__pulse" aria-hidden="true" />
             <span>{rooms.length ? WAKING_NOTE : WAKING_NOTE_EMPTY}</span>
           </div>
         )}
@@ -860,7 +864,7 @@ export default function Site() {
         <GithubLinkDialog ask={githubAsk} configured={githubAvailable(github)} onClose={() => setGithubAsk(null)} onLink={linkGithubNow} />
         {page === GITHUB_PAGE && <GithubLinkedPage onDone={githubLinked} onStatus={setGithub} onGo={go} />}
         {page === GITHUB_INSTALLED_PAGE && <GithubInstalledPage onDone={githubInstalled} onGo={go} />}
-        {page === 'olustur' && <CreateRoomPage onCreate={create} onBack={() => go('lobi')} isDark={isDark} githubConfigured={githubAvailable(github)} />}
+        {page === 'olustur' && <CreateRoomPage initialTheme={createTheme} onCreate={create} onBack={() => go('lobi')} isDark={isDark} githubConfigured={githubAvailable(github)} />}
         {page === 'avatar' && <AvatarPage avatar={myAvatar} onChange={changeAvatar} cloud={avatarCloudState} onEnterRoom={() => go('odam')} />}
         <UnsavedAvatarDialog
           open={!!leaving}

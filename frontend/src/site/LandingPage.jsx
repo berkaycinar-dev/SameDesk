@@ -198,7 +198,7 @@ export default function LandingPage({ user, avatar, rooms = [], onGo, onEnter })
             {/* tema kartı bir kapı: misafiri kayda, oturum açmışı oda kurmaya götürür ("Kendi odanı kur" ile aynı yer) */}
             {LISTED_THEMES.map(([key, t]) => (
               <li key={key} className="lp-card">
-                <button type="button" className="lp-card__door" onClick={() => onGo(user ? 'olustur' : 'kayit')} aria-label={COPY.doorLabel(t.label, Boolean(user))}>
+                <button type="button" className="lp-card__door" onClick={() => onGo(user ? 'olustur' : 'kayit', { theme: key })} aria-label={COPY.doorLabel(t.label, Boolean(user))}>
                   <span className="lp-card__shot">
                     <RoomShot theme={key} className="lp-card__img" />
                   </span>
