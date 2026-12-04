@@ -383,6 +383,7 @@ function Figure({ avatar, mode, activity, animated, view, focus, anchorsRef, api
       else fade.from = null
     }
     fade.last = pose
+    const sway = pose.sway ?? null
     const camYaw = Math.PI / 4 + view.current.yaw
     const g = gesture.current
     const ge = g ? (performance.now() - g.start) / 1000 : 0
@@ -408,7 +409,7 @@ function Figure({ avatar, mode, activity, animated, view, focus, anchorsRef, api
     a.feet.y += 0.06
     const face = faceOf(mode === 'walk' ? 'break' : mode, mode === 'away', gesture.current?.kind ?? fidget?.kind)
     const closed = mode === 'away' || fidgetEyesClosed(fidget) || (animated && blinking(t, 0.3))
-    writeParts(meshRef.current, 0, parts, bones, pose.show, closed, face.mouth, face.brow)
+    writeParts(meshRef.current, 0, parts, bones, pose.show, closed, face.mouth, face.brow, sway)
     meshRef.current.instanceMatrix.needsUpdate = true
     if (shuffling && bodyRef.current) {
       shuffleStep(bodyRef.current, shuffle, swapAt.current, mode === 'focus' || mode === 'away')

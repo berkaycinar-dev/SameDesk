@@ -285,21 +285,33 @@ export function standPose(t = 0, seed = 0) {
   return breathe(base(), t, seed)
 }
 
-// Yürüyüş: bacaklar ve kollar zıt salınır, kalça iki adımda bir hafifçe yükselir.
+// Yürüyüş: bacaklar ve kollar zıt salınır. Her adımda kalça sekerek yükselir (bacak dikken tepe,
+// ayak basınca kısa çöküş), gövde basan bacağın yanına yatar, baş gövdenin dönüşünü yarı yarıya
+// geri alır ve adımda hafifçe sallanır.
+// sway: sarkan parçaların (at kuyruğu, örgü, atkı ucu) hedef salınımı [geri, yana]; render.writeParts.
 export function walkPose(phase) {
   const p = base()
   const s = Math.sin(phase)
+  const c = Math.cos(phase)
+  // 0: ayak yere bastı, 1: bacak dik (her adımda bir, yani fazın iki katında)
+  const lift = Math.abs(c)
+  const bounce = lift ** 2.2
   p.bones[THIGH_L][0] = 0.55 * s
   p.bones[THIGH_R][0] = -0.55 * s
-  p.bones[SHIN_L][0] = Math.max(0, -s) * 0.7
-  p.bones[SHIN_R][0] = Math.max(0, s) * 0.7
-  p.bones[ARM_L][0] = -0.45 * s
-  p.bones[ARM_R][0] = 0.45 * s
-  p.bones[FORE_L][0] = -0.25
-  p.bones[FORE_R][0] = -0.25
-  p.bones[TORSO][1] = 0.06 * s
-  p.bones[TORSO][0] = 0.05
-  p.hipY = HIP_HEIGHT + 0.022 * Math.abs(Math.cos(phase))
+  p.bones[SHIN_L][0] = Math.max(0, -s) * 0.75
+  p.bones[SHIN_R][0] = Math.max(0, s) * 0.75
+  set(p, ARM_L, -0.45 * s, 0, 0.1)
+  set(p, ARM_R, 0.45 * s, 0, -0.1)
+  p.bones[FORE_L][0] = -0.3 - 0.1 * Math.max(0, s)
+  p.bones[FORE_R][0] = -0.3 - 0.1 * Math.max(0, -s)
+  p.bones[TORSO][1] = 0.08 * s
+  p.bones[TORSO][2] = 0.035 * c
+  p.bones[TORSO][0] = 0.05 + 0.025 * (1 - bounce)
+  p.bones[HEAD][1] = -0.04 * s
+  p.bones[HEAD][2] = -0.025 * c
+  p.bones[HEAD][0] = -0.03 * (1 - bounce)
+  p.hipY = HIP_HEIGHT - 0.008 + 0.038 * bounce
+  p.sway = [0.22 + 0.1 * (1 - bounce), 0.12 * c]
   return p
 }
 

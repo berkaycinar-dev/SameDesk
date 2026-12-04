@@ -13,6 +13,8 @@ const scl = new Vector3()
 const local = new Matrix4()
 const out = new Matrix4()
 const HIDDEN = new Matrix4().makeScale(0, 0, 0)
+const swayM = new Matrix4()
+const swayR = new Matrix4()
 const UP = new Vector3(0, 1, 0)
 
 export const createBoneMatrices = () => BONES.map(() => new Matrix4())
@@ -46,13 +48,21 @@ export function transformBones(bones, matrix) {
 
 // Parçaları mesh'e start indeksinden başlayarak yazar; görünmeyen eşyalar sıfır ölçekle gizlenir.
 // closed: göz kapakları (lid) iner; mouth: 'neutral' | 'smile' | 'open'; brow: 'rest' | 'up'.
+// sway: [geri, yana] radyan; sway etiketli parçalar (at kuyruğu, örgü, atkı ucu) kendi pivotları
+// çevresinde w ağırlığıyla döner.
 // Dönüş: yazılan parça sayısı.
-export function writeParts(mesh, start, parts, bones, show, closed = false, mouth = 'neutral', brow = 'rest') {
+export function writeParts(mesh, start, parts, bones, show, closed = false, mouth = 'neutral', brow = 'rest', sway = null) {
   for (let i = 0; i < parts.length; i++) {
     const p = parts[i]
     const hide = p.lid ? !closed : p.mouth ? p.mouth !== mouth : p.brow ? p.brow !== brow : p.show && p.show !== show
     if (hide) mesh.setMatrixAt(start + i, HIDDEN)
-    else mesh.setMatrixAt(start + i, out.multiplyMatrices(bones[p.bone], p.matrix))
+    else if (sway && p.sway) {
+      const { pivot, w } = p.sway
+      euler.set(sway[0] * w[0], 0, sway[1] * w[1], 'XYZ')
+      swayM.makeTranslation(pivot.x, pivot.y, pivot.z).multiply(swayR.makeRotationFromEuler(euler))
+      swayM.multiply(swayR.makeTranslation(-pivot.x, -pivot.y, -pivot.z)).multiply(p.matrix)
+      mesh.setMatrixAt(start + i, out.multiplyMatrices(bones[p.bone], swayM))
+    } else mesh.setMatrixAt(start + i, out.multiplyMatrices(bones[p.bone], p.matrix))
   }
   return parts.length
 }

@@ -395,6 +395,7 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
       if (!a) continue
       const hidden = a.mode === 'inside'
       let target = targetPose(a, t, animated)
+      const sway = animated ? swayStep(a, target.sway, dt) : null
       if (a.gesture) {
         const e = t - a.gesture.start
         if (e >= GESTURES[a.gesture.kind]) a.gesture = null
@@ -420,7 +421,7 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
       else {
         const face = faceOf(a.occ.status, sleeping, a.gesture?.kind ?? a.fidget?.kind)
         const closed = sleeping || fidgetEyesClosed(a.fidget) || (animated && blinking(t, a.seed))
-        writeParts(mesh, look.start, look.parts, a.bones, a.pose.show, closed, face.mouth, face.brow)
+        writeParts(mesh, look.start, look.parts, a.bones, a.pose.show, closed, face.mouth, face.brow, sway)
       }
       if (hidden) head.set(a.bed.top[0], a.bed.top[1] - 0.25, a.bed.top[2])
       else headTop(a.bones, head, look.parts.crown)
@@ -1156,6 +1157,23 @@ function stationPose(seat, activity, t, seed) {
   if (seat.kind === 'lie') return liePose(sit, t, seed, frac(seed) < 0.5 ? 'bookChest' : null)
   if (seat.kind === 'mount') return pose === 'vr' ? vrPose(t, seed) : runPose(t, seed)
   return loungePose(sit, t, seed, activity.sit?.prop ?? null)
+}
+
+// Sarkan parçaların (at kuyruğu, örgü, atkı ucu) salınımı: hedefe yay ile gider, durunca bir iki kez
+// sallanıp durulur; dönüşte yana savrulur. Geriye salınım sınırlı (saç sırta girmesin).
+function swayStep(a, target, dt) {
+  const turn = a.prevYaw == null || dt <= 0 ? 0 : angleTo(a.prevYaw, a.yaw) / dt
+  a.prevYaw = a.yaw
+  const goal = [target?.[0] ?? 0, (target?.[1] ?? 0) - 0.12 * Math.max(-2, Math.min(2, turn))]
+  a.sway ??= [0, 0]
+  a.swayV ??= [0, 0]
+  for (let i = 0; i < 2; i++) {
+    a.swayV[i] += ((goal[i] - a.sway[i]) * 60 - a.swayV[i] * 5) * dt
+    a.sway[i] += a.swayV[i] * dt
+  }
+  a.sway[0] = Math.max(0, Math.min(0.55, a.sway[0]))
+  a.sway[1] = Math.max(-0.4, Math.min(0.4, a.sway[1]))
+  return a.sway
 }
 
 // Avatarın o anki hedef pozu.

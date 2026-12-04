@@ -92,7 +92,8 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
   const add = (bone, c, s, color, extra = {}) => {
     const q = extra.rot ? new Quaternion().setFromEuler(new Euler(...extra.rot)) : new Quaternion()
     const m = new Matrix4().compose(new Vector3(...c).multiplyScalar(SCALE), q, scale.set(...s).multiplyScalar(SCALE))
-    parts.push({ bone: BONE_INDEX[bone], matrix: m, color, show: extra.show, lid: extra.lid, mouth: extra.mouth, brow: extra.brow })
+    const sway = extra.sway && { pivot: new Vector3(...extra.sway.pivot).multiplyScalar(SCALE), w: extra.sway.w }
+    parts.push({ bone: BONE_INDEX[bone], matrix: m, color, show: extra.show, lid: extra.lid, mouth: extra.mouth, brow: extra.brow, sway })
     if (bone === 'head' && !extra.show && !extra.lid && !extra.brow) crown = Math.max(crown, c[1] + s[1] / 2)
   }
   // min/max aralıklarıyla kutu
@@ -236,8 +237,10 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
   const neck = config.neck
   if (neck === 'scarf') {
     add('torso', [0, 0.43, 0], [0.32, 0.07, 0.27], acc)
-    add('torso', [0.075, 0.3, 0.13], [0.07, 0.18, 0.03], acc)
-    add('torso', [0.075, 0.205, 0.13], [0.076, 0.016, 0.036], darker(acc, 0.2))
+    // sarkan uç yürürken öne savrulur (geri dönse göğse girer)
+    const sway = { pivot: [0.075, 0.39, 0.13], w: [-0.6, 0.5] }
+    add('torso', [0.075, 0.3, 0.13], [0.07, 0.18, 0.03], acc, { sway })
+    add('torso', [0.075, 0.205, 0.13], [0.076, 0.016, 0.036], darker(acc, 0.2), { sway })
   } else if (neck === 'bowtie') {
     // papyon: ortada düğüm, iki yanda kanat (yakanın önünde)
     box('torso', [-0.018, 0.018], [0.378, 0.412], [0.112, 0.142], darker(acc, 0.25))
@@ -474,7 +477,7 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
   const bangs = config.bangs && !NO_BANGS.includes(config.hairStyle)
   const hairBoxes = hairParts(config.hairStyle, female, hairColors, { bangs, hatCovers: hatDef.covers })
   const shown = hairBoxes.filter((h) => !(h.top && hatDef.covers))
-  for (const h of shown) box('head', h.x, h.y, h.z, h.color)
+  for (const h of shown) box('head', h.x, h.y, h.z, h.color, h.sway && { sway: h.sway })
   // başın tepesindeki saç yüksekliği: tepenin ortasını örten geniş parçaların üstü (taç, kedi kulağı
   // bunun üstüne oturur; diken, ibik gibi dar parçalar sayılmaz)
   const crownY = Math.max(
@@ -746,7 +749,7 @@ const sx = (s, a, b) => (s > 0 ? [a, b] : [-b, -a])
  */
 function hairParts(style, female, c, { bangs = false, hatCovers = false } = {}) {
   const out = []
-  const P = (x, y, z, opts = {}) => out.push({ x, y, z, color: c[opts.tone ?? 'hair'], top: !!opts.top, side: !!opts.side })
+  const P = (x, y, z, opts = {}) => out.push({ x, y, z, color: c[opts.tone ?? 'hair'], top: !!opts.top, side: !!opts.side, sway: opts.sway })
   const cap = (y0 = 0.355, y1 = 0.415) => P([-0.18, 0.18], [y0, y1], [-0.175, 0.172], { top: true })
   const back = (y0 = 0.2) => P([-0.18, 0.18], [y0, 0.38], [-0.185, -0.145])
   const sides = (y0 = 0.23, out1 = 0.191) => {
@@ -941,9 +944,12 @@ function hairParts(style, female, c, { bangs = false, hatCovers = false } = {}) 
       sides()
       centerFringe()
       P([-0.05, 0.05], [0.31, 0.37], [-0.218, -0.175], { tone: 'tie' })
-      P([-0.045, 0.045], [0.24, 0.33], [-0.25, -0.19])
-      P([-0.055, 0.055], [0.1, 0.24], [-0.265, -0.2])
-      P([-0.04, 0.04], [0.0, 0.1], [-0.255, -0.205], { tone: 'tip' })
+      {
+        const sway = { pivot: [0, 0.34, -0.2], w: [1, 1] }
+        P([-0.045, 0.045], [0.24, 0.33], [-0.25, -0.19], { sway })
+        P([-0.055, 0.055], [0.1, 0.24], [-0.265, -0.2], { sway })
+        P([-0.04, 0.04], [0.0, 0.1], [-0.255, -0.205], { tone: 'tip', sway })
+      }
       break
     case 'bun':
       cap()
@@ -975,23 +981,27 @@ function hairParts(style, female, c, { bangs = false, hatCovers = false } = {}) 
       for (const s of [-1, 1]) {
         // kulaklık kapağının (z ±0.055) arkasında
         P(sx(s, 0.18, 0.23), [0.26, 0.31], [-0.125, -0.065], { tone: 'tie' })
-        P(sx(s, 0.185, 0.245), [0.1, 0.262], [-0.13, -0.06])
-        P(sx(s, 0.19, 0.24), [0.04, 0.1], [-0.125, -0.065], { tone: 'tip' })
+        // yalnız öne-arkaya: yana savrulan iç tutam başa girer
+        const sway = { pivot: [s * 0.205, 0.285, -0.095], w: [0.7, 0] }
+        P(sx(s, 0.185, 0.245), [0.1, 0.262], [-0.13, -0.06], { sway })
+        P(sx(s, 0.19, 0.24), [0.04, 0.1], [-0.125, -0.065], { tone: 'tip', sway })
       }
       break
-    case 'braid':
+    case 'braid': {
       cap()
       back()
       sides()
       centerFringe()
+      const sway = { pivot: [0, 0.33, -0.2], w: [0.8, 0.8] }
       for (let i = 0; i < 5; i++) {
         const y1 = 0.32 - i * 0.085
         const x = i % 2 ? 0.012 : -0.012
-        P([x - 0.038, x + 0.038], [y1 - 0.085, y1], [-0.235, -0.165], { tone: i % 2 ? 'dark' : 'hair' })
+        P([x - 0.038, x + 0.038], [y1 - 0.085, y1], [-0.235, -0.165], { tone: i % 2 ? 'dark' : 'hair', sway })
       }
-      P([-0.03, 0.03], [-0.13, -0.105], [-0.228, -0.172], { tone: 'tie' })
-      P([-0.035, 0.035], [-0.18, -0.13], [-0.23, -0.17], { tone: 'tip' })
+      P([-0.03, 0.03], [-0.13, -0.105], [-0.228, -0.172], { tone: 'tie', sway })
+      P([-0.035, 0.035], [-0.18, -0.13], [-0.23, -0.17], { tone: 'tip', sway })
       break
+    }
     default:
       break
   }
