@@ -4,7 +4,7 @@ import { BoxGeometry, Color, Euler, Matrix4, Quaternion, Sphere, Vector3 } from 
 import { FLAT_PLANE, getGlowTexture } from '../rooms/core/glow'
 import { useRoom } from '../rooms/core/roomContext'
 import { roomProps, seatBehavior, spotActivity, styleOf } from './activities'
-import { buildAvatarParts } from './model'
+import { BONE_INDEX, buildAvatarParts } from './model'
 import { BODY, RADIUS, buildNav, deskHeight, deskInfo, findPath, findRefuge, floorAt, nearestWalkable, seatExit, seatFront, spotSlots, walkableAt } from './nav'
 import {
   GESTURES,
@@ -71,6 +71,38 @@ const angleTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from
 const lerp = (a, b, k) => a + (b - a) * k
 const frac = (v) => v - Math.floor(v)
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
+
+// Bakış: oturan ya da duran, yakınından (2.5 m) yürüyerek geçen birine 1-2 sn başını çevirir, sonra 3-7 sn
+// kimseye bakmaz. Arkasındakine dönmez. Dönüş: baş kemiğine eklenecek yaw (radyan).
+const GLANCE_RANGE = 2.5
+const GLANCE_ARC = 1.4
+const HEAD_BONE = BONE_INDEX.head
+function glanceAt(a, agents, t) {
+  if (a.mode === 'walking') {
+    a.glance = null
+    return 0
+  }
+  const seen = a.glance && agents.get(a.glance.id)
+  if (a.glance && (t > a.glance.until || seen?.mode !== 'walking')) {
+    a.glance = null
+    a.glanceNext = t + 3 + 4 * frac(a.seed * 7.3 + t)
+  }
+  if (!a.glance && t >= (a.glanceNext ?? 0)) {
+    let best = GLANCE_RANGE
+    for (const [id, b] of agents) {
+      if (b === a || b.mode !== 'walking') continue
+      const d = Math.hypot(b.x - a.x, b.z - a.z)
+      if (d < best && Math.abs(angleTo(a.yaw, Math.atan2(b.x - a.x, b.z - a.z))) < GLANCE_ARC) {
+        best = d
+        a.glance = { id, until: t + 1 + frac(a.seed * 3.1 + t) }
+      }
+    }
+  }
+  const b = a.glance && agents.get(a.glance.id)
+  if (!b) return 0
+  const rel = angleTo(a.yaw, Math.atan2(b.x - a.x, b.z - a.z))
+  return Math.abs(rel) < GLANCE_ARC + 0.2 ? Math.max(-0.9, Math.min(0.9, rel)) : 0
+}
 
 const matrix = new Matrix4()
 const swingM = new Matrix4()
@@ -325,7 +357,13 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
       }
       a.pose = a.pose ? blendPose(a.pose, target, animated ? 1 - Math.exp(-dt * 12) : 1) : target
       if (a.trans) a.pose = blendPose(a.trans.fromPose, target, smooth(a.trans.k))
+      const sleeping = hidden || (a.mode === 'seated' && a.on?.home && a.occ.status === 'away')
+      // bakış pozun üstüne yalnızca bu karede eklenir (a.pose bir sonraki karede yeniden karışır)
+      const glance = animated && !sleeping && !a.cheer ? glanceAt(a, agents, t) : 0
+      a.gaze = (a.gaze ?? 0) + (glance - (a.gaze ?? 0)) * (animated ? 1 - Math.exp(-dt * 5) : 1)
+      a.pose.bones[HEAD_BONE][1] += a.gaze
       computeBones(a.bones, a.pose, a.x, a.z, a.yaw, a.y, a.scale)
+      a.pose.bones[HEAD_BONE][1] -= a.gaze
       const swing = a.mode === 'seated' ? a.on?.swing : null
       if (swing && animated) {
         const angle = swing.amp * Math.sin(Math.PI * 2 * (t / swing.period + swing.phase))
@@ -333,7 +371,6 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
         swingM.makeTranslation(px, py, pz).multiply(tmpM.makeRotationAxis(axis.fromArray(swing.axis).normalize(), angle)).multiply(matrix.makeTranslation(-px, -py, -pz))
         transformBones(a.bones, swingM)
       }
-      const sleeping = hidden || (a.mode === 'seated' && a.on?.home && a.occ.status === 'away')
       if (hidden) hideParts(mesh, look.start, look.parts.length)
       else {
         const face = faceOf(a.occ.status, sleeping, a.cheer ? 'cheer' : null)

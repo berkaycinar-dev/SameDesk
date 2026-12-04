@@ -79,6 +79,7 @@ const { occupants, setMyStatus } = useRoomPeople({ capacity: 6, seed: 42, me: my
     - Aynı yöne gidenden geride olan bekler.
     - Karşı karşıya gelindiğinde sırası sonra olan kenara çekilip yol verir.
     - Duran birinin etrafından yeni yol aranır. Sırası sonra olan bekleyenler, öndekinin yolundan çekilir.
+  - Bakış (`glanceAt`): oturan ya da duran, 2.5 m içinden yürüyerek geçen birine 1-2 sn başını çevirir (en fazla ~50°, arkasındakine dönmez), sonra 3-7 sn kimseye bakmaz. Uyurken, sevinirken ve hareket azaltılmışsa bakmaz.
   - Aynı mola yerine giden iki kişi birbirinin önünden geçecekse yerler değişir.
   - Öbür yerde duran kişi gelenin yolunu kapatıyorsa içerideki yere kayar.
   - 6 sn ilerleyemeyen başka bir mola yerine gider. 15 sn'den uzun takılan (denemelerde hiç olmadı) diğerlerini yok sayar.
