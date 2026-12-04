@@ -5,6 +5,7 @@ import { shadeEdges } from '../rooms/core/edgeShade'
 import { FLAT_PLANE, getGlowTexture } from '../rooms/core/glow'
 import { useRoom } from '../rooms/core/roomContext'
 import { roomProps, seatBehavior, spotActivity, styleOf } from './activities'
+import { CONFETTI_MAX, RING_COLORS, RING_GEOMETRY, RING_MAX, createBursts, ringFade, spawnConfetti, spawnRing, writeBursts } from './bursts'
 import { BONE_INDEX, buildAvatarParts } from './model'
 import { BODY, RADIUS, buildNav, deskHeight, deskInfo, findPath, findRefuge, floorAt, nearestWalkable, seatExit, seatFront, spotSlots, walkableAt } from './nav'
 import {
@@ -218,8 +219,14 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
   const meshRef = useRef(null)
   const zzzRef = useRef(null)
   const shadowRef = useRef(null)
+  const confettiRef = useRef(null)
+  const ringRef = useRef(null)
+  // renk tamponu ilk çizimden önce oluşsun (yoksa malzeme örnek rengi olmadan derlenir)
+  useLayoutEffect(() => {
+    for (const mesh of [confettiRef.current, ringRef.current]) mesh?.setColorAt(0, new Color())
+  }, [])
   const latest = useRef({ occupants, showNames, highlight, onPersonPoint, onMyTarget })
-  const sim = useRef({ agents: new Map(), slots: new Map(), beds: new Map(), labels: null, hoverMesh: null, hoverLabel: null, pointed: null })
+  const sim = useRef({ bursts: createBursts(), agents: new Map(), slots: new Map(), beds: new Map(), labels: null, hoverMesh: null, hoverLabel: null, pointed: null })
 
   useEffect(() => {
     latest.current = { occupants, showNames, highlight, onPersonPoint, onMyTarget }
@@ -347,6 +354,14 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
         }
         a.cheerKey = o.cheer
       }
+      // günlük hedef tamamlandı (sayaç arttı): büyük konfetiyle sevinir
+      if (a.partyKey !== o.party) {
+        if (a.partyKey !== undefined && o.party && animated) {
+          a.gesture = { kind: 'cheer', start: t, big: true }
+          a.holdUntil = t + GESTURES.cheer
+        }
+        a.partyKey = o.party
+      }
     })
     // ilk karede odada olanlar "gelmiş" sayılmaz (el sallamaz)
     state.synced = true
@@ -409,6 +424,11 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
       }
       if (hidden) head.set(a.bed.top[0], a.bed.top[1] - 0.25, a.bed.top[2])
       else headTop(a.bones, head, look.parts.crown)
+      // sevinç başlayınca başın üstünden konfeti (hedefte daha çok)
+      if (a.gesture?.kind === 'cheer' && !a.gesture.burst && t >= a.gesture.start) {
+        a.gesture.burst = true
+        if (animated && !hidden) spawnConfetti(state.bursts, [head.x, head.y + 0.05, head.z], t, a.gesture.big ? 70 : 26)
+      }
 
       // zZz: uyuyanın (ya da çadırın) üstünde yükselip kaybolan üç Z
       for (let k = 0; k < ZZZ_PER_AVATAR; k++) {
@@ -428,6 +448,11 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
       const shadow = hidden ? 0 : 0.7 * a.scale
       const ground = a.y > 0 ? a.y : floorAt(world.nav, a.x, a.z)
       shadowRef.current.setMatrixAt(s++, matrix.compose(pos.set(a.x, ground + 0.005, a.z), quat.identity(), scl.set(shadow, 1, shadow)))
+      // durum değişince ayak altında durum renginde halka
+      if (a.ringAt != null) {
+        if (animated && !hidden) spawnRing(state.bursts, [a.x, ground, a.z], t, RING_COLORS[a.occ.status] ?? RING_COLORS.focus)
+        a.ringAt = null
+      }
       const open = names || a.occ.me || state.hoverMesh === a.id || state.hoverLabel === a.id || picked === a.id
       updateLabel(state, a, head, camera, size, open)
     }
@@ -435,6 +460,7 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
     mesh.instanceMatrix.needsUpdate = true
     zzzRef.current.instanceMatrix.needsUpdate = true
     shadowRef.current.instanceMatrix.needsUpdate = true
+    if (writeBursts(state.bursts, t, confettiRef.current, ringRef.current)) next()
   })
 
   if (!looks.length) return null
@@ -474,6 +500,12 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
       </instancedMesh>
       <instancedMesh ref={shadowRef} args={[FLAT_PLANE, undefined, looks.length]} frustumCulled={false} renderOrder={1} raycast={() => null}>
         <meshBasicMaterial map={getGlowTexture()} color="#000000" transparent opacity={0.3} depthWrite={false} />
+      </instancedMesh>
+      <instancedMesh ref={confettiRef} args={[BOX, undefined, CONFETTI_MAX]} count={0} frustumCulled={false} raycast={() => null}>
+        <meshLambertMaterial />
+      </instancedMesh>
+      <instancedMesh ref={ringRef} args={[RING_GEOMETRY, undefined, RING_MAX]} count={0} frustumCulled={false} renderOrder={2} raycast={() => null}>
+        <meshBasicMaterial transparent depthWrite={false} onBeforeCompile={ringFade} />
       </instancedMesh>
     </>
   )
@@ -880,7 +912,10 @@ function step(state, world, a, t, dt) {
   const o = a.occ
   // durum değişince herkes aynı anda kalkmasın: kişiye göre 0.2-1.8 sn gecikme
   if (o.status !== a.lastStatus) {
-    if (a.lastStatus) a.departAt = t + 0.2 + 1.6 * frac(a.seed * 7.31)
+    if (a.lastStatus) {
+      a.departAt = t + 0.2 + 1.6 * frac(a.seed * 7.31)
+      a.ringAt = t
+    }
     // kendi koltuğunda: odaktan molaya geçen kalkmadan gerinir (sevinmiyorsa); uzağa geçen önce esner
     const atDesk = a.mode === 'seated' && a.on?.home
     if (atDesk && a.lastStatus === 'focus' && o.status === 'break' && !(a.gesture && t - a.gesture.start < GESTURES[a.gesture.kind])) {

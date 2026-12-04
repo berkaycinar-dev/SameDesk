@@ -125,7 +125,16 @@ export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode
   const [settings, setSettings] = useState(() => loadMyRoom(user))
   const [settingsOpen, setSettingsOpen] = useState(false)
   const { label, Room } = THEMES[settings.theme]
-  const { occupants, setMyStatus } = useRoomPeople({ capacity: 1, seed: 7, me: avatar, cheer: timer.completed })
+  // Günlük hedef bu oturumda tamamlanınca avatar büyük konfetiyle sevinir (sayfa açıldığında zaten
+  // tamamsa değil; ertesi gün sayaç sıfırlanınca yeniden)
+  const goalMet = timer.stats.minutes >= goals.daily
+  const [goalSeen, setGoalSeen] = useState(goalMet)
+  const [party, setParty] = useState(0)
+  if (goalMet !== goalSeen) {
+    setGoalSeen(goalMet)
+    if (goalMet) setParty(party + 1)
+  }
+  const { occupants, setMyStatus } = useRoomPeople({ capacity: 1, seed: 7, me: avatar, cheer: timer.completed, party })
   // Sayaç türü bütün odalarda ortak (timerMode.js). Sayaç durmuşken (odak aşamasında) ad etiketi "Masada"
   // okur; avatar yine masada oturur.
   const { phase, idle, focusing } = focusStateOf(timerMode, timer, stopwatch)

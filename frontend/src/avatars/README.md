@@ -86,6 +86,7 @@ const { occupants, setMyStatus } = useRoomPeople({ capacity: 6, seed: 42, me: my
   - 6 sn ilerleyemeyen başka bir mola yerine gider. 15 sn'den uzun takılan (denemelerde hiç olmadı) diğerlerini yok sayar.
   - Kalkışlar kişiye göre 0.2–1.8 sn gecikmeli. Kalkış noktasında ayakta biri varsa kalkış ertelenir.
   - Jestler (`a.gesture = { kind, start }`, `gesturePose`): odaktan molaya geçen kendi koltuğunda kalkmadan gerinir (`stretch`, 2.4 sn; o an sevinmiyorsa), uzağa geçen önce esner (2.4 sn, sonra uyur), sonradan gelen oturunca el sallar ve uyanık en yakın kişi 1 sn sonra karşılık verir (ilk karede odada olanlar ve koltuk değiştirenler sallamaz). Pomodoro bitince sevinme (`cheer`) aynı kayıtla oynar. Jest bitene dek kalkış bekler (`holdUntil`).
+  - Efektler (`bursts.js`, iki InstancedMesh; boşken çizilmez): sevinince baştan konfeti fırlar (pomodoro 26 parça; günlük hedef dolunca `party` sayacı artar, 70 parça). Durum değişince ayak altında durum renginde halka büyüyüp söner (0.9 sn; saydamlık örnek başına, halkanın y ölçeğinde, `ringFade`). Hareket azaltılmışsa ikisi de yok. Önizlemede `?party=1` 8 sn'de bir herkesi sevindirir.
   - Etiketler tuvalin üstünde DOM katmanıdır. Varsayılan olarak yalnızca durum noktası görünür; durum hem renkle hem biçimle ayrılır:
     - odakta: yeşil, dolu yuvarlak
     - molada: sarı baklava
