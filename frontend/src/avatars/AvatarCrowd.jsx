@@ -1,13 +1,21 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
-import { BoxGeometry, Color, Euler, Matrix4, Quaternion, Sphere, Vector3 } from 'three'
+import { AdditiveBlending, BoxGeometry, Color, Euler, Matrix4, Quaternion, Sphere, Vector3 } from 'three'
+import { shadeEdges } from '../rooms/core/edgeShade'
 import { FLAT_PLANE, getGlowTexture } from '../rooms/core/glow'
 import { useRoom } from '../rooms/core/roomContext'
 import { roomProps, seatBehavior, spotActivity, styleOf } from './activities'
-import { buildAvatarParts } from './model'
+import { CONFETTI_MAX, RING_COLORS, RING_GEOMETRY, RING_MAX, createBursts, ringFade, spawnConfetti, spawnRing, writeBursts } from './bursts'
+import { BONE_INDEX, buildAvatarParts } from './model'
 import { BODY, RADIUS, buildNav, deskHeight, deskInfo, findPath, findRefuge, floorAt, nearestWalkable, seatExit, seatFront, spotSlots, walkableAt } from './nav'
 import {
   GESTURES,
+  blinking,
+  faceOf,
+  fidgetAt,
+  fidgetEyesClosed,
+  fidgetPose,
+  YAWN_TIME,
   STAND_POSES,
   blendPose,
   deskReadPose,
@@ -68,7 +76,64 @@ const prefersReducedMotion = () => window.matchMedia?.(REDUCED_MOTION).matches ?
 const angleTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
 const lerp = (a, b, k) => a + (b - a) * k
 const frac = (v) => v - Math.floor(v)
+
+// odak aurası 25 dakikada tam güce ulaşır
+const FOCUS_FULL = 25 * 60
+const AURA_COLOR = new Color('#6fe8b8')
+const auraColor = new Color()
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
+
+// Bakış: oturan ya da duran, yakınından (2.5 m) yürüyerek geçen birine 1-2 sn başını çevirir, sonra 3-7 sn
+// kimseye bakmaz. Arkasındakine dönmez. Dönüş: baş kemiğine eklenecek yaw (radyan).
+const GLANCE_RANGE = 2.5
+const GLANCE_ARC = 1.4
+const HEAD_BONE = BONE_INDEX.head
+
+// Sonradan gelen el sallar (oturduktan hemen sonra); uyanık ve jest yapmayan en yakın kişi 1 sn sonra
+// karşılık verir. Kalkışları el sallama bitene dek bekler.
+function greet(a, agents, t) {
+  a.gesture = { kind: 'wave', start: t + 0.3 }
+  a.holdUntil = t + 0.3 + GESTURES.wave
+  let best = null
+  let bestD = Infinity
+  for (const b of agents.values()) {
+    if (b === a || b.occ.status === 'away' || b.mode === 'walking' || b.mode === 'inside' || b.gesture) continue
+    const d = Math.hypot(b.x - a.x, b.z - a.z)
+    if (d < bestD) {
+      best = b
+      bestD = d
+    }
+  }
+  if (!best) return
+  best.gesture = { kind: 'wave', start: t + 1.3 }
+  best.holdUntil = Math.max(best.holdUntil ?? 0, t + 1.3 + GESTURES.wave)
+}
+function glanceAt(a, agents, t) {
+  if (a.mode === 'walking') {
+    a.glance = null
+    return 0
+  }
+  const seen = a.glance && agents.get(a.glance.id)
+  if (a.glance && (t > a.glance.until || seen?.mode !== 'walking')) {
+    a.glance = null
+    a.glanceNext = t + 3 + 4 * frac(a.seed * 7.3 + t)
+  }
+  if (!a.glance && t >= (a.glanceNext ?? 0)) {
+    let best = GLANCE_RANGE
+    for (const [id, b] of agents) {
+      if (b === a || b.mode !== 'walking') continue
+      const d = Math.hypot(b.x - a.x, b.z - a.z)
+      if (d < best && Math.abs(angleTo(a.yaw, Math.atan2(b.x - a.x, b.z - a.z))) < GLANCE_ARC) {
+        best = d
+        a.glance = { id, until: t + 1 + frac(a.seed * 3.1 + t) }
+      }
+    }
+  }
+  const b = a.glance && agents.get(a.glance.id)
+  if (!b) return 0
+  const rel = angleTo(a.yaw, Math.atan2(b.x - a.x, b.z - a.z))
+  return Math.abs(rel) < GLANCE_ARC + 0.2 ? Math.max(-0.9, Math.min(0.9, rel)) : 0
+}
 
 const matrix = new Matrix4()
 const swingM = new Matrix4()
@@ -159,8 +224,15 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
   const meshRef = useRef(null)
   const zzzRef = useRef(null)
   const shadowRef = useRef(null)
+  const auraRef = useRef(null)
+  const confettiRef = useRef(null)
+  const ringRef = useRef(null)
+  // renk tamponu ilk çizimden önce oluşsun (yoksa malzeme örnek rengi olmadan derlenir)
+  useLayoutEffect(() => {
+    for (const mesh of [confettiRef.current, ringRef.current, auraRef.current]) mesh?.setColorAt(0, new Color())
+  }, [])
   const latest = useRef({ occupants, showNames, highlight, onPersonPoint, onMyTarget })
-  const sim = useRef({ agents: new Map(), slots: new Map(), beds: new Map(), labels: null, hoverMesh: null, hoverLabel: null, pointed: null })
+  const sim = useRef({ bursts: createBursts(), agents: new Map(), slots: new Map(), beds: new Map(), labels: null, hoverMesh: null, hoverLabel: null, pointed: null })
 
   useEffect(() => {
     latest.current = { occupants, showNames, highlight, onPersonPoint, onMyTarget }
@@ -263,6 +335,7 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
     }
     people.forEach((o, order) => {
       let a = agents.get(o.id)
+      const known = !!a
       // koltuk değişti (sunucu koltuk numarasını verdi): kişi yeni koltuğunda yeniden başlar
       if (a && a.seatIndex !== o.seat) {
         release(state, a)
@@ -274,18 +347,32 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
         agents.set(o.id, a)
         snap(state, world, a)
         a.lastStatus = o.status
+        // odakta gelen bir süredir çalışıyor sayılır (aura sıfırdan başlamasın)
+        a.focusSince = t - FOCUS_FULL * 0.6 * frac(a.seed * 3.17)
+        // sonradan gelen el sallar, uyanık en yakın kişi karşılık verir (ilk karede gelenler değil)
+        if (state.synced && !known && animated && o.status !== 'away') greet(a, agents, t)
       }
       a.order = order
       a.occ = o
       // sevinç sayacı arttıysa (odak bloku bitti): yerinde sevinir, kalkışı sevinç bitene dek bekler
       if (a.cheerKey !== o.cheer) {
         if (a.cheerKey !== undefined && o.cheer && animated) {
-          a.cheer = { start: t }
+          a.gesture = { kind: 'cheer', start: t }
           a.holdUntil = t + GESTURES.cheer
         }
         a.cheerKey = o.cheer
       }
+      // günlük hedef tamamlandı (sayaç arttı): büyük konfetiyle sevinir
+      if (a.partyKey !== o.party) {
+        if (a.partyKey !== undefined && o.party && animated) {
+          a.gesture = { kind: 'cheer', start: t, big: true }
+          a.holdUntil = t + GESTURES.cheer
+        }
+        a.partyKey = o.party
+      }
     })
+    // ilk karede odada olanlar "gelmiş" sayılmaz (el sallamaz)
+    state.synced = true
 
     for (const a of agents.values()) {
       if (animated) step(state, world, a, t, dt)
@@ -315,15 +402,22 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
       const a = agents.get(look.id)
       if (!a) continue
       const hidden = a.mode === 'inside'
-      let target = targetPose(a, t)
-      if (a.cheer) {
-        const e = t - a.cheer.start
-        if (e >= GESTURES.cheer) a.cheer = null
-        else target = gesturePose(target, 'cheer', e)
+      let target = targetPose(a, t, animated)
+      const sway = animated ? swayStep(a, target.sway, dt) : null
+      if (a.gesture) {
+        const e = t - a.gesture.start
+        if (e >= GESTURES[a.gesture.kind]) a.gesture = null
+        else target = gesturePose(target, a.gesture.kind, e)
       }
       a.pose = a.pose ? blendPose(a.pose, target, animated ? 1 - Math.exp(-dt * 12) : 1) : target
       if (a.trans) a.pose = blendPose(a.trans.fromPose, target, smooth(a.trans.k))
+      const sleeping = hidden || (a.mode === 'seated' && a.on?.home && a.occ.status === 'away' && !a.yawning)
+      // bakış pozun üstüne yalnızca bu karede eklenir (a.pose bir sonraki karede yeniden karışır)
+      const glance = animated && !sleeping && !a.gesture ? glanceAt(a, agents, t) : 0
+      a.gaze = (a.gaze ?? 0) + (glance - (a.gaze ?? 0)) * (animated ? 1 - Math.exp(-dt * 5) : 1)
+      a.pose.bones[HEAD_BONE][1] += a.gaze
       computeBones(a.bones, a.pose, a.x, a.z, a.yaw, a.y, a.scale)
+      a.pose.bones[HEAD_BONE][1] -= a.gaze
       const swing = a.mode === 'seated' ? a.on?.swing : null
       if (swing && animated) {
         const angle = swing.amp * Math.sin(Math.PI * 2 * (t / swing.period + swing.phase))
@@ -332,12 +426,20 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
         transformBones(a.bones, swingM)
       }
       if (hidden) hideParts(mesh, look.start, look.parts.length)
-      else writeParts(mesh, look.start, look.parts, a.bones, a.pose.show)
+      else {
+        const face = faceOf(a.occ.status, sleeping, a.gesture?.kind ?? a.fidget?.kind)
+        const closed = sleeping || fidgetEyesClosed(a.fidget) || (animated && blinking(t, a.seed))
+        writeParts(mesh, look.start, look.parts, a.bones, a.pose.show, closed, face.mouth, face.brow, sway)
+      }
       if (hidden) head.set(a.bed.top[0], a.bed.top[1] - 0.25, a.bed.top[2])
       else headTop(a.bones, head, look.parts.crown)
+      // sevinç başlayınca başın üstünden konfeti (hedefte daha çok)
+      if (a.gesture?.kind === 'cheer' && !a.gesture.burst && t >= a.gesture.start) {
+        a.gesture.burst = true
+        if (animated && !hidden) spawnConfetti(state.bursts, [head.x, head.y + 0.05, head.z], t, a.gesture.big ? 70 : 26)
+      }
 
       // zZz: uyuyanın (ya da çadırın) üstünde yükselip kaybolan üç Z
-      const sleeping = hidden || (a.mode === 'seated' && a.on?.home && a.occ.status === 'away')
       for (let k = 0; k < ZZZ_PER_AVATAR; k++) {
         if (!sleeping) {
           for (let p = 0; p < 3; p++) zzzRef.current.setMatrixAt(z++, HIDDEN)
@@ -354,7 +456,19 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
       // gölge zeminin (halı, kilim) 5 mm üstünde: yüzeyle aynı düzleme düşmesin
       const shadow = hidden ? 0 : 0.7 * a.scale
       const ground = a.y > 0 ? a.y : floorAt(world.nav, a.x, a.z)
-      shadowRef.current.setMatrixAt(s++, matrix.compose(pos.set(a.x, ground + 0.005, a.z), quat.identity(), scl.set(shadow, 1, shadow)))
+      shadowRef.current.setMatrixAt(s, matrix.compose(pos.set(a.x, ground + 0.005, a.z), quat.identity(), scl.set(shadow, 1, shadow)))
+      // odak aurası: masasında odaklanan kişinin altında yumuşak ışık; odak sürdükçe güçlenir, yavaşça nefes alır
+      const focusing = !hidden && a.occ.status === 'focus' && a.mode === 'seated' && a.on?.home
+      const grow = focusing ? 0.35 + 0.65 * Math.min(1, (t - (a.focusSince ?? t)) / FOCUS_FULL) : 0
+      const breath = animated ? 0.85 + 0.15 * Math.sin(t * 1.1 + a.seed * 9) : 1
+      a.aura = (a.aura ?? 0) + (grow - (a.aura ?? 0)) * (animated ? 1 - Math.exp(-dt * 1.5) : 1)
+      auraRef.current.setMatrixAt(s, matrix.compose(pos.set(a.x, ground + 0.007, a.z), quat.identity(), scl.setScalar(1.9 * a.scale)))
+      auraRef.current.setColorAt(s++, auraColor.copy(AURA_COLOR).multiplyScalar(0.6 * a.aura * breath))
+      // durum değişince ayak altında durum renginde halka
+      if (a.ringAt != null) {
+        if (animated && !hidden) spawnRing(state.bursts, [a.x, ground, a.z], t, RING_COLORS[a.occ.status] ?? RING_COLORS.focus)
+        a.ringAt = null
+      }
       const open = names || a.occ.me || state.hoverMesh === a.id || state.hoverLabel === a.id || picked === a.id
       updateLabel(state, a, head, camera, size, open)
     }
@@ -362,6 +476,9 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
     mesh.instanceMatrix.needsUpdate = true
     zzzRef.current.instanceMatrix.needsUpdate = true
     shadowRef.current.instanceMatrix.needsUpdate = true
+    auraRef.current.instanceMatrix.needsUpdate = true
+    if (auraRef.current.instanceColor) auraRef.current.instanceColor.needsUpdate = true
+    if (writeBursts(state.bursts, t, confettiRef.current, ringRef.current)) next()
   })
 
   if (!looks.length) return null
@@ -394,13 +511,22 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
   return (
     <>
       <instancedMesh ref={meshRef} args={[BOX, undefined, partCount]} frustumCulled={false} onPointerMove={pointAt} onPointerOut={pointOut} onClick={tapAt}>
-        <meshLambertMaterial />
+        <meshLambertMaterial onBeforeCompile={shadeEdges} />
       </instancedMesh>
       <instancedMesh ref={zzzRef} args={[BOX, undefined, looks.length * ZZZ_PER_AVATAR * 3]} frustumCulled={false} raycast={() => null}>
         <meshBasicMaterial color="#e6eeff" />
       </instancedMesh>
+      <instancedMesh ref={auraRef} args={[FLAT_PLANE, undefined, looks.length]} frustumCulled={false} renderOrder={1} raycast={() => null}>
+        <meshBasicMaterial map={getGlowTexture()} transparent depthWrite={false} blending={AdditiveBlending} />
+      </instancedMesh>
       <instancedMesh ref={shadowRef} args={[FLAT_PLANE, undefined, looks.length]} frustumCulled={false} renderOrder={1} raycast={() => null}>
         <meshBasicMaterial map={getGlowTexture()} color="#000000" transparent opacity={0.3} depthWrite={false} />
+      </instancedMesh>
+      <instancedMesh ref={confettiRef} args={[BOX, undefined, CONFETTI_MAX]} count={0} frustumCulled={false} raycast={() => null}>
+        <meshLambertMaterial />
+      </instancedMesh>
+      <instancedMesh ref={ringRef} args={[RING_GEOMETRY, undefined, RING_MAX]} count={0} frustumCulled={false} renderOrder={2} raycast={() => null}>
+        <meshBasicMaterial transparent depthWrite={false} onBeforeCompile={ringFade} />
       </instancedMesh>
     </>
   )
@@ -807,7 +933,18 @@ function step(state, world, a, t, dt) {
   const o = a.occ
   // durum değişince herkes aynı anda kalkmasın: kişiye göre 0.2-1.8 sn gecikme
   if (o.status !== a.lastStatus) {
-    if (a.lastStatus) a.departAt = t + 0.2 + 1.6 * frac(a.seed * 7.31)
+    if (a.lastStatus) {
+      a.departAt = t + 0.2 + 1.6 * frac(a.seed * 7.31)
+      a.ringAt = t
+    }
+    // kendi koltuğunda: odaktan molaya geçen kalkmadan gerinir (sevinmiyorsa); uzağa geçen önce esner
+    const atDesk = a.mode === 'seated' && a.on?.home
+    if (atDesk && a.lastStatus === 'focus' && o.status === 'break' && !(a.gesture && t - a.gesture.start < GESTURES[a.gesture.kind])) {
+      a.gesture = { kind: 'stretch', start: t }
+      a.holdUntil = t + GESTURES.stretch
+    }
+    if (atDesk && a.lastStatus && o.status === 'away') a.yawnStart = t
+    if (o.status === 'focus') a.focusSince = t
     a.lastStatus = o.status
     // varışta çakışıp kaçınılan yerler yalnızca o mola için geçerli
     if (o.status !== 'break') a.avoid = null
@@ -1043,9 +1180,28 @@ function stationPose(seat, activity, t, seed) {
   return loungePose(sit, t, seed, activity.sit?.prop ?? null)
 }
 
+// Sarkan parçaların (at kuyruğu, örgü, atkı ucu) salınımı: hedefe yay ile gider, durunca bir iki kez
+// sallanıp durulur; dönüşte yana savrulur. Geriye salınım sınırlı (saç sırta girmesin).
+function swayStep(a, target, dt) {
+  const turn = a.prevYaw == null || dt <= 0 ? 0 : angleTo(a.prevYaw, a.yaw) / dt
+  a.prevYaw = a.yaw
+  const goal = [target?.[0] ?? 0, (target?.[1] ?? 0) - 0.12 * Math.max(-2, Math.min(2, turn))]
+  a.sway ??= [0, 0]
+  a.swayV ??= [0, 0]
+  for (let i = 0; i < 2; i++) {
+    a.swayV[i] += ((goal[i] - a.sway[i]) * 60 - a.swayV[i] * 5) * dt
+    a.sway[i] += a.swayV[i] * dt
+  }
+  a.sway[0] = Math.max(0, Math.min(0.55, a.sway[0]))
+  a.sway[1] = Math.max(-0.4, Math.min(0.4, a.sway[1]))
+  return a.sway
+}
+
 // Avatarın o anki hedef pozu.
-function targetPose(a, t) {
+// animated: hareket azaltılmışsa boşta hareket (a.fidget) yok
+function targetPose(a, t, animated) {
   const seed = a.seed
+  a.fidget = null
   switch (a.mode) {
     case 'walking':
       return walkPose(a.phase)
@@ -1063,9 +1219,17 @@ function targetPose(a, t) {
   if (!a.on.home) return stationPose(a.on, a.target.activity ?? {}, t, seed)
   const b = a.seat.behavior
   const status = a.occ.status
+  a.yawning = status === 'away' && animated && t - (a.yawnStart ?? -Infinity) < YAWN_TIME
+  if (a.yawning) {
+    // uyumadan önce esner (masadaki pozunda)
+    a.fidget = { kind: 'yawn', k: (t - a.yawnStart) / YAWN_TIME }
+    return fidgetPose(focusPose(b, t, seed), a.fidget)
+  }
   if (status === 'away') return awayPose(b, t, seed)
   if (status === 'break') return sitPose(b.sit, t, seed)
-  return focusPose(b, t, seed)
+  // masada (odakta ya da boşta) arada boyun esnetir, etrafa bakar, kıpırdanır, esner
+  if (animated) a.fidget = fidgetAt(t, seed)
+  return fidgetPose(focusPose(b, t, seed), a.fidget)
 }
 
 // ---------------------------------------------------------------- etiketler

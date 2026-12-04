@@ -15,7 +15,6 @@ export const THEME_STYLES = {
   bar: { held: 'book', tool: 'pen', away: 'desk' },
   treehouse: { held: 'book', tool: 'pen', away: 'desk' },
   cyber: { held: 'tablet', tool: 'pen', away: 'lean' },
-  alchemist: { held: 'book', tool: 'quill', away: 'desk' },
 }
 const DEFAULT_STYLE = { held: 'book', tool: 'pen', away: 'desk' }
 
@@ -77,7 +76,6 @@ const THEME_SPOTS = {
   library: { window: { stand: 'view', sit: { pose: 'lounge', prop: 'book' } } },
   cabin: { window: { stand: 'view', sit: { pose: 'lounge', prop: 'mug' } } },
   treehouse: { bench: { stand: 'view', sit: { pose: 'lounge', prop: 'mug' } } },
-  alchemist: { bench: { stand: 'potion', near: true } },
   underwater: { window: { stand: 'glass' } },
   space: { galley: { stand: 'sip', prop: 'paperCup' } },
 }
@@ -90,7 +88,6 @@ const POSE_PROPS = {
   pool: ['cue'],
   pingpong: ['paddle'],
   stir: ['ladle'],
-  potion: ['flask'],
   vr: ['vr'],
   water: ['watering'],
   fish: ['rod'],

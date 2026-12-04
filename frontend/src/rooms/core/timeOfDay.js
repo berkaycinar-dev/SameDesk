@@ -25,6 +25,13 @@ export const TIME_PRESETS = {
     glass: '#dce9f0',
     bulb: '#f4e6bf',
     ring: '#fffaf0',
+    // ton eşleme pozlaması (RoomCanvas, NeutralToneMapping): eğrinin dibi koyu tonları biraz kısar,
+    // karanlık saatlerde daha çok açılır
+    exposure: 1.15,
+    // yüksek kalitede ışık taşması gücü (PostFx)
+    bloom: 0.35,
+    // yüksek kalitede pencereden giren güneş huzmesinin opaklığı (SunShafts); 0: yok
+    shaft: 0.018,
   },
   evening: {
     background: '#e3cdb3',
@@ -39,6 +46,9 @@ export const TIME_PRESETS = {
     glass: '#f3b67d',
     bulb: '#ffe0a0',
     ring: '#fff3e0',
+    exposure: 1.2,
+    bloom: 0.7,
+    shaft: 0.025,
   },
   night: {
     background: '#1f2433',
@@ -53,6 +63,9 @@ export const TIME_PRESETS = {
     glass: '#24304d',
     bulb: '#ffe6a8',
     ring: '#f5ead6',
+    exposure: 1.4,
+    bloom: 1,
+    shaft: 0,
   },
 }
 

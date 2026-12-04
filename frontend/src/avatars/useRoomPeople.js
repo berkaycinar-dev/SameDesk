@@ -50,11 +50,12 @@ export const roomMates = (capacity, seed) => roomBots(capacity, seed).slice(1)
  * setMyStatus(status, spot?): kendi durumunu değiştirir; molada spot verilirse o mola noktasına gider.
  * cheer: kendi avatarının sevinme sayacı (usePomodoro completed); artınca avatar yerinde kollarını
  * kaldırıp sevinir, sonra molaya kalkar.
+ * party: günlük hedef sayacı; artınca avatar başının üstünden büyük konfetiyle sevinir.
  * myAvoid: kendi avatarının gitmeyeceği mola yerleri (sunucu dolu dedi); kalabalık başka yer seçer.
  * mySeat: sunucunun sana verdiği koltuk numarası (people ile birlikte; bilinmiyorsa null).
  * myPlace: sunucunun molada sana verdiği yer ({ spot, slot } | null); avatarın oraya geçer.
  */
-export default function useRoomPeople({ capacity, seed = 1, me = null, forced = null, cheer = 0, people = null, myAvoid = null, mySeat = null, myPlace = null }) {
+export default function useRoomPeople({ capacity, seed = 1, me = null, forced = null, cheer = 0, party = 0, people = null, myAvoid = null, mySeat = null, myPlace = null }) {
   const simulated = useMemo(() => roomBots(capacity, seed), [capacity, seed])
   // people verilirse (sunucudaki gerçek oda arkadaşları: [{ id, name, avatar?, seat?, joinedAt?, presence? }])
   // simüle kişilerin yerine onlar oturur. Koltuk sunucunun verdiği numaradır: n. numara, oda tohumundan
@@ -148,6 +149,7 @@ export default function useRoomPeople({ capacity, seed = 1, me = null, forced = 
         status: forced ?? mine.status,
         avoid: myAvoid,
         cheer,
+        party,
       })
       others = bots.slice(1)
     }
@@ -176,7 +178,7 @@ export default function useRoomPeople({ capacity, seed = 1, me = null, forced = 
       list.push({ id: b.id, name: b.name, avatar: b.avatar, seat: b.seat, status: forced ?? s.status, since: s.since, real: false, joinedAt: null })
     }
     return list
-  }, [bots, status, me, mine, forced, cheer, myAvoid, myPlace])
+  }, [bots, status, me, mine, forced, cheer, party, myAvoid, myPlace])
 
   return { occupants, setMyStatus, myStatus: mine.status }
 }

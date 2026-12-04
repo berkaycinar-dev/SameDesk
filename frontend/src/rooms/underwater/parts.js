@@ -739,6 +739,22 @@ function tablet(t, i) {
   t.box(-0.13, 0.016, 0.19, 0.24, 0.002, 0.02, C.ui[(i + 1) % 4], BULB)
   t.box(-0.13, 0.016, 0.14, 0.12, 0.002, 0.02, C.ui[(i + 2) % 4], BULB)
   if (i % 2 === 0) mug(t, 0.26, 0.14, C.mug[(i / 2) % C.mug.length])
+  else shell(t.frame(0.27, 0, 0.16, 0.6))
+}
+
+// Deniz yıldızı; orijin ortası, yere yatık beş kol.
+function starfish(f, color) {
+  f.box(-0.025, 0, -0.025, 0.05, 0.014, 0.05, color)
+  for (let k = 0; k < 5; k++) f.frame(0, 0, 0, (k * 2 * Math.PI) / 5).box(-0.012, 0, 0.015, 0.024, 0.012, 0.06, color)
+}
+
+// Sarmal deniz kabuğu; orijin dibinin ortası, uç +x yönünde.
+function shell(f) {
+  f.box(-0.05, 0, -0.035, 0.08, 0.05, 0.07, C.specimen[1])
+  f.box(-0.035, 0.05, -0.025, 0.055, 0.03, 0.05, C.specimen[1])
+  f.box(0.03, 0.005, -0.02, 0.05, 0.03, 0.04, C.specimen[1])
+  f.box(0.08, 0.01, -0.01, 0.025, 0.018, 0.02, C.specimen[0])
+  f.box(-0.052, 0.012, -0.022, 0.004, 0.03, 0.044, C.specimen[2])
 }
 
 // Döner koltuk; oturan +z yönüne bakar, sırtlık -z tarafında.
@@ -860,6 +876,7 @@ export function sofa(f, length) {
   t.box(-0.03, 0.03, -0.03, 0.06, 0.42, 0.06, C.steelDark)
   octagon(t, 0.45, 0.22, 0.03, C.white)
   mug(t.frame(0, 0.48, 0), -0.04, 0, C.mug[1])
+  starfish(t.frame(0.09, 0.48, -0.06, 0.4), C.coral[0])
 }
 
 // Dalış tüpü; orijin dibinin ortası. Yuvarlak kesit için iki kesişen kutu, etiket bandı, vana.

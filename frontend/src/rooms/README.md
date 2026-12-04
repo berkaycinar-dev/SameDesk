@@ -5,7 +5,7 @@ ve Otomatik / Gündüz / Akşam / Gece düğmeleri bileşenin içindedir. Sayfay
 
 Temalar: `library` (Kütüphane), `cabin` (Dağ Evi, şömineli), `office` (Yazılım Ofisi, plaza),
 `teagarden` (Çay Bahçesi, deniz manzaralı), `camp` (Kamp, göl kenarı), `space` (Uzay İstasyonu),
-`underwater` (Sualtı Araştırma Üssü), `bar` (Bar, yağmurlu sokağa bakan), `treehouse` (Ağaç Ev, ormanda), `cyber` (Siber Loft, neon megakent), `alchemist` (Simyacı Odası, taş kule).
+`underwater` (Sualtı Araştırma Üssü), `bar` (Bar, yağmurlu sokağa bakan), `treehouse` (Ağaç Ev, ormanda), `cyber` (Siber Loft, neon megakent).
 Her temada 1-10 kişilik oda var.
 
 ```jsx
@@ -19,7 +19,6 @@ import { UnderwaterRoom } from './rooms/underwater'
 import { BarRoom } from './rooms/bar'
 import { TreehouseRoom } from './rooms/treehouse'
 import { CyberRoom } from './rooms/cyber'
-import { AlchemistRoom } from './rooms/alchemist'
 
 // kapasiteye göre seçim (1-10)
 <div style={{ height: 600 }}>
@@ -36,7 +35,7 @@ Bileşen ebeveyninin boyutunu doldurur; ebeveyne yükseklik verin.
 
 | Prop | Açıklama |
 | --- | --- |
-| `capacity` | Yalnızca `LibraryRoom` / `CabinRoom` / `OfficeRoom` / `TeaGardenRoom` / `CampRoom` / `SpaceRoom` / `UnderwaterRoom` / `BarRoom` / `TreehouseRoom` / `CyberRoom` / `AlchemistRoom`: 1-10, uygun oda bileşenini seçer |
+| `capacity` | Yalnızca `LibraryRoom` / `CabinRoom` / `OfficeRoom` / `TeaGardenRoom` / `CampRoom` / `SpaceRoom` / `UnderwaterRoom` / `BarRoom` / `TreehouseRoom` / `CyberRoom`: 1-10, uygun oda bileşenini seçer |
 | `reducedMotion` | Tüm temalar: animasyonu durdurur (varsayılan: işletim sistemi tercihi) |
 | `defaultTimeOfDay` | `'auto'` (varsayılan, gerçek saati takip eder), `'day'`, `'evening'`, `'night'` |
 | `onSpotClick(spot)` | Zemindeki mola halkasına tıklanınca: `{ id, label, position }` |
@@ -124,16 +123,8 @@ ile her koltuğun kalkış noktası ve mola yerlerinin erişilebilirliği denetl
   (6+, 4 kişi), sağda VR istasyonu, sağ önde lounge (8+), lounge olmayan orta odalarda bonsai teraryumu. Koltuklar: kapsül
   masalar + hologram masası / adası + lounge (2). Sunucuların önü ve (yer varsa) sol-önde pencere kenarı mola yeri.
   Neonlar `bulb` katmanında; tema `bulb` ve `lampColor`'ı beyaz tutar, lambalar ve ışık havuzları kendi rengini taşır.
-- `alchemist/` aynı yapı: `parts.js` (kaba taş duvar ve döşeme, meşe kirişler, sivri kemerli kurşun çerçeveli pencereler,
-  kemerli kapı, kitaplık, baykuşlu iksir dolabı, imbikli simya tezgâhı, duvar şamdanları, gotik sandalyeli okuma ve çalışma
-  masaları, ocak üstünde kazan, rün çemberli kristal küre, gök küresi, berjerli okuma köşesi...), `buildAlchemist.js`,
-  `AlchemistRoom1..10.jsx`. Düzen her odada aynı: sol duvarda pencereler ve altlarında okuma masaları; arka duvarda soldan
-  sağa kapı, kitaplık, iksir dolabı (3+), simya tezgâhı (7+) (eşit aralıkla, geniş boşluklarda şamdan); sağ arka köşede kazan,
-  sağda kristal küre, ortada halı üstünde çalışma masaları (3+), sağ önde okuma köşesi (8+), olmayan orta odalarda gök küresi.
-  Koltuklar: okuma masaları + çalışma masaları (2'şer) + okuma köşesi (2). Duvara asılan düz eşyalar, 1 cm taşan taşların
-  önünde kalsın diye en az 1.2 cm önde durur.
 - Tema kendi gün zamanı renklerini `RoomCanvas`'ın `presets` prop'u ile verir (bkz. `CabinScene.jsx`)
-- `night` katmanı yalnızca akşam/gece görünür (ofisteki şehir ışıkları, çay bahçesinde karşı kıyı ve ay, kampta yıldızlar, istasyonda zemin yönlendirme LED'leri ve gezegendeki şehir ışıkları, sualtı üssünde parlayan plankton, barda karşı binanın pencereleri ve sokak lambası, ağaç evde pencerelerdeki ay ve yıldızlar, Siber Loft'ta kulelerin ışıklı pencere şeritleri, simyacı odasında ay ve uzak kulenin penceresi); görünürlüğü `nightLights` ayarından gelir
+- `night` katmanı yalnızca akşam/gece görünür (ofisteki şehir ışıkları, çay bahçesinde karşı kıyı ve ay, kampta yıldızlar, istasyonda zemin yönlendirme LED'leri ve gezegendeki şehir ışıkları, sualtı üssünde parlayan plankton, barda karşı binanın pencereleri ve sokak lambası, ağaç evde pencerelerdeki ay ve yıldızlar, Siber Loft'ta kulelerin ışıklı pencere şeritleri); görünürlüğü `nightLights` ayarından gelir
 
 Yeni tema: `core/`'u kullanan yeni bir klasör, kendi `parts.js` + `buildX.js` + `XRoom1..N.jsx`.
 
@@ -141,6 +132,13 @@ Yeni tema: `core/`'u kullanan yeni bir klasör, kendi `parts.js` + `buildX.js` +
 
 - `frameloop="demand"`: sahne yalnızca sürükleme, zoom veya gün zamanı değişince çizilir; boştayken 0 GPU işi.
 - Tüm oda 4 `InstancedMesh` (solid, cam, ampul, ışık havuzu) + halkalar: kare başına 5 draw call.
+- Kenar koyuluğu (`core/edgeShade.js`): solid katmanın Lambert malzemesine shader yaması; her kutu yüzü kenarına 2.5 cm kala %20 kararır (köşe gölgesi hissi), en dış kenarda ~1.5 piksellik açık çizgi (%25, pahlı kenar; ekranda küçük kutularda yok), aynı renkli bitişik ya da biraz iç içe kutuların ortak kenarı (`aJoin`, odanın açılışında bir kez hesaplanır, en büyük odada ~15 ms) kararmaz. 80 cm'den küçük kutulara ±%4 parlaklık farkı. Draw call artmaz. Avatarlar ve atölye sahnesi aynı yamayı (bitişiklik olmadan) kullanır.
+- Ton eşleme: `NeutralToneMapping` (RoomCanvas ve atölye). Ana renkler korunur; lamba, şömine, akvaryum gibi parlak yüzler beyaza patlamak yerine doyar. Pozlama gün zamanı ayarında (`exposure`: gündüz 1.15, akşam 1.2, gece 1.4); eğrinin dibi koyu tonları kıstığı için gece daha çok açılır. Portre görüntüleri (`portraitShot`) ton eşlemesiz kalır.
+- Görsel kalite (`core/quality.js`, Ayarlar > Görünüm > Oda görüntüsü; cihaz başına `samedesk.quality`, seçilmemişse dokunmatik ya da ≤4 çekirdekte Düşük). Yüksekte:
+  - `core/PostFx.jsx`: bloom (eşik 0.9, güç `preset.bloom`: gündüz 0.35, akşam 0.7, gece 1) ve ardından Neutral ton eşleme efekti (kompozitör renderer'ın ton eşlemesini kapatır; pozlama yine `gl.toneMappingExposure`).
+  - `core/SunShafts.jsx` (VoxelMeshes çizer; ayrıca Ayarlar > Güneş huzmesi açık olmalı, varsayılan kapalı, `samedesk.sunShafts`): glass katmanından pencere huzmesi. Pencere: zemin dikdörtgeninin (üstü y≈0 geniş solid kutular) kenarına 45 cm içindeki dikey cam; y çevresinde 90° dönük camlar da sayılır. Güneş camın dışından geliyorsa camın iç yüzünden güneş yönünde zemine (en fazla 3.5 m) uzanan, camda parlak sonunda sönen toplamalı prizma; opaklık `preset.shaft` (gündüz 0.018, akşam 0.025, gece 0 = yok). İçinde en fazla 40 soluk toz zerresi shader'da süzülür; hareket azaltılmışsa durur, yoksa sürekli kare ister.
+  - Düşükte bunların hiçbiri yok; ton eşleme renderer'da kalır. Ayar canlı değişir (sayfa yenilenmez).
+  - `core/SeasonWindows.jsx`: pencere camlarında mevsim (`core/season.js`, tarihe göre): Aralık-Şubat kar, Mart-Mayıs çiçek yaprağı, Eylül-Kasım düşen yaprak, yazın yok. Parçacıklar camın iç yüzünün 6 mm önünde, bölme içinde düşer (m² başına 22, en fazla 320). Pencereler `core/windows.js` (`findWindows`, huzmeyle ortak). Uzay ve sualtı kapatır (`VoxelMeshes season={false}`). Önizlemede `?season=winter`.
   En büyük oda (10 kişi) ~1200 kutu / ~15k üçgen.
 - Kutular kameraya yakından uzağa sıralı yüklenir (`VoxelMeshes`): arkadaki zemin/duvar pikselleri
   derinlik testinde elenir. Büyük odada yakınlaşınca GPU süresi ~%40–55 düşer; yeni kutu katmanları
@@ -186,16 +184,8 @@ Yeni tema: `core/`'u kullanan yeni bir klasör, kendi `parts.js` + `buildX.js` +
   halkaları, titreyen "ODAK" neonu, süzülen drone (`cyber/CyberEffect.jsx`) ve kahve / erişte buharı tek zamanlayıcıyla saniyede
   12 kare ister (~10 draw call/kare, efektin tamamı 3 instanced mesh). `reducedMotion` ile durur. En büyük oda ~850 kutu, en
   fazla 3 renkli nokta ışık (eflatun, kehribar, camgöbeği).
-- Simyacı odasında mum ve ocak alevleri, kıvılcımlar, kazanda ve şişelerde kabarcıklar, kazandan yükselen yarı saydam yeşil
-  duman, imbikten damlayan iksir, sırayla yanan rünler, kristal kürenin nabız gibi atan çekirdeği ve çevresindeki ışıltılar,
-  süzülen kitaplar ve mumlar, başını çeviren baykuş, dönen gök küresi, pencerelerde bulutlar ve gece parıldayan yıldızlar
-  (`alchemist/AlchemyEffect.jsx`) ile çay buharı tek zamanlayıcıyla saniyede 12 kare ister (~12 draw call/kare, efektin tamamı
-  5 instanced mesh; yıldızlar yalnızca akşam/gece çizilir). `reducedMotion` ile durur. En büyük oda ~1670 kutu, en fazla 3
-  renkli nokta ışık (kazan yeşil, kristal mor, masa mumu).
 - three.js paketi büyük (~320 kB gzip); oda ekranını `React.lazy` ile ayrı yükleyin.
 
-Önizleme: `npm run dev`, adres çubuğunda `?theme=office&c=4&t=night` ile tema (`library`, `cabin`, `office`, `teagarden`, `camp`, `space`, `underwater`, `bar`, `treehouse`, `cyber`, `alchemist`), kapasite ve gün zamanı seçilebilir.
-Simyacı odası şimdilik seçim listelerinde gizli (`themes.js`'te `hidden: true`, listeler `LISTED_THEMES`'i okur); dosyaları
-duruyor, `?theme=alchemist` ile açılır ve o temayla kurulmuş odalar çalışmaya devam eder.
+Önizleme: `npm run dev`, adres çubuğunda `?theme=office&c=4&t=night` ile tema (`library`, `cabin`, `office`, `teagarden`, `camp`, `space`, `underwater`, `bar`, `treehouse`, `cyber`), kapasite ve gün zamanı seçilebilir.
 Parametresiz adres sitenin sade test arayüzünü açar (`src/site/`): Lobi, Odam, Oda oluştur (tema ve kapasite seçimi, canlı
 3D önizleme), Avatarım (avatar atölyesi). `&people=mix` odayı avatarlarla açar (bkz. `src/avatars/README.md`). Temaların listesi (ad, kısa açıklama, oda bileşeni, en büyük kapasite) `themes.js` içinde; iki taraf da onu okur.

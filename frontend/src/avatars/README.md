@@ -30,6 +30,8 @@ const { occupants, setMyStatus } = useRoomPeople({ capacity: 6, seed: 42, me: my
   - Etek, elbise ve bornoz eteği kalçada bel bandı + her uylukta bir panel (`skirt`): oturunca paneller uylukla dönüp kucağa yatar; uyluğun arkasında 4 mm'den fazla taşmaz (oturağa girmez).
   - Saçlar `hairParts`, başlıklar `HAT_KINDS` içinde; kutular min/max aralıklarıyla (`box`). Örten başlıklar saçın tepe parçalarını gizler; taç, çiçek tacı ve kedi kulağı saçın üstüne oturur ve saçın dış sınırına göre boyutlanır (`fit`).
   - `parts.crown`: başın (şapka dahil) en üstü; etiket ve zZz bunun üstünde durur.
+  - Göz kapakları ve kirpik çizgisi `lid` parçalarıdır: `writeParts(..., closed)` ile yalnızca göz kırpınca ve uykuda görünür.
+  - Ağız (`mouth`: neutral, smile, open) ve kaş (`brow`: rest, up) biçimlerinin hepsi kurulur; `writeParts(..., closed, mouth, brow)` yalnızca istenenini gösterir. Sakallıda ağız sakalın önünde, gülümsemenin köşeleri bıyığın altında kalır.
   - Eşyalar da parça olarak durur, yalnızca o pozda görünür (`PROPS`): açık kitap, tablet, kalem, tüy kalem, kupa, çay bardağı, karton bardak, simit, ramen, telefon, dart, ıstaka, raket, kepçe, iksir şişesi, VR gözlüğü, sulama kabı, olta, taş, gazete.
   - Kitap ve kupa rengi kişiye göre değişir (`seed`). `props` verilirse yalnızca o odada kullanılan eşyalar kurulur.
 - `poses.js`: procedural pozlar.
@@ -40,6 +42,9 @@ const { occupants, setMyStatus } = useRoomPeople({ capacity: 6, seed: 42, me: my
   - Uyuma: masaya kapanma, arkaya yaslanma (eller kucakta), yüzde gazete, göğüste kitap, hamakta yatma.
   - Mola (`STAND_POSES`): etrafa bakınma, gerinme, içecek, yemek, manzara, cama uzanma, eğilip bakma, çömelme, panel, pano, katalog, el ısıtma, telefon, dans, dart, bilardo, masa tenisi, teleskop, kazan karıştırma, kristal küre, iksir, VR, sulama, olta, taş sektirme, çeşmeden içme, koşu.
   - Pozlar arası geçiş `blendPose` ile yumuşar.
+  - Masada boşta hareketler (`fidgetAt`, `fidgetPose`): kişiye göre 20-40 sn'de bir boyun esnetme, etrafa bakınma, kıpırdanma ya da esneme (ağız açık, gözler ortada kapalı). Yalnızca baş ve gövde oynar, eller yerinde kalır. Odada kendi koltuğunda odakta ya da masada olanlarda ve atölyede Odakta pozunda; hareket azaltılmışsa yok. `check_desk.mjs` `FIDGET=shift@0.25` ile uç noktaları ölçer.
+  - Yüz ifadesi `faceOf(durum, uyuyor, jest)`: el sallarken ve sevinirken gülüp kaşlar kalkar, uyurken ağız açık, molada gülümser, çalışırken düz. Portrede gülümser. Lab'de `?face=smile,up` ile seçilir.
+  - Göz kırpma `blinking(t, seed)`: kişiye göre 0.6–7 sn arayla ~0.16 sn. Odada uyuyanın, önizlemede Uzakta pozunun gözü kapalı; hareket azaltılmışsa kırpmaz.
 - `activities.js`: oda ve yere göre davranış.
   - `THEME_STYLES`: temanın elde tuttuğu (kitap | tablet), yazı aracı (kalem | tüy kalem) ve uyuma biçimi (`desk`, `lean`, `newspaper`, `tent`).
   - `SPOT_ACTIVITIES`: mola yeri kimliği → ayaktaki hareket, elde tutulan, varsa oturulan / yatılan / binilen yerdeki hareket. Temaya özel farklar `THEME_SPOTS`'ta.
@@ -75,10 +80,15 @@ const { occupants, setMyStatus } = useRoomPeople({ capacity: 6, seed: 42, me: my
     - Aynı yöne gidenden geride olan bekler.
     - Karşı karşıya gelindiğinde sırası sonra olan kenara çekilip yol verir.
     - Duran birinin etrafından yeni yol aranır. Sırası sonra olan bekleyenler, öndekinin yolundan çekilir.
+  - Bakış (`glanceAt`): oturan ya da duran, 2.5 m içinden yürüyerek geçen birine 1-2 sn başını çevirir (en fazla ~50°, arkasındakine dönmez), sonra 3-7 sn kimseye bakmaz. Uyurken, sevinirken ve hareket azaltılmışsa bakmaz.
   - Aynı mola yerine giden iki kişi birbirinin önünden geçecekse yerler değişir.
   - Öbür yerde duran kişi gelenin yolunu kapatıyorsa içerideki yere kayar.
   - 6 sn ilerleyemeyen başka bir mola yerine gider. 15 sn'den uzun takılan (denemelerde hiç olmadı) diğerlerini yok sayar.
   - Kalkışlar kişiye göre 0.2–1.8 sn gecikmeli. Kalkış noktasında ayakta biri varsa kalkış ertelenir.
+  - Jestler (`a.gesture = { kind, start }`, `gesturePose`): odaktan molaya geçen kendi koltuğunda kalkmadan gerinir (`stretch`, 2.4 sn; o an sevinmiyorsa), uzağa geçen önce esner (2.4 sn, sonra uyur), sonradan gelen oturunca el sallar ve uyanık en yakın kişi 1 sn sonra karşılık verir (ilk karede odada olanlar ve koltuk değiştirenler sallamaz). Pomodoro bitince sevinme (`cheer`) aynı kayıtla oynar. Jest bitene dek kalkış bekler (`holdUntil`).
+  - Efektler (`bursts.js`, iki InstancedMesh; boşken çizilmez): sevinince baştan konfeti fırlar (pomodoro 26 parça; günlük hedef dolunca `party` sayacı artar, 70 parça). Durum değişince ayak altında durum renginde halka büyüyüp söner (0.9 sn; saydamlık örnek başına, halkanın y ölçeğinde, `ringFade`). Hareket azaltılmışsa ikisi de yok. Önizlemede `?party=1` 8 sn'de bir herkesi sevindirir.
+  - Yürüyüş (`walkPose`): her adımda kalça sekerek kalkar, gövde basan bacağa yatar, baş adımla hafifçe sallanır. Sarkan parçalar (`sway` etiketi: at kuyruğu, örgü, örgülü iki tutam, atkı ucu) kendi pivotları çevresinde döner (`writeParts`'ın sway'i). Odada yaylı (`swayStep`): yürürken geriye savrulur, durunca bir iki kez sallanıp durulur, dönüşte yana savrulur. Geri salınım 0..0.55, yana ±0.4 radyanla sınırlı; tutamlar yalnız öne-arkaya döner (yana dönen iç tutam başa girer). Hareket azaltılmışsa salınım yok.
+  - Odak aurası: masasında odakta olanın altında yumuşak yeşil ışık (toplamalı, örnek rengiyle söner). Odak başlayınca %35, 25 dakikada tam güç; yavaşça nefes alır (hareket azaltılmışsa sabit). Odakta gelen kişi bir süredir çalışıyor sayılır (rastgele 0-15 dk).
   - Etiketler tuvalin üstünde DOM katmanıdır. Varsayılan olarak yalnızca durum noktası görünür; durum hem renkle hem biçimle ayrılır:
     - odakta: yeşil, dolu yuvarlak
     - molada: sarı baklava

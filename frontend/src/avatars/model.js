@@ -45,7 +45,7 @@ export const HEAD_CROWN = 0.5 * SCALE
 // Elde tutulan ve giyilen eşyalar; parça yalnızca pozun istediği etiketle görünür.
 export const PROPS = [
   'book', 'bookChest', 'tablet', 'pen', 'quill', 'mug', 'teaGlass', 'paperCup', 'simit', 'ramen', 'phone',
-  'dart', 'cue', 'paddle', 'ladle', 'flask', 'vr', 'watering', 'rod', 'stone', 'newspaper',
+  'dart', 'cue', 'paddle', 'ladle', 'vr', 'watering', 'rod', 'stone', 'newspaper',
 ]
 
 // Kitap kapakları: herkesin kitabı farklı renkte olsun diye kişiye göre seçilir.
@@ -92,8 +92,9 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
   const add = (bone, c, s, color, extra = {}) => {
     const q = extra.rot ? new Quaternion().setFromEuler(new Euler(...extra.rot)) : new Quaternion()
     const m = new Matrix4().compose(new Vector3(...c).multiplyScalar(SCALE), q, scale.set(...s).multiplyScalar(SCALE))
-    parts.push({ bone: BONE_INDEX[bone], matrix: m, color, show: extra.show })
-    if (bone === 'head' && !extra.show) crown = Math.max(crown, c[1] + s[1] / 2)
+    const sway = extra.sway && { pivot: new Vector3(...extra.sway.pivot).multiplyScalar(SCALE), w: extra.sway.w }
+    parts.push({ bone: BONE_INDEX[bone], matrix: m, color, show: extra.show, lid: extra.lid, mouth: extra.mouth, brow: extra.brow, sway })
+    if (bone === 'head' && !extra.show && !extra.lid && !extra.brow) crown = Math.max(crown, c[1] + s[1] / 2)
   }
   // min/max aralıklarıyla kutu
   const box = (bone, x, y, z, color, extra) => add(bone, [(x[0] + x[1]) / 2, (y[0] + y[1]) / 2, (z[0] + z[1]) / 2], [x[1] - x[0], y[1] - y[0], z[1] - z[0]], color, extra)
@@ -236,8 +237,10 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
   const neck = config.neck
   if (neck === 'scarf') {
     add('torso', [0, 0.43, 0], [0.32, 0.07, 0.27], acc)
-    add('torso', [0.075, 0.3, 0.13], [0.07, 0.18, 0.03], acc)
-    add('torso', [0.075, 0.205, 0.13], [0.076, 0.016, 0.036], darker(acc, 0.2))
+    // sarkan uç yürürken öne savrulur (geri dönse göğse girer)
+    const sway = { pivot: [0.075, 0.39, 0.13], w: [-0.6, 0.5] }
+    add('torso', [0.075, 0.3, 0.13], [0.07, 0.18, 0.03], acc, { sway })
+    add('torso', [0.075, 0.205, 0.13], [0.076, 0.016, 0.036], darker(acc, 0.2), { sway })
   } else if (neck === 'bowtie') {
     // papyon: ortada düğüm, iki yanda kanat (yakanın önünde)
     box('torso', [-0.018, 0.018], [0.378, 0.412], [0.112, 0.142], darker(acc, 0.25))
@@ -377,17 +380,34 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
   for (const s of [-1, 1]) {
     add('head', [s * 0.075, 0.2, 0.166], [0.052, 0.062, 0.012], eye)
     add('head', [s * 0.075 + 0.012, 0.215, 0.172], [0.018, 0.018, 0.004], '#ffffff')
+    // göz kapağı ve alt kenarında kirpik çizgisi: yalnızca göz kırpınca ve uykuda görünür (lid)
+    box('head', [s * 0.075 - 0.03, s * 0.075 + 0.03], [0.167, 0.233], [0.16, 0.1765], darker(skin, 0.06), { lid: true })
+    box('head', [s * 0.075 - 0.032, s * 0.075 + 0.032], [0.163, 0.1755], [0.1735, 0.1805], female ? '#241a18' : darker(skin, 0.45), { lid: true })
     const brow = darker(browColorOf(config), 0.1)
-    if (female) {
-      box('head', sx(s, 0.045, 0.092), [0.25, 0.262], [0.162, 0.174], brow)
-      box('head', sx(s, 0.088, 0.118), [0.256, 0.268], [0.162, 0.174], brow)
-      box('head', sx(s, 0.097, 0.11), [0.224, 0.236], [0.166, 0.175], '#241a18')
-    } else box('head', sx(s, 0.038, 0.118), [0.246, 0.27], [0.162, 0.174], brow)
+    // kaş: rest (yerinde) ya da up (kalkık; sevinç, şaşkınlık); yalnızca biri görünür (brow)
+    for (const [pose, dy] of [['rest', 0], ['up', 0.018]]) {
+      if (female) {
+        box('head', sx(s, 0.045, 0.092), [0.25 + dy, 0.262 + dy], [0.162, 0.174], brow, { brow: pose })
+        box('head', sx(s, 0.088, 0.118), [0.256 + dy, 0.268 + dy], [0.162, 0.174], brow, { brow: pose })
+      } else box('head', sx(s, 0.038, 0.118), [0.246 + dy, 0.27 + dy], [0.162, 0.174], brow, { brow: pose })
+    }
+    if (female) box('head', sx(s, 0.097, 0.11), [0.224, 0.236], [0.166, 0.175], '#241a18')
     add('head', [s * 0.125, 0.135, 0.166], [0.045, 0.025, 0.008], mix(skin, '#e8607a', female ? 0.45 : 0.35))
   }
   const lips = female ? mix('#c4545e', skin, 0.25) : '#7a3a3a'
-  if (female) box('head', [-0.04, 0.04], [0.099, 0.118], [0.162, 0.173], lips)
-  else add('head', [0, 0.108, 0.167], [0.07, 0.016, 0.01], lips)
+  // ağız: neutral (düz), smile (köşeleri kalkık), open (açık: esneme, uyku); yalnızca biri görünür
+  // (mouth). z0..z1: ağzın derinliği (yüzde ya da sakalın önünde)
+  const mouth = (z0, z1) => {
+    const w = female ? 0.04 : 0.035
+    const [y0, y1] = female ? [0.099, 0.118] : [0.1, 0.116]
+    box('head', [-w, w], [y0, y1], [z0, z1], lips, { mouth: 'neutral' })
+    // köşeler bıyığın (0.118) altında kalır
+    box('head', [0.012 - w, w - 0.012], [y0, y0 + 0.009], [z0, z1], lips, { mouth: 'smile' })
+    for (const s of [-1, 1]) box('head', sx(s, w - 0.012, w), [y0 + 0.006, y0 + 0.017], [z0, z1], lips, { mouth: 'smile' })
+    box('head', [0.01 - w, w - 0.01], [y0 - 0.012, y1 + 0.002], [z0, z1 + 0.003], lips, { mouth: 'open' })
+    box('head', [0.018 - w, w - 0.018], [y0 - 0.006, y1 - 0.004], [z0 + 0.002, z1 + 0.0045], '#3a1418', { mouth: 'open' })
+  }
+  mouth(0.162, female ? 0.173 : 0.172)
 
   // sakal ve bıyık (yalnızca erkek bedende)
   const beard = female ? 'none' : config.beard
@@ -430,7 +450,7 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
       box('head', [-0.04, 0.04], [-0.155, -0.135], [0.105, front - 0.016], furDark)
     }
     // ağız sakalın önünde
-    box('head', [-0.035, 0.035], [0.1, 0.116], [front - 0.006, front + 0.008], lips)
+    mouth(front - 0.006, front + 0.008)
   }
   if (stache === 'classic') box('head', [-0.065, 0.065], [0.118, 0.142], [0.164, 0.184], fur)
   else if (stache === 'pencil') box('head', [-0.06, 0.06], [0.12, 0.129], [0.164, 0.18], fur)
@@ -457,7 +477,7 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
   const bangs = config.bangs && !NO_BANGS.includes(config.hairStyle)
   const hairBoxes = hairParts(config.hairStyle, female, hairColors, { bangs, hatCovers: hatDef.covers })
   const shown = hairBoxes.filter((h) => !(h.top && hatDef.covers))
-  for (const h of shown) box('head', h.x, h.y, h.z, h.color)
+  for (const h of shown) box('head', h.x, h.y, h.z, h.color, h.sway && { sway: h.sway })
   // başın tepesindeki saç yüksekliği: tepenin ortasını örten geniş parçaların üstü (taç, kedi kulağı
   // bunun üstüne oturur; diken, ibik gibi dar parçalar sayılmaz)
   const crownY = Math.max(
@@ -686,10 +706,6 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
     add('foreR', [0, -0.28, -0.24], [0.025, 0.025, 0.56], '#6b4a2e', { show: 'ladle' })
     add('foreR', [0, -0.28, -0.53], [0.09, 0.05, 0.05], '#4a3a2e', { show: 'ladle' })
   }
-  if (want('flask')) {
-    add('foreR', [0, -0.27, 0.08], [0.08, 0.09, 0.08], '#9b59d0', { show: 'flask', rot: upright })
-    add('foreR', [0, -0.27, 0.15], [0.03, 0.05, 0.03], '#cfe8f0', { show: 'flask', rot: upright })
-  }
   if (want('vr')) {
     add('head', [0, 0.22, 0.2], [0.3, 0.11, 0.09], '#2a2a2e', { show: 'vr' })
     add('head', [0, 0.22, 0.247], [0.26, 0.07, 0.006], '#e04aa8', { show: 'vr' })
@@ -729,7 +745,7 @@ const sx = (s, a, b) => (s > 0 ? [a, b] : [-b, -a])
  */
 function hairParts(style, female, c, { bangs = false, hatCovers = false } = {}) {
   const out = []
-  const P = (x, y, z, opts = {}) => out.push({ x, y, z, color: c[opts.tone ?? 'hair'], top: !!opts.top, side: !!opts.side })
+  const P = (x, y, z, opts = {}) => out.push({ x, y, z, color: c[opts.tone ?? 'hair'], top: !!opts.top, side: !!opts.side, sway: opts.sway })
   const cap = (y0 = 0.355, y1 = 0.415) => P([-0.18, 0.18], [y0, y1], [-0.175, 0.172], { top: true })
   const back = (y0 = 0.2) => P([-0.18, 0.18], [y0, 0.38], [-0.185, -0.145])
   const sides = (y0 = 0.23, out1 = 0.191) => {
@@ -924,9 +940,12 @@ function hairParts(style, female, c, { bangs = false, hatCovers = false } = {}) 
       sides()
       centerFringe()
       P([-0.05, 0.05], [0.31, 0.37], [-0.218, -0.175], { tone: 'tie' })
-      P([-0.045, 0.045], [0.24, 0.33], [-0.25, -0.19])
-      P([-0.055, 0.055], [0.1, 0.24], [-0.265, -0.2])
-      P([-0.04, 0.04], [0.0, 0.1], [-0.255, -0.205], { tone: 'tip' })
+      {
+        const sway = { pivot: [0, 0.34, -0.2], w: [1, 1] }
+        P([-0.045, 0.045], [0.24, 0.33], [-0.25, -0.19], { sway })
+        P([-0.055, 0.055], [0.1, 0.24], [-0.265, -0.2], { sway })
+        P([-0.04, 0.04], [0.0, 0.1], [-0.255, -0.205], { tone: 'tip', sway })
+      }
       break
     case 'bun':
       cap()
@@ -958,23 +977,27 @@ function hairParts(style, female, c, { bangs = false, hatCovers = false } = {}) 
       for (const s of [-1, 1]) {
         // kulaklık kapağının (z ±0.055) arkasında
         P(sx(s, 0.18, 0.23), [0.26, 0.31], [-0.125, -0.065], { tone: 'tie' })
-        P(sx(s, 0.185, 0.245), [0.1, 0.262], [-0.13, -0.06])
-        P(sx(s, 0.19, 0.24), [0.04, 0.1], [-0.125, -0.065], { tone: 'tip' })
+        // yalnız öne-arkaya: yana savrulan iç tutam başa girer
+        const sway = { pivot: [s * 0.205, 0.285, -0.095], w: [0.7, 0] }
+        P(sx(s, 0.185, 0.245), [0.1, 0.262], [-0.13, -0.06], { sway })
+        P(sx(s, 0.19, 0.24), [0.04, 0.1], [-0.125, -0.065], { tone: 'tip', sway })
       }
       break
-    case 'braid':
+    case 'braid': {
       cap()
       back()
       sides()
       centerFringe()
+      const sway = { pivot: [0, 0.33, -0.2], w: [0.8, 0.8] }
       for (let i = 0; i < 5; i++) {
         const y1 = 0.32 - i * 0.085
         const x = i % 2 ? 0.012 : -0.012
-        P([x - 0.038, x + 0.038], [y1 - 0.085, y1], [-0.235, -0.165], { tone: i % 2 ? 'dark' : 'hair' })
+        P([x - 0.038, x + 0.038], [y1 - 0.085, y1], [-0.235, -0.165], { tone: i % 2 ? 'dark' : 'hair', sway })
       }
-      P([-0.03, 0.03], [-0.13, -0.105], [-0.228, -0.172], { tone: 'tie' })
-      P([-0.035, 0.035], [-0.18, -0.13], [-0.23, -0.17], { tone: 'tip' })
+      P([-0.03, 0.03], [-0.13, -0.105], [-0.228, -0.172], { tone: 'tie', sway })
+      P([-0.035, 0.035], [-0.18, -0.13], [-0.23, -0.17], { tone: 'tip', sway })
       break
+    }
     default:
       break
   }

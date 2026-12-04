@@ -287,6 +287,12 @@ export function campfire(root, rnd, room, { tripod = false, marshmallow = false 
     f.frame(0.75, 0.05, 0.2, Math.PI - 0.26, 0, 0.35).box(0, -0.008, -0.008, 0.6, 0.016, 0.016, C.bark)
     f.box(0.195, 0.235, 0.035, 0.05, 0.05, 0.05, C.marshmallow)
   }
+  // çember taşında ısınan emaye cezve ve yanında teneke kupa
+  const pot = f.frame(0, 0.15, 0.4)
+  pot.box(-0.055, 0, -0.05, 0.11, 0.12, 0.1, C.enamel[0])
+  pot.box(-0.06, 0.12, -0.055, 0.12, 0.015, 0.11, C.enamelRim)
+  pot.box(0.055, 0.04, -0.012, 0.07, 0.02, 0.024, C.metal)
+  pot.box(-0.09, 0.05, -0.01, 0.04, 0.03, 0.02, C.enamel[0])
   room.fires.push(f.point(0, 0.03, 0).toArray())
 }
 
@@ -361,6 +367,13 @@ export function ridgeTent(root, color) {
     }
   }
   f.box(-0.3, 0.6, D / 2 - 0.02, 0.12, 0.08, 0.06, color)
+  // kapının yanında çıkarılmış yürüyüş botları
+  for (const [x, yaw] of [[0.36, 0.2], [0.52, -0.1]]) {
+    const b = f.frame(x, 0.012, D / 2 + 0.1, yaw)
+    b.box(-0.045, 0, -0.08, 0.09, 0.05, 0.17, C.barkDark)
+    b.box(-0.045, 0.05, -0.08, 0.09, 0.1, 0.09, C.bark)
+    b.box(-0.03, 0.15, -0.07, 0.06, 0.012, 0.07, C.rope)
+  }
   f.box(-0.025, H - 0.02, -D / 2 - 0.06, 0.05, 0.05, D + 0.12, C.metal)
   // gergi ipleri sırtın uçlarından önde ve arkada kazıklara iner
   const out = 0.3

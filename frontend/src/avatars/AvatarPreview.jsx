@@ -1,10 +1,11 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import '../rooms/core/quietClock'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { BoxGeometry, Color, Euler, Matrix4, Quaternion, Vector3 } from 'three'
+import { BoxGeometry, Color, Euler, Matrix4, NeutralToneMapping, Quaternion, Vector3 } from 'three'
 import { BONE_INDEX, SCALE, buildAvatarParts } from './model'
 import { OVER_HEAD } from './options'
-import { GESTURES, STAND_POSES, blendPose, deskReadPose, gesturePose, sleepDeskPose, smooth, standPose, typePose, walkPose, writePose } from './poses'
+import { GESTURES, STAND_POSES, blendPose, blinking, faceOf, fidgetAt, fidgetEyesClosed, fidgetPose, deskReadPose, gesturePose, sleepDeskPose, smooth, standPose, typePose, walkPose, writePose } from './poses'
+import { shadeEdges } from '../rooms/core/edgeShade'
 import usePinchDpr from '../rooms/core/usePinchDpr'
 import { computeBones, createBoneMatrices, headTop, writeParts } from './render'
 import './AvatarPreview.css'
@@ -350,6 +351,7 @@ function Figure({ avatar, mode, activity, animated, view, focus, anchorsRef, api
     const t = animated ? clock.elapsedTime : 0
     let pose
     let key = `${mode}:${activity}`
+    let fidget = null
     if (mode === 'focus') {
       // kitap modunda masadaki açık kitabı okur, arada not alır
       if (activity === 'type') pose = typePose(SIT.type, t, 0.3)
@@ -358,6 +360,9 @@ function Figure({ avatar, mode, activity, animated, view, focus, anchorsRef, api
         key += writing
         pose = writing ? writePose(SIT.read, t, 0.3) : deskReadPose(SIT.read, t, 0.3)
       }
+      // arada boyun esnetir, etrafa bakar, kıpırdanır, esner
+      fidget = animated ? fidgetAt(t, 0.3) : null
+      pose = fidgetPose(pose, fidget)
     } else if (mode === 'away') pose = sleepDeskPose(SIT[activity] ?? SIT.read, t, 0.3)
     else if (mode === 'walk') pose = walkPose(t * 8.2)
     else if (mode === 'break') {
@@ -378,6 +383,7 @@ function Figure({ avatar, mode, activity, animated, view, focus, anchorsRef, api
       else fade.from = null
     }
     fade.last = pose
+    const sway = pose.sway ?? null
     const camYaw = Math.PI / 4 + view.current.yaw
     const g = gesture.current
     const ge = g ? (performance.now() - g.start) / 1000 : 0
@@ -401,7 +407,9 @@ function Figure({ avatar, mode, activity, animated, view, focus, anchorsRef, api
     a.legs.copy(LEGS_POINT).applyMatrix4(bones[HIPS])
     a.feet.copy(SHOE_CENTER).applyMatrix4(bones[SHIN_L]).add(scratch.copy(SHOE_CENTER).applyMatrix4(bones[SHIN_R])).multiplyScalar(0.5)
     a.feet.y += 0.06
-    writeParts(meshRef.current, 0, parts, bones, pose.show)
+    const face = faceOf(mode === 'walk' ? 'break' : mode, mode === 'away', gesture.current?.kind ?? fidget?.kind)
+    const closed = mode === 'away' || fidgetEyesClosed(fidget) || (animated && blinking(t, 0.3))
+    writeParts(meshRef.current, 0, parts, bones, pose.show, closed, face.mouth, face.brow, sway)
     meshRef.current.instanceMatrix.needsUpdate = true
     if (shuffling && bodyRef.current) {
       shuffleStep(bodyRef.current, shuffle, swapAt.current, mode === 'focus' || mode === 'away')
@@ -431,11 +439,11 @@ function Figure({ avatar, mode, activity, animated, view, focus, anchorsRef, api
   return (
     <>
       <instancedMesh ref={sceneRef} key={statics.length} args={[BOX, undefined, statics.length]} frustumCulled={false}>
-        <meshLambertMaterial />
+        <meshLambertMaterial onBeforeCompile={shadeEdges} />
       </instancedMesh>
       <group ref={bodyRef}>
         <instancedMesh ref={meshRef} key={parts.length} args={[BOX, undefined, parts.length]} frustumCulled={false}>
-          <meshLambertMaterial />
+          <meshLambertMaterial onBeforeCompile={shadeEdges} />
         </instancedMesh>
       </group>
       <instancedMesh ref={zzzRef} args={[BOX, undefined, 9]} frustumCulled={false}>
@@ -514,9 +522,9 @@ export default function AvatarPreview({ avatar, mode = 'focus', activity = 'read
       <Canvas
         orthographic
         frameloop="demand"
-        flat
         dpr={dpr}
-        gl={{ antialias: true, alpha: true, stencil: false }}
+        // odayla aynı ton eşleme (RoomCanvas)
+        gl={{ antialias: true, alpha: true, stencil: false, toneMapping: NeutralToneMapping, toneMappingExposure: 1.15 }}
         camera={{ near: 0.1, far: 50 }}
         onCreated={(state) => {
           store.current = state

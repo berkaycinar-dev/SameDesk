@@ -1,11 +1,15 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import './quietClock'
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Vector3 } from 'three'
+import { Suspense, lazy, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { NeutralToneMapping, Vector3 } from 'three'
 import { TimeOfDayContext } from './roomContext'
 import { TIME_LABELS, TIME_MODES, TIME_PRESETS, autoTimeOfDay } from './timeOfDay'
+import { useQuality } from './quality'
 import usePinchDpr from './usePinchDpr'
 import './RoomCanvas.css'
+
+// bloom kütüphanesi yalnızca yüksek kalitede indirilir
+const PostFx = lazy(() => import('./PostFx'))
 
 // İzometrik kamera: 45° azimut, sabit yükseklik açısı. Sürükleme yalnızca azimutu değiştirir.
 const BASE_AZIMUTH = Math.PI / 4
@@ -156,6 +160,11 @@ function Lighting({ bounds, preset, lamps, lampBoost }) {
     lampRefs.current.forEach((l) => l && (l.intensity = preset.lamp * g.value))
     if (t < 1) invalidate()
   })
+  useLayoutEffect(() => {
+    const { gl, invalidate } = getState()
+    gl.toneMappingExposure = preset.exposure ?? 1
+    invalidate()
+  }, [preset.exposure, getState])
   // Gün zamanı (preset.lamp) ya da lambalar değişince çarpan yeniden uygulanır.
   useLayoutEffect(() => {
     lampRefs.current.forEach((l) => l && (l.intensity = preset.lamp * glow.current.value))
@@ -374,6 +383,7 @@ export default function RoomCanvas({
 }) {
   const [mode, setMode] = useState(defaultTimeOfDay)
   const dpr = usePinchDpr(MAX_DPR)
+  const quality = useQuality()
   const hour = useCurrentHour()
   const dark = useDocumentDark()
   const timeOfDay = mode === 'auto' ? autoTimeOfDay(hour, dark) : mode
@@ -448,9 +458,10 @@ export default function RoomCanvas({
         style={canvasStyle}
         frameloop="demand"
         shadows="percentage"
-        flat
         dpr={dpr}
-        gl={{ antialias: true, alpha: true, stencil: false, powerPreference: 'high-performance' }}
+        // nötr ton eşleme: ana renkler aynı kalır, lamba ve pencere ışığındaki parlak yüzler beyaza
+        // patlamak yerine yumuşakça doyar
+        gl={{ antialias: true, alpha: true, stencil: false, powerPreference: 'high-performance', toneMapping: NeutralToneMapping }}
         camera={{ near: 0.1, far: CAMERA_DISTANCE * 2.5 }}
         onCreated={(state) => {
           state.gl.shadowMap.autoUpdate = false
@@ -462,6 +473,11 @@ export default function RoomCanvas({
         <CameraRig bounds={bounds} view={view} arrivalRef={arrival} />
         <Lighting bounds={bounds} preset={preset} lamps={lamps} lampBoost={lampBoost} />
         <TimeOfDayContext.Provider value={preset}>{children}</TimeOfDayContext.Provider>
+        {quality === 'high' && (
+          <Suspense fallback={null}>
+            <PostFx bloom={preset.bloom ?? 0.5} />
+          </Suspense>
+        )}
       </Canvas>
 
       {/* alt şerit: araç çubuğu sağda, ipucu solda; sığmazsa ipucu bir satır yukarı sarar */}

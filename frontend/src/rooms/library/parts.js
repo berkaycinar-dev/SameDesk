@@ -182,6 +182,8 @@ function bookRow(f, u0, u1, y, maxHeight, shelfDepth, rnd) {
   while (u < u1 - 0.05) {
     const r = rnd()
     if (r < 0.06) {
+      // boşluğun başında pirinç kitap desteği
+      if (u > u0 + 0.05) f.box(u, y, front - 0.2, 0.012, 0.15, 0.18, C.brass)
       u += 0.08 + rnd() * 0.12
       continue
     }
@@ -275,6 +277,8 @@ function seat(f, u, v, yaw, tableHeight, rnd, room) {
   const t = f.frame(u, tableHeight + 0.006, yaw === 0 ? 0 : v - 0.3, yaw)
   openBook(t, rnd)
   const r = rnd()
+  // mürekkep hokkası ve tüy kalem (fincanlı masada fincan o köşede)
+  if (r < 0.4 || r >= 0.7) inkwell(t.frame(-0.38, 0, 0.24))
   if (r < 0.4) {
     t.box(0.3, 0, 0.14, 0.16, 0.012, 0.22, '#e9e4d8')
     t.box(0.33, 0.012, 0.17, 0.012, 0.012, 0.16, '#d9a63a')
@@ -289,6 +293,13 @@ function seat(f, u, v, yaw, tableHeight, rnd, room) {
       y += h
     }
   }
+}
+
+function inkwell(f) {
+  f.box(-0.035, 0, -0.035, 0.07, 0.045, 0.07, C.ink)
+  f.box(-0.025, 0.045, -0.025, 0.05, 0.012, 0.05, C.brass)
+  f.box(-0.006, 0.05, 0.02, 0.012, 0.2, 0.006, C.paper, { rot: [0.35, 0, -0.25] })
+  f.box(-0.016, 0.13, 0.05, 0.03, 0.1, 0.004, C.cream, { rot: [0.35, 0, -0.25] })
 }
 
 function openBook(t, rnd) {

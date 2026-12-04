@@ -759,6 +759,27 @@ function studyItems(t, i, fx) {
   }
 }
 
+// Masada orman toplaması: kozalak, iki palamut ve bir tüy; orijin ortası.
+function forestFinds(f) {
+  f.box(-0.035, 0, -0.05, 0.07, 0.05, 0.1, C.logDark)
+  for (const y of [0.012, 0.032]) f.box(-0.042, y, -0.04, 0.084, 0.012, 0.08, C.cap)
+  f.box(-0.02, 0.05, -0.03, 0.04, 0.02, 0.06, C.cap)
+  for (const [x, z] of [[0.07, -0.02], [0.05, 0.06]]) {
+    f.box(x - 0.016, 0, z - 0.016, 0.032, 0.03, 0.032, C.cookie)
+    f.box(x - 0.019, 0.025, z - 0.019, 0.038, 0.015, 0.038, C.cap)
+  }
+  const q = f.frame(-0.02, 0.002, 0.09, 0.9)
+  q.box(-0.004, 0, -0.07, 0.008, 0.004, 0.14, C.cream)
+  q.box(-0.02, 0, -0.03, 0.04, 0.003, 0.09, C.breast)
+}
+
+// Kâğıt uçak; orijin burnu, gövde -z yönünde.
+function paperPlane(f) {
+  f.box(-0.006, 0, -0.18, 0.012, 0.025, 0.18, C.paper)
+  f.frame(0, 0.02, 0, 0.16).box(-0.06, 0, -0.17, 0.06, 0.003, 0.15, C.paper)
+  f.frame(0, 0.02, 0, -0.16).box(0, 0, -0.17, 0.06, 0.003, 0.15, C.paper)
+}
+
 // Kütük tabure; orijin ortası.
 function stumpStool(f) {
   cylinder(f, 0, STOOL_HEIGHT - 0.03, 0.17, 8, C.bark, 0.07)
@@ -777,6 +798,7 @@ export function windowDesk(f, room, fx, light) {
   f.box(-0.3, 0.23, 0.08, 0.26, 0.05, 0.2, C.book[1])
   f.box(-0.28, 0.28, 0.1, 0.22, 0.04, 0.17, C.book[2])
   lantern(f.frame(0.36, TABLE_HEIGHT, 0.24), fx)
+  forestFinds(f.frame(-0.38, TABLE_HEIGHT, 0.14))
   f.glow(-0.5, TABLE_HEIGHT + 0.003, 0, 1.0, DESK_DEPTH)
   if (light) room.lights.push(f.point(0.3, 1.3, 0.35).toArray())
 
@@ -889,6 +911,7 @@ export function cushionNook(f, room, fx) {
   }
 
   lantern(f.frame(0.72, 0.016, -0.5), fx)
+  paperPlane(f.frame(-0.62, 0.02, -0.42, 2.3))
   f.glow(0.42, 0.02, -0.8, 0.6, 0.6)
   for (let i = 0; i < 3; i++) f.box(-0.82 + i * 0.012, 0.016 + i * 0.05, 0.38 - i * 0.01, 0.26 - i * 0.03, 0.05, 0.2, C.book[(i + 3) % C.book.length])
 }

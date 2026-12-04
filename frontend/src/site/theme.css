@@ -341,7 +341,7 @@
 /* oda vurgusu: her temanın kendi imza rengi. Yalnızca odanın kimliğini söyler (lobide tema adı, oda
    sayfasında tema satırı ve küçük kare işaret); seçim, odak ve birincil eylem terakotada kalır (One
    Ember). Hepsi aynı OKLCH açıklığında (açık L 0.47, koyu L 0.80): kart ve sayfa zeminine karşı açıkta
-   ≥ 5.6:1, koyuda ≥ 7:1. Ton, terakotadan (≈38°) uzak tutulur. Gizli simyacı teması varsayılanı alır. */
+   ≥ 5.6:1, koyuda ≥ 7:1. Ton, terakotadan (≈38°) uzak tutulur. */
 :root {
   --room-accent: var(--primary);
 }

@@ -36,6 +36,72 @@ function base(hipY = HIP_HEIGHT) {
   return { hipY, hipX: 0, hipZ: 0, bones, show: null }
 }
 
+// n. dilim ve kişi için 0..1 arası sabit rastgele sayı
+const hash01 = (n, seed) => {
+  const h = Math.sin(n * 127.1 + seed * 311.7) * 43758.5453
+  return h - Math.floor(h)
+}
+
+// Göz kırpma: her 4 sn'lik dilimde kişiye göre rastgele bir anda ~0.16 sn kapalı (aralık 0.6–7 sn).
+export function blinking(t, seed) {
+  const k = t / 4 + seed * 0.37
+  const n = Math.floor(k)
+  const c = k - n - hash01(n, seed) * 0.9
+  return c >= 0 && c < 0.04
+}
+
+// Masada boşta hareketler: kişiye göre 20-40 sn'de bir kısa hareket (süre saniye). Yalnızca baş ve gövde
+// oynar; eller klavyede, kitapta kalır. fidgetAt: { kind, k } (k: 0..1 ilerleme) ya da null.
+const FIDGETS = { neck: 2.2, look: 2.6, shift: 1.6, yawn: 2.4 }
+const FIDGET_KINDS = Object.keys(FIDGETS)
+export function fidgetAt(t, seed) {
+  const period = 20 + 20 * hash01(-1, seed)
+  const c = t / period + hash01(-2, seed)
+  const n = Math.floor(c)
+  const kind = FIDGET_KINDS[Math.floor(hash01(n, seed) * FIDGET_KINDS.length)]
+  const e = (c - n) * period
+  return e < FIDGETS[kind] ? { kind, k: e / FIDGETS[kind] } : null
+}
+
+export const YAWN_TIME = FIDGETS.yawn
+
+// Esnerken gözler ortada kapanır.
+export const fidgetEyesClosed = (f) => f?.kind === 'yawn' && f.k > 0.3 && f.k < 0.75
+
+// Pozun üstüne boşta hareketi ekler (pozu değiştirir). Başta ve sonda hız sıfır: zarf sin(πk).
+export function fidgetPose(p, f) {
+  if (!f) return p
+  const w = Math.sin(f.k * Math.PI)
+  const s = Math.sin(f.k * TAU) * w
+  const b = p.bones
+  if (f.kind === 'neck') {
+    b[HEAD][2] += 0.4 * s
+    b[HEAD][0] -= 0.08 * w
+  } else if (f.kind === 'look') b[HEAD][1] += 0.7 * s
+  else if (f.kind === 'shift') {
+    p.hipX = (p.hipX ?? 0) + 0.015 * s
+    b[TORSO][2] += 0.05 * s
+  } else if (f.kind === 'yawn') {
+    b[HEAD][0] -= 0.3 * w * w
+    b[TORSO][0] -= 0.04 * w
+  }
+  return p
+}
+
+// Yüz ifadesi (render.writeParts'ın mouth ve brow'u): el sallarken ve sevinirken gülüp kaşlar kalkar,
+// uyurken, esnerken ve gerinirken ağız açık, molada gülümser, çalışırken düz.
+const FACES = {
+  cheer: { mouth: 'smile', brow: 'up' },
+  sleep: { mouth: 'open', brow: 'rest' },
+  break: { mouth: 'smile', brow: 'rest' },
+  rest: { mouth: 'neutral', brow: 'rest' },
+}
+export function faceOf(status, asleep = false, gesture = null) {
+  if (gesture === 'wave' || gesture === 'cheer') return FACES.cheer
+  if (asleep || gesture === 'yawn' || gesture === 'stretch') return FACES.sleep
+  return status === 'break' ? FACES.break : FACES.rest
+}
+
 // Nefes: gövde ve baş çok hafif iner kalkar.
 function breathe(p, t, seed, k = 1) {
   const w = Math.sin(t * 1.6 + seed) * k
@@ -219,21 +285,33 @@ export function standPose(t = 0, seed = 0) {
   return breathe(base(), t, seed)
 }
 
-// Yürüyüş: bacaklar ve kollar zıt salınır, kalça iki adımda bir hafifçe yükselir.
+// Yürüyüş: bacaklar ve kollar zıt salınır. Her adımda kalça sekerek yükselir (bacak dikken tepe,
+// ayak basınca kısa çöküş), gövde basan bacağın yanına yatar, baş gövdenin dönüşünü yarı yarıya
+// geri alır ve adımda hafifçe sallanır.
+// sway: sarkan parçaların (at kuyruğu, örgü, atkı ucu) hedef salınımı [geri, yana]; render.writeParts.
 export function walkPose(phase) {
   const p = base()
   const s = Math.sin(phase)
+  const c = Math.cos(phase)
+  // 0: ayak yere bastı, 1: bacak dik (her adımda bir, yani fazın iki katında)
+  const lift = Math.abs(c)
+  const bounce = lift ** 2.2
   p.bones[THIGH_L][0] = 0.55 * s
   p.bones[THIGH_R][0] = -0.55 * s
-  p.bones[SHIN_L][0] = Math.max(0, -s) * 0.7
-  p.bones[SHIN_R][0] = Math.max(0, s) * 0.7
-  p.bones[ARM_L][0] = -0.45 * s
-  p.bones[ARM_R][0] = 0.45 * s
-  p.bones[FORE_L][0] = -0.25
-  p.bones[FORE_R][0] = -0.25
-  p.bones[TORSO][1] = 0.06 * s
-  p.bones[TORSO][0] = 0.05
-  p.hipY = HIP_HEIGHT + 0.022 * Math.abs(Math.cos(phase))
+  p.bones[SHIN_L][0] = Math.max(0, -s) * 0.75
+  p.bones[SHIN_R][0] = Math.max(0, s) * 0.75
+  set(p, ARM_L, -0.45 * s, 0, 0.1)
+  set(p, ARM_R, 0.45 * s, 0, -0.1)
+  p.bones[FORE_L][0] = -0.3 - 0.1 * Math.max(0, s)
+  p.bones[FORE_R][0] = -0.3 - 0.1 * Math.max(0, -s)
+  p.bones[TORSO][1] = 0.08 * s
+  p.bones[TORSO][2] = 0.035 * c
+  p.bones[TORSO][0] = 0.05 + 0.025 * (1 - bounce)
+  p.bones[HEAD][1] = -0.04 * s
+  p.bones[HEAD][2] = -0.025 * c
+  p.bones[HEAD][0] = -0.03 * (1 - bounce)
+  p.hipY = HIP_HEIGHT - 0.008 + 0.038 * bounce
+  p.sway = [0.22 + 0.1 * (1 - bounce), 0.12 * c]
   return p
 }
 
@@ -888,21 +966,6 @@ export function crystalPose(t, seed) {
   return p
 }
 
-// Simya tezgâhı: elde şişe, çalkalayıp ışığa tutar.
-export function potionPose(t, seed) {
-  const p = standPose(t, seed)
-  const lift = pulse(t, 6, 2.5, seed * 2)
-  const swirl = Math.sin(t * 7) * (1 - lift)
-  p.bones[TORSO][0] = 0.12
-  p.bones[HEAD][0] = 0.25 - 0.4 * lift
-  set(p, ARM_R, -0.6 - 0.7 * lift, 0, 0.25 + 0.06 * swirl)
-  set(p, FORE_R, -1.1 - 0.5 * lift, 0, 0.1 * swirl)
-  set(p, ARM_L, -0.75, 0, -0.15)
-  set(p, FORE_L, -0.5)
-  p.show = 'flask'
-  return p
-}
-
 // VR: gözlük takılı, kollar havada bir şeyleri tutup çevirir, baş etrafa bakar.
 export function vrPose(t, seed) {
   const p = standPose(t, seed)
@@ -1011,9 +1074,9 @@ export { TAU }
 //   hat: başını hafifçe ele yatırıp başlığın yanını (kepte siperin kenarını) tutup oturtur
 //   cheer: iki kol havada sevinir (odak bloku bitince)
 
-export const GESTURES = { wave: 2.1, glasses: 1.35, hat: 1.5, cheer: 2.6 }
+export const GESTURES = { wave: 2.1, glasses: 1.35, hat: 1.5, cheer: 2.6, stretch: 2.4 }
 // giriş süresi: el sallamada kol masadan baş üstüne uzun yol gider
-const GESTURE_IN = { wave: 0.5, glasses: 0.3, hat: 0.32, cheer: 0.35 }
+const GESTURE_IN = { wave: 0.5, glasses: 0.3, hat: 0.32, cheer: 0.35, stretch: 0.6 }
 const GESTURE_OUT = 0.4
 // El küpünün merkezinin değeceği noktalar, baş kemiğine göre (tasarım birimi; model.js ölçüleri).
 // Gözlük menteşesi x 0.178, y 0.226, z 0.17; el küpü 0.09: yüzü menteşeye dayanır.
@@ -1045,6 +1108,18 @@ function gestureTarget(base, kind, e, opts) {
     // baş selamı: önce eğilir, sonra hafif yana yatık kalır
     p.bones[HEAD][0] += 0.24 * bump(e, 0.15, 0.75) - 0.04
     p.bones[HEAD][2] -= 0.1
+  } else if (kind === 'stretch') {
+    // oturduğu yerde gerinme: iki kol baş üstüne uzanır, gövde ve baş geriye yaslanır, kollar yavaşça
+    // biraz daha uzayıp geri gelir
+    const reachUp = 0.06 * Math.sin((e - GESTURE_IN.stretch) * Math.PI * 0.8)
+    for (const [arm, fore, side] of [[ARM_L, FORE_L, 1], [ARM_R, FORE_R, -1]]) {
+      set(p, arm, -2.9 - reachUp, 0, side * 0.6)
+      set(p, fore, -0.2, 0, 0)
+    }
+    p.bones[TORSO][0] -= 0.12
+    p.bones[HEAD][0] = -0.25
+    p.bones[HEAD][1] *= 0.3
+    p.show = null
   } else if (kind === 'glasses') {
     p.bones[HEAD][0] += 0.05
     const push = bump(e, 0.45, 0.95)
@@ -1117,7 +1192,6 @@ export const STAND_POSES = {
   telescope: telescopePose,
   stir: stirPose,
   crystal: crystalPose,
-  potion: potionPose,
   vr: vrPose,
   water: waterPose,
   fish: fishPose,

@@ -211,6 +211,9 @@ function workstation(t, rnd, room) {
     laptop(t.frame(0.45, 0, 0.36, 0.4))
   }
 
+  // yarısında sağda kulaklık standı (konumdan seçilir; rnd sırası, yani odanın geri kalanı değişmez)
+  if (spread(t) < 0.45) headphoneStand(t.frame(0.5, 0, 0.09))
+
   const r = rnd()
   if (r < 0.5) {
     t.box(-0.45, 0, 0.2, 0.08, 0.1, 0.08, pick(rnd, [C.porcelain, ...C.accents]))
@@ -246,6 +249,13 @@ function monitor(root, rnd, room) {
     cursor = [x + len + 0.012, y]
     y -= 0.035
   }
+  // bazı monitörlerin köşesinde yapışkan not
+  const k = spread(m)
+  if (k < 0.5) {
+    const color = C.sticky[Math.floor(k * 8) % C.sticky.length]
+    m.box(w / 2 - 0.09, y0 + h - 0.07, 0.009, 0.07, 0.07, 0.003, color, { rot: [0, 0, 0.12] })
+    if (k < 0.2) m.box(-w / 2 + 0.02, y0 + 0.02, 0.009, 0.06, 0.06, 0.003, C.sticky[(Math.floor(k * 8) + 1) % C.sticky.length], { rot: [0, 0, -0.1] })
+  }
   room.blinkers.push({
     center: m.point(cursor[0], cursor[1] + 0.006, 0.0105),
     quat: m.worldRotation(),
@@ -254,6 +264,21 @@ function monitor(root, rnd, room) {
     rate: 1,
     duty: 0.5,
   })
+}
+
+// Çerçevenin dünya konumundan 0..1 sabit sayı (eklentiler rnd sırasını bozmasın).
+function spread(f) {
+  const p = f.point(0, 0, 0)
+  const h = Math.sin(p.x * 12.989 + p.z * 78.233) * 43758.5453
+  return h - Math.floor(h)
+}
+
+// Masada ayaklı kulaklık; orijin taban merkezi.
+function headphoneStand(f) {
+  f.box(-0.05, 0, -0.04, 0.1, 0.012, 0.08, C.metal)
+  f.box(-0.008, 0.012, -0.008, 0.016, 0.24, 0.016, C.metal)
+  f.box(-0.07, 0.25, -0.02, 0.14, 0.025, 0.04, C.screenBody)
+  for (const x of [-0.08, 0.055]) f.box(x, 0.13, -0.035, 0.025, 0.12, 0.07, C.screenBody)
 }
 
 // Dizüstü; orijin taban merkezi, ekran ve klavye yerel -z'ye (oturana) bakar.

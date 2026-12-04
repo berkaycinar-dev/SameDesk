@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { setQuality, setShafts, useQuality, useShaftsPref } from '../rooms/core/quality'
 import Icon from './AvatarIcons'
 import { GoalDialog } from './GoalPanel'
 import { goalPercent } from './goals'
@@ -16,6 +17,12 @@ const SETTINGS_COPY = {
   theme: 'Tema',
   language: 'Dil',
   languageGroup: 'Site dili',
+  quality: 'Oda görüntüsü',
+  qualityGroup: 'Oda görüntü kalitesi',
+  qualityHint: 'Yüksekte lamba, ateş ve neon ışıkları parlar. Yavaş cihazda Düşük seç.',
+  shafts: 'Güneş huzmesi',
+  shaftsGroup: 'Pencereden giren güneş huzmesi',
+  shaftsHint: 'Pencereden giren ışık ve havada süzülen toz. Yalnızca yüksek kalitede görünür.',
   soon: 'Yakında',
   timer: 'Sayaç',
   mode: 'Sayaç türü',
@@ -55,6 +62,11 @@ const LANGUAGES = [
   { id: 'en', label: 'English', ready: false },
 ]
 
+const QUALITY_OPTIONS = [
+  { id: 'high', label: 'Yüksek' },
+  { id: 'low', label: 'Düşük' },
+]
+
 const TIMER_MODES = [
   { id: 'pomodoro', label: 'Pomodoro' },
   { id: 'stopwatch', label: 'Kronometre' },
@@ -74,6 +86,8 @@ function Row({ label, hint, children }) {
 
 export default function SettingsPage({ modePref, onModeChange, timer, timerMode, onTimerModeChange, goals, onGoalsChange }) {
   const [goalsOpen, setGoalsOpen] = useState(false)
+  const quality = useQuality()
+  const shafts = useShaftsPref()
   // pomodoro süresi yalnızca sayaç baştayken değişir (usePomodoro.setPreset)
   const presetLocked = !timer.fresh
   const notify = useNotifyPref()
@@ -104,6 +118,24 @@ export default function SettingsPage({ modePref, onModeChange, timer, timerMode,
                     <button key={l.id} type="button" lang={l.id} aria-pressed={l.id === 'tr'} disabled={!l.ready} title={l.ready ? undefined : SETTINGS_COPY.soon}>
                       {l.label}
                       {!l.ready && <span className="settings__soon">{SETTINGS_COPY.soon}</span>}
+                    </button>
+                  ))}
+                </div>
+              </Row>
+              <Row label={SETTINGS_COPY.quality} hint={SETTINGS_COPY.qualityHint}>
+                <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.qualityGroup}>
+                  {QUALITY_OPTIONS.map((q) => (
+                    <button key={q.id} type="button" aria-pressed={quality === q.id} onClick={() => setQuality(q.id)}>
+                      {q.label}
+                    </button>
+                  ))}
+                </div>
+              </Row>
+              <Row label={SETTINGS_COPY.shafts} hint={SETTINGS_COPY.shaftsHint}>
+                <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.shaftsGroup}>
+                  {[false, true].map((on) => (
+                    <button key={String(on)} type="button" aria-pressed={shafts === on} disabled={quality !== 'high'} onClick={() => setShafts(on)}>
+                      {on ? SETTINGS_COPY.on : SETTINGS_COPY.off}
                     </button>
                   ))}
                 </div>

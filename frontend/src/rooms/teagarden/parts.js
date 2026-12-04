@@ -441,6 +441,13 @@ export function door(f) {
     f.box(x + w / 2 - 0.015, 1.08, 0.036, 0.03, 0.9, 0.008, C.door)
   }
   for (const x of [-0.06, 0.03]) f.box(x, 1.0, 0.03, 0.03, 0.1, 0.04, C.brass)
+  // kapının üstünde nazar boncuğu
+  const n = f.frame(0, H - 0.2, 0.034)
+  n.box(-0.008, 0.13, 0, 0.016, 0.07, 0.004, C.ebony)
+  n.box(-0.08, -0.03, 0, 0.16, 0.16, 0.014, '#1f5fb4')
+  n.box(-0.052, -0.002, 0.014, 0.104, 0.104, 0.004, C.porcelain)
+  n.box(-0.034, 0.016, 0.018, 0.068, 0.068, 0.004, '#62a8e8')
+  n.box(-0.016, 0.034, 0.022, 0.032, 0.032, 0.004, C.ebony)
 }
 
 // Ahşap kepenkli pencere, altında saksılı çiçeklik; orijin pencere ortası, denizlik yüksekliği.
@@ -1020,4 +1027,11 @@ export function cat(f) {
   b(-0.22, 0, -0.04, 0.05, 0.035, 0.14, C.cat)
   b(-0.2, 0, 0.1, 0.19, 0.035, 0.035, C.cat)
   b(-0.04, 0, 0.1, 0.04, 0.036, 0.035, C.catStripe)
+  // kilimin köşesinde mama ve su kabı
+  const bowl = (x, fill) => {
+    f.box(x, 0.074, 0.14, 0.11, 0.035, 0.11, C.steel)
+    f.box(x + 0.012, 0.109, 0.152, 0.086, 0.003, 0.086, fill)
+  }
+  bowl(0.04, '#8a5a2b')
+  bowl(0.2, '#7fb8d8')
 }
