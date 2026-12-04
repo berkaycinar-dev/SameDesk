@@ -9,6 +9,7 @@ import { BODY, RADIUS, buildNav, deskHeight, deskInfo, findPath, findRefuge, flo
 import {
   GESTURES,
   blinking,
+  faceOf,
   STAND_POSES,
   blendPose,
   deskReadPose,
@@ -334,7 +335,10 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
       }
       const sleeping = hidden || (a.mode === 'seated' && a.on?.home && a.occ.status === 'away')
       if (hidden) hideParts(mesh, look.start, look.parts.length)
-      else writeParts(mesh, look.start, look.parts, a.bones, a.pose.show, sleeping || (animated && blinking(t, a.seed)))
+      else {
+        const face = faceOf(a.occ.status, sleeping, a.cheer ? 'cheer' : null)
+        writeParts(mesh, look.start, look.parts, a.bones, a.pose.show, sleeping || (animated && blinking(t, a.seed)), face.mouth, face.brow)
+      }
       if (hidden) head.set(a.bed.top[0], a.bed.top[1] - 0.25, a.bed.top[2])
       else headTop(a.bones, head, look.parts.crown)
 

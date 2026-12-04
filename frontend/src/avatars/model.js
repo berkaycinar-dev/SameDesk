@@ -92,8 +92,8 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
   const add = (bone, c, s, color, extra = {}) => {
     const q = extra.rot ? new Quaternion().setFromEuler(new Euler(...extra.rot)) : new Quaternion()
     const m = new Matrix4().compose(new Vector3(...c).multiplyScalar(SCALE), q, scale.set(...s).multiplyScalar(SCALE))
-    parts.push({ bone: BONE_INDEX[bone], matrix: m, color, show: extra.show, lid: extra.lid })
-    if (bone === 'head' && !extra.show && !extra.lid) crown = Math.max(crown, c[1] + s[1] / 2)
+    parts.push({ bone: BONE_INDEX[bone], matrix: m, color, show: extra.show, lid: extra.lid, mouth: extra.mouth, brow: extra.brow })
+    if (bone === 'head' && !extra.show && !extra.lid && !extra.brow) crown = Math.max(crown, c[1] + s[1] / 2)
   }
   // min/max aralıklarıyla kutu
   const box = (bone, x, y, z, color, extra) => add(bone, [(x[0] + x[1]) / 2, (y[0] + y[1]) / 2, (z[0] + z[1]) / 2], [x[1] - x[0], y[1] - y[0], z[1] - z[0]], color, extra)
@@ -381,16 +381,30 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
     box('head', [s * 0.075 - 0.03, s * 0.075 + 0.03], [0.167, 0.233], [0.16, 0.1765], darker(skin, 0.06), { lid: true })
     box('head', [s * 0.075 - 0.032, s * 0.075 + 0.032], [0.163, 0.1755], [0.1735, 0.1805], female ? '#241a18' : darker(skin, 0.45), { lid: true })
     const brow = darker(browColorOf(config), 0.1)
-    if (female) {
-      box('head', sx(s, 0.045, 0.092), [0.25, 0.262], [0.162, 0.174], brow)
-      box('head', sx(s, 0.088, 0.118), [0.256, 0.268], [0.162, 0.174], brow)
-      box('head', sx(s, 0.097, 0.11), [0.224, 0.236], [0.166, 0.175], '#241a18')
-    } else box('head', sx(s, 0.038, 0.118), [0.246, 0.27], [0.162, 0.174], brow)
+    // kaş: rest (yerinde) ya da up (kalkık; sevinç, şaşkınlık); yalnızca biri görünür (brow)
+    for (const [pose, dy] of [['rest', 0], ['up', 0.018]]) {
+      if (female) {
+        box('head', sx(s, 0.045, 0.092), [0.25 + dy, 0.262 + dy], [0.162, 0.174], brow, { brow: pose })
+        box('head', sx(s, 0.088, 0.118), [0.256 + dy, 0.268 + dy], [0.162, 0.174], brow, { brow: pose })
+      } else box('head', sx(s, 0.038, 0.118), [0.246 + dy, 0.27 + dy], [0.162, 0.174], brow, { brow: pose })
+    }
+    if (female) box('head', sx(s, 0.097, 0.11), [0.224, 0.236], [0.166, 0.175], '#241a18')
     add('head', [s * 0.125, 0.135, 0.166], [0.045, 0.025, 0.008], mix(skin, '#e8607a', female ? 0.45 : 0.35))
   }
   const lips = female ? mix('#c4545e', skin, 0.25) : '#7a3a3a'
-  if (female) box('head', [-0.04, 0.04], [0.099, 0.118], [0.162, 0.173], lips)
-  else add('head', [0, 0.108, 0.167], [0.07, 0.016, 0.01], lips)
+  // ağız: neutral (düz), smile (köşeleri kalkık), open (açık: esneme, uyku); yalnızca biri görünür
+  // (mouth). z0..z1: ağzın derinliği (yüzde ya da sakalın önünde)
+  const mouth = (z0, z1) => {
+    const w = female ? 0.04 : 0.035
+    const [y0, y1] = female ? [0.099, 0.118] : [0.1, 0.116]
+    box('head', [-w, w], [y0, y1], [z0, z1], lips, { mouth: 'neutral' })
+    // köşeler bıyığın (0.118) altında kalır
+    box('head', [0.012 - w, w - 0.012], [y0, y0 + 0.009], [z0, z1], lips, { mouth: 'smile' })
+    for (const s of [-1, 1]) box('head', sx(s, w - 0.012, w), [y0 + 0.006, y0 + 0.017], [z0, z1], lips, { mouth: 'smile' })
+    box('head', [0.01 - w, w - 0.01], [y0 - 0.012, y1 + 0.002], [z0, z1 + 0.003], lips, { mouth: 'open' })
+    box('head', [0.018 - w, w - 0.018], [y0 - 0.006, y1 - 0.004], [z0 + 0.002, z1 + 0.0045], '#3a1418', { mouth: 'open' })
+  }
+  mouth(0.162, female ? 0.173 : 0.172)
 
   // sakal ve bıyık (yalnızca erkek bedende)
   const beard = female ? 'none' : config.beard
@@ -433,7 +447,7 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
       box('head', [-0.04, 0.04], [-0.155, -0.135], [0.105, front - 0.016], furDark)
     }
     // ağız sakalın önünde
-    box('head', [-0.035, 0.035], [0.1, 0.116], [front - 0.006, front + 0.008], lips)
+    mouth(front - 0.006, front + 0.008)
   }
   if (stache === 'classic') box('head', [-0.065, 0.065], [0.118, 0.142], [0.164, 0.184], fur)
   else if (stache === 'pencil') box('head', [-0.06, 0.06], [0.12, 0.129], [0.164, 0.18], fur)

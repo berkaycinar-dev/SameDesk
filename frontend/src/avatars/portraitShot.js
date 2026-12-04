@@ -78,7 +78,8 @@ export function drawPortrait(avatar) {
   const mesh = new InstancedMesh(box, material, parts.length)
   const color = new Color()
   parts.forEach((p, i) => mesh.setColorAt(i, color.set(p.color)))
-  writeParts(mesh, 0, parts, bones, pose.show)
+  // portrede gülümser
+  writeParts(mesh, 0, parts, bones, pose.show, false, 'smile')
   mesh.frustumCulled = false
 
   const target = HEAD_CENTER.clone().applyMatrix4(bones[HEAD]).lerp(NECK_POINT.clone().applyMatrix4(bones[TORSO]), 0.3)

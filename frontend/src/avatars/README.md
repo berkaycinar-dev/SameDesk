@@ -31,6 +31,7 @@ const { occupants, setMyStatus } = useRoomPeople({ capacity: 6, seed: 42, me: my
   - Saçlar `hairParts`, başlıklar `HAT_KINDS` içinde; kutular min/max aralıklarıyla (`box`). Örten başlıklar saçın tepe parçalarını gizler; taç, çiçek tacı ve kedi kulağı saçın üstüne oturur ve saçın dış sınırına göre boyutlanır (`fit`).
   - `parts.crown`: başın (şapka dahil) en üstü; etiket ve zZz bunun üstünde durur.
   - Göz kapakları ve kirpik çizgisi `lid` parçalarıdır: `writeParts(..., closed)` ile yalnızca göz kırpınca ve uykuda görünür.
+  - Ağız (`mouth`: neutral, smile, open) ve kaş (`brow`: rest, up) biçimlerinin hepsi kurulur; `writeParts(..., closed, mouth, brow)` yalnızca istenenini gösterir. Sakallıda ağız sakalın önünde, gülümsemenin köşeleri bıyığın altında kalır.
   - Eşyalar da parça olarak durur, yalnızca o pozda görünür (`PROPS`): açık kitap, tablet, kalem, tüy kalem, kupa, çay bardağı, karton bardak, simit, ramen, telefon, dart, ıstaka, raket, kepçe, iksir şişesi, VR gözlüğü, sulama kabı, olta, taş, gazete.
   - Kitap ve kupa rengi kişiye göre değişir (`seed`). `props` verilirse yalnızca o odada kullanılan eşyalar kurulur.
 - `poses.js`: procedural pozlar.
@@ -41,6 +42,7 @@ const { occupants, setMyStatus } = useRoomPeople({ capacity: 6, seed: 42, me: my
   - Uyuma: masaya kapanma, arkaya yaslanma (eller kucakta), yüzde gazete, göğüste kitap, hamakta yatma.
   - Mola (`STAND_POSES`): etrafa bakınma, gerinme, içecek, yemek, manzara, cama uzanma, eğilip bakma, çömelme, panel, pano, katalog, el ısıtma, telefon, dans, dart, bilardo, masa tenisi, teleskop, kazan karıştırma, kristal küre, iksir, VR, sulama, olta, taş sektirme, çeşmeden içme, koşu.
   - Pozlar arası geçiş `blendPose` ile yumuşar.
+  - Yüz ifadesi `faceOf(durum, uyuyor, jest)`: el sallarken ve sevinirken gülüp kaşlar kalkar, uyurken ağız açık, molada gülümser, çalışırken düz. Portrede gülümser. Lab'de `?face=smile,up` ile seçilir.
   - Göz kırpma `blinking(t, seed)`: kişiye göre 0.6–7 sn arayla ~0.16 sn. Odada uyuyanın, önizlemede Uzakta pozunun gözü kapalı; hareket azaltılmışsa kırpmaz.
 - `activities.js`: oda ve yere göre davranış.
   - `THEME_STYLES`: temanın elde tuttuğu (kitap | tablet), yazı aracı (kalem | tüy kalem) ve uyuma biçimi (`desk`, `lean`, `newspaper`, `tent`).

@@ -45,6 +45,20 @@ export function blinking(t, seed) {
   return c >= 0 && c < 0.04
 }
 
+// Yüz ifadesi (render.writeParts'ın mouth ve brow'u): el sallarken ve sevinirken gülüp kaşlar kalkar,
+// uyurken ağız açık, molada gülümser, çalışırken düz.
+const FACES = {
+  cheer: { mouth: 'smile', brow: 'up' },
+  sleep: { mouth: 'open', brow: 'rest' },
+  break: { mouth: 'smile', brow: 'rest' },
+  rest: { mouth: 'neutral', brow: 'rest' },
+}
+export function faceOf(status, asleep = false, gesture = null) {
+  if (gesture === 'wave' || gesture === 'cheer') return FACES.cheer
+  if (asleep) return FACES.sleep
+  return status === 'break' ? FACES.break : FACES.rest
+}
+
 // Nefes: gövde ve baş çok hafif iner kalkar.
 function breathe(p, t, seed, k = 1) {
   const w = Math.sin(t * 1.6 + seed) * k

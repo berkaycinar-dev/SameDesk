@@ -62,6 +62,8 @@ const ONLY = new URLSearchParams(window.location.search).get('only')?.split(',')
 const SHOWN = ONLY ? ALL.filter(([name]) => ONLY.includes(name)) : ALL
 const COLS = Math.min(ONLY ? 4 : 8, SHOWN.length)
 const ZOOM = Number(new URLSearchParams(window.location.search).get('zoom')) || 1
+// ?face=smile,up gibi: ağız (neutral | smile | open) ve kaş (rest | up)
+const [MOUTH = 'neutral', BROW = 'rest'] = new URLSearchParams(window.location.search).get('face')?.split(',') ?? []
 
 function sceneBoxes(kind) {
   const out = []
@@ -150,7 +152,7 @@ function Scene() {
     SHOWN.forEach(([, pose], i) => {
       const p = pose(t, i * 0.37)
       computeBones(bones, p, (i % COLS) * GAP, Math.floor(i / COLS) * GAP, 0)
-      writeParts(mesh.current, start, looks[i], bones, p.show, blinking(t, i * 0.37))
+      writeParts(mesh.current, start, looks[i], bones, p.show, blinking(t, i * 0.37), MOUTH, BROW)
       start += looks[i].length
       headTop(bones, head)
       head.y += 0.25
