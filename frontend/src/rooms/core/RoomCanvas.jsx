@@ -1,11 +1,15 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import './quietClock'
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { NeutralToneMapping, Vector3 } from 'three'
 import { TimeOfDayContext } from './roomContext'
 import { TIME_LABELS, TIME_MODES, TIME_PRESETS, autoTimeOfDay } from './timeOfDay'
+import { useQuality } from './quality'
 import usePinchDpr from './usePinchDpr'
 import './RoomCanvas.css'
+
+// bloom kütüphanesi yalnızca yüksek kalitede indirilir
+const PostFx = lazy(() => import('./PostFx'))
 
 // İzometrik kamera: 45° azimut, sabit yükseklik açısı. Sürükleme yalnızca azimutu değiştirir.
 const BASE_AZIMUTH = Math.PI / 4
@@ -379,6 +383,7 @@ export default function RoomCanvas({
 }) {
   const [mode, setMode] = useState(defaultTimeOfDay)
   const dpr = usePinchDpr(MAX_DPR)
+  const quality = useQuality()
   const hour = useCurrentHour()
   const dark = useDocumentDark()
   const timeOfDay = mode === 'auto' ? autoTimeOfDay(hour, dark) : mode
@@ -468,6 +473,11 @@ export default function RoomCanvas({
         <CameraRig bounds={bounds} view={view} arrivalRef={arrival} />
         <Lighting bounds={bounds} preset={preset} lamps={lamps} lampBoost={lampBoost} />
         <TimeOfDayContext.Provider value={preset}>{children}</TimeOfDayContext.Provider>
+        {quality === 'high' && (
+          <Suspense fallback={null}>
+            <PostFx bloom={preset.bloom ?? 0.5} />
+          </Suspense>
+        )}
       </Canvas>
 
       {/* alt şerit: araç çubuğu sağda, ipucu solda; sığmazsa ipucu bir satır yukarı sarar */}
