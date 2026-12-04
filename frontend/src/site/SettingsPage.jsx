@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { setQuality, useQuality } from '../rooms/core/quality'
+import { setQuality, setShafts, useQuality, useShaftsPref } from '../rooms/core/quality'
 import Icon from './AvatarIcons'
 import { GoalDialog } from './GoalPanel'
 import { goalPercent } from './goals'
@@ -19,7 +19,10 @@ const SETTINGS_COPY = {
   languageGroup: 'Site dili',
   quality: 'Oda görüntüsü',
   qualityGroup: 'Oda görüntü kalitesi',
-  qualityHint: 'Yüksekte ışıklar parlar, pencereden güneş huzmesi ve toz girer. Yavaş cihazda Düşük seç.',
+  qualityHint: 'Yüksekte lamba, ateş ve neon ışıkları parlar. Yavaş cihazda Düşük seç.',
+  shafts: 'Güneş huzmesi',
+  shaftsGroup: 'Pencereden giren güneş huzmesi',
+  shaftsHint: 'Pencereden giren ışık ve havada süzülen toz. Yalnızca yüksek kalitede görünür.',
   soon: 'Yakında',
   timer: 'Sayaç',
   mode: 'Sayaç türü',
@@ -84,6 +87,7 @@ function Row({ label, hint, children }) {
 export default function SettingsPage({ modePref, onModeChange, timer, timerMode, onTimerModeChange, goals, onGoalsChange }) {
   const [goalsOpen, setGoalsOpen] = useState(false)
   const quality = useQuality()
+  const shafts = useShaftsPref()
   // pomodoro süresi yalnızca sayaç baştayken değişir (usePomodoro.setPreset)
   const presetLocked = !timer.fresh
   const notify = useNotifyPref()
@@ -123,6 +127,15 @@ export default function SettingsPage({ modePref, onModeChange, timer, timerMode,
                   {QUALITY_OPTIONS.map((q) => (
                     <button key={q.id} type="button" aria-pressed={quality === q.id} onClick={() => setQuality(q.id)}>
                       {q.label}
+                    </button>
+                  ))}
+                </div>
+              </Row>
+              <Row label={SETTINGS_COPY.shafts} hint={SETTINGS_COPY.shaftsHint}>
+                <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.shaftsGroup}>
+                  {[false, true].map((on) => (
+                    <button key={String(on)} type="button" aria-pressed={shafts === on} disabled={quality !== 'high'} onClick={() => setShafts(on)}>
+                      {on ? SETTINGS_COPY.on : SETTINGS_COPY.off}
                     </button>
                   ))}
                 </div>

@@ -1,41 +1,61 @@
 import { useSyncExternalStore } from 'react'
 
-// Görsel kalite: 'high' iken odada ışık parlaması (bloom), pencereden giren güneş huzmeleri ve
-// huzmede süzülen toz var; 'low' iken yok. Cihaza göre (kullanıcıya değil) bu tarayıcıda tutulur.
-// Seçilmemişse dokunmatik ya da 4 çekirdek ve altı cihazda 'low' başlar.
+// Oda görüntü tercihleri, cihaza göre (kullanıcıya değil) bu tarayıcıda tutulur:
+// - quality: 'high' iken ışık parlaması (bloom); 'low' iken yok. Seçilmemişse dokunmatik ya da 4
+//   çekirdek ve altı cihazda 'low' başlar.
+// - shafts: pencereden giren güneş huzmesi ve tozu; varsayılan kapalı, yalnızca yüksek kalitede çizilir.
 export const QUALITY_LEVELS = ['high', 'low']
-const KEY = 'samedesk.quality'
 
-function initial() {
+function read(key) {
   try {
-    const saved = localStorage.getItem(KEY)
-    if (QUALITY_LEVELS.includes(saved)) return saved
+    return localStorage.getItem(key)
   } catch {
-    /* depolama kapalı */
+    return null
   }
+}
+
+function write(key, v) {
+  try {
+    localStorage.setItem(key, v)
+  } catch {
+    /* depolama kapalı: yalnızca bu oturumda */
+  }
+}
+
+function initialQuality() {
+  const saved = read('samedesk.quality')
+  if (QUALITY_LEVELS.includes(saved)) return saved
   const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
   const weak = typeof navigator !== 'undefined' && (navigator.hardwareConcurrency ?? 8) <= 4
   return coarse || weak ? 'low' : 'high'
 }
 
-let value = initial()
+let quality = initialQuality()
+let shafts = read('samedesk.sunShafts') === 'on'
 const listeners = new Set()
-
-export function setQuality(next) {
-  if (!QUALITY_LEVELS.includes(next) || next === value) return
-  value = next
-  try {
-    localStorage.setItem(KEY, next)
-  } catch {
-    /* yalnızca bu oturumda */
-  }
-  listeners.forEach((l) => l())
-}
-
+const notify = () => listeners.forEach((l) => l())
 const subscribe = (l) => {
   listeners.add(l)
   return () => listeners.delete(l)
 }
 
+export function setQuality(next) {
+  if (!QUALITY_LEVELS.includes(next) || next === quality) return
+  quality = next
+  write('samedesk.quality', next)
+  notify()
+}
+
+export function setShafts(on) {
+  if (on === shafts) return
+  shafts = on
+  write('samedesk.sunShafts', on ? 'on' : 'off')
+  notify()
+}
+
 /** Geçerli kalite ('high' | 'low'); değişince yeniden çizer. */
-export const useQuality = () => useSyncExternalStore(subscribe, () => value)
+export const useQuality = () => useSyncExternalStore(subscribe, () => quality)
+/** Güneş huzmesi açık mı (kullanıcı açtıysa ve kalite yüksekse). */
+export const useShafts = () => useSyncExternalStore(subscribe, () => shafts && quality === 'high')
+/** Kullanıcının huzme tercihi (kaliteden bağımsız; Ayarlar için). */
+export const useShaftsPref = () => useSyncExternalStore(subscribe, () => shafts)

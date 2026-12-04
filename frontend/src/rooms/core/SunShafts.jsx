@@ -8,7 +8,7 @@ import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, V
 // aydınlık lekeyle aynıdır. Güneş camın dışından gelmiyorsa o camdan huzme yok.
 // Güç gün zamanına göre (preset.shaft); 0 ise hiç çizilmez. Toz hareket azaltılmışsa durur.
 
-const MAX_DUST = 120
+const MAX_DUST = 40
 const MIN_PANE = 0.03 // m²: küçük camlar (gösterge, lamba camı) huzme vermez
 const MAX_LENGTH = 3.5 // m: huzme en fazla bu kadar uzanır (sonunda söner)
 const EDGE = 0.45 // m: zeminin kenarına bu kadar yakın cam pencere sayılır
@@ -107,7 +107,7 @@ function dustGeometry(shafts) {
   const seed = []
   const total = shafts.length
   if (!total) return null
-  const per = Math.max(4, Math.floor(MAX_DUST / total))
+  const per = Math.max(1, Math.floor(MAX_DUST / total))
   shafts.forEach((s, si) => {
     for (let i = 0; i < per; i++) {
       const n = si * 997 + i
@@ -167,8 +167,8 @@ export default function SunShafts({ glass, solid, sun, strength, animated }) {
   useLayoutEffect(() => {
     const m = dustMat.current
     if (!m) return
-    m.uniforms.uSize.value = 1.7 * dpr
-    m.uniforms.uColor.value.copy(color).multiplyScalar(Math.min(0.8, strength * 9))
+    m.uniforms.uSize.value = 1.4 * dpr
+    m.uniforms.uColor.value.copy(color).multiplyScalar(Math.min(0.4, strength * 10))
   }, [dpr, color, strength, dust])
   useEffect(() => () => geometry?.dispose(), [geometry])
   useEffect(() => () => dust?.dispose(), [dust])

@@ -31,7 +31,7 @@ export const TIME_PRESETS = {
     // yüksek kalitede ışık taşması gücü (PostFx)
     bloom: 0.35,
     // yüksek kalitede pencereden giren güneş huzmesinin opaklığı (SunShafts); 0: yok
-    shaft: 0.035,
+    shaft: 0.018,
   },
   evening: {
     background: '#e3cdb3',
@@ -48,7 +48,7 @@ export const TIME_PRESETS = {
     ring: '#fff3e0',
     exposure: 1.2,
     bloom: 0.7,
-    shaft: 0.05,
+    shaft: 0.025,
   },
   night: {
     background: '#1f2433',
@@ -65,7 +65,7 @@ export const TIME_PRESETS = {
     ring: '#f5ead6',
     exposure: 1.4,
     bloom: 1,
-    shaft: 0.025,
+    shaft: 0,
   },
 }
 

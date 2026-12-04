@@ -3,7 +3,7 @@ import Interactives from './Interactives'
 import { AdditiveBlending, BoxGeometry, Color, InstancedBufferAttribute, Matrix4, Vector3 } from 'three'
 import { edgeJoins, jitterColor, shadeJoinedEdges } from './edgeShade'
 import { FLAT_PLANE, getGlowTexture } from './glow'
-import { useQuality } from './quality'
+import { useShafts } from './quality'
 import { useTimeOfDay } from './roomContext'
 import SunShafts from './SunShafts'
 
@@ -71,7 +71,7 @@ export default function VoxelMeshes({ layers, reducedMotion }) {
     registry.current[name] = { mesh, items: sorted }
   }, [])
   const getLayer = useCallback((name) => registry.current[name], [])
-  const quality = useQuality()
+  const shafts = useShafts()
   const animated = !(reducedMotion ?? prefersReducedMotion())
 
   return (
@@ -111,7 +111,7 @@ export default function VoxelMeshes({ layers, reducedMotion }) {
       {interactives.length > 0 && (
         <Interactives getLayer={getLayer} interactives={interactives} layers={layers} animated={animated} />
       )}
-      {quality === 'high' && glass.length > 0 && (
+      {shafts && glass.length > 0 && (
         <SunShafts glass={glass} solid={solid} sun={preset.sun} strength={preset.shaft ?? 0} animated={animated} />
       )}
     </>
