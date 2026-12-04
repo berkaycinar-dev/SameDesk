@@ -9,6 +9,8 @@
 // Ortam: CHROME_PATH (Chrome/Edge yolu), THUMB_CAPACITY (varsayılan 6), THUMB_TIME (day | evening | night),
 // THUMB_PEOPLE (focus: masalar çalışan avatarlarla dolu; dosya adına -people eklenir; tanıtım görseli).
 // THUMB_CAPACITY=1: tek kişilik oda (Odam tasarım kartları); dosya adına -solo eklenir.
+// THUMB_SEASON (varsayılan summer: pencerede parçacık yok; winter | spring | autumn verilebilir).
+// Kalite her zaman yüksek (bloom), güneş huzmesi her zaman kapalı: oda normalde nasıl görünüyorsa öyle.
 import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -21,6 +23,7 @@ const only = process.argv.slice(2)
 const capacity = Number(process.env.THUMB_CAPACITY) || 6
 const time = process.env.THUMB_TIME || 'day'
 const people = process.env.THUMB_PEOPLE || ''
+const season = process.env.THUMB_SEASON || 'summer'
 const browserPath =
   process.env.CHROME_PATH ||
   (process.platform === 'win32' ? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' : '/usr/bin/google-chrome')
@@ -54,8 +57,13 @@ try {
   // reduced motion: avatar ve efekt animasyonları durur, kare kararlı olur
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
   await page.setViewport({ width: WIDTH, height: HEIGHT, deviceScaleFactor: SCALE })
+  // cihaz tercihleri sabit: tarayıcı profiline ya da çekirdek sayısına göre değişmesin
+  await page.evaluateOnNewDocument(() => {
+    localStorage.setItem('samedesk.quality', 'high')
+    localStorage.setItem('samedesk.sunShafts', 'off')
+  })
   for (const theme of only.length ? only : THEMES) {
-    await page.goto(`${base}?theme=${theme}&c=${capacity}&t=${time}${people ? `&people=${people}` : ''}`, { waitUntil: 'networkidle0' })
+    await page.goto(`${base}?theme=${theme}&c=${capacity}&t=${time}&season=${season}${people ? `&people=${people}` : ''}`, { waitUntil: 'networkidle0' })
     // panel, düğmeler ve ipucu görünmez; sahne zemini şeffaf (kartın kendi yüzeyi görünür)
     await page.addStyleTag({
       content: `.room-preview__panel, .room-canvas__toolbar, .room-canvas__hint { display: none !important; }
