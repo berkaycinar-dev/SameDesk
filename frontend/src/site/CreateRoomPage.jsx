@@ -135,9 +135,9 @@ function CapacityStepper({ value, max, onChange }) {
 // Telefonda sırayla sahne, temalar, ayarlar; düğme ekranın altına yapışık.
 // Lobi'nin alt sayfası; var olan odalara katılmak Lobi'de.
 // githubConfigured false: sunucuda GitHub bağlama kapalı; commit bonusu seçilemez (sunucu da reddeder).
-export default function CreateRoomPage({ onCreate, onBack, isDark = false, githubConfigured = true }) {
+export default function CreateRoomPage({ initialTheme = DEFAULT_THEME, onCreate, onBack, isDark = false, githubConfigured = true }) {
   const [name, setName] = useState('')
-  const [theme, setTheme] = useState(DEFAULT_THEME)
+  const [theme, setTheme] = useState(initialTheme)
   const [capacity, setCapacity] = useState(DEFAULT_CAPACITY)
   const [access, setAccess] = useState('public')
   const [race, setRace] = useState(false)
