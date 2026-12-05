@@ -78,6 +78,9 @@ function parseJson(text) {
 
 const GATEWAY_STATUSES = [502, 503, 504]
 const SERVER_WAKING_TEXT = 'Sunucu uyanıyor; bu 1-2 dakika sürebilir. Birazdan tekrar dene.'
+const NETWORK_TEXT = 'Sunucuya ulaşılamadı. İnternetini kontrol et; sunucu uyuyorsa uyanması 1-2 dakika sürebilir.'
+// Site, uyanma şeridi görünürken bu metinlerle açılmış uyarıyı gizler (aynı şeyi iki kez söylemesin).
+export const WAKING_TEXTS = [NETWORK_TEXT, SERVER_WAKING_TEXT]
 
 async function send(path,{ method = 'GET', body, token } = {}) {
   let res
@@ -92,7 +95,7 @@ async function send(path,{ method = 'GET', body, token } = {}) {
       body: body !== undefined ? JSON.stringify(body) : undefined,
     })
   } catch {
-    throw new ApiError(0, 'NETWORK', 'Sunucuya ulaşılamadı. İnternetini kontrol et; sunucu uyuyorsa uyanması 1-2 dakika sürebilir.')
+    throw new ApiError(0, 'NETWORK', NETWORK_TEXT)
   }
   if (res.status === 204) return null
   const data = parseJson(await res.text())
