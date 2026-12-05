@@ -43,6 +43,8 @@ const BOX = new BoxGeometry()
 const WALK_SPEED = 0.95
 const TURN_SPEED = 9
 const STAND_UP_TIME = 0.7
+// Hedef poz kesik değişince (mod, durum, esneme, yeni jest) son görünen pozdan bu kadar sn'de geçilir.
+const POSE_FADE = 0.5
 const TENT_TIME = 0.9
 // Yürüyüş adımı: metre başına bacak salınımı (radyan).
 const STRIDE = 8.2
@@ -84,9 +86,11 @@ const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
 const GLANCE_RANGE = 2.5
 const GLANCE_ARC = 1.4
 const HEAD_BONE = BONE_INDEX.head
+const LEAN_BONES = [BONE_INDEX.hips, BONE_INDEX.torso]
 
 // Sonradan gelen el sallar (oturduktan hemen sonra); uyanık ve jest yapmayan en yakın kişi 1 sn sonra
-// karşılık verir. Kalkışları el sallama bitene dek bekler.
+// karşılık verir. Kalkışları el sallama bitene dek bekler. İkisi el sallama bitene dek birbirine bakar
+// (bakış sistemiyle: başın yaw'ını tek o sürer).
 function greet(a, agents, t) {
   a.gesture = { kind: 'wave', start: t + 0.3 }
   a.holdUntil = t + 0.3 + GESTURES.wave
@@ -103,6 +107,8 @@ function greet(a, agents, t) {
   if (!best) return
   best.gesture = { kind: 'wave', start: t + 1.3 }
   best.holdUntil = Math.max(best.holdUntil ?? 0, t + 1.3 + GESTURES.wave)
+  a.glance = { id: best.id, until: a.holdUntil, greet: true }
+  best.glance = { id: a.id, until: best.holdUntil, greet: true }
 }
 function glanceAt(a, agents, t) {
   if (a.mode === 'walking') {
@@ -110,7 +116,7 @@ function glanceAt(a, agents, t) {
     return 0
   }
   const seen = a.glance && agents.get(a.glance.id)
-  if (a.glance && (t > a.glance.until || seen?.mode !== 'walking')) {
+  if (a.glance && (t > a.glance.until || !seen || (!a.glance.greet && seen.mode !== 'walking'))) {
     a.glance = null
     a.glanceNext = t + 3 + 4 * frac(a.seed * 7.3 + t)
   }
@@ -121,11 +127,13 @@ function glanceAt(a, agents, t) {
       const d = Math.hypot(b.x - a.x, b.z - a.z)
       if (d < best && Math.abs(angleTo(a.yaw, Math.atan2(b.x - a.x, b.z - a.z))) < GLANCE_ARC) {
         best = d
-        a.glance = { id, until: t + 1 + frac(a.seed * 3.1 + t) }
+        // kişiye göre 0-0.6 sn geç fark eder: yakındakilerin hepsi aynı anda dönmesin
+        const from = t + 0.6 * frac(a.seed * 5.7)
+        a.glance = { id, from, until: from + 1 + frac(a.seed * 3.1 + t) }
       }
     }
   }
-  const b = a.glance && agents.get(a.glance.id)
+  const b = a.glance && t >= (a.glance.from ?? 0) && agents.get(a.glance.id)
   if (!b) return 0
   const rel = angleTo(a.yaw, Math.atan2(b.x - a.x, b.z - a.z))
   return Math.abs(rel) < GLANCE_ARC + 0.2 ? Math.max(-0.9, Math.min(0.9, rel)) : 0
@@ -347,9 +355,10 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
       }
       a.order = order
       a.occ = o
-      // sevinç sayacı arttıysa (odak bloku bitti): yerinde sevinir, kalkışı sevinç bitene dek bekler
+      // sevinç sayacı arttıysa (odak bloku bitti): yerinde sevinir, kalkışı sevinç bitene dek bekler;
+      // uyuyan sevinmez
       if (a.cheerKey !== o.cheer) {
-        if (a.cheerKey !== undefined && o.cheer && animated) {
+        if (a.cheerKey !== undefined && o.cheer && animated && o.status !== 'away') {
           a.gesture = { kind: 'cheer', start: t }
           a.holdUntil = t + GESTURES.cheer
         }
@@ -357,7 +366,7 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
       }
       // günlük hedef tamamlandı (sayaç arttı): büyük konfetiyle sevinir
       if (a.partyKey !== o.party) {
-        if (a.partyKey !== undefined && o.party && animated) {
+        if (a.partyKey !== undefined && o.party && animated && o.status !== 'away') {
           a.gesture = { kind: 'cheer', start: t, big: true }
           a.holdUntil = t + GESTURES.cheer
         }
@@ -396,6 +405,18 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
       if (!a) continue
       const hidden = a.mode === 'inside'
       let target = targetPose(a, t, animated)
+      // 12/s karışım kesik bir değişimde ilk karelerde kolu savuruyordu (odaktan molaya geçerken kollar
+      // klavyeden kucağa): kesik değişimde son pozdan başı ve sonu yavaş bir geçiş yapılır
+      const key = `${a.mode}|${a.occ.status}|${a.yawning ? 1 : 0}|${a.gesture?.start ?? ''}`
+      if (a.poseKey !== key) {
+        if (a.poseKey !== undefined && a.pose && animated) a.fade = { from: a.pose, start: t }
+        a.poseKey = key
+      }
+      if (a.fade) {
+        const k = (t - a.fade.start) / POSE_FADE
+        if (k >= 1 || !animated) a.fade = null
+        else target = { ...blendPose(a.fade.from, target, smooth(k)), sway: target.sway }
+      }
       const sway = animated ? swayStep(a, target.sway, dt) : null
       if (a.gesture) {
         const e = t - a.gesture.start
@@ -406,11 +427,21 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
       if (a.trans) a.pose = blendPose(a.trans.fromPose, target, smooth(a.trans.k))
       const sleeping = hidden || (a.mode === 'seated' && a.on?.home && a.occ.status === 'away' && !a.yawning)
       // bakış pozun üstüne yalnızca bu karede eklenir (a.pose bir sonraki karede yeniden karışır)
-      const glance = animated && !sleeping && !a.gesture ? glanceAt(a, agents, t) : 0
+      // el sallarken de bakar (selamlaştığı kişiye); öbür jestlerde baş jestin
+      const glance = animated && !sleeping && (!a.gesture || a.gesture.kind === 'wave') ? glanceAt(a, agents, t) : 0
       a.gaze = (a.gaze ?? 0) + (glance - (a.gaze ?? 0)) * (animated ? 1 - Math.exp(-dt * 5) : 1)
-      a.pose.bones[HEAD_BONE][1] += a.gaze
+      // Bakan baş masaya eğikse dönerken kalkar (yere bakarken yana dönmesin); boşta 'look' hareketiyle
+      // toplam dönüş ±1 rad'ı geçmez.
+      const hb = a.pose.bones[HEAD_BONE]
+      const [pitch0, yaw0] = hb
+      if (a.gaze) {
+        const level = -0.06 - a.pose.bones[LEAN_BONES[0]][0] - a.pose.bones[LEAN_BONES[1]][0]
+        if (hb[0] > level) hb[0] += (level - hb[0]) * 0.8 * Math.min(1, Math.abs(a.gaze) / 0.4)
+        hb[1] = Math.max(-1, Math.min(1, hb[1] + a.gaze))
+      }
       computeBones(a.bones, a.pose, a.x, a.z, a.yaw, a.y, a.scale)
-      a.pose.bones[HEAD_BONE][1] -= a.gaze
+      hb[0] = pitch0
+      hb[1] = yaw0
       const swing = a.mode === 'seated' ? a.on?.swing : null
       if (swing && animated) {
         const angle = swing.amp * Math.sin(Math.PI * 2 * (t / swing.period + swing.phase))
@@ -1116,9 +1147,21 @@ function walk(state, world, a, t, dt) {
 
 // ---------------------------------------------------------------- pozlar
 
+// ana hareket ~24 sn, ara hareket ~7 sn; geçişte ilk FOCUS_FADE sn önceki hareketten yumuşakça
+// karışır (12/s'lik genel karışım ilk karede kolu sıçratıyordu)
+const FOCUS_CYCLE = 31
+const FOCUS_SPLIT = 0.77 * FOCUS_CYCLE
+const FOCUS_FADE = 0.8
 function focusPose(b, t, seed) {
-  // ana hareket ~24 sn, ara hareket ~7 sn
-  const act = frac((t + seed * 13) / 31) < 0.77 ? b.focus[0] : b.focus[1]
+  const c = frac((t + seed * 13) / FOCUS_CYCLE) * FOCUS_CYCLE
+  const main = c < FOCUS_SPLIT
+  const pose = activityPose(main ? b.focus[0] : b.focus[1], b, t, seed)
+  const since = main ? c : c - FOCUS_SPLIT
+  if (since >= FOCUS_FADE || b.focus[0] === b.focus[1]) return pose
+  return blendPose(activityPose(main ? b.focus[1] : b.focus[0], b, t, seed), pose, smooth(since / FOCUS_FADE))
+}
+
+function activityPose(act, b, t, seed) {
   const sit = b.sit
   switch (act) {
     case 'type':

@@ -22,10 +22,11 @@ const [HIPS, TORSO, HEAD, ARM_L, FORE_L, ARM_R, FORE_R, THIGH_L, SHIN_L, THIGH_R
 const TAU = Math.PI * 2
 const HALF_PI = Math.PI / 2
 
-// 0 → 1 → 0 nabız: period saniyelik döngünün ilk `len` saniyesinde.
+// 0 → 1 → 0 nabız: period saniyelik döngünün ilk `len` saniyesinde. Başta ve sonda hız sıfır (sin²):
+// sayfa çevirme, yudum gibi hareketler bir karede kopmadan başlar ve biter.
 const pulse = (t, period, len, offset = 0) => {
   const c = (((t + offset) % period) + period) % period
-  return c < len ? Math.sin((c / len) * Math.PI) : 0
+  return c < len ? Math.sin((c / len) * Math.PI) ** 2 : 0
 }
 const cycle = (t, period, offset = 0) => ((((t + offset) % period) + period) % period) / period
 
@@ -211,7 +212,7 @@ function reach(p, side, target, pole = [0.35, -1, -0.35]) {
   _e.setFromRotationMatrix(_bb, 'XYZ')
   set(p, arm, _e.x, _e.y, _e.z)
   set(p, arm === ARM_L ? FORE_L : FORE_R, -bend)
-  // dirsek, köke göre (deskReach için)
+  // dirsek, köke göre (deskPole için)
   _elbow.set(0, -UPPER, 0).applyMatrix4(_bb).add(_c.fromArray(BONES[arm].pivot)).applyMatrix4(_torso)
   return p
 }
@@ -231,19 +232,24 @@ function forearmDip(sit, elbow, hand) {
   return dip
 }
 
-// Masadaki el: dirsek önce `pole` yönünde; önkol masaya giriyorsa dirsek sırayla dışa ve yukarı
-// açılır (masaya dayanır). Hiçbiri olmazsa en az giren seçilir.
+// Masadaki elin dirsek yönü: önce `pole`; önkol masaya giriyorsa dirsek sırayla dışa ve yukarı açılır
+// (masaya dayanır). Hiçbiri olmazsa en az giren seçilir. Seçim pozun durağan hâlinde (nefes, tuşa
+// vuruş, sayfa çevirme eklenmeden) yapılır: hareketli hedefte kare kare başka yön seçilirse kol iki
+// duruş arasında çırpınır. targets: elin gideceği bir nokta ya da hareketin uçları (hepsine uyan yön).
 const DESK_POLES = [[0.9, -0.6, -0.3], [1, -0.3, -0.1], [1, -0.05, 0.1], [0.7, 0.25, 0.2]]
-function deskReach(p, side, target, sit, pole) {
+function deskPole(p, side, targets, sit, pole) {
+  const list = Array.isArray(targets[0]) ? targets : [targets]
   let best = null
   for (const q of pole ? [pole, ...DESK_POLES] : DESK_POLES) {
-    reach(p, side, target, q)
-    _hand.fromArray(target)
-    const dip = forearmDip(sit, _elbow, _hand)
-    if (dip <= 0.004) return p
+    let dip = 0
+    for (const target of list) {
+      reach(p, side, target, q)
+      dip = Math.max(dip, forearmDip(sit, _elbow, _hand.fromArray(target)))
+    }
+    if (dip <= 0.004) return q
     if (!best || dip < best.dip) best = { dip, q }
   }
-  return reach(p, side, target, best.q)
+  return best.q
 }
 
 // Masadaki nokta, köke göre: x yana (+ sol), f masanın ön kenarından (from: 'edge') ya da eşyanın
@@ -372,63 +378,85 @@ export function sitPose(sit, t = 0, seed = 0) {
 
 // Klavyede yazma: eller klavyenin üstünde, parmaklar sırayla vurur, baş ekrana bakar. Eller klavye
 // (yoksa masa kenarı) ölçüsüne göre yerleşir; gerekirse gövde öne eğilir.
+// Masa pozlarında eğilme, oturakta kayma, çene kaldırma ve dirsek yönü durağan pozda bulunur; nefes
+// ve baş salınımı ondan sonra eklenir (eşik kararları kare kare değişip gövde ileri geri sıçramasın).
 export function typePose(sit, t, seed) {
-  const p = breathe(seated(sit), t, seed, 0.5)
+  const p = seated(sit)
   const depth = sit.near != null && sit.far != null ? sit.far - sit.near : 0.14
   const f = Math.min(0.06, depth / 2)
   const L = deskPoint(sit, 0.095, f)
   const R = deskPoint(sit, -0.095, f)
   const lean = leanToward(p, [[1, L], [-1, R]], 0.1 + deskLean(sit))
-  p.bones[HEAD][0] = 0.12 + 0.05 * Math.sin(t * 0.4 + seed) - lean * 0.55
+  p.bones[HEAD][0] = 0.12 - lean * 0.55
+  chinUp(p, sit)
+  const qL = deskPole(p, 1, L, sit, [0.55, -1, -0.25])
+  const qR = deskPole(p, -1, R, sit, [0.55, -1, -0.25])
+  p.bones[HEAD][0] += 0.05 * (Math.sin(t * 0.4 + seed) - 1)
+  breathe(p, t, seed, 0.5)
   L[1] += 0.014 * Math.max(0, Math.sin(t * 11 + seed))
   R[1] += 0.014 * Math.max(0, Math.sin(t * 11 + Math.PI + seed))
-  chinUp(p, sit)
-  deskReach(p, 1, L, sit, [0.55, -1, -0.25])
-  return deskReach(p, -1, R, sit, [0.55, -1, -0.25])
+  reach(p, 1, L, qL)
+  return reach(p, -1, R, qR)
 }
 
 // Masadaki ekrana dokunma: sağ el ekranın üstünde kaydırır ve dokunur, sol el masanın kenarında.
 export function tapPose(sit, t, seed) {
-  const p = breathe(seated(sit), t, seed, 0.5)
+  const p = seated(sit)
   const depth = sit.near != null && sit.far != null ? sit.far - sit.near : 0.16
   const swipe = Math.sin(t * 1.3 + seed)
   const tap = pulse(t, 2.4, 0.3, seed)
-  const R = deskPoint(sit, -0.02 - 0.07 * swipe, Math.min(0.09, depth * 0.4), 0.03 - 0.025 * tap)
+  const at = (k, lift) => deskPoint(sit, -0.02 - 0.07 * k, Math.min(0.09, depth * 0.4), lift)
   const L = deskPoint(sit, 0.16, 0.05, 0, 'edge')
-  const lean = leanToward(p, [[1, L], [-1, R]], 0.14 + deskLean(sit))
-  p.bones[HEAD][0] = 0.32 + 0.05 * Math.sin(t * 0.5 + seed) - lean * 0.4
-  p.bones[HEAD][1] = -0.12 * swipe
+  // eğilme ve dirsek, kaydırmanın en uzak ucuna göre (her iki uca da yetişir)
+  const far = at(-1, 0.03)
+  const lean = leanToward(p, [[1, L], [-1, far], [-1, at(1, 0.03)]], 0.14 + deskLean(sit))
+  p.bones[HEAD][0] = 0.32 - lean * 0.4
   chinUp(p, sit)
-  deskReach(p, 1, L, sit)
-  return deskReach(p, -1, R, sit, [0.4, -1, -0.3])
+  const qL = deskPole(p, 1, L, sit)
+  const qR = deskPole(p, -1, [far, at(1, 0.03), at(-1, 0.005), at(1, 0.005)], sit, [0.4, -1, -0.3])
+  p.bones[HEAD][0] += 0.05 * (Math.sin(t * 0.5 + seed) - 1)
+  p.bones[HEAD][1] = -0.12 * swipe
+  breathe(p, t, seed, 0.5)
+  reach(p, 1, L, qL)
+  return reach(p, -1, at(swipe, 0.03 - 0.025 * tap), qR)
 }
 
 // Masadaki açık kitabı okuma: eller kitabın alt köşelerinde, baş eğik; ~8 sn'de bir sağ el sayfayı
 // kaldırıp sola çevirir.
 export function deskReadPose(sit, t, seed) {
-  const p = breathe(seated(sit), t, seed, 0.5)
-  const flip = pulse(t, 8, 1.1, seed * 3)
+  const p = seated(sit)
+  const flip = pulse(t, 8, 1.5, seed * 3)
   const L = deskPoint(sit, 0.15, 0.05)
-  const R = deskPoint(sit, -0.15 + 0.17 * flip, 0.05 + 0.04 * flip, 0.07 * flip)
-  const lean = leanToward(p, [[1, L], [-1, deskPoint(sit, -0.15, 0.05)]], 0.22 + deskLean(sit))
-  p.bones[HEAD][0] = 0.45 + 0.04 * Math.sin(t * 0.5 + seed) - lean * 0.45
-  p.bones[HEAD][1] = 0.08 * Math.sin(t * 0.21 + seed)
+  const R0 = deskPoint(sit, -0.15, 0.05)
+  const page = (k) => deskPoint(sit, -0.15 + 0.17 * k, 0.05 + 0.04 * k, 0.07 * k)
+  // eğilme yalnızca durağan ellere göre: sayfa ucunu da katınca öne kayıp başı kaldırıyordu
+  const lean = leanToward(p, [[1, L], [-1, R0]], 0.22 + deskLean(sit))
+  p.bones[HEAD][0] = 0.45 - lean * 0.45
   chinUp(p, sit)
-  deskReach(p, 1, L, sit)
-  return deskReach(p, -1, R, sit)
+  const qL = deskPole(p, 1, L, sit)
+  const qR = deskPole(p, -1, R0, sit)
+  p.bones[HEAD][0] += 0.04 * (Math.sin(t * 0.5 + seed) - 1)
+  p.bones[HEAD][1] = 0.08 * Math.sin(t * 0.21 + seed)
+  breathe(p, t, seed, 0.5)
+  reach(p, 1, L, qL)
+  return reach(p, -1, page(flip), qR)
 }
 
 // Not alma: sağ el kalemle küçük daireler çizer, sol el defteri tutar, baş deftere eğik.
 export function writePose(sit, t, seed, tool = 'pen') {
-  const p = breathe(seated(sit), t, seed, 0.5)
+  const p = seated(sit)
   const L = deskPoint(sit, 0.13, 0.07)
-  const R = deskPoint(sit, -0.06 + 0.022 * Math.sin(t * 5 + seed), 0.1 + 0.015 * Math.cos(t * 5 + seed), 0.012)
-  const lean = leanToward(p, [[1, L], [-1, R]], 0.18 + deskLean(sit))
+  // eğilme kalemin çizdiği dairenin yakın ucuna göre (uzak uç kolun gerginliğiyle karşılanır)
+  const R0 = deskPoint(sit, -0.06, 0.085, 0.012)
+  const lean = leanToward(p, [[1, L], [-1, R0]], 0.18 + deskLean(sit))
   p.bones[HEAD][0] = 0.34 - lean * 0.45
   p.bones[HEAD][1] = -0.1
   chinUp(p, sit)
-  deskReach(p, 1, L, sit)
-  deskReach(p, -1, R, sit, [0.45, -1, -0.3])
+  const qL = deskPole(p, 1, L, sit)
+  const qR = deskPole(p, -1, R0, sit, [0.45, -1, -0.3])
+  breathe(p, t, seed, 0.5)
+  reach(p, 1, L, qL)
+  reach(p, -1, deskPoint(sit, -0.06 + 0.022 * Math.sin(t * 5 + seed), 0.1 + 0.015 * Math.cos(t * 5 + seed), 0.012), qR)
   p.show = tool
   return p
 }
@@ -453,10 +481,14 @@ export function thinkPose(sit, t, seed) {
   const p = seated(sit)
   const desk = sit.rise != null
   p.bones[TORSO][0] = desk ? 0.2 : 0.08
-  p.bones[HEAD][0] = -0.12 + 0.05 * Math.sin(t * 0.3 + seed)
-  p.bones[HEAD][1] = 0.2 * Math.sin(t * 0.17 + seed)
+  p.bones[HEAD][0] = -0.12
   p.bones[HEAD][2] = 0.1
-  breathe(p, t, seed)
+  // baş ve nefes salınımı eğilme kararlarından sonra (masa pozları gibi)
+  const sway = () => {
+    p.bones[HEAD][0] += 0.05 * (Math.sin(t * 0.3 + seed) - 1)
+    p.bones[HEAD][1] = 0.2 * Math.sin(t * 0.17 + seed)
+    breathe(p, t, seed)
+  }
   // dirsek ancak masa yakınsa masaya dayanır
   if (desk && (sit.edge ?? DEFAULT_EDGE) < 0.46) {
     // dirsek masada: sağ el çeneye, sol el masanın kenarında
@@ -465,9 +497,12 @@ export function thinkPose(sit, t, seed) {
     p.hipZ -= Math.min(0.08, Math.max(0, 0.25 - sit.edge))
     leanToward(p, [[1, L], [-1, deskPoint(sit, -0.12, 0.04, 0, 'edge')]], 0)
     chinUp(p, sit)
-    deskReach(p, 1, L, sit)
+    const qL = deskPole(p, 1, L, sit)
+    sway()
+    reach(p, 1, L, qL)
     reach(p, -1, chinPoint(p), [0.15, -0.6, 1])
   } else {
+    sway()
     set(p, ARM_R, -0.9, 0, 0.35)
     set(p, FORE_R, -1.8, 0.4, 0.8)
     lapHand(p, ARM_L, FORE_L, 1)
@@ -534,7 +569,8 @@ export function sleepDeskPose(sit, t, seed) {
   const rise = sit.rise ?? 0.28
   // omuz yüksekliği: oturaktan 0.082 + 0.323 cos(eğilme); masanın ~6 cm üstü
   const lean = Math.acos(Math.max(0.3, Math.min(0.97, (rise - 0.02) / 0.323)))
-  p.bones[TORSO][0] = lean + 0.025 * w
+  // nefesin en öne eğik anına göre (baş kollara girmesin); nefes sonra geriye doğru eklenir
+  p.bones[TORSO][0] = lean + 0.025
   // masa çok yakınsa (bar tezgâhı) oturakta biraz geride durur: göğüs kenara değmez
   p.hipZ -= Math.min(0.08, Math.max(0, 0.25 - (sit.edge ?? 1)))
   set(p, HEAD, 0.3, 0, 0.45)
@@ -548,9 +584,12 @@ export function sleepDeskPose(sit, t, seed) {
   const L = deskPoint(sit, 0.035, 0.13, 0.0, 'edge')
   const R = deskPoint(sit, -0.035, 0.09, 0.05, 'edge')
   leanToward(p, [[1, L], [-1, R]], 0, 0.25)
-  deskReach(p, 1, L, sit, [1, -0.15, 0.2])
-  deskReach(p, -1, R, sit, [1, -0.15, 0.2])
-  return p
+  const qL = deskPole(p, 1, L, sit, [1, -0.15, 0.2])
+  const qR = deskPole(p, -1, R, sit, [1, -0.15, 0.2])
+  // nefes eğilme kararlarından sonra (yoksa eşikte gövde sıçrar)
+  p.bones[TORSO][0] += 0.025 * (w - 1)
+  reach(p, 1, L, qL)
+  return reach(p, -1, R, qR)
 }
 
 // Arkaya yaslanıp uyuma: eller kucakta, baş yana düşük, yavaş nefes. prop: 'newspaper' (gazete
@@ -722,13 +761,13 @@ export function viewPose(t, seed) {
 export function glassPose(t, seed) {
   const p = viewPose(t, seed)
   const k = pulse(t, 7, 3, seed * 2)
-  if (k) {
-    const s = Math.min(1, k * 1.6)
-    set(p, ARM_R, -1.45 * s + 0.5 * (1 - s), 0, -0.06 - 0.1 * s)
-    set(p, FORE_R, -0.2 * s + 0.25 * (1 - s), 0, -1.2 * (1 - s))
-    p.bones[HEAD][1] = -0.15 * s + p.bones[HEAD][1] * (1 - s)
-  }
-  return p
+  if (!k) return p
+  // uzanan kol arkadaki duruştan karışır (önceden önkol uçlarda ters yönden başlayıp sıçrıyordu)
+  const reachOut = { ...p, bones: p.bones.map((r) => [...r]) }
+  set(reachOut, ARM_R, -1.45, 0, -0.16)
+  set(reachOut, FORE_R, -0.2)
+  reachOut.bones[HEAD][1] = -0.15
+  return blendPose(p, reachOut, Math.min(1, k * 1.6))
 }
 
 // Eğilip aşağı bakma (vitrin).
@@ -1014,20 +1053,22 @@ export function fishPose(t, seed) {
 export function skipPose(t, seed) {
   const p = viewPose(t, seed)
   const c = cycle(t, 4.5, seed * 2) * 4.5
-  if (c < 1.6) {
-    const wind = Math.min(1, c / 0.8)
-    const fling = c > 1.1 ? (c - 1.1) / 0.5 : 0
-    p.hipX = 0
-    squatLight(p, 0.5 * wind)
-    p.bones[TORSO][1] = -0.5 * wind + 0.9 * fling
-    p.bones[HEAD][1] = 0.3 * wind - 0.3 * fling
-    set(p, ARM_R, -0.4 * wind, 0, -1.0 * wind + 1.2 * fling)
-    set(p, FORE_R, -0.5 * wind)
-    set(p, ARM_L, -0.3 * wind, 0, 0.5 * wind)
-    set(p, FORE_L, -0.4)
-    p.show = c < 1.25 ? 'stone' : null
-  }
-  return p
+  if (c >= 2) return p
+  const wind = Math.min(1, c / 0.8)
+  const fling = Math.min(1, Math.max(0, (c - 1.1) / 0.5))
+  const th = { ...p, bones: p.bones.map((r) => [...r]), hipX: 0 }
+  squatLight(th, 0.5 * wind)
+  th.bones[TORSO][1] = -0.5 * wind + 0.9 * fling
+  th.bones[HEAD][1] = 0.3 * wind - 0.3 * fling
+  set(th, ARM_R, -0.4 * wind, 0, -1.0 * wind + 1.2 * fling)
+  set(th, FORE_R, -0.5 * wind)
+  set(th, ARM_L, -0.3 * wind, 0, 0.5 * wind)
+  set(th, FORE_L, -0.4)
+  th.show = c < 1.25 ? 'stone' : null
+  // atış duruşuna 0.35 sn'de girer, atıştan sonra 0.4 sn'de geri döner (önceden iki uçta sıçrıyordu)
+  const out = blendPose(p, th, smooth(Math.min(1, c / 0.35, (2 - c) / 0.4)))
+  out.show = th.show
+  return out
 }
 
 function squatLight(p, k) {
@@ -1053,9 +1094,18 @@ export function drinkPose(t, seed) {
   return p
 }
 
-// İki poz arasında doğrusal geçiş (k = 0 → a, 1 → b). Görünen eşya yarıdan sonra b'ninki olur.
+// İki poz arasında geçiş (k = 0 → a, 1 → b): kemik dönüşleri dördeyle en kısa yaydan, konumlar
+// doğrusal. Euler açıları doğrudan karışsaydı ±π sınırını geçen kol (masadaki ters kinematik) uzun
+// yoldan dönüp savrulurdu. Görünen eşya yarıdan sonra b'ninki olur.
+const _qa = new Quaternion()
+const _qb = new Quaternion()
 export function blendPose(a, b, k) {
-  const bones = a.bones.map((r, i) => r.map((v, j) => v + (b.bones[i][j] - v) * k))
+  const bones = a.bones.map((r, i) => {
+    _qa.setFromEuler(_e.set(r[0], r[1], r[2], 'XYZ'))
+    _qb.setFromEuler(_e.set(...b.bones[i], 'XYZ'))
+    _e.setFromQuaternion(_qa.slerp(_qb, k), 'XYZ')
+    return [_e.x, _e.y, _e.z]
+  })
   const mixv = (x, y) => (x ?? 0) + ((y ?? 0) - (x ?? 0)) * k
   return { hipY: mixv(a.hipY, b.hipY), hipX: mixv(a.hipX, b.hipX), hipZ: mixv(a.hipZ, b.hipZ), bones, show: k < 0.5 ? a.show : b.show }
 }
@@ -1105,8 +1155,9 @@ function gestureTarget(base, kind, e, opts) {
     set(p, ARM_L, -0.3, 0, 1.85)
     set(p, FORE_L, 0, 0, 1.15 + 0.38 * swing)
     p.bones[TORSO][2] += 0.04
-    // baş selamı: önce eğilir, sonra hafif yana yatık kalır
-    p.bones[HEAD][0] += 0.24 * bump(e, 0.15, 0.75) - 0.04
+    // baş masadan kalkar (gövde eğik olsa da yüz ileri bakar; eklemeli olsaydı masaya bakık kalırdı),
+    // selam verir, sonra hafif yana yatık kalır. Kime döneceğini (yaw) AvatarCrowd'daki bakış verir.
+    p.bones[HEAD][0] = 0.24 * bump(e, 0.15, 0.75) - 0.06 - p.bones[HIPS][0] - p.bones[TORSO][0]
     p.bones[HEAD][2] -= 0.1
   } else if (kind === 'stretch') {
     // oturduğu yerde gerinme: iki kol baş üstüne uzanır, gövde ve baş geriye yaslanır, kollar yavaşça
@@ -1146,26 +1197,12 @@ function gestureTarget(base, kind, e, opts) {
   return p
 }
 
-// İki poz arasında kemik dönüşleri dördeyle (en kısa yay), konumlar doğrusal karışır.
-const _qa = new Quaternion()
-const _qb = new Quaternion()
-function slerpPose(a, b, k) {
-  const bones = a.bones.map((r, i) => {
-    _qa.setFromEuler(_e.set(r[0], r[1], r[2], 'XYZ'))
-    _qb.setFromEuler(_e.set(...b.bones[i], 'XYZ'))
-    _e.setFromQuaternion(_qa.slerp(_qb, k), 'XYZ')
-    return [_e.x, _e.y, _e.z]
-  })
-  const mixv = (x, y) => (x ?? 0) + ((y ?? 0) - (x ?? 0)) * k
-  return { hipY: mixv(a.hipY, b.hipY), hipX: mixv(a.hipX, b.hipX), hipZ: mixv(a.hipZ, b.hipZ), bones, show: k < 0.5 ? a.show : b.show }
-}
-
 /** Pozun üstüne jest ekler; süre dolduysa pozu olduğu gibi döner. opts: { brim } (hat: kep siperi). */
 export function gesturePose(base, kind, e, opts) {
   const dur = GESTURES[kind]
   if (!dur || e < 0 || e >= dur) return base
   const k = smooth(Math.min(1, e / GESTURE_IN[kind], (dur - e) / GESTURE_OUT))
-  return slerpPose(base, gestureTarget(base, kind, e, opts), k)
+  return blendPose(base, gestureTarget(base, kind, e, opts), k)
 }
 
 // Mola hareketleri: ad → (t, seed, prop) => poz. Mola yerleri (activities.js) bunlara bağlanır.
