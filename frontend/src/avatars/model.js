@@ -654,21 +654,24 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
     add('foreR', [0, -0.29, 0.06], [0.01, 0.01, 0.16], '#3a2a20', { show: 'quill' })
     add('foreR', [0, -0.29, 0.1], [0.018, 0.05, 0.12], '#f2efe8', { show: 'quill', rot: [0.3, 0, 0] })
   }
-  // elde dik tutulan kaplar: kol yataya yakınken ağzı yukarı bakar (önkolun +z'si yukarı)
+  // elde dik tutulan kaplar: kol yataya yakınken ağzı yukarı bakar (önkolun +z'si yukarı). Kap
+  // yumruğun avuç tarafında (+x) durur, yumruk yan yüzünü sarar; el (x ±0.045, z ±0.045) kabın
+  // alt-iç kısmını örter, böylece kap elin üstünde dengede değil elde tutuluyor görünür.
   const upright = [Math.PI / 2, 0, 0]
   if (want('mug')) {
-    add('foreR', [0, -0.26, 0.085], [0.075, 0.095, 0.075], mug, { show: 'mug', rot: upright })
-    add('foreR', [0, -0.26, 0.1345], [0.06, 0.004, 0.06], '#4a2f22', { show: 'mug', rot: upright })
-    add('foreR', [0.05, -0.26, 0.085], [0.025, 0.05, 0.02], mug, { show: 'mug', rot: upright })
+    // kulp yumruğun içinden geçer (el kulptan tutar), gövde yumruğun avuç tarafında
+    add('foreR', [0.0975, -0.25, 0.035], [0.075, 0.095, 0.075], mug, { show: 'mug', rot: upright })
+    add('foreR', [0.0975, -0.25, 0.0845], [0.06, 0.004, 0.06], '#4a2f22', { show: 'mug', rot: upright })
+    add('foreR', [0.045, -0.25, 0.035], [0.03, 0.05, 0.02], mug, { show: 'mug', rot: upright })
   }
   if (want('teaGlass')) {
-    add('foreR', [0, -0.25, 0.075], [0.045, 0.07, 0.045], '#a8401c', { show: 'teaGlass', rot: upright })
-    add('foreR', [0, -0.25, 0.112], [0.052, 0.008, 0.052], '#e8d9c0', { show: 'teaGlass', rot: upright })
-    add('foreR', [0, -0.25, 0.038], [0.075, 0.006, 0.075], '#c43c3c', { show: 'teaGlass', rot: upright })
+    add('foreR', [0.055, -0.25, 0.03], [0.045, 0.07, 0.045], '#a8401c', { show: 'teaGlass', rot: upright })
+    add('foreR', [0.055, -0.25, 0.067], [0.052, 0.008, 0.052], '#e8d9c0', { show: 'teaGlass', rot: upright })
+    add('foreR', [0.055, -0.25, -0.007], [0.075, 0.006, 0.075], '#c43c3c', { show: 'teaGlass', rot: upright })
   }
   if (want('paperCup')) {
-    add('foreR', [0, -0.255, 0.08], [0.06, 0.09, 0.06], '#f6f6f2', { show: 'paperCup', rot: upright })
-    add('foreR', [0, -0.255, 0.127], [0.066, 0.008, 0.066], '#6aa8d8', { show: 'paperCup', rot: upright })
+    add('foreR', [0.06, -0.25, 0.035], [0.06, 0.09, 0.06], '#f6f6f2', { show: 'paperCup', rot: upright })
+    add('foreR', [0.06, -0.25, 0.082], [0.066, 0.008, 0.066], '#6aa8d8', { show: 'paperCup', rot: upright })
   }
   // simit: susamlı halka, elin üstünde dik (önkol yataykenki dikey düzlemde)
   if (want('simit')) {
@@ -683,9 +686,12 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
     add('foreL', [0, -0.25, 0.13], [0.11, 0.006, 0.11], '#f0d08a', { show: 'ramen', rot: upright })
     for (const x of [-0.012, 0.012]) add('foreR', [x, -0.29, 0.07], [0.008, 0.008, 0.2], '#c8a06a', { show: 'ramen' })
   }
+  // telefon: arka ucu yumruğun içinde, parmakların önünden çıkar; hafif öne eğik, ekran yukarı
+  // gözlere bakar (telefon pozlarında göz yönü önkola göre ~(0.2, -0.4, 0.9))
   if (want('phone')) {
-    add('foreR', [0, -0.28, 0.045], [0.07, 0.13, 0.012], '#1e2028', { show: 'phone' })
-    add('foreR', [0, -0.28, 0.052], [0.058, 0.11, 0.004], '#7ad0ff', { show: 'phone' })
+    const tilt = { show: 'phone', rot: [0.15, 0, 0] }
+    add('foreR', [0, -0.324, -0.01], [0.07, 0.13, 0.012], '#1e2028', tilt)
+    add('foreR', [0, -0.325, -0.003], [0.058, 0.11, 0.004], '#7ad0ff', tilt)
   }
   if (want('dart')) {
     add('foreR', [0, -0.29, 0.06], [0.014, 0.014, 0.12], '#c8ccd2', { show: 'dart' })

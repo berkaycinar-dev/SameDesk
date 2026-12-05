@@ -132,7 +132,7 @@ function handsBehind(p) {
 
 // Sağ elde göğüs önünde tutulan kap: ağza kaldırma döngüsü (k: 0 → 1 → 0).
 function sipArm(p, k) {
-  set(p, ARM_R, -0.3 - 0.6 * k, 0, 0.15 + 0.25 * k)
+  set(p, ARM_R, -0.3 - 0.85 * k, 0, 0.15 + 0.25 * k)
   set(p, FORE_R, -1.4 - 0.15 * k, 0, 0.6 + 0.05 * k)
   p.bones[HEAD][0] -= 0.2 * k
   p.bones[HEAD][1] *= 1 - k
