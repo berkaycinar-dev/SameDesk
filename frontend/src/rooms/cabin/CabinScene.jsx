@@ -32,7 +32,8 @@ export default function CabinScene({ layout, onSpotClick, reducedMotion, childre
 
   return (
     <RoomCanvas bounds={room.bounds} lamps={room.lights} presets={CABIN_PRESETS} {...canvasProps}>
-      <VoxelMeshes layers={room.layers} />
+      {/* dışarısı hep karlı: kendi karı (SnowEffect) var, mevsim efekti üst üste binmesin */}
+      <VoxelMeshes layers={room.layers} season={false} />
       {room.fires.length > 0 && <FireEffect fires={room.fires} animated={animated} />}
       {room.snow.length > 0 && <SnowEffect windows={room.snow} animated={animated} />}
       {room.steams.length > 0 && <SteamEffect steams={room.steams} animated={animated} />}

@@ -6,17 +6,18 @@ import { findWindows } from './windows'
 
 // Mevsim efekti (VoxelMeshes çizer, yüksek kalitede): pencere camlarında dışarıda yağan kar (Aralık-Şubat),
 // uçuşan çiçek yaprağı (Mart-Mayıs) ya da düşen yaprak (Eylül-Kasım); yazın yok. Parçacıklar camın iç
-// yüzünün hemen önünde, bölmenin içinde kalır; dışarıda yağıyormuş gibi okunur. Hareket shader'da;
+// yüzünün hemen önünde, bölmenin içinde kalır; dışarıda yağıyormuş gibi okunur. Taneler odanın voxel
+// diliyle uyumlu, dünya ölçüsünde kare piksel (dağ evindeki kar gibi), seyrek. Hareket shader'da;
 // hareket azaltılmışsa durur. Uzay ve sualtı gibi dışı dünya olmayan temalar kapatır (season={false}).
 
-const DENSITY = 22 // m² cam başına parçacık
-const MAX_PARTICLES = 320
+const DENSITY = 8 // m² cam başına parçacık
+const MAX_PARTICLES = 120
 
-// fall: düşüş hızı (m/sn), sway: yana salınım (m), size: piksel, colors: rastgele seçilir
+// fall: düşüş hızı (m/sn), sway: yana salınım (m), size: kare kenarı (m), colors: rastgele seçilir
 const STYLES = {
-  winter: { fall: 0.28, sway: 0.05, size: 3.2, round: 1, colors: ['#ffffff', '#f1f6ff', '#e6eefc'] },
-  spring: { fall: 0.16, sway: 0.12, size: 3, round: 1, colors: ['#ffd1dc', '#ffc0d0', '#fff0f4', '#f7b6c8'] },
-  autumn: { fall: 0.22, sway: 0.1, size: 3.6, round: 0, colors: ['#d9772b', '#c4501f', '#e8a93a', '#a8642a'] },
+  winter: { fall: 0.13, sway: 0.03, size: 0.022, colors: ['#ffffff', '#f1f6ff'] },
+  spring: { fall: 0.09, sway: 0.06, size: 0.02, colors: ['#ffd1dc', '#f7b6c8', '#fff0f4'] },
+  autumn: { fall: 0.11, sway: 0.05, size: 0.024, colors: ['#d9772b', '#c4501f', '#e8a93a'] },
 }
 
 const rnd = (n) => {
@@ -73,6 +74,7 @@ uniform float uTime;
 uniform float uFall;
 uniform float uSway;
 uniform float uSize;
+uniform float uScreenH;
 varying vec3 vColor;
 varying float vAlpha;
 void main() {
@@ -81,19 +83,17 @@ void main() {
   float width = length(aAcross);
   float u = fract(aSeed.x + sin(uTime * (0.8 + aSeed.z) + aSeed.x * 40.0) * uSway / width);
   vec3 p = position + aAcross * u + vec3(0.0, aHeight * v, 0.0);
-  vAlpha = smoothstep(0.0, 0.1, v) * smoothstep(1.0, 0.88, v) * (0.55 + 0.45 * aSeed.z);
+  vAlpha = smoothstep(0.0, 0.06, v) * smoothstep(1.0, 0.94, v);
   vColor = aColor;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-  gl_PointSize = uSize * (0.7 + 0.6 * aSeed.x);
+  // ortografik: dünya ölçüsü (m) ekran pikseline; tam piksele yuvarlı, keskin kare
+  gl_PointSize = max(2.0, floor(uSize * projectionMatrix[1][1] * uScreenH * 0.5 + 0.5));
 }`
 
 const FRAGMENT = `
-uniform float uRound;
 varying vec3 vColor;
 varying float vAlpha;
 void main() {
-  vec2 q = gl_PointCoord - 0.5;
-  if (uRound > 0.5 && dot(q, q) > 0.25) discard;
   gl_FragColor = vec4(vColor, vAlpha);
 }`
 
@@ -101,10 +101,11 @@ export default function SeasonWindows({ glass, solid, animated }) {
   const season = currentSeason()
   const style = STYLES[season]
   const dpr = useThree((s) => s.viewport.dpr)
+  const height = useThree((s) => s.size.height)
   const geometry = useMemo(() => (style ? buildGeometry(findWindows(glass, solid), style) : null), [glass, solid, style])
   const params = useMemo(
     () => ({
-      uniforms: { uTime: { value: 0 }, uFall: { value: 0 }, uSway: { value: 0 }, uSize: { value: 3 }, uRound: { value: 1 } },
+      uniforms: { uTime: { value: 0 }, uFall: { value: 0 }, uSway: { value: 0 }, uSize: { value: 0.02 }, uScreenH: { value: 1 } },
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
       transparent: true,
@@ -118,11 +119,11 @@ export default function SeasonWindows({ glass, solid, animated }) {
     if (!m || !style) return
     m.uniforms.uFall.value = style.fall
     m.uniforms.uSway.value = style.sway
-    m.uniforms.uRound.value = style.round
-    m.uniforms.uSize.value = style.size * dpr
+    m.uniforms.uSize.value = style.size
+    m.uniforms.uScreenH.value = height * dpr
     // hareket azaltılmışsa sabit, rastgele görünen bir an
     if (!animated) m.uniforms.uTime.value = 37
-  }, [style, dpr, animated, geometry])
+  }, [style, dpr, height, animated, geometry])
   useEffect(() => () => geometry?.dispose(), [geometry])
   useFrame(({ clock, invalidate }) => {
     if (!mat.current || !animated) return
