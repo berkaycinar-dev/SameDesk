@@ -126,6 +126,8 @@ function focusPageStart(main) {
 
 // Girilen oda yenilemede kaybolmasın: kimliği saklanır, açılışta oda listesinde varsa ona dönülür.
 const ROOM_KEY = 'samedesk.current-room'
+// Header sayacının götürdüğü son oda sayfası: 'odam' | 'oda'.
+const STAGE_KEY = 'samedesk.last-stage'
 function loadCurrentId() {
   try {
     const id = JSON.parse(localStorage.getItem(ROOM_KEY) ?? 'null')?.id
@@ -738,6 +740,24 @@ export default function Site() {
   }
 
   const roomPage = page === 'odam' || (page === 'oda' && shownRoom)
+  // header sayacı en son açılan odaya (Odam ya da ortak oda) götürür; ortak odadan çıkıldıysa Odam'a
+  // (yenilemede de hatırlanır: bu tarayıcıda STAGE_KEY)
+  const [lastStage, setLastStage] = useState(() => {
+    try {
+      return localStorage.getItem(STAGE_KEY)
+    } catch {
+      return null
+    }
+  })
+  if ((page === 'odam' || page === 'oda') && lastStage !== page) setLastStage(page)
+  useEffect(() => {
+    try {
+      if (lastStage) localStorage.setItem(STAGE_KEY, lastStage)
+    } catch {
+      /* yok say: yalnızca bu oturumda hatırlanır */
+    }
+  }, [lastStage])
+  const timerHome = current && lastStage !== 'odam' ? 'oda' : 'odam'
   const baseClass = roomPage ? 'site-stage-main' : page === 'anasayfa' ? 'site-landing-main' : GUEST_PAGES.has(page) ? 'site-main site-main--auth' : 'site-main'
   const mainClass = navTarget ? `${baseClass} site-enter` : baseClass
   // Odaya bir gezinmeyle gelindiyse varış anı oynar (yenilemede oynamaz).
@@ -758,14 +778,14 @@ export default function Site() {
       clock: pomodoro ? formatClock(timer.remaining) : st.clock,
       progress: pomodoro && !timer.fresh && timer.total > 0 ? 1 - timer.remaining / timer.total : null,
       toggle: st.toggle,
-      theme: current ? current.theme : loadMyRoom(user).theme,
+      theme: timerHome === 'oda' ? current.theme : loadMyRoom(user).theme,
       ghost: Boolean(roomPage),
     }
   })()
 
   return (
     <div className={`site${focusMode ? ' site--focus' : ''}`}>
-      {!focusMode && <SiteHeader user={user} pages={PAGES} page={page} navPage={NAV_OF[page] ?? page} onGo={go} onLogout={signOut} modePref={modePref} onModeChange={setModePref} wide={Boolean(roomPage)} timer={headerTimer} onTimerOpen={() => go(current ? 'oda' : 'odam')} />}
+      {!focusMode && <SiteHeader user={user} pages={PAGES} page={page} navPage={NAV_OF[page] ?? page} onGo={go} onLogout={signOut} modePref={modePref} onModeChange={setModePref} wide={Boolean(roomPage)} timer={headerTimer} onTimerOpen={() => go(timerHome)} />}
 
       {/* Sayfa adı gezinmeden sonra burada duyurulur; aynı ad tekrar gelirse önce boşaltılır (go). */}
       <p className="sr-only" role="status" aria-live="polite">
