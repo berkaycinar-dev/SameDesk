@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { pauseStopwatchAt, siteLeftAt } from './siteAlive'
+import { RESUMED_EVENT, capStopwatchRun, pauseStopwatchAt, siteLeftAt } from './siteAlive'
 
 // Kronometre: süre sınırı olmadan ileri sayar. Başlangıç zamanı (startedAt) ve duraklamaya kadar biriken
 // süre (base) tutulur; sekme arka planda kalsa da süre kaymaz. Durum localStorage'a yazılır: yenileme ve
 // başka sekme kronometreyi silmez. Her tam dakika bir kez onMinutes ile bugünkü odak sayımına eklenir
 // (credited: sayılmış dakika); sıfırlayınca sayılanlar sayımda kalır, yarım dakika düşer.
 // Mola (brk): kronometre sıfırlanmadan durur; moladan dönünce kaldığı yerden devam eder.
+// Unutulan kronometre: bir koşu en çok MAX_RUN_MS sürer (sonra o anda durur); bilgisayar uyurken açık kalan
+// sekme uyanınca kronometre sitenin en son açık olduğu anda durur. Sunucu da aynı sınırı uygular.
 const KEY = 'samedesk.stopwatch'
 const EMPTY = { running: false, startedAt: 0, base: 0, credited: 0, brk: false }
 const TICK_MS = 250
@@ -45,7 +47,7 @@ export default function useStopwatch({ onMinutes, onStart } = {}) {
   const [start] = useState(() => {
     const saved = read()
     const leftAt = siteLeftAt()
-    const s = leftAt === null ? saved : pauseStopwatchAt(saved, leftAt)
+    const s = capStopwatchRun(leftAt === null ? saved : pauseStopwatchAt(saved, leftAt), Date.now())
     return { sw: s, away: s !== saved }
   })
   const [sw, setSw] = useState(start.sw)
@@ -90,12 +92,25 @@ export default function useStopwatch({ onMinutes, onStart } = {}) {
       const t = Date.now()
       setNow(t)
       const s = swRef.current
-      const next = settle(s, t)
+      const next = settle(capStopwatchRun(s, t), t)
       if (next !== s) commit(next)
     }
     const id = setInterval(tick, TICK_MS)
     return () => clearInterval(id)
   }, [sw.running, settle, commit])
+
+  // Sayfa açıkken bilgisayar uyuduysa: kronometre sitenin en son açık olduğu anda durur, uyku sayılmaz.
+  useEffect(() => {
+    const onResumed = (e) => {
+      const s = swRef.current
+      const paused = pauseStopwatchAt(s, e.detail)
+      if (paused === s) return
+      setNow(Date.now())
+      commit(settle(paused, e.detail))
+    }
+    window.addEventListener(RESUMED_EVENT, onResumed)
+    return () => window.removeEventListener(RESUMED_EVENT, onResumed)
+  }, [settle, commit])
 
   // başka sekme başlattı / durdurduysa onunkini al
   useEffect(() => {
