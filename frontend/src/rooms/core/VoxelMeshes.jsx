@@ -10,6 +10,8 @@ import SunShafts from './SunShafts'
 
 // Tüm odalar aynı geometriyi paylaşır; GPU'ya bir kez yüklenir.
 const BOX = new BoxGeometry()
+// yüksek kalitede ampul rengi çarpanı (PostFx eşiği 1.6'nın üstüne çıkar)
+const BULB_HDR = 2.5
 
 // Varsayılan izometrik kameradan sahneye bakışın tersi (45° azimut, 33° yükseklik; RoomCanvas ile
 // aynı). Kamera yalnızca ±40° döndüğü için bu yöne göre yapılan sıralama her açıda geçerli kalır.
@@ -75,6 +77,9 @@ export default function VoxelMeshes({ layers, reducedMotion, season = true }) {
   const getLayer = useCallback((name) => registry.current[name], [])
   const shafts = useShafts()
   const quality = useQuality()
+  // yüksek kalitede ampul HDR (1'in üstü): bloom yalnızca ampulü yakalar, lambanın aydınlattığı masa ya da
+  // zemin parlamaz (PostFx eşiği). Ton eşleme bloom'dan sonra olduğu için ampul yine aynı renkte okunur.
+  const bulbColor = useMemo(() => new Color(preset.bulb).multiplyScalar(quality === 'high' ? BULB_HDR : 1), [preset.bulb, quality])
   const animated = !(reducedMotion ?? prefersReducedMotion())
 
   return (
@@ -91,7 +96,7 @@ export default function VoxelMeshes({ layers, reducedMotion, season = true }) {
       )}
       {bulb.length > 0 && (
         <InstancedLayer items={bulb} geometry={BOX} onReady={onReady} name="bulb">
-          <meshBasicMaterial color={preset.bulb} />
+          <meshBasicMaterial color={bulbColor} />
         </InstancedLayer>
       )}
       {glow.length > 0 && (

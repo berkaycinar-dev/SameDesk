@@ -29,7 +29,7 @@ export const TIME_PRESETS = {
     // karanlık saatlerde daha çok açılır
     exposure: 1.15,
     // yüksek kalitede ışık taşması gücü (PostFx)
-    bloom: 0.35,
+    bloom: 0.25,
     // yüksek kalitede pencereden giren güneş huzmesinin opaklığı (SunShafts); 0: yok
     shaft: 0.018,
   },
@@ -47,7 +47,7 @@ export const TIME_PRESETS = {
     bulb: '#ffe0a0',
     ring: '#fff3e0',
     exposure: 1.2,
-    bloom: 0.7,
+    bloom: 0.5,
     shaft: 0.025,
   },
   night: {
@@ -64,7 +64,7 @@ export const TIME_PRESETS = {
     bulb: '#ffe6a8',
     ring: '#f5ead6',
     exposure: 1.4,
-    bloom: 1,
+    bloom: 0.7,
     shaft: 0,
   },
 }

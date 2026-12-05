@@ -125,10 +125,11 @@ export default function SeasonWindows({ glass, solid, animated }) {
     if (!animated) m.uniforms.uTime.value = 37
   }, [style, dpr, height, animated, geometry])
   useEffect(() => () => geometry?.dispose(), [geometry])
-  useFrame(({ clock, invalidate }) => {
+  // kare isteği yok: odanın 15 fps zamanlayıcısının karelerine katılır (her karede invalidate tam
+  // yenileme hızında, bloom'la birlikte tüm odayı çizdiriyordu)
+  useFrame(({ clock }) => {
     if (!mat.current || !animated) return
     mat.current.uniforms.uTime.value = clock.elapsedTime
-    invalidate()
   })
   if (!geometry) return null
   return (
