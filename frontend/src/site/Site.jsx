@@ -34,6 +34,7 @@ import {
   loadRoomsCache,
   recordJoin,
   saveRoomsCache,
+  setRoomStatus,
 } from './roomStore'
 import { GithubLinkDialog, RoomConfirmDialog, RoomLimitDialog } from './RoomDialogs'
 import GithubLinkedPage, { GithubInstalledPage } from './GithubLinkedPage'
@@ -349,9 +350,10 @@ export default function Site() {
   // (/oda adresi, yenileme, hatırlanan oda, oluşturma sonrası) karar sunucudadır: böyle bir oda ancak sunucu
   // oturumu açınca gösterilir (admittedId); 409 GITHUB_NOT_LINKED gelirse Lobi'ye dönülür, uyarı açılır.
   const [admittedId, setAdmittedId] = useState(null)
-  // Ortak odadayken sunucuda oturum açık tutulur: girişte açılır, düzenli sinyal gider, çıkınca kapanır.
+  // Ortak odadayken sunucuda oturum açık tutulur: girişte açılır, düzenli sinyal gider, "Odadan çık"la
+  // kapanır. Başka sayfaya geçmek odadan çıkarmaz (Lobi ve header sayacı odaya geri götürür).
   // Böylece odadaki gerçek kişiler (aktif üyeler) listelenebilir.
-  const inRoomId = user && page === 'oda' && current ? current.id : null
+  const inRoomId = user && current ? current.id : null
   const showWaking = waking && (page === 'lobi' || page === 'sayfam')
   const shownRoom = current && (!current.commitBonus || admittedId === current.id) ? current : null
   // Geri / ileri düğmeleri. Avatar sayfasında kaydedilmemiş değişiklik varsa adres avatar sayfasında
@@ -472,6 +474,11 @@ export default function Site() {
       exitRoom(inRoomId).catch(() => {})
     }
   }, [inRoomId])
+  // Odadasın ama oda sayfasında değilsin: odadakiler "Uzakta" görür, sunucu odak saymaz (yarış). Oda
+  // sayfasına dönünce MyRoomPage gerçek durumu yeniden yazar.
+  useEffect(() => {
+    if (admittedId && page !== 'oda') setRoomStatus(admittedId, { status: 'away' }).catch(() => {})
+  }, [admittedId, page])
 
   // Sınır penceresi: kurduğun ya da üyesi olduğun odalardan biri silinir / ayrılınır.
   const LIMIT_ROOMS = {
@@ -738,7 +745,7 @@ export default function Site() {
 
   // header'daki mini sayaç: seçili sayaç (pomodoro ya da kronometre) her sayfada; odalarda sayaç zaten
   // panelde olduğu için orada görünmez ama yeri tutulur (ghost): sekmeler sayfa değişince kaymaz.
-  // Görsel Odam'ın teması; dokununca Odam açılır.
+  // Görsel içinde bulunduğun ortak odanın (yoksa Odam'ın) teması; dokununca o oda açılır.
   const headerTimer = (() => {
     if (!user) return null
     const st = stageTimerOf(timerMode, timer, stopwatch)
@@ -751,14 +758,14 @@ export default function Site() {
       clock: pomodoro ? formatClock(timer.remaining) : st.clock,
       progress: pomodoro && !timer.fresh && timer.total > 0 ? 1 - timer.remaining / timer.total : null,
       toggle: st.toggle,
-      theme: loadMyRoom(user).theme,
+      theme: current ? current.theme : loadMyRoom(user).theme,
       ghost: Boolean(roomPage),
     }
   })()
 
   return (
     <div className={`site${focusMode ? ' site--focus' : ''}`}>
-      {!focusMode && <SiteHeader user={user} pages={PAGES} page={page} navPage={NAV_OF[page] ?? page} onGo={go} onLogout={signOut} modePref={modePref} onModeChange={setModePref} wide={Boolean(roomPage)} timer={headerTimer} onTimerOpen={() => go('odam')} />}
+      {!focusMode && <SiteHeader user={user} pages={PAGES} page={page} navPage={NAV_OF[page] ?? page} onGo={go} onLogout={signOut} modePref={modePref} onModeChange={setModePref} wide={Boolean(roomPage)} timer={headerTimer} onTimerOpen={() => go(current ? 'oda' : 'odam')} />}
 
       {/* Sayfa adı gezinmeden sonra burada duyurulur; aynı ad tekrar gelirse önce boşaltılır (go). */}
       <p className="sr-only" role="status" aria-live="polite">
@@ -832,6 +839,8 @@ export default function Site() {
             joined={joined}
             username={user?.username}
             waking={waking}
+            current={current}
+            onResume={() => go('oda')}
             receipt={receipt}
             onCloseReceipt={() => setReceipt(null)}
             onEnter={enter}
