@@ -767,7 +767,8 @@ export default function Site() {
 
       <main key={page} ref={mainRef} className={mainClass}>
         {notice && !(showWaking && WAKING_TEXTS.includes(notice)) && (
-          <div className="site-notice" role="status">
+          <div className={WAKING_TEXTS.includes(notice) ? 'site-notice site-notice--waking' : 'site-notice'} role="status">
+            {WAKING_TEXTS.includes(notice) && <span className="site-notice__pulse" aria-hidden="true" />}
             <span>{notice}</span>
             <button type="button" className="icon-btn" onClick={() => setNotice('')} aria-label={DELETED_COPY.close}>
               <Icon name="close" size={16} />

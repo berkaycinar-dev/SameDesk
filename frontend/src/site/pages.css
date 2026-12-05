@@ -3696,6 +3696,11 @@
   animation: wakingIn 0.35s ease-out both;
 }
 
+/* Odam: .site-stage-main üst boşluk vermez; hap üstte ve altta eşit boşluk alır */
+.site-stage-main > .site-notice--waking {
+  margin: 16px auto;
+}
+
 .site-notice__pulse {
   position: relative;
   flex: none;
