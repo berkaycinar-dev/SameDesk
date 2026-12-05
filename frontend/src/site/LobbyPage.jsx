@@ -394,6 +394,8 @@ const LOBBY_COPY = {
   create: 'Yeni oda oluştur',
   own: 'Kendi odanı kur',
   ownHint: 'Temasını, kaç kişilik olacağını ve kimlerin gireceğini sen seç.',
+  stillIn: (name) => `Hâlâ ${name} odasındasın.`,
+  resume: 'Odana dön',
 }
 
 const isLocked = (room) => room.access === 'invite' && !room.myRole
@@ -623,7 +625,7 @@ function RoomSection({ id, title, icon, rooms, page, onPage, people, onOpen, onR
 // oluştur. Solda üstte herkese açık odalar (kalabalıktan sessize), altta davetli odalar; ikisi de kart
 // (solda görsel, sağda ad, doluluk, içeridekiler ve tek eylem), bölüm başına sayfada en fazla PAGE_SIZE
 // oda. Sağda "ne üzerinde çalışıyorum", davet koduyla giriş ve son girilen odalar.
-export default function LobbyPage({ rooms, joined, username, waking = false, receipt, onCloseReceipt, onEnter, onEnterByCode, onForget, onCreate, onRemove }) {
+export default function LobbyPage({ rooms, joined, username, waking = false, current = null, onResume, receipt, onCloseReceipt, onEnter, onEnterByCode, onForget, onCreate, onRemove }) {
   const [asking, setAsking] = useState(null)
   const [query, setQuery] = useState('')
   const [publicPage, setPublicPage] = useState(0)
@@ -655,6 +657,15 @@ export default function LobbyPage({ rooms, joined, username, waking = false, rec
   return (
     <>
       {receipt && <LeaveReceipt receipt={receipt} onEnter={onEnter} onClose={onCloseReceipt} />}
+      {/* odadan çıkmadan başka sayfaya geçildi: oturum açık, tek dokunuşla geri dönülür */}
+      {current && (
+        <div className="site-notice" role="status">
+          <span>{LOBBY_COPY.stillIn(current.name)}</span>
+          <button type="button" className="site-btn" onClick={onResume}>
+            {LOBBY_COPY.resume}
+          </button>
+        </div>
+      )}
       <header className="lobby-head">
         <div className="lobby-head__title">
           <h1 id="lobiBaslik">{LOBBY_COPY.title}</h1>

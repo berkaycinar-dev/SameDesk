@@ -131,9 +131,16 @@ function handsBehind(p) {
 }
 
 // Sağ elde göğüs önünde tutulan kap: ağza kaldırma döngüsü (k: 0 → 1 → 0).
-function sipArm(p, k) {
-  set(p, ARM_R, -0.3 - 0.6 * k, 0, 0.15 + 0.25 * k)
-  set(p, FORE_R, -1.4 - 0.15 * k, 0, 0.6 + 0.05 * k)
+// bite: simit (elin üstünde durur, ısırmak için ağza kalkar); yoksa kap (kulptan tutulan kupa ya da
+// bardak, avuç tarafında) — zirve açıları kabın ağzı dudağa gelecek şekilde ölçülerek ayarlandı.
+function sipArm(p, k, bite = false) {
+  if (bite) {
+    set(p, ARM_R, -0.3 - 0.85 * k, 0, 0.15 + 0.25 * k)
+    set(p, FORE_R, -1.4 - 0.15 * k, 0, 0.6 + 0.05 * k)
+  } else {
+    set(p, ARM_R, -0.3 - 1.29 * k, 0, 0.15 + 0.13 * k)
+    set(p, FORE_R, -1.4 + 0.38 * k, 0, 0.6 - 0.09 * k)
+  }
   p.bones[HEAD][0] -= 0.2 * k
   p.bones[HEAD][1] *= 1 - k
 }
@@ -739,7 +746,7 @@ export function eatPose(t, seed, prop) {
   } else {
     set(p, ARM_L, 0, 0, 0.1)
     set(p, FORE_L, -0.15)
-    sipArm(p, k)
+    sipArm(p, k, true)
   }
   p.show = prop
   return p
