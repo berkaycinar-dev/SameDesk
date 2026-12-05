@@ -136,10 +136,11 @@ export default function SunShafts({ glass, solid, sun, strength, animated }) {
   }, [dpr, color, strength, dust])
   useEffect(() => () => geometry?.dispose(), [geometry])
   useEffect(() => () => dust?.dispose(), [dust])
-  useFrame(({ clock, invalidate }) => {
+  // kare isteği yok: odanın 15 fps zamanlayıcısının karelerine katılır (her karede invalidate tam
+  // yenileme hızında, bloom'la birlikte tüm odayı çizdiriyordu)
+  useFrame(({ clock }) => {
     if (!dustMat.current || !animated) return
     dustMat.current.uniforms.uTime.value = clock.elapsedTime
-    invalidate()
   })
   if (!geometry) return null
   return (

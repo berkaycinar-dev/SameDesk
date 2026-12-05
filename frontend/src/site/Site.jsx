@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { SIGNED_OUT_EVENT, errorText, serverWaking, wakeServer } from './api'
+import { SIGNED_OUT_EVENT, WAKING_TEXTS, errorText, serverWaking, wakeServer } from './api'
 import { currentUser, logout } from './auth'
 import AccountPage from './AccountPage'
 import SettingsPage from './SettingsPage'
@@ -352,6 +352,7 @@ export default function Site() {
   // Ortak odadayken sunucuda oturum açık tutulur: girişte açılır, düzenli sinyal gider, çıkınca kapanır.
   // Böylece odadaki gerçek kişiler (aktif üyeler) listelenebilir.
   const inRoomId = user && page === 'oda' && current ? current.id : null
+  const showWaking = waking && (page === 'lobi' || page === 'sayfam')
   const shownRoom = current && (!current.commitBonus || admittedId === current.id) ? current : null
   // Geri / ileri düğmeleri. Avatar sayfasında kaydedilmemiş değişiklik varsa adres avatar sayfasında
   // tutulur ve önce sorulur (UnsavedAvatarDialog).
@@ -765,8 +766,9 @@ export default function Site() {
       </p>
 
       <main key={page} ref={mainRef} className={mainClass}>
-        {notice && (
-          <div className="site-notice" role="status">
+        {notice && !(showWaking && WAKING_TEXTS.includes(notice)) && (
+          <div className={WAKING_TEXTS.includes(notice) ? 'site-notice site-notice--waking' : 'site-notice'} role="status">
+            {WAKING_TEXTS.includes(notice) && <span className="site-notice__pulse" aria-hidden="true" />}
             <span>{notice}</span>
             <button type="button" className="icon-btn" onClick={() => setNotice('')} aria-label={DELETED_COPY.close}>
               <Icon name="close" size={16} />
@@ -776,7 +778,7 @@ export default function Site() {
             </button>
           </div>
         )}
-        {waking && (page === 'lobi' || page === 'sayfam') && (
+        {showWaking && (
           <div className="site-notice site-notice--waking" role="status">
             <span className="site-notice__pulse" aria-hidden="true" />
             <span>{rooms.length ? WAKING_NOTE : WAKING_NOTE_EMPTY}</span>
