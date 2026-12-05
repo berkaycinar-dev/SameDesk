@@ -394,7 +394,7 @@ const LOBBY_COPY = {
   create: 'Yeni oda oluştur',
   own: 'Kendi odanı kur',
   ownHint: 'Temasını, kaç kişilik olacağını ve kimlerin gireceğini sen seç.',
-  stillIn: (name) => `Hâlâ ${name} odasındasın.`,
+  stillIn: 'Odadan çıkmadın; odadakiler seni Uzakta görüyor.',
   resume: 'Odana dön',
 }
 
@@ -659,12 +659,21 @@ export default function LobbyPage({ rooms, joined, username, waking = false, cur
       {receipt && <LeaveReceipt receipt={receipt} onEnter={onEnter} onClose={onCloseReceipt} />}
       {/* odadan çıkmadan başka sayfaya geçildi: oturum açık, tek dokunuşla geri dönülür */}
       {current && (
-        <div className="site-notice" role="status">
-          <span>{LOBBY_COPY.stillIn(current.name)}</span>
-          <button type="button" className="site-btn" onClick={onResume}>
+        <section className="lobby-resume" aria-labelledby="donBaslik">
+          <RoomShot theme={current.theme} className="lobby-resume__img" />
+          <div className="lobby-resume__text">
+            <h2 id="donBaslik" className="lobby-resume__name">
+              {current.name}
+            </h2>
+            <p className="lobby-resume__note">
+              <span className="lobby-resume__dot" aria-hidden="true" />
+              {LOBBY_COPY.stillIn}
+            </p>
+          </div>
+          <button type="button" className="site-btn site-btn--primary" onClick={onResume}>
             {LOBBY_COPY.resume}
           </button>
-        </div>
+        </section>
       )}
       <header className="lobby-head">
         <div className="lobby-head__title">

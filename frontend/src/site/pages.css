@@ -5491,6 +5491,78 @@
   }
 }
 
+/* ---------- Lobi: odadan çıkmadan gelindi, odaya dönüş kartı ----------
+   Oda kartlarıyla aynı yüzey ve görsel; durum noktası odadakilerin gördüğü "Uzakta" rengi. */
+
+.lobby-resume {
+  display: flex;
+  align-items: center;
+  gap: 16px 20px;
+  margin-bottom: 24px;
+  padding: 12px 20px 12px 12px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--card-edge);
+}
+
+.lobby-resume__img {
+  flex: none;
+  width: 96px;
+  max-width: none;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+}
+
+.lobby-resume__img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.lobby-resume__text {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.site .lobby-resume__name {
+  margin: 0;
+  overflow: hidden;
+  font-size: 1.125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lobby-resume__note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+
+.lobby-resume__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--status-away);
+}
+
+@media (max-width: 560px) {
+  .lobby-resume {
+    flex-wrap: wrap;
+    padding: 12px;
+  }
+
+  .lobby-resume > .site-btn {
+    width: 100%;
+  }
+}
+
 /* ---------- Lobi başı: başlık ve iki eylem, kart yok ---------- */
 
 .lobby-head {
