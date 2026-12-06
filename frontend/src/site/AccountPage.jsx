@@ -3,7 +3,7 @@ import Icon from './AvatarIcons'
 import { passwordProblem, updateProfile } from './auth'
 import { Field, PasswordInput, PasswordStrength } from './AuthPages'
 import { errorText } from './api'
-import { GITHUB_COPY, githubAvailable, githubErrorText, githubInstallMissing, startGithubInstall, startGithubLink, unlinkGithub } from './github'
+import { GITHUB_COPY, githubAvailable, githubErrorText, githubInstallMissing, githubLateOnly, startGithubInstall, startGithubLink, unlinkGithub } from './github'
 
 // Hesap: header'daki hesap menüsünden (Profilim) açılır. Okuma sırasıyla: kim olduğun (ad, kullanıcı adı),
 // giriş bilgileri (e-posta), GitHub; geniş ekranda yanındaki sütunda şifre ve oturum. Görünüm ve dil Ayarlar sayfasında.
@@ -81,7 +81,7 @@ function GithubCard({ github, onChange }) {
     setProblem('')
     try {
       await unlinkGithub()
-      onChange?.({ ...github, linked: false, login: null, linkedAt: null, installed: null })
+      onChange?.({ ...github, linked: false, login: null, linkedAt: null, installed: null, lateCredit: false })
       setSaved(GITHUB_CARD_COPY.unlinked)
     } catch (e) {
       setProblem(errorText(e, 'Bağlantı kaldırılamadı.'))
@@ -115,7 +115,13 @@ function GithubCard({ github, onChange }) {
           <div className={`account__row${missing ? ' account__row--warn' : ''}`}>
             <div className="account__row-text">
               <span className="account__row-label">
-                {missing ? GITHUB_COPY.installMissing : github.installed === true ? GITHUB_COPY.installed : GITHUB_CARD_COPY.installNote}
+                {missing
+                  ? GITHUB_COPY.installMissing
+                  : github.installed === true
+                    ? GITHUB_COPY.installed
+                    : githubLateOnly(github)
+                      ? GITHUB_COPY.lateCredit
+                      : GITHUB_CARD_COPY.installNote}
               </span>
             </div>
             <button type="button" className={`site-btn${missing ? ' site-btn--primary' : ''}`} onClick={install} disabled={busy}>

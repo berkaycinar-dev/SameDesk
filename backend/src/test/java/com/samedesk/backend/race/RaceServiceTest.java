@@ -48,10 +48,11 @@ class RaceServiceTest {
     private final RoomRepository rooms = mock(RoomRepository.class);
     private final RoomMemberRepository members = mock(RoomMemberRepository.class);
     private final RoomSessionRepository sessions = mock(RoomSessionRepository.class);
+    private final FocusSpanRepository spans = mock(FocusSpanRepository.class);
     private final RaceRules rules = new RaceRules(new RaceProperties(1,
             Map.of("25-5", 10, "50-10", 25, "90-15", 50), 30, 10, 0.8, 300, "Europe/Istanbul"));
     private final RaceService service =
-            new RaceService(scores, rooms, members, sessions, rules, Clock.fixed(NOW, ZoneOffset.UTC));
+            new RaceService(scores, rooms, members, sessions, spans, rules, Clock.fixed(NOW, ZoneOffset.UTC));
 
     // ---------- focus ----------
 
@@ -82,6 +83,35 @@ class RaceServiceTest {
         service.recordFocus(room, ME, new RoomSession.FocusStretch(NOW.minusSeconds(20), NOW, FocusMode.POMODORO));
 
         verifyNoInteractions(scores);
+    }
+
+    @Test
+    void aCommitBonusRoomKeepsTheFocusAsOneSpanExtendedStretchByStretch() {
+        Room room = room(RoomVisibility.PUBLIC, true);
+        ReflectionTestUtils.setField(room, "commitBonusEnabled", true);
+        Instant from = NOW.minusSeconds(20);
+        when(spans.extend(ROOM, ME, from, NOW)).thenReturn(0, 1);
+
+        service.recordFocus(room, ME, new RoomSession.FocusStretch(from, NOW, FocusMode.POMODORO));
+        verify(spans).start(ROOM, ME, from, NOW); // nothing ended where this starts: a new span
+
+        service.recordFocus(room, ME, new RoomSession.FocusStretch(from, NOW, FocusMode.POMODORO));
+        verify(spans).start(any(), any(), any(), any()); // still only the one: the second was an extension
+    }
+
+    @Test
+    void roomsWithoutTheCommitBonusKeepNoSpans() {
+        service.recordFocus(room(RoomVisibility.PUBLIC, true), ME,
+                new RoomSession.FocusStretch(NOW.minusSeconds(20), NOW, FocusMode.POMODORO));
+
+        verifyNoInteractions(spans);
+    }
+
+    @Test
+    void oldFocusSpansAreDeletedAfterTwoDays() {
+        service.purgeOldFocusSpans();
+
+        verify(spans).deleteEndedBefore(NOW.minus(java.time.Duration.ofDays(2)));
     }
 
     // ---------- pomodoros ----------

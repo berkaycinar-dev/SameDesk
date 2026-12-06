@@ -7,7 +7,10 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 
-/** A SameDesk account's linked GitHub account. Maps {@code github_links} (V12). No token is stored. */
+/**
+ * A SameDesk account's linked GitHub account. Maps {@code github_links} (V12). The user token is kept apart,
+ * encrypted ({@link GithubToken}, V13).
+ */
 @Entity
 @Table(name = "github_links")
 public class GithubLink {

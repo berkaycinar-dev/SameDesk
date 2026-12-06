@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { githubAvailable, githubErrorText, githubInstallMissing, needsGithubInstall, needsGithubLink, pushResultText, startGithubInstall, takeGithubReturn, GITHUB_COPY } from '../src/site/github.js'
+import { githubAvailable, githubErrorText, githubInstallMissing, githubLateOnly, needsGithubInstall, needsGithubLink, pushResultText, startGithubInstall, takeGithubReturn, GITHUB_COPY } from '../src/site/github.js'
 
 function memoryStorage() {
   const data = new Map()
@@ -77,6 +77,17 @@ test('the account card warns only when linked and known not installed', () => {
   assert.equal(githubInstallMissing({ linked: true, installed: null }), false)
   assert.equal(githubInstallMissing({ linked: false, installed: false }), false)
   assert.equal(githubInstallMissing(null), false)
+})
+
+test('late credit (GitHub events) makes installing optional: no warning, no room-entry block', () => {
+  const bonus = { id: 'r1', commitBonus: true }
+  const orgOnly = { linked: true, installed: false, lateCredit: true }
+  assert.equal(githubInstallMissing(orgOnly), false)
+  assert.equal(needsGithubInstall(bonus, orgOnly), false)
+  assert.equal(githubLateOnly(orgOnly), true)
+  // linked before tokens were kept: still asked to install (or link again)
+  assert.equal(needsGithubInstall(bonus, { linked: true, installed: false, lateCredit: false }), true)
+  assert.equal(githubLateOnly({ linked: true, installed: true, lateCredit: true }), false)
 })
 
 test('a missing installation has a readable sentence', () => {

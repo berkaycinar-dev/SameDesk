@@ -178,6 +178,16 @@ tags:
       returns to the room. `installed` is null when not linked or unknown (the App's private key or slug not set,
       GitHub unreachable): then nobody is blocked. Dev mode's stand-in account counts as installed.
 
+      **Late commit credit.** Pushes to repositories without the App (a teammate's, an organization's) are also
+      found in the person's GitHub events with the GitHub App user token kept from linking (encrypted, renewed
+      with its refresh token) and credited at the push time GitHub recorded, by the same rules (focus at that
+      time from the server's focus record, unique sha, 5 minute gap, daily cap, no merge/bot/tiny commits). Only
+      public activity is visible this way; private repositories count only through the App's webhook. GitHub's
+      events can be minutes to hours late. `lateCredit` in `GET .../github` is true when this works for the
+      caller; then `GITHUB_APP_NOT_INSTALLED` is not given (installing stays optional, e.g. for instant credit
+      and private repositories). Accounts linked before tokens were kept get `lateCredit` false until they link
+      again.
+
       **When a commit counts (all checked on the server; the client cannot report commits).**
       The webhook must carry a valid `X-Hub-Signature-256` (HMAC-SHA256 of the raw body with the webhook
       secret). The pusher (`sender.id`) is a linked account, the commit is new to the repository
@@ -529,7 +539,7 @@ paths:
             Room is full (`code` is ROOM_FULL), the caller is already in 5 other people's private rooms
             (`code` is JOIN_LIMIT), or the room has the commit bonus and the caller (owner included) has no
             linked GitHub account (`code` is GITHUB_NOT_LINKED; for a private room checked after the invite code)
-            or is linked but the GitHub App is not installed on it (`code` is GITHUB_APP_NOT_INSTALLED).
+            or is linked but the GitHub App is not installed on it and `lateCredit` is false (`code` is GITHUB_APP_NOT_INSTALLED).
           content:
             application/problem+json:
               schema:
@@ -577,7 +587,7 @@ paths:
             Room is full (`code` is ROOM_FULL), the caller is already in 5 other people's private rooms
             (`code` is JOIN_LIMIT), or the room has the commit bonus and the caller (owner included) has no
             linked GitHub account (`code` is GITHUB_NOT_LINKED; for a private room checked after the invite code)
-            or is linked but the GitHub App is not installed on it (`code` is GITHUB_APP_NOT_INSTALLED).
+            or is linked but the GitHub App is not installed on it and `lateCredit` is false (`code` is GITHUB_APP_NOT_INSTALLED).
           content:
             application/problem+json:
               schema:
@@ -1796,7 +1806,7 @@ components:
 
     GithubStatusResponse:
       type: object
-      required: [linked, devMode, configured]
+      required: [linked, devMode, configured, lateCredit]
       properties:
         linked:
           type: boolean
@@ -1826,8 +1836,16 @@ components:
           nullable: true
           description: |
             The GitHub App is installed on the linked account (asked from GitHub on every call). false:
-            commit-bonus rooms give 409 GITHUB_APP_NOT_INSTALLED and the frontend asks to install (`installUrl`).
-            null when not linked or unknown (App key or slug not set, GitHub unreachable): nobody is blocked.
+            commit-bonus rooms give 409 GITHUB_APP_NOT_INSTALLED (unless `lateCredit`) and the frontend asks to
+            install (`installUrl`). null when not linked or unknown (App key or slug not set, GitHub unreachable):
+            nobody is blocked.
+        lateCredit:
+          type: boolean
+          description: |
+            Pushes are also credited late from the caller's GitHub events (public repositories without the App,
+            e.g. an organization's). When true, a missing installation does not block commit-bonus rooms. false
+            when not linked, late credit is off on this server (dev mode, no OAuth settings) or no user token is
+            kept (linked before; link again).
 
     GithubAuthorizeResponse:
       type: object

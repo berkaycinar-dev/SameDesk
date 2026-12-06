@@ -68,7 +68,8 @@ public class RoomSessionService {
      * cannot both take the last seat or insert twice. A commit-bonus room needs a linked GitHub account
      * to come in (409 GITHUB_NOT_LINKED), the owner too, also when coming back to an open session (page
      * reload). Someone who unlinks while inside keeps working until they leave or reload; then they are refused.
-     * Linked but the GitHub App known not to be installed on their account: 409 GITHUB_APP_NOT_INSTALLED
+     * Linked but the GitHub App known not to be installed on their account and no user token kept for late
+     * commit credit: 409 GITHUB_APP_NOT_INSTALLED
      * (unknown does not block).
      */
     @Transactional
@@ -79,7 +80,7 @@ public class RoomSessionService {
             if (!githubLinks.existsById(userId)) {
                 throw GithubLinkService.notLinked();
             }
-            githubInstallations.requireInstalled(userId);
+            githubInstallations.requireCreditable(userId);
         }
 
         Instant now = clock.instant();

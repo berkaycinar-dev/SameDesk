@@ -10,6 +10,7 @@ import com.samedesk.backend.room.RoomSessionRepository;
 import com.samedesk.backend.room.RoomVisibility;
 import com.samedesk.backend.timer.TimerPreset;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -34,29 +35,40 @@ import org.springframework.transaction.annotation.Transactional;
 public class RaceService {
 
     private static final String ROOM_NOT_FOUND = "ROOM_NOT_FOUND";
+    /** How long focus spans are kept: longer than any late-commit look-back (app.github.events.look-back-hours). */
+    static final Duration SPAN_RETENTION = Duration.ofDays(2);
 
     private final RaceScoreRepository scores;
     private final RoomRepository rooms;
     private final RoomMemberRepository members;
     private final RoomSessionRepository sessions;
+    private final FocusSpanRepository spans;
     private final RaceRules rules;
     private final Clock clock;
 
     public RaceService(RaceScoreRepository scores, RoomRepository rooms, RoomMemberRepository members,
-                       RoomSessionRepository sessions, RaceRules rules, Clock clock) {
+                       RoomSessionRepository sessions, FocusSpanRepository spans, RaceRules rules, Clock clock) {
         this.scores = scores;
         this.rooms = rooms;
         this.members = members;
         this.sessions = sessions;
+        this.spans = spans;
         this.rules = rules;
         this.clock = clock;
     }
 
-    /** Adds counted focus time to the periods it fell into. Nothing for a room without the race. */
+    /**
+     * Adds counted focus time to the periods it fell into. Nothing for a room without the race. In a
+     * commit-bonus room the focus is also kept as a span, so a commit found later (GitHub events) is checked
+     * against the focus at its push time.
+     */
     @Transactional
     public void recordFocus(Room room, UUID userId, RoomSession.FocusStretch stretch) {
         if (!room.isRaceEnabled() || stretch == null) {
             return;
+        }
+        if (room.isCommitBonusEnabled() && spans.extend(room.getId(), userId, stretch.from(), stretch.to()) == 0) {
+            spans.start(room.getId(), userId, stretch.from(), stretch.to());
         }
         RacePeriod period = RacePeriod.of(room.getVisibility());
         boolean stopwatch = stretch.mode() == FocusMode.STOPWATCH;
@@ -90,12 +102,12 @@ public class RaceService {
     }
 
     /**
-     * Adds a counted commit to the room's current race period (see github.CommitCreditService for when a
-     * commit counts). Returns the period it went to.
+     * Adds a counted commit to the room's race period of its push time (see github.CommitCreditService for
+     * when a commit counts; a late-found commit goes to the period it was pushed in). Returns that period.
      */
     @Transactional
-    public LocalDate creditCommit(Room room, UUID userId, int points, Instant now) {
-        LocalDate period = rules.periodStart(RacePeriod.of(room.getVisibility()), now);
+    public LocalDate creditCommit(Room room, UUID userId, int points, Instant pushedAt) {
+        LocalDate period = rules.periodStart(RacePeriod.of(room.getVisibility()), pushedAt);
         scores.addCommit(room.getId(), userId, period, points, clock.instant());
         return period;
     }
@@ -181,6 +193,12 @@ public class RaceService {
     @Transactional
     public int purgeOldPublicScores() {
         return scores.deletePublicBefore(rules.periodStart(RacePeriod.DAILY, clock.instant()));
+    }
+
+    /** Deletes focus spans that ended more than {@link #SPAN_RETENTION} ago. Called by {@link RaceCleanup}. */
+    @Transactional
+    public int purgeOldFocusSpans() {
+        return spans.deleteEndedBefore(clock.instant().minus(SPAN_RETENTION));
     }
 
     /** Equal points share a rank; the next rank skips (1, 1, 3). */

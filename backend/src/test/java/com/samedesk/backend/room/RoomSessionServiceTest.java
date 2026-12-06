@@ -584,7 +584,7 @@ class RoomSessionServiceTest {
     void aCommitBonusRoomCannotBeEnteredWithoutTheGithubApp() {
         when(rooms.findByIdForUpdate(ROOM)).thenReturn(Optional.of(commitRoom()));
         when(githubLinks.existsById(ME)).thenReturn(true);
-        doThrow(GithubInstallationService.notInstalled()).when(githubInstallations).requireInstalled(ME);
+        doThrow(GithubInstallationService.notInstalled()).when(githubInstallations).requireCreditable(ME);
 
         assertThatThrownBy(() -> service.enter(ME, ROOM))
                 .isInstanceOfSatisfying(BusinessRuleException.class,
@@ -599,7 +599,7 @@ class RoomSessionServiceTest {
         RoomSession open = new RoomSession(ROOM, ME, NOW.minusSeconds(120));
         when(sessions.findByRoomIdAndUserIdAndEndedAtIsNull(ROOM, ME)).thenReturn(Optional.of(open));
         when(githubLinks.existsById(ME)).thenReturn(true);
-        doThrow(GithubInstallationService.notInstalled()).when(githubInstallations).requireInstalled(ME);
+        doThrow(GithubInstallationService.notInstalled()).when(githubInstallations).requireCreditable(ME);
 
         assertThatThrownBy(() -> service.enter(ME, ROOM))
                 .isInstanceOfSatisfying(BusinessRuleException.class,
@@ -615,7 +615,7 @@ class RoomSessionServiceTest {
         assertThatThrownBy(() -> service.enter(ME, ROOM))
                 .isInstanceOfSatisfying(BusinessRuleException.class,
                         e -> assertThat(e.getCode()).isEqualTo("GITHUB_NOT_LINKED"));
-        verify(githubInstallations, never()).requireInstalled(any());
+        verify(githubInstallations, never()).requireCreditable(any());
     }
 
     private static Room commitRoom() {

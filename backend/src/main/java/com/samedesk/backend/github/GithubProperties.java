@@ -17,6 +17,10 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param devMode       local testing without a GitHub App: linking makes a stand-in account and a test
  *                      endpoint simulates a push. Always false on a server (application-prod.yml)
  * @param commit        commit bonus rules
+ * @param tokenKey      key that encrypts the stored GitHub user tokens. Empty = derived from app.jwt.secret, so
+ *                      nothing new has to be set; changing it (or the JWT secret while this is empty) only means
+ *                      people link GitHub again to get late commit credit
+ * @param events        late commit credit from the GitHub Events API (pushes to repositories without the App)
  */
 @ConfigurationProperties(prefix = "app.github")
 public record GithubProperties(
@@ -28,7 +32,21 @@ public record GithubProperties(
         @DefaultValue("") String privateKey,
         @DefaultValue("http://localhost:5173/github-baglandi") String callbackUrl,
         @DefaultValue("false") boolean devMode,
-        @DefaultValue Commit commit) {
+        @DefaultValue Commit commit,
+        @DefaultValue("") String tokenKey,
+        @DefaultValue Events events) {
+
+    /**
+     * @param enabled        read linked people's GitHub activity and credit pushes the webhook did not bring
+     * @param pollIntervalMs how often the job looks for people to read; each person is read at most as often as
+     *                       GitHub's X-Poll-Interval allows (normally 60 seconds)
+     * @param lookBackHours  pushes older than this are not looked at (GitHub's events can be hours late)
+     */
+    public record Events(
+            @DefaultValue("true") boolean enabled,
+            @DefaultValue("60000") long pollIntervalMs,
+            @DefaultValue("6") int lookBackHours) {
+    }
 
     /**
      * @param points             race points of one counted commit
@@ -53,6 +71,14 @@ public record GithubProperties(
     /** True when people can link a GitHub account here: real OAuth settings, or dev mode's stand-in account. */
     public boolean linkingConfigured() {
         return oauthConfigured() || devMode;
+    }
+
+    /**
+     * True when late commit credit can run: events are on and real linking is set up (only then is a user token
+     * kept; dev mode's stand-in account has none).
+     */
+    public boolean lateCreditConfigured() {
+        return events != null && events.enabled() && oauthConfigured();
     }
 
     /** True when commit details can be read as the App (id and private key set). */

@@ -21,6 +21,14 @@ class CommitRulesTest {
     }
 
     @Test
+    void theGapIsMeasuredBothWaysForALateFoundPush() {
+        // a counted commit 2 minutes after the push (the late path finds pushes out of order)
+        assertThat(rules.limits(NOW, NOW.plusSeconds(120), 0)).isEqualTo(Outcome.TOO_SOON);
+        assertThat(rules.limits(NOW, NOW.plusSeconds(300), 0)).isEqualTo(Outcome.CREDITED);
+        assertThat(rules.limits(NOW, NOW.minusSeconds(120), 0)).isEqualTo(Outcome.TOO_SOON);
+    }
+
+    @Test
     void focusingNowAlwaysCovers() {
         assertThat(rules.focusCovers(true, null, NOW)).isTrue();
     }

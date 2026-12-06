@@ -42,12 +42,13 @@ public class GithubLinkService {
     private final CommitCreditService commits;
     private final GithubProperties properties;
     private final GithubInstallationService installations;
+    private final GithubTokenService tokens;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public GithubLinkService(GithubLinkRepository links, UserRepository users, GithubOAuthClient github,
                              GithubLinkState states, CommitCreditService commits, GithubProperties properties,
-                             GithubInstallationService installations, Clock clock) {
+                             GithubInstallationService installations, GithubTokenService tokens, Clock clock) {
         this.links = links;
         this.users = users;
         this.github = github;
@@ -55,6 +56,7 @@ public class GithubLinkService {
         this.commits = commits;
         this.properties = properties;
         this.installations = installations;
+        this.tokens = tokens;
         this.clock = clock;
     }
 
@@ -72,10 +74,10 @@ public class GithubLinkService {
     private GithubStatusResponse response(GithubLink link) {
         if (link == null) {
             return new GithubStatusResponse(false, null, null, installUrl(), properties.devMode(),
-                    properties.linkingConfigured(), null);
+                    properties.linkingConfigured(), null, false);
         }
         return new GithubStatusResponse(true, link.getLogin(), link.getLinkedAt(), installUrl(), properties.devMode(),
-                properties.linkingConfigured(), installations.refresh(link));
+                properties.linkingConfigured(), installations.refresh(link), installations.lateCredit(link));
     }
 
     /** The URL to send the browser to, with a fresh signed state. */
@@ -96,7 +98,8 @@ public class GithubLinkService {
 
     /**
      * Finishes the linking. The state must be this user's and fresh. A GitHub account already linked to
-     * someone else: 409 GITHUB_ALREADY_LINKED. Linking again replaces the caller's previous account.
+     * someone else: 409 GITHUB_ALREADY_LINKED. Linking again replaces the caller's previous account. The
+     * authorization's user token is kept (encrypted) for late commit credit when late credit is on.
      */
     @Transactional
     public GithubStatusResponse link(UUID userId, GithubLinkRequest request) {
@@ -120,6 +123,10 @@ public class GithubLinkService {
             links.flush();
         });
         GithubLink link = links.save(new GithubLink(userId, account.id(), clipLogin(account.login()), clock.instant()));
+        if (account.token() != null && properties.lateCreditConfigured()) {
+            links.flush(); // the token row refers to the link
+            tokens.save(userId, account.token());
+        }
         log.info("github linked user={}", userId);
         return response(link);
     }

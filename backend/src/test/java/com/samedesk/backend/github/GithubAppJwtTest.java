@@ -51,7 +51,7 @@ class GithubAppJwtTest {
     void somethingThatIsNotAKeyIsRefused() {
         assertThatThrownBy(() -> GithubAppJwt.parseKey("not a key")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new RestGithubAppClient(new GithubProperties("", "", "", "", "1", "garbage", "http://x",
-                false, new GithubProperties.Commit(5, 10, 100, 10, 3)), java.time.Clock.systemUTC()))
+                false, new GithubProperties.Commit(5, 10, 100, 10, 3), "", new GithubProperties.Events(true, 60000, 6)), java.time.Clock.systemUTC()))
                 .isInstanceOf(IllegalStateException.class);
     }
 
