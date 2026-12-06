@@ -195,6 +195,7 @@ export const HATS = [
   { id: 'fedora', label: 'Fötr', group: 'Günlük' },
   { id: 'tophat', label: 'Silindir', group: 'Günlük' },
   { id: 'cowboy', label: 'Kovboy şapkası', group: 'Günlük' },
+  { id: 'bandana', label: 'Bandana', group: 'Günlük' },
   { id: 'wizard', label: 'Büyücü şapkası', group: 'Fantastik' },
   { id: 'crown', label: 'Taç', group: 'Fantastik' },
   { id: 'viking', label: 'Viking miğferi', group: 'Fantastik' },
@@ -441,9 +442,9 @@ export function randomAvatar(rnd, name) {
     accessoryColor: pickId(CLOTH_COLORS),
     metal: pickId(METALS),
     // yeni alanlar sonda: önceki alanların rastgele dizisi (simüle oda arkadaşlarının görünüşü) değişmesin
-    topPattern: some(0.2, PATTERNS),
+    topPattern: some(0.45, PATTERNS),
     topPatternColor: pickId(CLOTH_COLORS),
-    bottomPattern: some(0.08, PATTERNS),
+    bottomPattern: some(0.3, PATTERNS),
     bottomPatternColor: pickId(CLOTH_COLORS),
   })
 }

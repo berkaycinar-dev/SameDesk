@@ -38,5 +38,8 @@ Yeni avatar öğesi (saç, kıyafet, aksesuar, desen, efekt) eklerken bu sayfaya
 
 | Tarih | Öğe | Karar | Neden |
 | --- | --- | --- | --- |
-| 2026-12-06 | Desenler (çizgili, puantiye, ekose, kamuflaj, gradyan) | deneniyor | |
-| 2026-12-06 | Parlayan parçalar (kedi / oyuncu kulaklık, neon gözlük, ışıklı ayakkabı) | deneniyor | Açık renkli neon HDR'de beyaza dönüyordu; ana aksesuar rengi kullanıldı. |
+| 2026-12-06 | Desenler (çizgili, puantiye, ekose, kamuflaj, gradyan) | onaylandı | Rastgele avatarda seyrek geliyordu (%20 / %8); üstte %45, altta %30 yapıldı. |
+| 2026-12-06 | Gözlük sapları | düzeltildi | Saplar x 0.172'de yan saçın (0.19) içinde kalıp görünmüyordu; artık saçın dış sınırından geçiyor. |
+| 2026-12-06 | Saç aksesuarları (toka, kurdele, saça takılı kalem) | reddedildi | Kullanıcı fikri beğenmedi; ayrı bir saç aksesuarı bölgesi gereksiz bulundu. |
+| 2026-12-06 | Bandana | deneniyor | Saç aksesuarı yerine başlık olarak; rengi başlık rengi. |
+| 2026-12-06 | Parlayan parçalar (kedi / oyuncu kulaklık, neon gözlük, ışıklı ayakkabı) | onaylandı | Açık renkli neon HDR'de beyaza dönüyordu; ana aksesuar rengi kullanıldı. |

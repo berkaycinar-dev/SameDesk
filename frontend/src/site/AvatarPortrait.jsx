@@ -36,7 +36,9 @@ function blocksOf(a) {
   add(10, 6, 1, 2, eyes)
   if (male && a.beard !== 'none') add(4, 9, 8, 2, hair)
   if (male && a.mustache !== 'none') add(6, 9, 4, 1, hair)
-  if (a.hat !== 'none') add(3, 1, 10, 3, a.hat === 'crown' ? colorOf(METALS, a.metal) : FIXED_HAT[a.hat] ?? colorOf(CLOTH_COLORS, a.hatColor))
+  // bandana: saçın üstünde alın hizasında ince bant
+  if (a.hat === 'bandana') add(4, 3, 8, 1, colorOf(CLOTH_COLORS, a.hatColor))
+  else if (a.hat !== 'none') add(3, 1, 10, 3, a.hat === 'crown' ? colorOf(METALS, a.metal) : FIXED_HAT[a.hat] ?? colorOf(CLOTH_COLORS, a.hatColor))
   if (OVER_HEAD.includes(a.headphones) || EAR_CUPS.includes(a.headphones)) {
     const cup = colorOf(CLOTH_COLORS, a.accessoryColor)
     add(3, 5, 1, 3, cup)

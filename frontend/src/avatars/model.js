@@ -518,8 +518,26 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
     return { x: f.x + 0.007, front: f.front + 0.007, back: f.back - 0.007 }
   }
 
+  // saç kabuğu: sallanmayan, geniş (başı saran) ya da öndeki parçaların dış sınırı (+6 mm); topuz, at kuyruğu
+  // bağı, iki kuyruk demeti sayılmaz (bandana onları sarmaz, arkalarından geçer)
+  const shell = (y0, y1) => {
+    const f = { x: 0.17, front: 0.165, back: -0.155 }
+    for (const h of shown) {
+      if (h.sway || h.y[1] <= y0 || h.y[0] >= y1) continue
+      if (h.x[1] - h.x[0] < 0.2 && h.z[1] - h.z[0] < 0.2 && h.z[1] < 0.1) continue
+      f.x = Math.max(f.x, h.x[1], -h.x[0])
+      f.front = Math.max(f.front, h.z[1])
+      f.back = Math.min(f.back, h.z[0])
+    }
+    return { x: f.x + 0.006, front: f.front + 0.006, back: f.back - 0.006 }
+  }
   // başlık
-  hatDef.build({ box, sx, color: hatColor, metal, crownY, fit })
+  hatDef.build({ box, add, sx, color: hatColor, metal, crownY, fit, shell })
+
+  // saçın s yanındaki (+x: 1, -x: -1) dış sınırı, y0..y1 ve z0..z1 arasında (sallanan parçalar sayılmaz).
+  // Gözlük sapları bunun 4 mm dışından geçer.
+  const sideX = (s, y0, y1, z0, z1) =>
+    Math.max(0.172, ...shown.filter((h) => !h.sway && h.y[1] > y0 && h.y[0] < y1 && h.z[1] > z0 && h.z[0] < z1).map((h) => (s > 0 ? h.x[1] : -h.x[0]) + 0.004))
 
   // kafa üstü kulaklık: bant saçın / şapkanın üstünden, yan çubuklar saçın dışından geçer; kulaklıklar
   // kulak çıkıntısını (x 0.165..0.195, y 0.155..0.225, z ±0.03) tümüyle içine alır
@@ -590,6 +608,18 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
   }
 
   // gözlük (çerçeve ön yüzü 0.182; gözün önünde)
+  // saplar: yandaki saçın dış sınırından (+4 mm) geçer, saç örtmesin; çerçevenin dış kenarından sapa
+  // önde menteşe. Yüzün önüne inen saç perdesi (uzun saç) varsa menteşe perdenin iç kenarında biter (sap
+  // perdenin arkasında kalır; aynı düzlemde titreşmez).
+  const temples = (frameX, y0, y1, color, z0 = 0.17, z1 = 0.182, w = 0.012) => {
+    for (const s of [-1, 1]) {
+      const X = sideX(s, y0, y1, 0.03, z0)
+      const curtain = shown.filter((h) => h.y[1] > y0 && h.y[0] < y1 && h.z[1] > z0 && (s > 0 ? h.x[1] : -h.x[0]) > frameX)
+      const end = Math.min(X + w, ...curtain.map((h) => (s > 0 ? h.x[0] : -h.x[1])))
+      if (end > frameX) box('head', sx(s, frameX, end), [y0, y1], [z0, z1], color)
+      box('head', sx(s, X, X + w), [y0, y1], [-0.01, z0], color)
+    }
+  }
   const g = config.glasses === 'sun' ? '#141418' : '#1e1e22'
   if (config.glasses === 'square' || config.glasses === 'sun') {
     for (const s of [-1, 1]) {
@@ -598,13 +628,13 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
       add('head', [x, 0.165, 0.176], [0.1, 0.012, 0.012], g)
       add('head', [x - 0.044, 0.2, 0.176], [0.012, 0.085, 0.012], g)
       add('head', [x + 0.044, 0.2, 0.176], [0.012, 0.085, 0.012], g)
-      add('head', [s * 0.178, 0.226, 0.08], [0.012, 0.012, 0.18], g)
       if (config.glasses === 'sun') {
         box('head', [x - 0.039, x + 0.039], [0.171, 0.233], [0.171, 0.178], '#2a2c3a')
         box('head', [x + 0.008, x + 0.028], [0.21, 0.224], [0.176, 0.183], '#6a7aa0')
       }
     }
     add('head', [0, 0.215, 0.176], [0.03, 0.012, 0.012], g)
+    temples(0.125, 0.22, 0.232, g)
   } else if (config.glasses === 'round' || config.glasses === 'monocle') {
     const rim = config.glasses === 'monocle' ? metal : g
     for (const s of config.glasses === 'monocle' ? [-1] : [-1, 1]) {
@@ -615,8 +645,8 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
         box('head', [x + d * 0.05 - 0.006, x + d * 0.05 + 0.006], [0.175, 0.225], [0.17, 0.182], rim)
         for (const e of [-1, 1]) box('head', [x + d * 0.036 - 0.009, x + d * 0.036 + 0.009], [0.2 + e * 0.036 - 0.009, 0.2 + e * 0.036 + 0.009], [0.17, 0.182], rim)
       }
-      if (config.glasses === 'round') box('head', sx(s, 0.172, 0.184), [0.22, 0.232], [-0.01, 0.17], rim)
     }
+    if (config.glasses === 'round') temples(0.131, 0.22, 0.232, rim)
     if (config.glasses === 'round') box('head', [-0.025, 0.025], [0.212, 0.222], [0.17, 0.182], g)
     else box('head', [-0.135, -0.125], [0.06, 0.15], [0.171, 0.178], metal)
   } else if (config.glasses === 'rimless') {
@@ -630,20 +660,19 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
       box('head', [x - 0.045, x + 0.045], [0.16, 0.164], [0.176, 0.179], lens)
       for (const d of [-1, 1]) box('head', [x + d * 0.045 - 0.002, x + d * 0.045 + 0.002], [0.164, 0.236], [0.176, 0.179], lens)
       box('head', [x + s * 0.03 - 0.004, x + s * 0.03 + 0.004], [0.2, 0.226], [0.176, 0.18], '#ffffff')
-      box('head', sx(s, 0.122, 0.176), [0.222, 0.23], [0.172, 0.18], wire)
-      box('head', sx(s, 0.172, 0.18), [0.222, 0.23], [-0.01, 0.172], wire)
     }
+    temples(0.122, 0.222, 0.23, wire, 0.172, 0.18, 0.008)
   } else if (config.glasses === 'neon') {
     // neon gözlük: koyu camın çevresinde aksesuar renginde parlayan çerçeve (look.js), siyah saplar
     const neon = acc
     for (const s of [-1, 1]) {
       const x = s * 0.075
-      box('head', [x - 0.044, x + 0.044], [0.168, 0.236], [0.172, 0.178], '#1a1c26')
+      box('head', [x - 0.042, x + 0.042], [0.168, 0.233], [0.177, 0.18], '#1a1c26')
       box('head', [x - 0.05, x + 0.05], [0.236, 0.246], [0.172, 0.184], neon, { glow: true })
       box('head', [x - 0.05, x + 0.05], [0.158, 0.168], [0.172, 0.184], neon, { glow: true })
       for (const d of [-1, 1]) box('head', [x + d * 0.047 - 0.005, x + d * 0.047 + 0.005], [0.168, 0.236], [0.172, 0.184], neon, { glow: true })
-      box('head', sx(s, 0.172, 0.184), [0.22, 0.232], [-0.01, 0.172], '#1e1e22')
     }
+    temples(0.127, 0.22, 0.232, '#1e1e22', 0.172, 0.184)
     box('head', [-0.028, 0.028], [0.208, 0.218], [0.172, 0.18], neon, { glow: true })
   } else if (config.glasses === 'pixel') {
     // piksel gözlük: basamaklı siyah camlar, üstte düz çubuk, camda beyaz piksel parıltı
@@ -655,9 +684,8 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
       box('head', [x - 0.035, x + 0.035], [0.17, 0.188], [0.172, 0.19], px)
       box('head', [x - 0.04, x - 0.026], [0.21, 0.222], [0.19, 0.194], '#f4f4f4')
       box('head', [x - 0.026, x - 0.012], [0.198, 0.21], [0.19, 0.194], '#f4f4f4')
-      box('head', sx(s, 0.137, 0.184), [0.226, 0.246], [0.168, 0.18], px)
-      box('head', sx(s, 0.172, 0.184), [0.22, 0.232], [-0.01, 0.17], px)
     }
+    temples(0.125, 0.226, 0.238, px, 0.172, 0.19)
   }
 
   // ---------------- eşyalar
@@ -1168,6 +1196,23 @@ const HAT_KINDS = {
       for (const s of [-1, 1]) box('head', sx(s, 0.03, 0.2), [0.52, 0.55], [-0.18, 0.16], color)
       box('head', [-0.206, 0.206], [0.355, 0.395], [-0.216, 0.196], band)
       box('head', [-0.12, -0.08], [0.36, 0.39], [0.192, 0.204], '#c9ced6')
+    },
+  },
+  // bandana: alnın üstünde saçı saran bant (saç kabuğu, shell), arkada düğüm ve iki sarkan uç; üst kenarı koyu
+  // şerit. Kenarlar saç parçalarının kenarlarıyla aynı yükseklikte değil, iç yüzler başın içinde (titreşme yok).
+  bandana: {
+    covers: false,
+    build: ({ box, add, sx, color, shell }) => {
+      const [y0, y1] = [0.302, 0.348]
+      const { x: X, front: F, back: B } = shell(y0, y1)
+      const edge = darker(color, 0.25)
+      box('head', [-X, X], [y0, y1], [0.155, F], color)
+      box('head', [-X, X], [y0, y1], [B, -0.145], color)
+      for (const s of [-1, 1]) box('head', sx(s, 0.15, X), [y0, y1], [-0.145, 0.155], color)
+      box('head', [-X + 0.03, X - 0.03], [y1 - 0.008, y1], [F, F + 0.004], edge)
+      box('head', [-0.03, 0.03], [y0 - 0.005, y1 + 0.005], [B - 0.02, -0.15], color)
+      for (const s of [-1, 1]) add('head', [s * 0.03, y0 - 0.04, B - 0.012], [0.032, 0.08, 0.012], color, { rot: [0, 0, s * 0.35] })
+      box('head', [-0.012, 0.012], [y0 + 0.005, y1 - 0.005], [B - 0.024, B - 0.02], edge)
     },
   },
   wizard: {
