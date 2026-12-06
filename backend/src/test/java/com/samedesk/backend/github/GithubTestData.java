@@ -12,6 +12,6 @@ final class GithubTestData {
     static GithubProperties properties(boolean devMode, String clientId) {
         return new GithubProperties(clientId, clientId.isEmpty() ? "" : "client-secret", "samedesk-test",
                 WEBHOOK_SECRET, "", "", "http://localhost:5173/github-baglandi", devMode,
-                new GithubProperties.Commit(5, 5, 100, 10, 3));
+                new GithubProperties.Commit(5, 5, 100, 10, 3), "", new GithubProperties.Events(true, 60000, 6));
     }
 }

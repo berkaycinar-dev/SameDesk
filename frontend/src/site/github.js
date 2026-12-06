@@ -4,6 +4,8 @@
 // sunucuya iletir. Nereye dönüleceği (returnTo) bu sekmenin sessionStorage'ında bekler.
 // Kurulum (2. adım): push webhook'u yalnızca App'in kurulu olduğu repolardan gelir. Tarayıcı installUrl'e
 // gider, GitHub kurulumdan sonra /github-kuruldu sayfasına döner, o sayfa durumu yeniden okur.
+// Geç kredi (lateCredit): sunucu kullanıcının GitHub etkinliğini de okur; App'in kurulu olmadığı herkese açık
+// repolara (ekip, organizasyon) yapılan push'lar birkaç dakika sonra sayılır. O zaman kurulum zorunlu değildir.
 
 import { api } from './api.js'
 
@@ -12,7 +14,7 @@ export const GITHUB_PAGE = 'github-baglandi'
 // GitHub App kurulumundan dönüş sayfası: App ayarındaki Setup URL (https://<site>/github-kuruldu) buraya getirir.
 export const GITHUB_INSTALLED_PAGE = 'github-kuruldu'
 
-/** { linked, login, linkedAt, installUrl, devMode, configured, installed } (installed: true | false | null = bilinmiyor) */
+/** { linked, login, linkedAt, installUrl, devMode, configured, installed, lateCredit } (installed: true | false | null = bilinmiyor) */
 export const fetchGithub = () => api('/api/v1/integrations/github')
 export const linkGithub = (code, state) => api('/api/v1/integrations/github/link', { method: 'POST', body: { code, state } })
 export const unlinkGithub = () => api('/api/v1/integrations/github', { method: 'DELETE' })
@@ -80,10 +82,17 @@ export const GITHUB_COPY = {
   installMissing: 'SameDesk repolarına kurulu değil; commit’lerin sayılmıyor.',
   installed: 'SameDesk repolarına kurulu.',
   installStillMissing: 'Kurulum görünmüyor. SameDesk’i kendi hesabına kurduğundan emin ol.',
+  lateCredit: 'Herkese açık repolardaki commit’lerin (ekip, organizasyon) push’tan birkaç dakika sonra sayılır. Anında sayılması ve gizli repolar için SameDesk’i repolarına kur.',
 }
 
-/** Bağlı ve App'in kurulu olmadığı biliniyor (installed: false). Bilinmiyorsa (null) false: sunucu karar verir. */
-export const githubInstallMissing = (github) => Boolean(github?.linked) && github.installed === false
+/**
+ * Bağlı, App'in kurulu olmadığı biliniyor (installed: false) ve geç kredi de yok (lateCredit değil). Bilinmiyorsa
+ * (null) false: sunucu karar verir. Geç kredi varsa kurulum isteğe bağlıdır; oda girişi engellenmez.
+ */
+export const githubInstallMissing = (github) => Boolean(github?.linked) && github.installed === false && github.lateCredit !== true
+
+/** Kurulu değil ama commit'ler GitHub etkinliğinden geç sayılıyor: bilgi notu gösterilir, engel yok. */
+export const githubLateOnly = (github) => Boolean(github?.linked) && github.installed === false && github.lateCredit === true
 
 /**
  * Bu odaya girmeden önce App'i kurmak gerekiyor mu: commit bonuslu oda, hesap bağlı ve kurulu olmadığı biliniyor.

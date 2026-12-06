@@ -58,7 +58,7 @@ class GithubControllerTest {
     @Test
     void statusHasTheContractFields() throws Exception {
         when(linkService.status(ME)).thenReturn(new GithubStatusResponse(true, "alice",
-                Instant.parse("2026-12-01T10:00:00Z"), "https://github.com/apps/samedesk/installations/new", false, true, false));
+                Instant.parse("2026-12-01T10:00:00Z"), "https://github.com/apps/samedesk/installations/new", false, true, false, false));
 
         mockMvc.perform(get("/api/v1/integrations/github"))
                 .andExpect(status().isOk())
@@ -73,7 +73,7 @@ class GithubControllerTest {
     @Test
     void anUnknownInstallationIsNull() throws Exception {
         when(linkService.status(ME)).thenReturn(new GithubStatusResponse(true, "alice",
-                Instant.parse("2026-12-01T10:00:00Z"), "https://github.com/apps/samedesk/installations/new", false, true, null));
+                Instant.parse("2026-12-01T10:00:00Z"), "https://github.com/apps/samedesk/installations/new", false, true, null, false));
 
         mockMvc.perform(get("/api/v1/integrations/github"))
                 .andExpect(status().isOk())

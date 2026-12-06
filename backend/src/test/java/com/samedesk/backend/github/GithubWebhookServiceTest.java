@@ -69,7 +69,7 @@ class GithubWebhookServiceTest {
     @Test
     void withoutAWebhookSecretEverythingIsRefused() {
         GithubProperties p = new GithubProperties("", "", "", "", "", "", "http://x", true,
-                new GithubProperties.Commit(5, 10, 100, 10, 3));
+                new GithubProperties.Commit(5, 10, 100, 10, 3), "", new GithubProperties.Events(true, 60000, 6));
         GithubWebhookService noSecret = new GithubWebhookService(p, links, commits, new CommitRules(p), app, installations);
         byte[] body = "{}".getBytes(StandardCharsets.UTF_8);
 

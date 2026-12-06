@@ -145,3 +145,15 @@ app:
       focus-grace-minutes: 10
       # Added + deleted lines a commit needs (only checked with the App id and private key).
       min-changed-lines: 3
+    # Encrypts the GitHub user tokens kept for late commit credit (AES-GCM). Optional: empty = derived from
+    # JWT_SECRET. Changing it (or JWT_SECRET while this is empty) only means people link GitHub again.
+    token-key: ${GITHUB_TOKEN_KEY:}
+    events:
+      # Late commit credit: pushes without a webhook (org / teammate repositories without the App) are found in
+      # the person's GitHub events with their user token and credited at the push time, same rules as above.
+      # Needs real linking (client id/secret); off in dev mode. Only public activity is visible (see README).
+      enabled: ${GITHUB_EVENTS_ENABLED:true}
+      # How often the job looks for people to read; each person at most as often as GitHub's X-Poll-Interval.
+      poll-interval-ms: 60000
+      # Pushes older than this are not looked at (GitHub's events can arrive hours late).
+      look-back-hours: 6

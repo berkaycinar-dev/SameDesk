@@ -37,6 +37,8 @@ class GithubLinkServiceTest {
     private final GithubOAuthClient github = mock(GithubOAuthClient.class);
     private final CommitCreditService commits = mock(CommitCreditService.class);
     private final GithubAppClient app = mock(GithubAppClient.class);
+    private final GithubTokenRepository tokens = mock(GithubTokenRepository.class);
+    private final GithubTokenService tokenService = mock(GithubTokenService.class);
     private final GithubLinkState states =
             new GithubLinkState(new JwtProperties("test-secret-0123456789abcdef0123456789", "t", 900, 14), CLOCK);
 
@@ -44,7 +46,7 @@ class GithubLinkServiceTest {
         when(links.save(any(GithubLink.class))).thenAnswer(inv -> inv.getArgument(0));
         GithubProperties properties = GithubTestData.properties(devMode, clientId);
         return new GithubLinkService(links, users, github, states, commits, properties,
-                new GithubInstallationService(links, app, properties, CLOCK), CLOCK);
+                new GithubInstallationService(links, tokens, app, properties, CLOCK), tokenService, CLOCK);
     }
 
     @Test
@@ -107,6 +109,31 @@ class GithubLinkServiceTest {
 
         assertThat(res.login()).isEqualTo("alice");
         assertThat(res.installUrl()).isEqualTo("https://github.com/apps/samedesk-test/installations/new");
+    }
+
+    @Test
+    void realLinkKeepsTheUserTokenForLateCredit() {
+        GithubLinkService svc = service(false, "Iv1.abc");
+        GithubOAuthClient.UserToken token = new GithubOAuthClient.UserToken("ghu_x", NOW.plusSeconds(28_800),
+                "ghr_x", NOW.plusSeconds(15_897_600));
+        when(github.exchange("c0de")).thenReturn(new GithubOAuthClient.GithubAccount(77, "alice", token));
+        when(tokens.existsById(ME)).thenReturn(true);
+
+        GithubStatusResponse res = svc.link(ME, new GithubLinkRequest("c0de", states.issue(ME)));
+
+        verify(tokenService).save(ME, token);
+        assertThat(res.lateCredit()).isTrue();
+    }
+
+    @Test
+    void devLinkKeepsNoToken() {
+        GithubLinkService svc = service(true, "");
+        when(users.findById(ME)).thenReturn(Optional.of(new User("a@b.c", "ayse", "x", NOW)));
+
+        GithubStatusResponse res = svc.link(ME, new GithubLinkRequest("dev", states.issue(ME)));
+
+        verifyNoInteractions(tokenService);
+        assertThat(res.lateCredit()).isFalse();
     }
 
     @Test

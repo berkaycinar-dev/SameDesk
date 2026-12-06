@@ -29,10 +29,11 @@ class GithubInstallationServiceTest {
 
     private final GithubLinkRepository links = mock(GithubLinkRepository.class);
     private final GithubAppClient app = mock(GithubAppClient.class);
+    private final GithubTokenRepository tokens = mock(GithubTokenRepository.class);
     private final MovableClock clock = new MovableClock(NOW);
 
     private GithubInstallationService service(boolean devMode) {
-        return new GithubInstallationService(links, app, GithubTestData.properties(devMode, devMode ? "" : "Iv1.abc"),
+        return new GithubInstallationService(links, tokens, app, GithubTestData.properties(devMode, devMode ? "" : "Iv1.abc"),
                 clock);
     }
 
@@ -93,9 +94,9 @@ class GithubInstallationServiceTest {
     void withoutTheAppSlugNobodyCouldInstallSoTheCheckIsSkipped() {
         when(app.configured()).thenReturn(true);
         GithubProperties noSlug = new GithubProperties("Iv1.abc", "secret", "", "w", "1", "key", "http://x", false,
-                new GithubProperties.Commit(5, 5, 100, 10, 3));
+                new GithubProperties.Commit(5, 5, 100, 10, 3), "", new GithubProperties.Events(true, 60000, 6));
 
-        assertThat(new GithubInstallationService(links, app, noSlug, clock).installed(ALICE)).isNull();
+        assertThat(new GithubInstallationService(links, tokens, app, noSlug, clock).installed(ALICE)).isNull();
         verify(app, never()).installedOnUser(anyString());
     }
 
@@ -114,12 +115,33 @@ class GithubInstallationServiceTest {
         when(app.installedOnUser("alice")).thenReturn(Optional.of(false));
         GithubInstallationService svc = service(false);
 
-        assertThatThrownBy(() -> svc.requireInstalled(ME))
+        assertThatThrownBy(() -> svc.requireCreditable(ME))
                 .isInstanceOfSatisfying(BusinessRuleException.class,
                         e -> assertThat(e.getCode()).isEqualTo("GITHUB_APP_NOT_INSTALLED"));
 
         svc.remember(77, true);
-        assertThatCode(() -> svc.requireInstalled(ME)).doesNotThrowAnyException();
+        assertThatCode(() -> svc.requireCreditable(ME)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void theGateLetsInSomeoneWhosePushesCanBeCreditedLate() {
+        // the App is on their organization, not on their own account: their user token reads their events
+        when(links.findById(ME)).thenReturn(Optional.of(ALICE));
+        when(app.configured()).thenReturn(true);
+        when(app.installedOnUser("alice")).thenReturn(Optional.of(false));
+        when(tokens.existsById(ME)).thenReturn(true);
+        GithubInstallationService svc = service(false);
+
+        assertThat(svc.lateCredit(ALICE)).isTrue();
+        assertThatCode(() -> svc.requireCreditable(ME)).doesNotThrowAnyException();
+        verify(app, never()).installedOnUser(anyString()); // no need to ask GitHub
+    }
+
+    @Test
+    void lateCreditIsOffWithoutRealLinking() {
+        when(tokens.existsById(ME)).thenReturn(true);
+
+        assertThat(service(true).lateCredit(ALICE)).isFalse(); // dev mode: no client id, no user tokens
     }
 
     @Test
@@ -128,14 +150,14 @@ class GithubInstallationServiceTest {
         when(app.configured()).thenReturn(true);
         when(app.installedOnUser("alice")).thenReturn(Optional.empty());
 
-        assertThatCode(() -> service(false).requireInstalled(ME)).doesNotThrowAnyException();
+        assertThatCode(() -> service(false).requireCreditable(ME)).doesNotThrowAnyException();
     }
 
     @Test
     void theGateLeavesNotLinkedToTheCaller() {
         when(links.findById(ME)).thenReturn(Optional.empty());
 
-        assertThatCode(() -> service(false).requireInstalled(ME)).doesNotThrowAnyException();
+        assertThatCode(() -> service(false).requireCreditable(ME)).doesNotThrowAnyException();
         verifyNoInteractions(app);
     }
 

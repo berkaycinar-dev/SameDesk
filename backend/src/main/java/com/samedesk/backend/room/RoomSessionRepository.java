@@ -26,6 +26,9 @@ public interface RoomSessionRepository extends JpaRepository<RoomSession, UUID> 
 
     boolean existsByRoomIdAndUserIdAndEndedAtIsNull(UUID roomId, UUID userId);
 
+    /** Is the visit that was open at that moment still open (late commit credit in public rooms)? */
+    boolean existsByRoomIdAndUserIdAndEndedAtIsNullAndStartedAtLessThanEqual(UUID roomId, UUID userId, Instant at);
+
     /** The user's most recent finished visit to the room (its seat is offered again on the next enter). */
     Optional<RoomSession> findFirstByRoomIdAndUserIdAndEndedAtIsNotNullOrderByStartedAtDesc(UUID roomId, UUID userId);
 

@@ -10,9 +10,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.samedesk.backend.github.CommitRules.Outcome;
+import com.samedesk.backend.race.FocusSpan;
+import com.samedesk.backend.race.FocusSpanRepository;
 import com.samedesk.backend.race.RaceService;
 import com.samedesk.backend.room.PresenceStatus;
 import com.samedesk.backend.room.Room;
+import com.samedesk.backend.room.RoomMemberRepository;
 import com.samedesk.backend.room.RoomRepository;
 import com.samedesk.backend.room.RoomSession;
 import com.samedesk.backend.room.RoomSessionRepository;
@@ -41,9 +44,11 @@ class CommitCreditServiceTest {
     private final CommitCreditRepository credits = mock(CommitCreditRepository.class);
     private final RoomSessionRepository sessions = mock(RoomSessionRepository.class);
     private final RoomRepository rooms = mock(RoomRepository.class);
+    private final RoomMemberRepository members = mock(RoomMemberRepository.class);
+    private final FocusSpanRepository spans = mock(FocusSpanRepository.class);
     private final GithubLinkRepository links = mock(GithubLinkRepository.class);
     private final RaceService race = mock(RaceService.class);
-    private final CommitCreditService service = new CommitCreditService(credits, sessions, rooms, links, race,
+    private final CommitCreditService service = new CommitCreditService(credits, sessions, rooms, members, spans, links, race,
             new CommitRules(GithubTestData.properties(true, "")), "Europe/Istanbul", Clock.fixed(NOW, ZoneOffset.UTC));
 
     @BeforeEach
@@ -173,7 +178,150 @@ class CommitCreditServiceTest {
         verify(race, never()).creditCommit(any(), any(), anyInt(), any());
     }
 
+    // ---------- late path (GitHub events, credited at the push time) ----------
+
+    // pushed an hour ago; GitHub's events showed it only now
+    private static final Instant PUSHED = NOW.minusSeconds(3600);
+
+    @Test
+    void aLatePushDuringAFocusSpanEarnsPointsAtThePushTime() {
+        Room room = room(true);
+        span(room, PUSHED.minusSeconds(600), PUSHED.plusSeconds(600));
+        stillInside(room);
+        when(race.creditCommit(room, ME, 5, PUSHED)).thenReturn(TODAY);
+
+        CommitCreditService.Result res = service.creditLate(ME, SHA, "org/team-repo", PUSHED);
+
+        assertThat(res.outcome()).isEqualTo(Outcome.CREDITED);
+        assertThat(res.roomId()).isEqualTo(room.getId());
+        ArgumentCaptor<CommitCredit> saved = ArgumentCaptor.forClass(CommitCredit.class);
+        verify(credits).save(saved.capture());
+        assertThat(saved.getValue().getPushedAt()).isEqualTo(PUSHED); // GitHub's push time, not now
+        verify(sessions, never()).findByUserIdAndEndedAtIsNull(any()); // not today's state
+    }
+
+    @Test
+    void aLatePushWithinTenMinutesAfterTheSpanStillCounts() {
+        Room room = room(true);
+        span(room, PUSHED.minusSeconds(3000), PUSHED.minusSeconds(9 * 60));
+        stillInside(room);
+        when(race.creditCommit(any(), any(), anyInt(), any())).thenReturn(TODAY);
+
+        assertThat(service.creditLate(ME, SHA, "org/repo", PUSHED).outcome()).isEqualTo(Outcome.CREDITED);
+    }
+
+    @Test
+    void aLatePushWithoutFocusAroundItDoesNotCount() {
+        when(spans.findOverlapping(ME, PUSHED.minusSeconds(600), PUSHED)).thenReturn(List.of());
+
+        assertThat(service.creditLate(ME, SHA, "org/repo", PUSHED).outcome()).isEqualTo(Outcome.NOT_FOCUSING);
+        verify(credits, never()).save(any());
+    }
+
+    @Test
+    void aLatePushLaterThanTheGraceDoesNotCount() {
+        Room room = room(true);
+        span(room, PUSHED.minusSeconds(3000), PUSHED.minusSeconds(11 * 60));
+        stillInside(room);
+
+        assertThat(service.creditLate(ME, SHA, "org/repo", PUSHED).outcome()).isEqualTo(Outcome.NOT_FOCUSING);
+    }
+
+    @Test
+    void aPublicRoomVisitThatEndedSinceDoesNotGetTheLatePush() {
+        Room room = room(true);
+        span(room, PUSHED.minusSeconds(600), PUSHED.plusSeconds(600));
+        // exited (points of a public room go with the visit): no open visit that started before the push
+        when(sessions.existsByRoomIdAndUserIdAndEndedAtIsNullAndStartedAtLessThanEqual(room.getId(), ME, PUSHED))
+                .thenReturn(false);
+
+        assertThat(service.creditLate(ME, SHA, "org/repo", PUSHED).outcome()).isEqualTo(Outcome.NOT_IN_COMMIT_ROOM);
+        verify(race, never()).creditCommit(any(), any(), anyInt(), any());
+    }
+
+    @Test
+    void anInviteRoomCountsTheLatePushWhileStillAMember() {
+        Room room = new Room("Ekip", null, RoomVisibility.PRIVATE, "CODE1234", 8, UUID.randomUUID(), NOW, true, true);
+        ReflectionTestUtils.setField(room, "id", UUID.randomUUID());
+        span(room, PUSHED.minusSeconds(600), PUSHED.plusSeconds(600));
+        when(members.existsByRoomIdAndUserId(room.getId(), ME)).thenReturn(true);
+        when(race.creditCommit(any(), any(), anyInt(), any())).thenReturn(TODAY);
+
+        assertThat(service.creditLate(ME, SHA, "org/repo", PUSHED).outcome()).isEqualTo(Outcome.CREDITED);
+
+        when(members.existsByRoomIdAndUserId(room.getId(), ME)).thenReturn(false);
+        assertThat(service.creditLate(ME, "c".repeat(40), "org/repo", PUSHED).outcome())
+                .isEqualTo(Outcome.NOT_IN_COMMIT_ROOM);
+    }
+
+    @Test
+    void aLatePushRightBeforeACommitTheWebhookCountedIsTooSoon() {
+        Room room = room(true);
+        span(room, PUSHED.minusSeconds(600), PUSHED.plusSeconds(600));
+        stillInside(room);
+        // the webhook counted another commit 2 minutes after this push
+        when(credits.findFirstByUserIdAndPushedAtGreaterThanOrderByPushedAtAsc(ME, PUSHED)).thenReturn(Optional.of(
+                new CommitCredit("b".repeat(40), ME, room.getId(), TODAY, 5, "me/repo", PUSHED.plusSeconds(120))));
+
+        assertThat(service.creditLate(ME, SHA, "org/repo", PUSHED).outcome()).isEqualTo(Outcome.TOO_SOON);
+        verify(credits, never()).save(any());
+    }
+
+    @Test
+    void aLatePushFarFromOtherCreditsCountsEvenIfALaterOneExists() {
+        Room room = room(true);
+        span(room, PUSHED.minusSeconds(600), PUSHED.plusSeconds(600));
+        stillInside(room);
+        when(credits.findFirstByUserIdAndPushedAtGreaterThanOrderByPushedAtAsc(ME, PUSHED)).thenReturn(Optional.of(
+                new CommitCredit("b".repeat(40), ME, room.getId(), TODAY, 5, "me/repo", PUSHED.plusSeconds(1800))));
+        when(race.creditCommit(any(), any(), anyInt(), any())).thenReturn(TODAY);
+
+        assertThat(service.creditLate(ME, SHA, "org/repo", PUSHED).outcome()).isEqualTo(Outcome.CREDITED);
+    }
+
+    @Test
+    void theDailyCapOfALatePushIsTheCapOfItsOwnDay() {
+        Room room = room(true);
+        span(room, PUSHED.minusSeconds(600), PUSHED.plusSeconds(600));
+        stillInside(room);
+        when(credits.countByUserIdAndPushedAtGreaterThanEqualAndPushedAtLessThan(ME,
+                Instant.parse("2026-11-30T21:00:00Z"), Instant.parse("2026-12-01T21:00:00Z"))).thenReturn(100L);
+
+        assertThat(service.creditLate(ME, SHA, "org/repo", PUSHED).outcome()).isEqualTo(Outcome.DAILY_LIMIT);
+    }
+
+    @Test
+    void aCommitTheWebhookAlreadyCountedIsNotCountedAgainLate() {
+        when(credits.existsById(SHA)).thenReturn(true);
+
+        assertThat(service.creditLate(ME, SHA, "org/repo", PUSHED).outcome()).isEqualTo(Outcome.ALREADY_COUNTED);
+        verify(spans, never()).findOverlapping(any(), any(), any());
+    }
+
+    @Test
+    void aPushTimeInTheFutureIsTakenAsNow() {
+        Room room = room(true);
+        span(room, NOW.minusSeconds(600), NOW);
+        stillInside(room);
+        when(race.creditCommit(any(), any(), anyInt(), any())).thenReturn(TODAY);
+
+        service.creditLate(ME, SHA, "org/repo", NOW.plusSeconds(3600));
+
+        verify(race).creditCommit(room, ME, 5, NOW);
+    }
+
     // ---------- helpers ----------
+
+    private void span(Room room, Instant from, Instant to) {
+        FocusSpan span = new FocusSpan(UUID.randomUUID(), room.getId(), ME, from, to);
+        when(spans.findOverlapping(eq(ME), any(), any())).thenReturn(List.of(span));
+        when(rooms.findById(room.getId())).thenReturn(Optional.of(room));
+    }
+
+    private void stillInside(Room room) {
+        when(sessions.existsByRoomIdAndUserIdAndEndedAtIsNullAndStartedAtLessThanEqual(eq(room.getId()), eq(ME), any()))
+                .thenReturn(true);
+    }
 
     private void inside(Room room, RoomSession session) {
         ReflectionTestUtils.setField(session, "roomId", room.getId());

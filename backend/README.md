@@ -97,6 +97,8 @@ repoya, `application*.yml`'ye ya da Bruno ortamına yazılmaz.
 | `GITHUB_APP_SLUG` | boş | App'in URL adı; "repolarına kur" bağlantısı için |
 | `GITHUB_CALLBACK_URL` | `http://localhost:5173/github-baglandi` | Frontend dönüş sayfası; App'teki Callback URL ile aynı olmalı (`prod`'da varsayılan yok) |
 | `GITHUB_DEV_MODE` | `true` (yerel) | App olmadan deneme: sahte hesap bağlanır, `POST /api/v1/integrations/github/dev/push` push gibi sayılır. `prod` profilinde her zaman `false` |
+| `GITHUB_TOKEN_KEY` | boş | Geç kredi için saklanan GitHub kullanıcı token'larını şifreleyen anahtar (AES-GCM). Boşsa `JWT_SECRET`'tan türetilir; yeni bir şey ayarlamak gerekmez. Değişirse (ya da boşken `JWT_SECRET` değişirse) kullanıcılar geç kredi için GitHub'ı yeniden bağlar. **Gizli** |
+| `GITHUB_EVENTS_ENABLED` | `true` | Geç commit kredisi (aşağıda). Yalnızca gerçek bağlama (client id/secret) varken çalışır; dev modunda kapalıdır |
 
 **GitHub App kurulumu** (GitHub → Settings → Developer settings → GitHub Apps → New):
 
@@ -108,11 +110,26 @@ repoya, `application*.yml`'ye ya da Bruno ortamına yazılmaz.
 
 **Kurallar** (`app.github.commit`, hepsi sunucuda): commit yalnızca yarışlı ve commit bonuslu bir odada,
 kişi `FOCUS` durumundayken ya da odağı bittikten sonraki 10 dk içinde push edilirse sayılır. Zaman,
-webhook'un sunucuya geldiği andır (commit tarihi elle değiştirilebilir). Aynı SHA bir kez sayılır
+webhook'un sunucuya geldiği andır (commit tarihi elle değiştirilebilir); geç kredide GitHub'ın push'u kaydettiği an. Aynı SHA bir kez sayılır
 (`github_commit_credits` birincil anahtarı). 5 dk'da en fazla 1, günde en fazla 100 commit; her biri 5
 puan. Merge, bot (`[bot]`) ve dosya değiştirmeyen commit sayılmaz; private key varsa birden çok ebeveynli
 (merge) ya da 3 satırdan az değişiklikli commit de sayılmaz. Push'u yapan (`sender`) ve commit'in yazarı
 bağlı GitHub hesabı olmalı.
+
+**Geç commit kredisi** (`app.github.events`): webhook yalnızca App'in kurulu olduğu repolardan gelir. Ekip
+arkadaşının ya da organizasyonun App kurulu olmayan reposuna yapılan push'lar, kullanıcının bağlarken verdiği
+GitHub App kullanıcı token'ıyla (`github_tokens`, şifreli; 8 saatte bir refresh token ile yenilenir)
+`GET /users/{login}/events` içinden bulunur ve push zamanına göre aynı kurallarla sayılır. Odak zamanı
+`focus_spans`'ten (commit bonuslu odalarda sayılan odak dilimleri, 2 gün saklanır) okunur; herkese açık odada
+o ziyaret hâlâ açık olmalı (çıkınca puan silinir), davetli odada kişi hâlâ üye olmalı. Okuma: son 6 saatte
+commit bonuslu odada odaklanan kişiler, kişi başına GitHub'ın `X-Poll-Interval` süresinde (genelde 60 sn) bir,
+ETag ile (değişiklik yoksa 304, rate limit harcamaz). Events API 2025-10-07'den beri push'un commit listesini
+vermez; commit'ler compare (`before...head`) ve commit ayrıntısı uçlarıyla okunur. GitHub'ın etkinlik akışı 30 sn
+ile birkaç saat arası gecikebilir. **Sınır:** App "Events" hesap iznine sahip olmadığı ve token yalnızca App'in
+kurulu olduğu gizli repoları görebildiği için gizli repolardaki push'lar bu yoldan sayılmaz (onlar App
+kurulursa webhook'la gelir). Bu özellikten önce bağlanmış hesapların token'ı yoktur: geç kredi için GitHub'ı bir
+kez yeniden bağlamaları gerekir. Geç kredi mümkünse (`lateCredit`) commit bonuslu odaya App kurulu olmadan da
+girilir.
 
 ## Docker image
 

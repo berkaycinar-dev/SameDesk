@@ -7,7 +7,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * When a pushed commit earns race points. Pure: no database, no clock. The push time is when the server
- * received it (commit dates can be set by hand).
+ * received the webhook, or for a commit found later in the person's GitHub events the time GitHub recorded the
+ * push (commit dates can be set by hand and are never used). Both paths use these same rules.
  *
  * A commit counts when the person is inside a commit-bonus room and focusing, or pushed it at most
  * focusGraceMinutes after a focus block ended; at most one commit in minGapMinutes and dailyMax in a day.
@@ -55,6 +56,10 @@ public class CommitRules {
         return minGap;
     }
 
+    public Duration focusGrace() {
+        return focusGrace;
+    }
+
     /** True when focusing now, or the last focus ended at most focusGrace before the push. */
     public boolean focusCovers(boolean focusingNow, Instant focusEndedAt, Instant pushedAt) {
         if (focusingNow) {
@@ -67,14 +72,16 @@ public class CommitRules {
     /**
      * The limits, checked after the focus rule.
      *
-     * @param lastCredited the person's latest counted commit (any room), or null
-     * @param countedToday commits counted for the person since the start of the push's day
+     * @param nearestCredited the person's counted commit (any room) closest to the push time, or null. For a
+     *                        webhook that is the latest one; a late-found push can lie before an already counted
+     *                        one, so the gap is measured both ways
+     * @param countedThatDay  commits counted for the person in the push's day
      */
-    public Outcome limits(Instant pushedAt, Instant lastCredited, long countedToday) {
-        if (lastCredited != null && Duration.between(lastCredited, pushedAt).compareTo(minGap) < 0) {
+    public Outcome limits(Instant pushedAt, Instant nearestCredited, long countedThatDay) {
+        if (nearestCredited != null && Duration.between(nearestCredited, pushedAt).abs().compareTo(minGap) < 0) {
             return Outcome.TOO_SOON;
         }
-        if (countedToday >= dailyMax) {
+        if (countedThatDay >= dailyMax) {
             return Outcome.DAILY_LIMIT;
         }
         return Outcome.CREDITED;

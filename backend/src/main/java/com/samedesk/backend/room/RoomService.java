@@ -255,12 +255,13 @@ public class RoomService {
 
     /**
      * When the room has the commit bonus: 409 GITHUB_NOT_LINKED without a linked GitHub account, then 409
-     * GITHUB_APP_NOT_INSTALLED when the GitHub App is known not to be installed on it (unknown does not block).
+     * GITHUB_APP_NOT_INSTALLED when the GitHub App is known not to be installed on it and no user token is kept
+     * for late commit credit (unknown does not block).
      */
     private void requireGithub(Room room, UUID userId) {
         if (room.isCommitBonusEnabled()) {
             requireGithub(userId);
-            githubInstallations.requireInstalled(userId);
+            githubInstallations.requireCreditable(userId);
         }
     }
 
