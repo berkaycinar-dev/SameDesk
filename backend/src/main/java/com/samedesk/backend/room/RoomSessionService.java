@@ -7,9 +7,11 @@ import com.samedesk.backend.github.GithubLinkRepository;
 import com.samedesk.backend.github.GithubLinkService;
 import com.samedesk.backend.race.RaceService;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +22,11 @@ import org.springframework.transaction.annotation.Transactional;
  * Public room: anyone signed in enters while a seat is free (ROOM_FULL otherwise). Private room: only
  * members enter, at their member seat; a member who is not inside is listed as away. Joining a private
  * room (membership) is RoomService's job.
+ *
+ * A session whose last heartbeat is older than the timeout is over even if the sweeper has not closed it
+ * yet (the server was asleep or restarting): every call closes it first, the way the sweeper does, so focus
+ * time is never counted across the gap. One uninterrupted FOCUS stretch counts at most
+ * {@code app.room-sessions.max-focus-minutes}; after that the server sets the person IDLE itself.
  */
 @Service
 public class RoomSessionService {
@@ -36,10 +43,14 @@ public class RoomSessionService {
     private final GithubLinkRepository githubLinks;
     private final GithubInstallationService githubInstallations;
     private final Clock clock;
+    private final Duration timeout;
+    private final Duration maxFocus;
 
     public RoomSessionService(RoomRepository rooms, RoomMemberRepository members,
                               RoomSessionRepository sessions, RaceService race, GithubLinkRepository githubLinks,
-                              GithubInstallationService githubInstallations, Clock clock) {
+                              GithubInstallationService githubInstallations, Clock clock,
+                              @Value("${app.room-sessions.timeout-seconds:60}") long timeoutSeconds,
+                              @Value("${app.room-sessions.max-focus-minutes:240}") long maxFocusMinutes) {
         this.rooms = rooms;
         this.members = members;
         this.sessions = sessions;
@@ -47,6 +58,8 @@ public class RoomSessionService {
         this.githubLinks = githubLinks;
         this.githubInstallations = githubInstallations;
         this.clock = clock;
+        this.timeout = Duration.ofSeconds(timeoutSeconds);
+        this.maxFocus = Duration.ofMinutes(maxFocusMinutes);
     }
 
     /**
@@ -70,7 +83,7 @@ public class RoomSessionService {
         }
 
         Instant now = clock.instant();
-        RoomSession session = sessions.findByRoomIdAndUserIdAndEndedAtIsNull(roomId, userId).orElse(null);
+        RoomSession session = liveSession(roomId, userId, now);
         if (session == null) {
             session = new RoomSession(roomId, userId, now);
             if (member != null) {
@@ -115,17 +128,17 @@ public class RoomSessionService {
 
     /**
      * Keeps the open session alive and, while focusing, counts the focus time for the race.
-     * 404 SESSION_NOT_FOUND if there is none (it may have timed out).
+     * 404 SESSION_NOT_FOUND if there is none (it may have timed out; a stale one is closed first and that
+     * is kept, the client then enters again).
      */
-    @Transactional
+    @Transactional(noRollbackFor = NotFoundException.class)
     public void heartbeat(UUID userId, UUID roomId) {
-        RoomSession session = sessions.findByRoomIdAndUserIdAndEndedAtIsNull(roomId, userId)
-                .orElseThrow(() -> new NotFoundException(SESSION_NOT_FOUND, "No open session in this room."));
         Instant now = clock.instant();
-        RoomSession.FocusStretch stretch = session.takeFocus(now);
-        if (stretch != null) {
-            rooms.findById(roomId).ifPresent(room -> race.recordFocus(room, userId, stretch));
+        RoomSession session = liveSession(roomId, userId, now);
+        if (session == null) {
+            throw sessionNotFound();
         }
+        recordFocus(roomId, userId, session.takeFocus(now, maxFocus));
         session.touch(now);
     }
 
@@ -141,11 +154,13 @@ public class RoomSessionService {
      * (mode). completedPreset reports a pomodoro that just ran out; it earns its bonus only when the server
      * counted enough focus time for it (see RaceService.creditPomodoro).
      */
-    @Transactional
+    @Transactional(noRollbackFor = NotFoundException.class)
     public SessionStatusResponse changeStatus(UUID userId, UUID roomId, ChangeStatusRequest request) {
         Room room = rooms.findByIdForUpdate(roomId).orElseThrow(RoomSessionService::roomNotFound);
-        RoomSession session = sessions.findByRoomIdAndUserIdAndEndedAtIsNull(roomId, userId)
-                .orElseThrow(() -> new NotFoundException(SESSION_NOT_FOUND, "No open session in this room."));
+        RoomSession session = liveSession(roomId, userId, clock.instant());
+        if (session == null) {
+            throw sessionNotFound();
+        }
 
         String spot = request.status() == PresenceStatus.BREAK ? request.spot() : null;
         Integer slot = null;
@@ -154,7 +169,7 @@ public class RoomSessionService {
             slot = freePlace(sessions.findSlotsTakenByOthers(roomId, userId, spot), capacity, request.slot());
         }
         Instant now = clock.instant();
-        race.recordFocus(room, userId, session.takeFocus(now));
+        race.recordFocus(room, userId, session.takeFocus(now, maxFocus));
         if (request.completedPreset() != null) {
             race.creditPomodoro(room, session, request.completedPreset(), now);
         }
@@ -181,12 +196,12 @@ public class RoomSessionService {
      */
     @Transactional
     public void exit(UUID userId, UUID roomId) {
-        RoomSession session = sessions.findByRoomIdAndUserIdAndEndedAtIsNull(roomId, userId).orElse(null);
+        Instant now = clock.instant();
+        RoomSession session = liveSession(roomId, userId, now);
         if (session == null) {
             return;
         }
-        Instant now = clock.instant();
-        RoomSession.FocusStretch stretch = session.takeFocus(now);
+        RoomSession.FocusStretch stretch = session.takeFocus(now, maxFocus);
         rooms.findById(roomId).filter(Room::isRaceEnabled).ifPresent(room -> {
             race.recordFocus(room, userId, stretch);
             race.exited(room, userId);
@@ -229,6 +244,32 @@ public class RoomSessionService {
     @Transactional
     public int closeStale(Instant cutoff) {
         return sessions.closeStale(cutoff, SessionEndReason.TIMEOUT);
+    }
+
+    /**
+     * The caller's open session in the room (row locked), or null. A stale one (last heartbeat older than
+     * the timeout) is closed here as TIMEOUT at its last heartbeat, its focus counted only up to then, and
+     * null is returned: the gap is never counted as time in the room.
+     */
+    private RoomSession liveSession(UUID roomId, UUID userId, Instant now) {
+        RoomSession session = sessions.findByRoomIdAndUserIdAndEndedAtIsNull(roomId, userId).orElse(null);
+        if (session == null || !session.isStale(now.minus(timeout))) {
+            return session;
+        }
+        recordFocus(roomId, userId, session.timeOut(maxFocus));
+        // written now, so a new session of the same person can be inserted in this transaction
+        sessions.flush();
+        return null;
+    }
+
+    private void recordFocus(UUID roomId, UUID userId, RoomSession.FocusStretch stretch) {
+        if (stretch != null) {
+            rooms.findById(roomId).ifPresent(room -> race.recordFocus(room, userId, stretch));
+        }
+    }
+
+    private static NotFoundException sessionNotFound() {
+        return new NotFoundException(SESSION_NOT_FOUND, "No open session in this room.");
     }
 
     /** A private room's member, or 404: private rooms look like they do not exist to non-members. */

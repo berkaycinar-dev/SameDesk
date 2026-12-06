@@ -79,6 +79,9 @@ app:
     timeout-seconds: ${ROOM_SESSION_TIMEOUT_SECONDS:60}
     # How often the background job looks for timed-out sessions.
     sweep-interval-ms: 15000
+    # One uninterrupted FOCUS stretch counts at most this long. A timer left running in a forgotten tab
+    # keeps sending heartbeats; after this the server sets the person IDLE and counts no more focus.
+    max-focus-minutes: ${ROOM_SESSION_MAX_FOCUS_MINUTES:240}
   timer:
     # How long a timer command id is remembered, so a retried command is not applied twice.
     command-retention-hours: 24

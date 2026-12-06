@@ -40,7 +40,7 @@ class RoomSessionServiceTest {
     private final GithubInstallationService githubInstallations = mock(GithubInstallationService.class);
     private final RoomSessionService service =
             new RoomSessionService(rooms, members, sessions, race, githubLinks, githubInstallations,
-                    Clock.fixed(NOW, ZoneOffset.UTC));
+                    Clock.fixed(NOW, ZoneOffset.UTC), 86_400, 1_440); // stale and focus-cap rules: RoomSessionStaleTest
 
     // ---------- enter ----------
 

@@ -202,6 +202,7 @@ STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan
 | `RoomSessionServiceTest` | Oturum kuralları: girme, tekrar girme, heartbeat, çıkma, odadakiler, zaman aşımı | Hiçbir şey |
 | `RoomSessionControllerTest` | Oturum uçlarının durum kodu ve JSON alanları | Hiçbir şey (standalone MockMvc) |
 | `RoomSessionSweeperTest`, `RoomSessionTest` | Zaman aşımı temizleyicisi ve oturum nesnesinin kuralları | Hiçbir şey |
+| `RoomSessionStaleTest` | Bayat oturumun temizleyiciyi beklemeden kapanması (aradaki süre sayılmaz) ve kesintisiz odak üst sınırı | Hiçbir şey |
 | `AfterCommitTest` | Olay yalnızca commit'ten sonra çıkar, geri alınırsa çıkmaz | Hiçbir şey |
 | `TimerStateTest` | Sayaç kuralları: başlat, duraklat, devam, atla, sıfırla, ön ayar, süre dolunca geçiş | Hiçbir şey |
 | `TimerServiceTest` | Tekrar eden komut, eski sürüm, olayın yalnızca açık oturumlu odalara ve commit'ten sonra gitmesi | Hiçbir şey |
@@ -225,6 +226,8 @@ STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan
 - **Uçlar:** `POST /rooms/{id}/sessions` (gir), `POST /rooms/{id}/sessions/current/heartbeat` (canlı tut), `DELETE /rooms/{id}/sessions/current` (çık), `GET /rooms/{id}/sessions/active` (odadakiler), `POST /rooms/{id}/leave` (üyelikten ayrıl).
 - **Tekrar girme zararsız:** Açık oturumun varsa yeni satır açılmaz, aynı oturum döner. Bir odada en fazla bir açık oturum olur (veritabanı da bunu zorlar).
 - **Zaman aşımı:** 60 saniye heartbeat gelmezse arka plan işi oturumu `TIMEOUT` ile kapatır. `ended_at` son heartbeat anı olur, kopuk geçen süre sayılmaz. Değer `app.room-sessions.timeout-seconds` (ortam değişkeni `ROOM_SESSION_TIMEOUT_SECONDS`). Bu değer D'nin gerçek zamanlı tarafıyla ortaktır, yalnızca D ile birlikte değiştir. Temizleyici 15 saniyede bir çalışır.
+- **Bayat oturum temizleyiciyi beklemez:** Son heartbeat'i zaman aşımından eski açık bir oturum (sunucu uyurken ya da yeniden başlarken temizleyici çalışamadı) her çağrıda önce aynı kuralla kapanır: `TIMEOUT`, `ended_at` = son heartbeat, odak süresi yalnızca son heartbeat'e kadar sayılır. Heartbeat ve durum değişikliği bu durumda 404 `SESSION_NOT_FOUND` döner (istemci yeniden girer), giriş yeni oturum açar, çıkış bir şey saymaz. Böylece uykudan uyanan sekme aradaki saatleri odak ya da yarış puanı olarak yazamaz.
+- **Odak üst sınırı:** Kesintisiz tek bir `FOCUS` en çok `app.room-sessions.max-focus-minutes` (varsayılan 240, ortam değişkeni `ROOM_SESSION_MAX_FOCUS_MINUTES`) sayılır. Unutulan sekme heartbeat göndermeye devam ettiği için sunucu odağı sınır anında kendisi bitirir (`IDLE`, `focus_ended_at` = sınır anı); sonrası sayılmaz. Yeniden `FOCUS` göndermek (kullanıcı kronometreyi durdurup başlatır) yeni bir dönem başlatır. Frontend kronometresi de bir koşuyu aynı süreyle sınırlar.
 - **Sahip ayrılamaz:** Oda sahibi `leave` çağırırsa 409 `OWNER_CANNOT_LEAVE`. Ayrılan üyenin açık oturumu `LEFT_ROOM` ile kapanır ve `MEMBER_LEFT` yayınlanır.
 - **Olaylar commit'ten sonra çıkar:** `MEMBER_JOINED` ve `MEMBER_LEFT`, veritabanı işlemi başarıyla bittikten sonra `RoomEventPublisher` ile yayınlanır (`realtime/AfterCommit`). İşlem geri alınırsa olay çıkmaz.
 - **`RoomAccessChecker.hasActiveSession(userId, roomId)`:** Kullanıcının odada açık oturumu var mı. D'nin gerçek zamanlı tarafı bunu kullanabilir.

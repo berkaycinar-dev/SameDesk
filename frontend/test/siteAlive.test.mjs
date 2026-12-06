@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { AWAY_MS, awayFrom, pausePomodoroAt, pauseStopwatchAt } from '../src/site/siteAlive.js'
+import { AWAY_MS, MAX_RUN_MS, awayFrom, capStopwatchRun, pausePomodoroAt, pauseStopwatchAt } from '../src/site/siteAlive.js'
 
 const NOW = 1_800_000_000_000
 
@@ -35,4 +35,13 @@ test('running stopwatch keeps only the time until the site closed', () => {
   assert.equal(pauseStopwatchAt(s, NOW - 500_000).base, 30_000)
   const stopped = { running: false, startedAt: 0, base: 5000, credited: 0 }
   assert.equal(pauseStopwatchAt(stopped, NOW), stopped)
+})
+
+test('a stopwatch run left going stops at MAX_RUN_MS; a shorter run is left alone', () => {
+  const forgotten = { running: true, startedAt: NOW - 3 * MAX_RUN_MS, base: 60_000, credited: 1 }
+  assert.deepEqual(capStopwatchRun(forgotten, NOW), { running: false, startedAt: 0, base: 60_000 + MAX_RUN_MS, credited: 1 })
+  const short = { running: true, startedAt: NOW - MAX_RUN_MS, base: 0, credited: 0 }
+  assert.equal(capStopwatchRun(short, NOW), short)
+  const stopped = { running: false, startedAt: 0, base: 5 * MAX_RUN_MS, credited: 0 }
+  assert.equal(capStopwatchRun(stopped, NOW), stopped)
 })

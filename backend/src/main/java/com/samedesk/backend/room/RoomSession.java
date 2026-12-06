@@ -237,6 +237,51 @@ public class RoomSession {
         return new FocusStretch(from, focusCountedAt, focusMode);
     }
 
+    /**
+     * Same, but one uninterrupted FOCUS stretch counts at most {@code maxFocus}: a timer left running in a
+     * forgotten tab keeps sending heartbeats, so the server ends the focus itself at statusSince + maxFocus
+     * (the person is then IDLE, at the desk) and counts nothing after it. Starting FOCUS again (a status
+     * change) begins a new stretch.
+     *
+     * @return the counted stretch (never past the cap), or null
+     */
+    public FocusStretch takeFocus(Instant now, Duration maxFocus) {
+        if (!isOpen() || status != PresenceStatus.FOCUS) {
+            return takeFocus(now);
+        }
+        Instant cap = statusSince.plus(maxFocus);
+        if (now.isBefore(cap)) {
+            return takeFocus(now);
+        }
+        FocusStretch stretch = focusCountedAt != null && focusCountedAt.isBefore(cap) ? takeFocus(cap) : null;
+        changeStatus(PresenceStatus.IDLE, null, null, cap);
+        return stretch;
+    }
+
+    /** True when the session is open but its last heartbeat is older than the cutoff (connection lost). */
+    public boolean isStale(Instant cutoff) {
+        return isOpen() && lastSeenAt.isBefore(cutoff);
+    }
+
+    /**
+     * Closes a session whose connection was lost, the way the sweeper does: reason TIMEOUT, ended at the
+     * last heartbeat. Focus is counted only up to the last heartbeat, never up to now.
+     *
+     * @return the focus not counted yet (up to the last heartbeat), or null
+     */
+    public FocusStretch timeOut(Duration maxFocus) {
+        if (!isOpen()) {
+            return null;
+        }
+        Instant at = lastSeenAt;
+        FocusStretch stretch = takeFocus(at, maxFocus);
+        if (status == PresenceStatus.FOCUS) {
+            changeStatus(PresenceStatus.IDLE, null, null, at);
+        }
+        end(SessionEndReason.TIMEOUT, at);
+        return stretch;
+    }
+
     /** A finished pomodoro was credited: the next one needs its own focus time. */
     public void pomodoroCredited() {
         pomodoroSeconds = 0;

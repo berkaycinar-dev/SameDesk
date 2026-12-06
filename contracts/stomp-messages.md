@@ -66,6 +66,8 @@ Mesaj, oda olaylarıyla aynı zarfı kullanır. `type` alanı `PRESENCE_SNAPSHOT
 
 PUBLIC odada yalnızca açık oturumu olan kişiler listelenir; son kişi çıktığında `members` boş dizi olur. PRIVATE odada tüm kalıcı üyeler listelenir. Oturumu olmayan üye listeden silinmez: `online=false`, `status=AWAY`, `startedAt=null`, `spot=null`, `slot=null` olur ve koltuğu korunur. `online=true` olup `status=AWAY` olan biri ise odadaki açık oturumunda manuel olarak uzakta durumunu seçmiştir. Bu yüzden bağlantıda bulunma kararı yalnızca `status` alanından çıkarılmaz.
 
+`status=FOCUS` en çok 240 dakika kesintisiz sürer (`app.room-sessions.max-focus-minutes`). Unutulan sekme heartbeat göndermeye devam etse de sunucu odağı sınır anında kendisi bitirir: sonraki snapshot'ta kişi `status=IDLE` görünür ve `statusSince` sınır anı olur. Son heartbeat'i 60 saniyeden eski oturum, temizleyiciyi beklemeden ilk çağrıda kapanır; kişi PUBLIC odada listeden çıkar, PRIVATE odada `online=false` olur.
+
 İstemci her snapshot geldiğinde mevcut listeyi yenisiyle değiştirir. Tam liste kullanıldığı için delta tamponu gerekmiyor. Bir bağlantıda yayın sırası korunur.
 
 Bu sürümün veri kaynağı C'nin mevcut oda üyelikleri ve `room_sessions` modelidir. REST üzerinden `POST /api/v1/rooms/{roomId}/sessions` ile girilir, 15–20 saniyede bir `POST .../sessions/current/heartbeat` gönderilir ve `DELETE .../sessions/current` ile çıkılır. Giriş/çıkış bir sonraki snapshot'ta görünür. Ağ kesilince heartbeat durur. Varsayılan 60 saniyelik timeout ve 15 saniyelik temizleme aralığından sonra açık oturum kapatılır: kişi PUBLIC listeden çıkar, PRIVATE listede offline/uzakta kalır. WebSocket aboneliğinin kapanması tek başına çalışma oturumunu bitirmez, böylece diğer sekmelerde devam eden oturum korunur.
