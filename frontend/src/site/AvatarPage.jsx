@@ -33,7 +33,7 @@ const ACTIVITIES = [
 const ACC_PHONES = ['gaming', 'cat', 'retro', 'neck']
 const ACC_NECK = { scarf: 'atkı', bowtie: 'papyon', tie: 'kravat' }
 const accessoryColorUsers = (a) =>
-  [ACC_PHONES.includes(a.headphones) && 'kulaklık', ACC_NECK[a.neck], a.wrist === 'watch' && 'saat kayışı'].filter(Boolean)
+  [ACC_PHONES.includes(a.headphones) && 'kulaklık', a.glasses === 'neon' && 'neon gözlük', ACC_NECK[a.neck], a.wrist === 'watch' && 'saat kayışı', a.footwear === 'lightup' && 'ayakkabı ışığı'].filter(Boolean)
 const metalUsersOf = (a) =>
   [
     a.hat === 'crown' && 'taç',

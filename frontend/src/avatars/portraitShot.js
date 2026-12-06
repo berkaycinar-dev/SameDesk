@@ -1,6 +1,7 @@
-import { BoxGeometry, Color, DirectionalLight, HemisphereLight, InstancedMesh, MeshLambertMaterial, NoToneMapping, OrthographicCamera, Scene, Vector3, WebGLRenderer } from 'three'
+import { Color, DirectionalLight, HemisphereLight, InstancedMesh, MeshLambertMaterial, NoToneMapping, OrthographicCamera, Scene, Vector3, WebGLRenderer } from 'three'
 import { BONE_INDEX, SCALE, buildAvatarParts } from './model'
 import { standPose } from './poses'
+import { GLOW_FLAT, lookGeometry, shadeLook, writeLooks } from './look'
 import { computeBones, createBoneMatrices, headTop, writeParts } from './render'
 
 // Yakın plan avatar portresi (oda kişi kartı): avatarın kendisinden baş ve omuzlar, hafif sağa dönük.
@@ -43,7 +44,7 @@ function setup() {
   sun.position.set(-3, 6, 4)
   scene.add(sun)
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 50)
-  const next = { renderer, scene, camera, box: new BoxGeometry(), material: new MeshLambertMaterial(), bones: createBoneMatrices() }
+  const next = { renderer, scene, camera, material: Object.assign(new MeshLambertMaterial(), { onBeforeCompile: shadeLook({ value: GLOW_FLAT }) }), bones: createBoneMatrices() }
   canvas.addEventListener('webglcontextlost', () => {
     if (ctx === next) ctx = null
     cache.clear()
@@ -71,10 +72,13 @@ export function drawPortrait(avatar) {
   }
   ctx = ctx ?? setup()
   if (!ctx) return null
-  const { renderer, scene, camera, box, material, bones } = ctx
+  const { renderer, scene, camera, material, bones } = ctx
   const parts = buildAvatarParts(avatar)
   const pose = standPose(0, 0)
   computeBones(bones, pose, 0, 0, 0)
+  // desen ve parlama öznitelikleri portreye özel geometride (look.js)
+  const box = lookGeometry(parts.length)
+  writeLooks(box, 0, parts)
   const mesh = new InstancedMesh(box, material, parts.length)
   const color = new Color()
   parts.forEach((p, i) => mesh.setColorAt(i, color.set(p.color)))
@@ -97,6 +101,7 @@ export function drawPortrait(avatar) {
   const url = renderer.domElement.toDataURL('image/png')
   scene.remove(mesh)
   mesh.dispose()
+  box.dispose()
 
   cache.set(key, url)
   if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value)

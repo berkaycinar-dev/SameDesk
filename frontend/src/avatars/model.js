@@ -85,6 +85,12 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
   const want = (p) => !props || props.has(p)
   const pickBy = (list, salt) => list[Math.abs(Math.floor(seed * 7919 + salt)) % list.length]
   const parts = []
+  // kıyafet deseni (look.js): o bölgede kumaşın ana rengindeki kutular deseni alır (yaka, manşet, şerit gibi
+  // tonlu parçalar almaz). fabric: renk → desen; bölgeye göre değişir.
+  const lookOf = (pattern, colorId) => (pattern && pattern !== 'none' ? { pattern, color: colorOf(CLOTH_COLORS, colorId) } : undefined)
+  const topLook = lookOf(config.topPattern, config.topPatternColor)
+  const bottomLook = lookOf(config.bottomPattern, config.bottomPatternColor)
+  let fabric = new Map()
   // başın (şapka, saç dahil) en üstü; etiket ve zZz bunun üstünde durur
   let crown = 0.5
   const scale = new Vector3()
@@ -93,7 +99,8 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
     const q = extra.rot ? new Quaternion().setFromEuler(new Euler(...extra.rot)) : new Quaternion()
     const m = new Matrix4().compose(new Vector3(...c).multiplyScalar(SCALE), q, scale.set(...s).multiplyScalar(SCALE))
     const sway = extra.sway && { pivot: new Vector3(...extra.sway.pivot).multiplyScalar(SCALE), w: extra.sway.w }
-    parts.push({ bone: BONE_INDEX[bone], matrix: m, color, show: extra.show, lid: extra.lid, mouth: extra.mouth, brow: extra.brow, sway })
+    const look = extra.show ? undefined : fabric.get(color)
+    parts.push({ bone: BONE_INDEX[bone], matrix: m, color, show: extra.show, lid: extra.lid, mouth: extra.mouth, brow: extra.brow, sway, look, glow: extra.glow })
     if (bone === 'head' && !extra.show && !extra.lid && !extra.brow) crown = Math.max(crown, c[1] + s[1] / 2)
   }
   // min/max aralıklarıyla kutu
@@ -117,6 +124,7 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
     box('torso', [-h, h], [y0, y1], [-0.11 - d, 0.11 + d], color)
   }
   // askılı bluzda omuzlar ve göğsün üstü ten; hırkanın altında açık renk tişört
+  fabric = new Map([[top, topLook]])
   const skinAbove = topStyle === 'cami' ? 0.33 : 1
   const torsoColor = topStyle === 'cardigan' ? TEE : top
   for (const [h, y0, y1] of segs) {
@@ -222,6 +230,7 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
   }
   // salopet: önde göğüslük ve askılar, belde saran kemer kısmı (üst içinde görünür)
   if (bottomStyle === 'overalls') {
+    fabric = new Map([[bottom, bottomLook]])
     const denim = bottom
     box('torso', [-0.125, 0.125], [0.0, 0.27], [0.108, 0.136], denim)
     box('torso', [-0.125, 0.125], [0.0, 0.2], [-0.136, -0.108], denim)
@@ -233,7 +242,10 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
       box('torso', sx(s, 0.075, 0.105), [0.25, 0.28], [0.136, 0.142], '#c9ced6')
     }
     box('torso', [-0.055, 0.055], [0.145, 0.225], [0.136, 0.14], darker(denim, 0.15))
+    fabric = new Map([[top, topLook]])
   }
+  const topFabric = fabric
+  fabric = new Map()
   const neck = config.neck
   if (neck === 'scarf') {
     add('torso', [0, 0.43, 0], [0.32, 0.07, 0.27], acc)
@@ -274,6 +286,7 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
   }
 
   // kollar
+  fabric = topFabric
   const cuff = { sweater: darker(top, 0.18), pullover: SHIRT, fleece: darker(top, 0.2), onesie: lighter(top, 0.45) }[topStyle] ?? darker(top, 0.08)
   for (const side of ['L', 'R']) {
     const arm = `arm${side}`
@@ -300,6 +313,7 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
     }
     add(fore, [0, -0.245, 0], [0.09, 0.09, 0.09], skin)
   }
+  fabric = new Map()
   // bilek (sol önkol, kolun dış yüzü +x): bant kolun 7 mm dışında, kadran bandın dışında
   if (config.wrist !== 'none') {
     const hb = sleeves === 'wide' ? 0.06 : longSleeves ? 0.057 : 0.052
@@ -315,7 +329,10 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
     } else box('foreL', [hb - 0.004, hb + 0.01], [-0.168, -0.145], [-0.012, 0.012], '#d04a6a')
   }
 
-  // kalça ve bacaklar (kalça: x ±0.17, y -0.09..0.03; kadında ±0.18)
+  // kalça ve bacaklar (kalça: x ±0.17, y -0.09..0.03; kadında ±0.18). Elbise ve tulumda bacaktaki kumaş üstün;
+  // renkler aynıysa alt kazanır (bornoz eteği + aynı renk pantolon gibi seyrek durum).
+  fabric = new Map([[top, topLook], ...(outfit === 'dress' || outfit === 'onesie' ? [] : [[bottom, bottomLook]])])
+  // kalça ve bacaklar
   const hipW = female ? 0.36 : 0.34
   const legCloth = bottomStyle === 'onesie' ? top : bottom
   // etek (elbise ve bornoz eteği de): kalçada bel bandı, iki uylukta birer panel. Paneller uylukla döner;
@@ -369,8 +386,9 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
       // salopette kıvrık paça; tulumda açık renk pati
       box(shin, [-0.069, 0.069], [-0.204, -0.165], [-0.074, 0.074], bottomStyle === 'onesie' ? lighter(top, 0.45) : lighter(bottom, 0.2))
     }
-    footParts(box, shin, footwear, shoe, sole, skin)
+    footParts(box, shin, footwear, shoe, sole, skin, acc)
   }
+  fabric = new Map()
 
   // ---------------- baş (baş: x ±0.17, y 0.03..0.37, z -0.155..0.165)
   add('head', [0, 0.02, 0], [0.12, 0.06, 0.12], skin)
@@ -526,14 +544,15 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
         const o = barX + 0.045
         const cat = phones === 'cat'
         box('head', sx(s, 0.168, o), [0.125, 0.275], [-0.058, 0.058], acc)
-        box('head', sx(s, o, o + 0.006), [0.145, 0.255], [-0.045, 0.045], cat ? '#ff6ad5' : PHONE)
-        box('head', sx(s, o + 0.006, o + 0.01), [0.175, 0.225], [-0.018, 0.018], cat ? '#6ae8ff' : '#5ad0ff')
+        // LED'ler parlar (look.js): kedi kulaklıkta pembe kapak ve mavi göz, oyuncuda mavi şerit
+        box('head', sx(s, o, o + 0.006), [0.145, 0.255], [-0.045, 0.045], cat ? '#ff6ad5' : PHONE, { glow: cat })
+        box('head', sx(s, o + 0.006, o + 0.01), [0.175, 0.225], [-0.018, 0.018], cat ? '#6ae8ff' : '#5ad0ff', { glow: true })
         if (cat) {
           // bantta parlayan kedi kulakları
           const y = bandLow + 0.035
           box('head', sx(s, 0.05, 0.125), [y - 0.004, y + 0.05], [-0.022, 0.022], acc)
           box('head', sx(s, 0.065, 0.11), [y + 0.05, y + 0.078], [-0.018, 0.018], acc)
-          box('head', sx(s, 0.07, 0.105), [y + 0.006, y + 0.06], [0.022, 0.026], '#ff6ad5')
+          box('head', sx(s, 0.07, 0.105), [y + 0.006, y + 0.06], [0.022, 0.026], '#ff6ad5', { glow: true })
         } else if (s > 0) {
           // mikrofon: sol kulaklıktan öne, ağzın önüne uzanır (sakalın ve gözlüğün önünden)
           box('head', [o - 0.035, o - 0.019], [0.14, 0.156], [0.06, 0.198], PHONE)
@@ -614,6 +633,18 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
       box('head', sx(s, 0.122, 0.176), [0.222, 0.23], [0.172, 0.18], wire)
       box('head', sx(s, 0.172, 0.18), [0.222, 0.23], [-0.01, 0.172], wire)
     }
+  } else if (config.glasses === 'neon') {
+    // neon gözlük: koyu camın çevresinde aksesuar renginde parlayan çerçeve (look.js), siyah saplar
+    const neon = acc
+    for (const s of [-1, 1]) {
+      const x = s * 0.075
+      box('head', [x - 0.044, x + 0.044], [0.168, 0.236], [0.172, 0.178], '#1a1c26')
+      box('head', [x - 0.05, x + 0.05], [0.236, 0.246], [0.172, 0.184], neon, { glow: true })
+      box('head', [x - 0.05, x + 0.05], [0.158, 0.168], [0.172, 0.184], neon, { glow: true })
+      for (const d of [-1, 1]) box('head', [x + d * 0.047 - 0.005, x + d * 0.047 + 0.005], [0.168, 0.236], [0.172, 0.184], neon, { glow: true })
+      box('head', sx(s, 0.172, 0.184), [0.22, 0.232], [-0.01, 0.172], '#1e1e22')
+    }
+    box('head', [-0.028, 0.028], [0.208, 0.218], [0.172, 0.18], neon, { glow: true })
   } else if (config.glasses === 'pixel') {
     // piksel gözlük: basamaklı siyah camlar, üstte düz çubuk, camda beyaz piksel parıltı
     const px = '#0e0e10'
@@ -1023,8 +1054,8 @@ function hairParts(style, female, c, { bangs = false, hatCovers = false } = {}) 
  * Ayak kutuları (baldır kemiğine göre; baldır x ±0.065, y -0.2..0, z ±0.07). Tabanın altı -0.274'te
  * (yer). Terliklerde bilek açıkta kalır; botun ve çorabın konçu paçanın dışından geçer.
  */
-function footParts(box, shin, style, shoe, sole, skin) {
-  const B = (x, y, z, color) => box(shin, x, y, z, color)
+function footParts(box, shin, style, shoe, sole, skin, acc) {
+  const B = (x, y, z, color, extra) => box(shin, x, y, z, color, extra)
   const ink = '#1e1e22'
   if (style === 'boots') {
     // ev botu (panduf): kalın taban, yüksek konç, örgü şerit ve yumuşak ağız
@@ -1039,9 +1070,11 @@ function footParts(box, shin, style, shoe, sole, skin) {
     B([-0.0725, 0.0725], [-0.21, -0.15], [-0.078, 0.078], shoe)
     B([-0.0765, 0.0765], [-0.16, -0.135], [-0.074, 0.082], lighter(shoe, 0.3))
     B([-0.072, 0.072], [-0.272, -0.212], [0.095, 0.119], darker(shoe, 0.2))
-  } else if (style === 'sneakers') {
+  } else if (style === 'sneakers' || style === 'lightup') {
     B([-0.07, 0.07], [-0.27, -0.2], [-0.08, 0.12], shoe)
     B([-0.073, 0.073], [-0.274, -0.258], [-0.083, 0.123], sole)
+    // ışıklı ayakkabı: tabanın üstünde aksesuar renginde parlayan şerit (look.js)
+    if (style === 'lightup') B([-0.075, 0.075], [-0.258, -0.236], [-0.085, 0.125], acc, { glow: true })
   } else {
     // terlikler: bilek açık
     B([-0.058, 0.058], [-0.222, -0.195], [-0.06, 0.06], skin)

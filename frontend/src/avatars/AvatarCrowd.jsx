@@ -1,8 +1,8 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { BoxGeometry, Color, Euler, Matrix4, Quaternion, Sphere, Vector3 } from 'three'
-import { shadeEdges } from '../rooms/core/edgeShade'
 import { FLAT_PLANE, getGlowTexture } from '../rooms/core/glow'
+import { useQuality } from '../rooms/core/quality'
 import { useRoom } from '../rooms/core/roomContext'
 import { roomProps, seatBehavior, spotActivity, styleOf } from './activities'
 import { CONFETTI_MAX, RING_COLORS, RING_GEOMETRY, RING_MAX, createBursts, ringFade, spawnConfetti, spawnRing, writeBursts } from './bursts'
@@ -36,10 +36,13 @@ import {
   walkPose,
   writePose,
 } from './poses'
+import { GLOW_BLOOM, GLOW_FLAT, lookGeometry, shadeLook, writeLooks } from './look'
 import { computeBones, createBoneMatrices, headTop, hideParts, transformBones, writeParts } from './render'
 import './AvatarCrowd.css'
 
 const BOX = new BoxGeometry()
+// parlayan parçalar: yüksek kalitede bloom eşiğini geçer, düşükte yalnızca doymuş renk (malzeme kaliteyle yeniden kurulur)
+const LOOK_COMPILE = { high: shadeLook({ value: GLOW_BLOOM }), low: shadeLook({ value: GLOW_FLAT }) }
 const WALK_SPEED = 0.95
 const TURN_SPEED = 9
 const STAND_UP_TIME = 0.7
@@ -226,6 +229,10 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
   const partCount = looks.reduce((s, l) => s + l.parts.length, 0)
 
   const meshRef = useRef(null)
+  // desen ve parlama öznitelikleri bu meshe özel geometride (look.js); parça sayısı değişince yenilenir
+  const lookGeo = useMemo(() => lookGeometry(partCount), [partCount])
+  useEffect(() => () => lookGeo.dispose(), [lookGeo])
+  const quality = useQuality()
   const zzzRef = useRef(null)
   const shadowRef = useRef(null)
   const confettiRef = useRef(null)
@@ -272,7 +279,10 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
     const mesh = meshRef.current
     if (!mesh) return
     const color = new Color()
-    for (const look of looks) look.parts.forEach((p, i) => mesh.setColorAt(look.start + i, color.set(p.color)))
+    for (const look of looks) {
+      look.parts.forEach((p, i) => mesh.setColorAt(look.start + i, color.set(p.color)))
+      writeLooks(lookGeo, look.start, look.parts)
+    }
     mesh.instanceColor.needsUpdate = true
     // üstüne gelme testi için sınır küresi bütün odayı kapsar (avatarlar yürüdükçe eskimesin)
     const [x0, y0, z0] = room.bounds.min
@@ -281,7 +291,7 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
     const max = new Vector3(x1, y1, z1)
     mesh.boundingSphere = new Sphere(min.clone().add(max).multiplyScalar(0.5), min.distanceTo(max) / 2)
     invalidate()
-  }, [looks, room, invalidate])
+  }, [looks, lookGeo, room, invalidate])
 
   // Etiketler: tuvalin üstünde DOM katmanı; konumları her karede güncellenir. Üstüne gelinen
   // etiket adını gösterir.
@@ -525,8 +535,8 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
   }
   return (
     <>
-      <instancedMesh ref={meshRef} args={[BOX, undefined, partCount]} frustumCulled={false} onPointerMove={pointAt} onPointerOut={pointOut} onClick={tapAt}>
-        <meshLambertMaterial onBeforeCompile={shadeEdges} />
+      <instancedMesh ref={meshRef} args={[lookGeo, undefined, partCount]} frustumCulled={false} onPointerMove={pointAt} onPointerOut={pointOut} onClick={tapAt}>
+        <meshLambertMaterial key={quality} onBeforeCompile={LOOK_COMPILE[quality] ?? LOOK_COMPILE.low} />
       </instancedMesh>
       <instancedMesh ref={zzzRef} args={[BOX, undefined, looks.length * ZZZ_PER_AVATAR * 3]} frustumCulled={false} raycast={() => null}>
         <meshBasicMaterial color="#e6eeff" />

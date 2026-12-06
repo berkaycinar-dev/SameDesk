@@ -135,6 +135,18 @@ export const OUTFITS = [
 // Seçilen tek parçanın yerine geçtiği alanlar.
 export const OUTFIT_REPLACES = { dress: ['top', 'bottom'], onesie: ['top', 'bottom'], overalls: ['bottom'] }
 
+// Kıyafet deseni (üst ve alt ayrı; tek parça kendi rengini aldığı alanın desenini alır). İkinci renk
+// topPatternColor / bottomPatternColor. Desen shader'da çizilir (look.js).
+export const PATTERNS = [
+  { id: 'none', label: 'Düz' },
+  { id: 'hstripe', label: 'Yatay çizgili' },
+  { id: 'vstripe', label: 'Dikey çizgili' },
+  { id: 'dots', label: 'Puantiyeli' },
+  { id: 'plaid', label: 'Ekose' },
+  { id: 'camo', label: 'Kamuflaj' },
+  { id: 'gradient', label: 'Renk geçişli' },
+]
+
 export const FOOTWEAR = [
   { id: 'sneakers', label: 'Spor ayakkabı' },
   { id: 'boots', label: 'Ev botu (panduf)' },
@@ -142,6 +154,7 @@ export const FOOTWEAR = [
   { id: 'bear', label: 'Ayılı terlik' },
   { id: 'clogs', label: 'Crocs tarzı terlik' },
   { id: 'socks', label: 'Kalın yün çorap' },
+  { id: 'lightup', label: 'Işıklı ayakkabı' },
 ]
 
 export const CLOTH_COLORS = [
@@ -212,6 +225,7 @@ export const GLASSES = [
   { id: 'sun', label: 'Güneş gözlüğü' },
   { id: 'pixel', label: 'Piksel gözlük' },
   { id: 'monocle', label: 'Monokl' },
+  { id: 'neon', label: 'Neon gözlük' },
 ]
 
 export const NECKWEAR = [
@@ -259,8 +273,12 @@ export const DEFAULT_AVATAR = {
   mustache: 'none',
   top: 'hoodie',
   topColor: 'teal',
+  topPattern: 'none',
+  topPatternColor: 'cream',
   bottom: 'pants',
   bottomColor: 'denim',
+  bottomPattern: 'none',
+  bottomPatternColor: 'navy',
   outfit: 'none',
   footwear: 'sneakers',
   shoes: 'white',
@@ -289,8 +307,12 @@ const FIELDS = {
   mustache: ids(MUSTACHES),
   top: ids(TOPS),
   topColor: ids(CLOTH_COLORS),
+  topPattern: ids(PATTERNS),
+  topPatternColor: ids(CLOTH_COLORS),
   bottom: ids(BOTTOMS),
   bottomColor: ids(CLOTH_COLORS),
+  bottomPattern: ids(PATTERNS),
+  bottomPatternColor: ids(CLOTH_COLORS),
   outfit: ids(OUTFITS),
   footwear: ids(FOOTWEAR),
   shoes: ids(SHOE_COLORS),
@@ -418,6 +440,11 @@ export function randomAvatar(rnd, name) {
     headphones: rnd() < 0.25 ? pickId(HEADPHONES.filter((h) => h.id !== 'none')) : 'none',
     accessoryColor: pickId(CLOTH_COLORS),
     metal: pickId(METALS),
+    // yeni alanlar sonda: önceki alanların rastgele dizisi (simüle oda arkadaşlarının görünüşü) değişmesin
+    topPattern: some(0.2, PATTERNS),
+    topPatternColor: pickId(CLOTH_COLORS),
+    bottomPattern: some(0.08, PATTERNS),
+    bottomPatternColor: pickId(CLOTH_COLORS),
   })
 }
 
