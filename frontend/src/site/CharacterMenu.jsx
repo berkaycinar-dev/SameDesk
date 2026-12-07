@@ -4,6 +4,7 @@ import {
   BODIES,
   BOTTOMS,
   BROW_MODES,
+  DEFAULT_AVATAR,
   CLOTH_COLORS,
   EYE_COLORS,
   FOOTWEAR,
@@ -54,17 +55,24 @@ const portraitRow = (a, part, label, options, extra = {}, change = (id) => ({ [p
   return { key: `portrait-${part}`, field: 'portrait', label, zone: 'face', options, get: () => now[part], put: (id) => packPortrait({ ...now, ...change(id) }), ...extra }
 }
 
-// Poz ve İfade satırlarının görseli: kullanıcının kendi avatarı, o poz ya da ifadeyle. Zemin, çerçeve ve eşya
-// yok; açı varsayılan (hafif yan), seçili portre ayarı değişince görseller yeniden çizilmez. Poz büst kadrajda
-// (boyda 48 px'te figür çok küçük, büstte eller görünür), ifade yakın kadrajda (küçük ifade farkı seçilsin).
+// Poz ve İfade satırlarının görseli: shot(avatar, id) o seçeneğin çizilecek avatarı. Poz: kullanıcının kendi
+// avatarı, büst kadraj (boyda 48 px'te figür çok küçük, büstte eller görünür). İfade: yalnızca yüz, önden;
+// saç, sakal ve aksesuar yok, yüz kareyi doldurur (shotZoom), ten, göz ve kaş rengi kullanıcınınki. Zemin,
+// çerçeve ve eşya yok: seçili portre ayarı değişince görseller yeniden çizilmez, ifadeler kıyafetle de.
 const SHOT_BASE = parsePortrait(DEFAULT_PORTRAIT)
-const poseShot = (id) => packPortrait({ ...SHOT_BASE, pose: id, crop: 'b' })
-const faceShot = (id) => packPortrait({ ...SHOT_BASE, face: id, crop: 'c' })
+const poseShot = (a, id) => ({ ...a, portrait: packPortrait({ ...SHOT_BASE, pose: id, crop: 'b' }) })
+const faceShot = (a, id) => ({
+  ...DEFAULT_AVATAR,
+  ...Object.fromEntries(['body', 'skin', 'eyes', 'brows', 'browColor', 'hairColor'].map((k) => [k, a[k]])),
+  hairStyle: 'bald',
+  headphones: 'none',
+  portrait: packPortrait({ ...SHOT_BASE, face: id, crop: 'c', angle: 'f' }),
+})
 // görsel 48 px, iki kat çizilir
 const SHOT_PX = 96
 
 // Görseller tek tek, tarayıcı boşta kalınca çizilir: 15 çizim (~10 ms) ilk açılışta tek karede kasmasın.
-// 3B önizleme ana iş parçacığını meşgul tutarsa boş an gelmeyebilir; en geç 300 ms'de bir çizim yapılır.
+// 3B önizleme ana iş parçacığını meşgul tutarsa boş an gelmeyebilir; en geç 50 ms'de bir çizim yapılır (300 ms'de kıyafet değişince 15 görsel ~4 sn sürüyordu).
 const shotQueue = []
 let pumping = false
 function pumpShots() {
@@ -76,18 +84,18 @@ function pumpShots() {
       shotQueue.shift()()
       pumpShots()
     },
-    { timeout: 300 },
+    { timeout: 50 },
   )
 }
 
-function usePortraitShot(avatar) {
-  const key = JSON.stringify({ ...avatar, name: '' })
-  const cached = cachedPortrait(avatar, { size: SHOT_PX })
+function usePortraitShot(avatar, zoom) {
+  const key = JSON.stringify({ ...avatar, name: '', zoom })
+  const cached = cachedPortrait(avatar, { size: SHOT_PX, zoom })
   const [drawn, setDrawn] = useState({ key: '', url: null })
   useEffect(() => {
     if (cached) return undefined
     let live = true
-    shotQueue.push(() => live && setDrawn({ key, url: drawPortrait(avatar, { size: SHOT_PX }) }))
+    shotQueue.push(() => live && setDrawn({ key, url: drawPortrait(avatar, { size: SHOT_PX, zoom }) }))
     if (!pumping) pumpShots()
     return () => {
       live = false
@@ -99,8 +107,8 @@ function usePortraitShot(avatar) {
   return cached ?? (drawn.key === key ? drawn.url : undefined)
 }
 
-function PortraitThumb({ avatar }) {
-  const url = usePortraitShot(avatar)
+function PortraitThumb({ avatar, zoom = 1 }) {
+  const url = usePortraitShot(avatar, zoom)
   const state = url ? 'ready' : url === null ? 'error' : 'loading'
   return (
     <span className="tile__thumb" data-state={state}>
@@ -202,7 +210,7 @@ function menuSections(a, n) {
       slot: 'portrait',
       rows: [
         portraitRow(a, 'pose', 'Poz', PORTRAIT_POSES, { shot: poseShot }),
-        portraitRow(a, 'face', 'İfade', PORTRAIT_FACES, { shot: faceShot }),
+        portraitRow(a, 'face', 'İfade', PORTRAIT_FACES, { shot: faceShot, shotZoom: 0.45 }),
         portraitRow(a, 'item', 'Eldeki eşya', PORTRAIT_ITEMS, itemNote(portrait)),
         portraitRow(a, 'crop', 'Kadraj', PORTRAIT_CROPS),
         portraitRow(a, 'angle', 'Açı', PORTRAIT_ANGLES),
@@ -223,7 +231,7 @@ function Face({ r, o, avatar, OptionThumb, thumbOf }) {
   if (r.shot)
     return (
       <span className="cstrip__thumb" aria-hidden="true">
-        <PortraitThumb avatar={{ ...avatar, portrait: r.shot(o.id) }} />
+        <PortraitThumb avatar={r.shot(avatar, o.id)} zoom={r.shotZoom} />
       </span>
     )
   if (r.color) return <span className={o.color ? 'cstrip__dot' : 'cstrip__dot cstrip__dot--none'} style={o.color ? { background: o.color } : undefined} aria-hidden="true" />
