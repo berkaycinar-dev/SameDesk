@@ -1341,21 +1341,6 @@ const PORTRAIT_HOLDS = {
     set(p, ARM_R, -0.45, 0, 0)
     set(p, FORE_R, -1.5, 0, 0.4)
   },
-  // kalem yumrukta dik: önkol öne ve hafif yukarı, ucu yukarı bakar
-  raise: (p) => {
-    set(p, ARM_R, -0.5, 0, -0.15)
-    set(p, FORE_R, -1.5)
-  },
-  // dart atışa hazır: dirsek öne kalkık, el omuz hizasında, ok öne bakar
-  dart: (p) => {
-    set(p, ARM_R, -1.2, 0, -0.15)
-    set(p, FORE_R, -1.2)
-  },
-  // raket başın yanında dik, yüzü kameraya: önkol dik yukarı, dirsek yana açık
-  racket: (p) => {
-    set(p, ARM_R, -0.55, 0, -0.5)
-    set(p, FORE_R, -2.35)
-  },
   // açık kitap ve tablet iki elde göğüs önünde (readPose'un kolları)
   book: (p) => {
     set(p, ARM_L, -0.55, 0, -0.38)
@@ -1363,15 +1348,8 @@ const PORTRAIT_HOLDS = {
     set(p, ARM_R, -0.55, 0, 0.38)
     set(p, FORE_R, -1.25)
   },
-  // ramen: sol elde kâse, sağ elde çubuklar. eatPose'un kolları ayakta gövdeye 3 cm giriyordu: dirsekler öne
-  ramen: (p) => {
-    set(p, ARM_L, -0.45, 0, 0)
-    set(p, FORE_L, -1.5, 0, -0.4)
-    set(p, ARM_R, -0.5, 0, 0.05)
-    set(p, FORE_R, -1.3, 0, 0.1)
-  },
 }
-const HOLD_OF = { mug: 'cup', tea: 'cup', cup: 'cup', simit: 'simit', phone: 'phone', pen: 'raise', quill: 'raise', dart: 'dart', raket: 'racket', book: 'book', pad: 'book', ramen: 'ramen' }
+const HOLD_OF = { mug: 'cup', tea: 'cup', cup: 'cup', simit: 'simit', phone: 'phone', book: 'book', pad: 'book' }
 
 /**
  * Portrenin duruşu: pozun duruşu ve eldeki eşya. Tek elli eşya pozun boş elinde (sağ doluysa sol ele

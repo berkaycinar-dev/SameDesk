@@ -92,13 +92,8 @@ export const PORTRAIT_ITEMS = [
   { id: 'cup', label: 'Karton bardak', prop: 'paperCup', hands: 1 },
   { id: 'simit', label: 'Simit', prop: 'simit', hands: 1 },
   { id: 'phone', label: 'Telefon', prop: 'phone', hands: 1 },
-  { id: 'pen', label: 'Kalem', prop: 'pen', hands: 1 },
-  { id: 'quill', label: 'Tüy kalem', prop: 'quill', hands: 1 },
-  { id: 'dart', label: 'Dart', prop: 'dart', hands: 1 },
-  { id: 'raket', label: 'Raket', prop: 'paddle', hands: 1 },
   { id: 'book', label: 'Kitap', prop: 'book', hands: 2 },
   { id: 'pad', label: 'Tablet', prop: 'tablet', hands: 2 },
-  { id: 'ramen', label: 'Ramen', prop: 'ramen', hands: 2 },
 ]
 
 // Kadraj ve açı tek karakterlik kimliklerle (kayıt kısa kalsın).

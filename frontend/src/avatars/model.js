@@ -49,7 +49,7 @@ export const PROPS = [
 ]
 
 // Portrede sol ele de alınabilen eşyalar (aynası kurulur, etiketi sonunda L).
-const MIRRORED_PROPS = ['mug', 'teaGlass', 'paperCup', 'simit', 'phone', 'pen', 'quill', 'dart', 'paddle']
+const MIRRORED_PROPS = ['mug', 'teaGlass', 'paperCup', 'simit', 'phone']
 const MIRROR_X = new Matrix4().makeScale(-1, 1, 1)
 
 // Kitap kapakları: herkesin kitabı farklı renkte olsun diye kişiye göre seçilir.
@@ -716,7 +716,9 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
   }
   if (want('tablet')) {
     add('torso', [0, 0.29, 0.29], [0.26, 0.02, 0.18], '#1e2028', { show: 'tablet', rot: [-0.95, 0, 0] })
-    add('torso', [0, 0.298, 0.297], [0.23, 0.008, 0.15], '#5ae0ff', { show: 'tablet', rot: [-0.95, 0, 0] })
+    // ekran gövdenin üst yüzünde (yatık yüzün normali (0, 0.58, -0.81), okuyana dönük), 5 mm dışarı taşar;
+    // eskiden +z'ye kaydırılmıştı ve gövdenin içinde kalıyordu (tablet siyah görünüyordu)
+    add('torso', [0, 0.2964, 0.2811], [0.23, 0.008, 0.15], '#5ae0ff', { show: 'tablet', rot: [-0.95, 0, 0] })
   }
   // başparmak (portrede başparmak yukarı): yumruğun avuç önünden, önkolun +z'sine (önkol öne yatayken yukarı)
   if (want('thumb')) add('foreR', [0.005, -0.235, 0.075], [0.035, 0.035, 0.06], skin, { show: 'thumb' })

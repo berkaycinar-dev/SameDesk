@@ -13,6 +13,8 @@ import {
 import Icon from './AvatarIcons'
 import AvatarPortrait from './AvatarPortrait'
 import CharacterMenu from './CharacterMenu'
+import { DEFAULT_PORTRAIT } from '../avatars/portrait'
+import { PortraitShot } from './PersonCard'
 import PortraitStudio from './PortraitStudio'
 import { loadPresets, savePresets } from './avatarStore'
 import useImageState from './useImageState'
@@ -57,8 +59,9 @@ const sameLook = (a, b) => JSON.stringify({ ...a, name: '' }) === JSON.stringify
 
 // Seçenek görselleri: scripts/render-avatar-thumbs.mjs ile avatar modelinden bir kez üretilir
 // her beden için ayrı (public/avatar-thumbs/<tür>-<id>-<beden>.webp; sakal ve bıyık yalnızca male).
-// thumbs: o alanın tür adı (hair, hat, glasses, beard, mustache); body: avatarın bedeni.
-const thumbOf = (kind, id, body) => `${import.meta.env.BASE_URL}avatar-thumbs/${kind}-${id}-${body === 'female' ? 'female' : 'male'}.webp`
+// thumbs: o alanın tür adı (hair, hat, glasses, beard, mustache); body: avatarın bedeni. Portre eşyası (item)
+// bedensiz: item-<id>.webp.
+const thumbOf = (kind, id, body) => `${import.meta.env.BASE_URL}avatar-thumbs/${kind}-${id}${kind === 'item' ? '' : body === 'female' ? '-female' : '-male'}.webp`
 
 // Seçenek görseli: yüklenirken iskelet, yüklenemezse çizgi ikonlu yer tutucu (kırık resim simgesi yok).
 function OptionThumb({ src }) {
@@ -164,7 +167,15 @@ function Wardrobe({ avatar, onLoad }) {
               >
                 {/* kaydedilince soluk silüet yerini gerçek küçük resme bırakır (yeniden kurulup belirir) */}
                 <span key={p ? 'real' : 'ghost'} className={p ? 'wardrobe__real' : 'wardrobe__ghost'}>
-                  <AvatarPortrait avatar={p ?? avatar} />
+                  {p ? (
+                    // kayıtlı kombin: avatarın kendi portresi, sabit duruşla (ayakta, büst, hafif yan; zeminsiz,
+                    // çerçevesiz). Kombin portre ayarını taşımaz, slot başına bir çizim.
+                    <span className="portrait wardrobe__shot">
+                      <PortraitShot avatar={{ ...p, portrait: DEFAULT_PORTRAIT }} framed={false} className="person-card__shot portrait-mini" />
+                    </span>
+                  ) : (
+                    <AvatarPortrait avatar={avatar} />
+                  )}
                 </span>
                 <span className="wardrobe__name">
                   Kombin {i + 1}
@@ -369,6 +380,9 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
   const [mode, setMode] = useState('focus')
   const [activity, setActivity] = useState('read')
   const [zone, setZone] = useState('full')
+  // menüde Portre bölümü görünürken önizleme alanı 3B sahne yerine portreyi gösterir (kaydırınca kaybolmaz)
+  const [portraitView, setPortraitView] = useState(false)
+  const onSection = useCallback((slot) => setPortraitView(slot === 'portrait'), [])
   // etkin menü satırı saç satırıysa başlık önizlemede gizlenir (saç görünsün); kullanıcı düğmeyle geri açabilir
   const [menuHair, setMenuHair] = useState(false)
   const [hatShown, setHatShown] = useState(false)
@@ -506,8 +520,13 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
       </div>
       <div className="create avatar-page">
         <section className="create-preview" aria-label="Önizleme" ref={previewRef}>
-          <div className="room-frame avatar-page__preview" data-scrolling={hudFaded || undefined} onPointerDown={onPreviewTouch}>
+          <div className="room-frame avatar-page__preview" data-scrolling={hudFaded || undefined} data-portrait={portraitView || undefined} onPointerDown={onPreviewTouch}>
             <AvatarPreview avatar={roll?.look ?? avatar} shuffle={roll?.shuffle ?? null} mode={mode} activity={activity} focus={zone} hideHeadwear={hideHeadwear} hint={false} resetKey={resetKey} />
+            {portraitView && (
+              <div className="avatar-page__portrait">
+                <PortraitShot avatar={avatar} size={512} className="person-card__shot avatar-page__portrait-shot" />
+              </div>
+            )}
             {/* yüzen kontrol barları. Sol üst: poz ve altında çalışma türü (oturmayan pozda yeri korunur,
                 gizlenir). Sağ üst: geri al / ileri al ve saç satırında başlık gizle. Alt: görünümü sıfırla. */}
             {!compact && (
@@ -615,6 +634,7 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
             }}
             kit={{ OptionThumb, thumbOf }}
             slots={{ portrait: <PortraitStudio avatar={avatar} /> }}
+            onSection={onSection}
             onRow={({ zone: z, hair: h }) => {
               setZone(z)
               if (h !== menuHair) setHatShown(false)

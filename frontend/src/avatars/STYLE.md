@@ -48,3 +48,4 @@ Yeni avatar öğesi (saç, kıyafet, aksesuar, desen, efekt) eklerken bu sayfaya
 | 2026-12-07 | Portrede eldeki eşya, kadraj (yakın / büst / boy) ve açı | deneniyor | Eşya pozdan bağımsız, pozun boş elinde. Odadaki telefon ve ramen kolları ayakta önkolu gövdeye 3 cm sokuyordu, dirsekler öne alındı; raket kafa üstü kulaklığa değiyordu, dışa açıldı. |
 | 2026-12-07 | Odaya göre hazır gradyan zeminler | reddedildi | Yerine kullanıcının iki rengini seçtiği tek gradyan seçeneği; düz ve desenli zeminin renkleri de seçilir. |
 | 2026-12-07 | Düşünme pozunda sol elin sağ dirseği tutması | reddedildi | Önkol gövdeye 3 cm giriyordu; sol kol yanda. |
+| 2026-12-07 | Portrede kalem, tüy kalem, dart, raket, ramen | reddedildi | Kullanıcı çıkardı. Odadaki pozlar bu eşyaları kullanmaya devam eder (yalnızca portrenin sol el kopyaları kalktı). |

@@ -1539,6 +1539,12 @@ html:has(dialog:modal) {
   animation: motion-fade var(--dur-reveal) var(--ease-out);
 }
 
+/* kayıtlı kombinin portresi (PortraitShot): 40 px kutuyu doldurur */
+.wardrobe__shot {
+  display: grid;
+  overflow: hidden;
+}
+
 /* soluk silüet: şu anki avatarın voxel büstü tek tona iner; yan yüz gölgesi (opacity) blok hissini korur */
 .wardrobe__ghost {
   display: flex;

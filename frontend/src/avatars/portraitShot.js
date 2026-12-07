@@ -62,11 +62,11 @@ function setup() {
   return next
 }
 
-// Çizimi etkileyen her şey anahtarda: görünüş (ad hariç), poz, yüz, zemin ve renkleri, boyut. Çerçeve ve
+// Çizimi etkileyen her şey anahtarda: görünüş (ad hariç), poz, yüz, zemin ve renkleri, boyut, yakınlık. Çerçeve ve
 // rengi resme girmez: yalnızca onlar değişince yeniden çizilmez.
-function keyOf(avatar, size) {
+function keyOf(avatar, size, zoom = 1) {
   const { pose, face, bg, c1, c2, item, crop, angle } = parsePortrait(avatar.portrait)
-  return JSON.stringify({ ...avatar, name: '', portrait: '', pose, face, bg, c1: bg === 'none' ? '' : c1, c2: PORTRAIT_BACKGROUNDS.find((b) => b.id === bg)?.two ? c2 : '', item, crop, angle, size })
+  return JSON.stringify({ ...avatar, name: '', portrait: '', pose, face, bg, c1: bg === 'none' ? '' : c1, c2: PORTRAIT_BACKGROUNDS.find((b) => b.id === bg)?.two ? c2 : '', item, crop, angle, size, zoom })
 }
 
 // Görünen parçaların (bone listesindeki kemiklere bağlı; liste yoksa hepsi) kamera düzlemindeki sınırları
@@ -92,8 +92,8 @@ function bounds(mesh, parts, view, bones) {
 }
 
 /** Daha önce çizilmiş portrenin adresi ya da null. opts: { size } (drawPortrait gibi). */
-export function cachedPortrait(avatar, { size = SIZE } = {}) {
-  return avatar ? (cache.get(keyOf(avatar, size)) ?? null) : null
+export function cachedPortrait(avatar, { size = SIZE, zoom = 1 } = {}) {
+  return avatar ? (cache.get(keyOf(avatar, size, zoom)) ?? null) : null
 }
 
 // Zemin: düz renk, gradyan ya da desen (puantiye, ızgara, yıldız); desen ölçüsü boyuta göre. base: birinci
@@ -139,10 +139,11 @@ function paintBackground(g, kind, base, ink, size) {
   }
 }
 
-/** Portreyi çizer (önbellekteyse çizmez) ve PNG adresini döndürür; WebGL yoksa null. opts.size: piksel (kart 160, büyütme ve indirme 512). */
-export function drawPortrait(avatar, { size = SIZE } = {}) {
+/** Portreyi çizer (önbellekteyse çizmez) ve PNG adresini döndürür; WebGL yoksa null. opts.size: piksel (kart 160, büyütme ve indirme 512).
+ * opts.zoom: kadraj çarpanı (1 olağan; küçüğü yaklaştırır, atölyedeki ifade görseli yüzü doldurur). */
+export function drawPortrait(avatar, { size = SIZE, zoom = 1 } = {}) {
   if (!avatar) return null
-  const key = keyOf(avatar, size)
+  const key = keyOf(avatar, size, zoom)
   const hit = cache.get(key)
   if (hit) {
     // en son kullanılan sona geçer (LRU)
@@ -193,6 +194,7 @@ export function drawPortrait(avatar, { size = SIZE } = {}) {
   let span = Math.max(b[1] - b[0], b[3] - b[2])
   // yakında baş kadrajı doldurmasın: daha geniş pay
   if (look.crop !== 'b') span *= 1 + (look.crop === 'c' ? 6 : 2) * PAD
+  span *= zoom
   // kamera kendi düzleminde kayar: sağ ve yukarı eksenleri dünya matrisinin ilk iki sütunu; görüş
   // düzleminde hedef (0, 0)
   const t = target.clone().applyMatrix4(view)

@@ -31,17 +31,24 @@ function flyFrom(stage, thumb, reverse = false) {
   return stage.animate(reverse ? frames.reverse() : frames, { duration: ZOOM_MS, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'both' })
 }
 
-// Yakından bak: portre ekranın ortasında büyür (yerel <dialog>: odak hapsi ve Esc tarayıcıdan). Dışarı
-// tıklayınca, Esc'te ya da kapat düğmesiyle küçülerek yerine döner.
+// Yakından bak: portre ekranın ortasında büyür. Dışarı tıklayınca, Esc'te ya da kapat düğmesiyle küçülerek
+// yerine döner. Modal <dialog> yerine popover: showModal arka planı inert yapar ve bütün sayfanın stilini
+// yeniden hesaplatır (atölyede ~1500 öğe; açılışta ilk kare 90-125 ms donuyordu). Modalın verdikleri elle:
+// odak içeride döner (Tab), Esc kapatır, aria-modal, kapanınca odak büyüteç düğmesine döner.
 function PortraitZoom({ avatar, thumb, onClose }) {
   const ref = useRef(null)
   const stage = useRef(null)
   const closing = useRef(false)
   useEffect(() => {
     const d = ref.current
-    d.showModal()
+    const back = document.activeElement
+    d.showPopover()
+    d.querySelector('button')?.focus({ preventScroll: true })
     if (!reducedMotion() && thumb.current) flyFrom(stage.current, thumb.current)
-    return () => d.open && d.close()
+    return () => {
+      if (d.matches(':popover-open')) d.hidePopover()
+      back?.focus?.({ preventScroll: true })
+    }
   }, [thumb])
   const close = () => {
     if (closing.current) return
@@ -50,15 +57,29 @@ function PortraitZoom({ avatar, thumb, onClose }) {
     if (reducedMotion() || !thumb.current) onClose()
     else flyFrom(stage.current, thumb.current, true).finished.then(onClose, onClose)
   }
+  const onKeyDown = (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      close()
+    } else if (e.key === 'Tab') {
+      // odak hapsi: düğmeler arasında döner
+      const list = [...ref.current.querySelectorAll('button')]
+      const i = list.indexOf(document.activeElement)
+      e.preventDefault()
+      list[(i + (e.shiftKey ? -1 : 1) + list.length) % list.length]?.focus()
+    }
+  }
   return (
-    <dialog
+    <div
       ref={ref}
+      popover="manual"
+      // içeride boş yere (portreye) tıklayınca odak pencerede kalır, Esc ve Tab çalışmaya devam eder
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
       className="portrait-zoom"
       aria-label="Portre, yakından"
-      onCancel={(e) => {
-        e.preventDefault()
-        close()
-      }}
+      onKeyDown={onKeyDown}
       onClick={(e) => e.target === ref.current && close()}
     >
       <div ref={stage} className="portrait-zoom__stage">
@@ -74,7 +95,7 @@ function PortraitZoom({ avatar, thumb, onClose }) {
           Kapat
         </button>
       </div>
-    </dialog>
+    </div>
   )
 }
 

@@ -2,7 +2,8 @@
 // görsellerini üretir:
 // her seçenek avatar modelinden her beden için bir kez çizilir (scripts/avatar-thumb.html) ve
 // public/avatar-thumbs/<tür>-<id>-<beden>.webp olarak yazılır (şeffaf zemin). Sakal ve bıyık yalnızca
-// erkek bedende var; onlar yalnızca male olarak çizilir. Uygulama çalışırken görsel üretilmez; seçenek
+// erkek bedende var; onlar yalnızca male olarak çizilir. Portre eşyaları (item) avatarsız ve bedensiz:
+// public/avatar-thumbs/item-<id>.webp. Uygulama çalışırken görsel üretilmez; seçenek
 // eklenince ya da model değişince bu script yeniden çalıştırılır.
 //
 // Kullanım (frontend klasöründen):
@@ -29,7 +30,7 @@ const OUT_PX = 112
 const LIFT = 26
 // sakal ve bıyık yalnızca erkek bedende var; diğer her şey iki bedende ayrı çizilir
 const MALE_ONLY = ['beard', 'mustache']
-const bodiesOf = (kind) => (MALE_ONLY.includes(kind) ? ['male'] : ['male', 'female'])
+const bodiesOf = (kind) => (kind === 'item' ? [''] : MALE_ONLY.includes(kind) ? ['male'] : ['male', 'female'])
 // kesit: gözlük, sakal, bıyık, kulaklık ve küpe yüze yakın (detay 56 px'te okunsun). Başlık saç gibi
 // ölçülür: kafa gözlükteki boyda kalır, uzun başlıkta kesit yukarı büyür. Kıyafet ve diğer aksesuarlarda
 // kameranın kendi odağı (upper, legs, feet, chest, wrist) zaten yakındır; kare olduğu gibi alınır.
@@ -130,6 +131,7 @@ const server = await createServer({ root, logLevel: 'error', server: { port: 0, 
 await server.listen()
 const base = server.resolvedUrls.local[0]
 const O = await server.ssrLoadModule('/src/avatars/options.js')
+const P = await server.ssrLoadModule('/src/avatars/portrait.js')
 // "Yok" seçenekleri çizilmez: atölye onları ikonla gösterir
 const LISTS = {
   hair: O.HAIR_STYLES,
@@ -145,6 +147,7 @@ const LISTS = {
   earrings: O.EARRINGS.filter((o) => o.id !== 'none'),
   neck: O.NECKWEAR.filter((o) => o.id !== 'none'),
   wrist: O.WRISTWEAR.filter((o) => o.id !== 'none'),
+  item: P.PORTRAIT_ITEMS.filter((o) => o.id !== 'none'),
 }
 // kameranın türden farklı odağı gereken tek seçenekler
 const focusOf = (kind, id) => (kind === 'headphones' && id === 'neck' ? 'chest' : '')
@@ -171,6 +174,16 @@ try {
   // sahne kare değil, aşağı uzun çizilir: kamera başın ortasına bakar; kare kesit LIFT kadar yukarıda
   // alınır ki saçın tepesi (afro, topuz) kesilmesin, omuzlar daha az görünsün
   for (const [kind, id, body] of jobs) {
+    // eşya: kare sahne olduğu gibi alınır (sahne eşyayı kendisi ortalar), döndürme yok
+    if (kind === 'item') {
+      await page.setViewport({ width: SIZE, height: SIZE, deviceScaleFactor: DPR })
+      await page.goto(`${base}scripts/avatar-thumb.html?kind=item&id=${id}`, { waitUntil: 'networkidle0' })
+      await new Promise((r) => setTimeout(r, 300))
+      const out = resolve(outDir, `item-${id}.webp`)
+      await page.screenshot({ path: out, type: 'webp', quality: 85, omitBackground: true, clip: { x: 0, y: 0, width: SIZE, height: SIZE, scale: OUT_PX / (SIZE * DPR) } })
+      console.log('yazıldı', out)
+      continue
+    }
     {
       const scale = BODY_CROP[kind] ? BODY_SCALE : 1
       await page.setViewport({ width: SIZE * scale, height: (SIZE + EXTRA) * scale, deviceScaleFactor: DPR })

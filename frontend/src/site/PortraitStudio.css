@@ -74,27 +74,30 @@
 }
 
 /* Yakından bakma penceresi: perde üstünde büyük portre ve altında düğmeler. Büyüme ve küçülme JS'te
-   (Web Animations, küçük portrenin yerinden); perde solar. */
-.portrait-zoom {
+   (Web Animations, küçük portrenin yerinden); perde solar. Popover (üst katman): bütün ekranı kaplar,
+   içerik ortada; boş yere tıklamak kapatır. Perdede bulanıklık yok: animasyon boyunca her karede
+   yeniden hesaplanıyordu. */
+.portrait-zoom:popover-open {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 20px;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   max-width: none;
   max-height: none;
+  margin: 0;
   padding: 0;
   border: 0;
   background: transparent;
   overflow: visible;
 }
 
-.portrait-zoom:not([open]) {
-  display: none;
-}
-
 .portrait-zoom::backdrop {
-  background: var(--scrim);
-  backdrop-filter: blur(3px);
+  /* bulanıklık yerine perde iki kat: arkadaki menü yazıları portreyle yarışmasın */
+  background: linear-gradient(var(--scrim), var(--scrim)), var(--scrim);
   animation: motion-fade var(--dur-state) var(--ease-out);
 }
 
@@ -125,11 +128,50 @@
   animation: motion-fade var(--dur-state) var(--ease-out) 200ms backwards;
 }
 
-.portrait-zoom__btn {
+/* .site-btn (site.css, sonra yüklenir) zemini saydam yapıyordu: özgüllük bir kademe yüksek */
+.portrait-zoom .portrait-zoom__btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   /* perdenin üstünde okunur: yüzey zemini */
   background: var(--surface);
   color: var(--text);
+}
+
+/* Portre bölümü görünürken atölyenin önizleme alanı (AvatarPage.jsx): 3B sahnenin üstünde büyük portre.
+   Kutu kapsayıcı: portre alanın kısa kenarına sığar. Poz ve görünüm barları portreye etki etmediği için
+   gizlenir; geri al, ileri al ve zar kalır. */
+.avatar-page__portrait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  border-radius: inherit;
+  background: var(--surface);
+}
+
+.avatar-page__portrait-shot {
+  --side: min(84cqmin, 400px);
+  --u: calc(var(--side) / 72);
+  width: var(--side);
+  height: var(--side);
+}
+
+.avatar-page__preview[data-portrait] .hud-stack--start,
+.avatar-page__preview[data-portrait] .hud--bottom,
+.avatar-page__preview[data-portrait] .hud__pose {
+  display: none;
+}
+
+/* dar ekranda sağ üstteki barlar portreye binmesin: portre sola yaslanır, biraz küçülür */
+@media (max-width: 900px) {
+  .avatar-page__portrait {
+    place-items: center start;
+    padding-left: 16px;
+  }
+
+  .avatar-page__portrait-shot {
+    --side: min(76cqmin, 100cqw - 140px);
+  }
 }
