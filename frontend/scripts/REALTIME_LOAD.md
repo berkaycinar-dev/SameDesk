@@ -61,3 +61,10 @@ Backend CI önce mevcut hızlı STOMP ve istemci denemelerini çalıştırır. A
 | Yeniden giriş | 20 | 2019,07 |
 
 141 HTTP isteğinde hata, kullanıcılar arasında mesaj karışması veya koltuk tutarsızlığı görülmedi. Sabit yük aşamasında her istemci 9 snapshot aldı. Bunlar bu kısa yerel koşunun sonuçlarıdır; yayın ortamı kapasite iddiası değildir. Sonraki koşuların ayrıntılı JSON çıktıları CI artifact'inde bulunur.
+
+## 50 kişilik kapasite koşusu
+
+Aynı test sürücüsünü 50 kullanıcıyla, 512 MiB / 1 CPU backend sınırı ve 60–300 saniyelik
+sabit yükle çalıştıran bağımsız Docker ortamı: [kapasite testi kılavuzu](../../backend/CAPACITY_TEST.md).
+Bu koşu kendi PostgreSQL/backend ortamını kurar, CPU/bellek örnekleri toplar ve temizler.
+Mevcut 20 kullanıcılı backend CI kontrolü korunur.

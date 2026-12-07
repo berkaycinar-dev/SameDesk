@@ -196,6 +196,8 @@ Uygulamanın canlı olması ve veritabanıyla istek karşılamaya hazır olması
 
 Çalışan backend paketinin sürümü ve commit kimliği `/actuator/info` üzerinden okunur. Paketleme, yayın kontrolü ve geri dönüş adımları: [RELEASES.md](RELEASES.md).
 
+50 kişilik gerçek zamanlı bağlantı testi, bellek/CPU sınırları olan geçici Docker ortamını tek komutla kurar ve kaynak kullanım raporu üretir: [CAPACITY_TEST.md](CAPACITY_TEST.md).
+
 STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan eder (`app.websocket.heartbeat-ms`). İstemci de heartbeat desteğini ilan etmelidir; `0,0` kullanan istemcilerde bu kontrol devreye girmez. Bu, REST oda oturumunun heartbeat'inden ayrıdır ve kullanıcının çalışma/puan durumunu değiştirmez. Bağlantı ayrıntıları ve frontend yeniden bağlantı adımları: [STOMP sözleşmesi](../contracts/stomp-messages.md#bağlantı-sağlığı-ve-yeniden-bağlantı).
 
 | Test | Ne kontrol eder | Gerekenler |
