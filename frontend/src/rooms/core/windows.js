@@ -47,3 +47,36 @@ export function findWindows(glass, solid) {
   }
   return out
 }
+
+// Bitişik bölmeleri (aynı duvarda, aralarında kayıt payı kadar boşluk) tek pencere dikdörtgeninde birleştirir:
+// canlı bölmeden bölmeye geçer, kayıtların arkasından süzülür.
+const GAP = 0.12
+export function mergePanes(panes) {
+  const rects = panes.map((p) => ({ ...p, lo: [p.c[p.j] - p.size[p.j] / 2, p.c[1] - p.size[1] / 2], hi: [p.c[p.j] + p.size[p.j] / 2, p.c[1] + p.size[1] / 2] }))
+  let merged = true
+  while (merged) {
+    merged = false
+    for (let a = 0; a < rects.length && !merged; a++) {
+      for (let b = a + 1; b < rects.length; b++) {
+        const A = rects[a]
+        const B = rects[b]
+        if (A.k !== B.k || A.n !== B.n || Math.abs(A.c[A.k] - B.c[B.k]) > 0.05) continue
+        if (A.lo[0] > B.hi[0] + GAP || B.lo[0] > A.hi[0] + GAP || A.lo[1] > B.hi[1] + GAP || B.lo[1] > A.hi[1] + GAP) continue
+        A.lo = [Math.min(A.lo[0], B.lo[0]), Math.min(A.lo[1], B.lo[1])]
+        A.hi = [Math.max(A.hi[0], B.hi[0]), Math.max(A.hi[1], B.hi[1])]
+        rects.splice(b, 1)
+        merged = true
+        break
+      }
+    }
+  }
+  return rects.map(({ lo, hi, ...p }) => {
+    const c = [...p.c]
+    c[p.j] = (lo[0] + hi[0]) / 2
+    c[1] = (lo[1] + hi[1]) / 2
+    const size = [...p.size]
+    size[p.j] = hi[0] - lo[0]
+    size[1] = hi[1] - lo[1]
+    return { ...p, c, size }
+  })
+}

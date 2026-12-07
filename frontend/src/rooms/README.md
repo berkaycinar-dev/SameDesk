@@ -61,7 +61,7 @@ ile her koltuğun kalkış noktası ve mola yerlerinin erişilebilirliği denetl
 
 - `core/` tema bağımsız: `RoomCanvas` (kabuk), `VoxelMeshes` (instanced çizim), `SpotRings`, gün zamanı ayarları,
   `AnimationTicker` (temanın tüm efektlerine ortak kare zamanlayıcısı; yüksek kalitede saniyede en az 30 kare, düşükte aşağıdaki tema değerleri), `SteamEffect` (semaver, çaydanlık, kahve
-  makinesi buharı; tüm temalar paylaşır). `Interactives` tıklanabilir eşyalar: parça içinde `f.interactive(kind, x, y, z, yaw, opts)` ile
+  makinesi buharı; tüm temalar paylaşır). `WindowLife` pencereden ara sıra (16 sn'de bir, her seferinde başka bir camda) geçen kuş sürüsü, gece kayan yıldız (`VoxelMeshes` `life`: `'birds'` varsayılan, uzayda `'stars'`, sualtında `'none'`: lombozlarda zaten balık var). Bitişik cam bölmeleri tek pencere sayılır (`windows.js` `mergePanes`). Yalnızca yüksek kalitede ve hareket azaltılmamışken; kendi kare isteği yok, temanın zamanlayıcısıyla çizilir. `Interactives` tıklanabilir eşyalar: parça içinde `f.interactive(kind, x, y, z, yaw, opts)` ile
   açılan çerçeveye çizilen kutular o eşyaya ait olur. `lamp` açılıp kapanır (ampul ve ışık havuzu),
   `screen` bir an söner ve kırpışarak açılır, `plant` sallanır (`bend`: saksı sabit; `each`: sıradaki
   her fide / asılı ot yerinde), `machine` boyuna göre sarsılır (alçak eşya ayrıca zıplar) ve `puff`
