@@ -86,6 +86,7 @@ değiştirebildiği için bu sınır kaba kuvvete karşı bir yavaşlatmadır, t
 İsteğe bağlı. Değişkenler boşsa uygulama yine açılır: bağlama `409 GITHUB_NOT_CONFIGURED`, webhook `403`
 döner. Gizli değerler (client secret, webhook secret, private key) **yalnızca ortam değişkeninden** gelir;
 repoya, `application*.yml`'ye ya da Bruno ortamına yazılmaz.
+Canlı kurulum, doğrulama, izleme ve secret değişimi: [GITHUB_WEBHOOK_OPS.md](GITHUB_WEBHOOK_OPS.md).
 
 | Değişken | Varsayılan | Açıklama |
 |---|---|---|

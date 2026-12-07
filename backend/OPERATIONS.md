@@ -56,3 +56,5 @@ node backend/scripts/observability-smoke.mjs http://127.0.0.1:8080 backend/targe
 Bu betik yalnızca yerel backend'i kabul eder ve tek bir deneme hesabı oluşturur. Gerçek 200/201/401/404 yanıtları, CORS, yanıt/log kimliği eşleşmesi, JSON çıktısı ve deneme token/parola değerlerinin logda bulunmaması doğrulanır. Backend CI aynı denemeyi ayrı prod sürecinde, rastgele geçici JWT anahtarıyla çalıştırır. Başarısızlıkta prod uygulama logu mevcut hata raporuna eklenir.
 
 Bu PR yayınlandığında Render'ın mevcut prod profili JSON formatını kullanır. Bu çalışmada canlı ortam ayarı veya harici servis hesabı değiştirilmez.
+
+GitHub commit bonusu loglarını okuma ve webhook teslimatlarını izleme: [GITHUB_WEBHOOK_OPS.md](GITHUB_WEBHOOK_OPS.md).
