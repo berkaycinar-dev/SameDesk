@@ -133,3 +133,41 @@
   background: var(--surface);
   color: var(--text);
 }
+
+/* Portre bölümü görünürken atölyenin önizleme alanı (AvatarPage.jsx): 3B sahnenin üstünde büyük portre.
+   Kutu kapsayıcı: portre alanın kısa kenarına sığar. Poz ve görünüm barları portreye etki etmediği için
+   gizlenir; geri al, ileri al ve zar kalır. */
+.avatar-page__portrait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  border-radius: inherit;
+  background: var(--surface);
+}
+
+.avatar-page__portrait-shot {
+  --side: min(84cqmin, 400px);
+  --u: calc(var(--side) / 72);
+  width: var(--side);
+  height: var(--side);
+}
+
+.avatar-page__preview[data-portrait] .hud-stack--start,
+.avatar-page__preview[data-portrait] .hud--bottom,
+.avatar-page__preview[data-portrait] .hud__pose {
+  display: none;
+}
+
+/* dar ekranda sağ üstteki barlar portreye binmesin: portre sola yaslanır, biraz küçülür */
+@media (max-width: 900px) {
+  .avatar-page__portrait {
+    place-items: center start;
+    padding-left: 16px;
+  }
+
+  .avatar-page__portrait-shot {
+    --side: min(76cqmin, 100cqw - 140px);
+  }
+}
