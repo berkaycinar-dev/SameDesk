@@ -40,6 +40,20 @@
   height: 100%;
 }
 
+/* Küçük portre (PortraitShot framed={false}): lobideki kişi kutusu, yarış ve kişi listesi, üst menü.
+   Kapsayıcının boyunu ve köşesini alır; çizilene kadarki düz büst de sığar. */
+.portrait-mini {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  box-shadow: none;
+}
+
+.portrait-mini svg {
+  width: 100%;
+  height: auto;
+}
+
 /* Portre çerçeveleri (avatar.portrait, atölyede seçilir). Zemin PNG'de; çerçeve burada, rengi --frame-color
    (PortraitShot verir). Ölçüler --u biriminde: 72 px kartta 1 px, büyük önizlemede kutuyla birlikte büyür. */
 .person-card__shot {

@@ -1,31 +1,34 @@
-import { Color, DirectionalLight, HemisphereLight, InstancedMesh, MeshLambertMaterial, NoToneMapping, OrthographicCamera, Scene, Vector3, WebGLRenderer } from 'three'
+import { Color, DirectionalLight, HemisphereLight, InstancedMesh, Matrix4, MeshLambertMaterial, NoToneMapping, OrthographicCamera, Scene, Vector3, WebGLRenderer } from 'three'
 import { BONE_INDEX, SCALE, buildAvatarParts } from './model'
-import { PORTRAIT_SHOTS } from './poses'
+import { portraitPose } from './poses'
 import { GLOW_FLAT, lookGeometry, shadeLook, writeLooks } from './look'
 import { computeBones, createBoneMatrices, headTop, writeParts } from './render'
 import { PORTRAIT_BACKGROUNDS, parsePortrait, portraitColor, portraitFace } from './portrait'
 
-// Yakın plan avatar portresi (oda kişi kartı): avatarın kendisinden baş ve omuzlar, hafif sağa dönük.
+// Avatar portresi (oda kişi kartı, lobi, yarış listesi, üst menü): avatarın kendisinden, seçilen kadraj
+// (yakın: baş; büst: baş, omuzlar ve görünen eller; boy: bütün beden) ve açıyla.
 // Bütün uygulama için tek bir WebGL çizici; ilk istekte kurulur. Her görünüş bir kez çizilir ve PNG
 // adresi olarak saklanır (görünüş değişince anahtar değişir, yeniden çizilir). Böylece 10 kişilik odada
 // da en fazla bir ek WebGL bağlamı açılır ve kart her karede çizim yapmaz.
-// Portre ayarları (avatar.portrait, portrait.js): poz, ifade ve arka plan PNG'ye çizilir; çerçeve kartta CSS.
+// Portre ayarları (avatar.portrait, portrait.js): poz, ifade, eşya, kadraj, açı ve arka plan PNG'ye çizilir;
+// çerçeve kartta CSS.
 
 // çizim boyutu (piksel): kart 72 px gösterir, 2× ekranlarda da keskin
 const SIZE = 160
-const CACHE_MAX = 32
+// lobi ve listelerde aynı anda birçok kişi ve boy görünür
+const CACHE_MAX = 64
 const DEG = Math.PI / 180
-// kamera: önizlemelerde π/4 (karakter sola bakar); burada eksi yönde, karakter hafifçe sağa döner
-const AZIMUTH = -24 * DEG
-const ELEVATION = 10 * DEG
-// kadraj (m): baş ve omuzlar; uzun şapka sığmazsa büyür
+// açılar (portrait.js PORTRAIT_ANGLES): [yatay, dikey] derece. Önizlemelerde yatay π/4 (karakter sola
+// bakar); burada eksi yönde, karakter sağa döner. Göz kırpma kameraya yakın (sağ) gözde.
+const ANGLES = { f: [0, 8], t: [-24, 10], s: [-62, 8], h: [-24, 38] }
+// büst kadrajı (m): baş ve omuzlar; uzun şapka sığmazsa büyür
 const SPAN = 0.82
+// kadrajda parçaların çevresine bırakılan pay (kadrajın oranı)
+const PAD = 0.08
 const { head: HEAD, torso: TORSO } = BONE_INDEX
 const HEAD_CENTER = new Vector3(0, 0.2 * SCALE, 0)
 const NECK_POINT = new Vector3(0, 0.36 * SCALE, 0.04 * SCALE)
-// el küpünün merkezi (önkola göre) ve kadrajda çevresine bırakılan pay (m)
-const HAND = new Vector3(0, -0.245 * SCALE, 0)
-const HAND_PAD = 0.09
+const CORNERS = [-0.5, 0.5].flatMap((x) => [-0.5, 0.5].flatMap((y) => [-0.5, 0.5].map((z) => new Vector3(x, y, z))))
 
 const cache = new Map()
 let ctx = null
@@ -62,8 +65,30 @@ function setup() {
 // Çizimi etkileyen her şey anahtarda: görünüş (ad hariç), poz, yüz, zemin ve renkleri, boyut. Çerçeve ve
 // rengi resme girmez: yalnızca onlar değişince yeniden çizilmez.
 function keyOf(avatar, size) {
-  const { pose, face, bg, c1, c2 } = parsePortrait(avatar.portrait)
-  return JSON.stringify({ ...avatar, name: '', portrait: '', pose, face, bg, c1: bg === 'none' ? '' : c1, c2: PORTRAIT_BACKGROUNDS.find((b) => b.id === bg)?.two ? c2 : '', size })
+  const { pose, face, bg, c1, c2, item, crop, angle } = parsePortrait(avatar.portrait)
+  return JSON.stringify({ ...avatar, name: '', portrait: '', pose, face, bg, c1: bg === 'none' ? '' : c1, c2: PORTRAIT_BACKGROUNDS.find((b) => b.id === bg)?.two ? c2 : '', item, crop, angle, size })
+}
+
+// Görünen parçaların (bone listesindeki kemiklere bağlı; liste yoksa hepsi) kamera düzlemindeki sınırları
+// [x0, x1, y0, y1]; gizli parça (sıfır ölçek) atlanır.
+const _m = new Matrix4()
+const _c = new Vector3()
+function bounds(mesh, parts, view, bones) {
+  const b = [Infinity, -Infinity, Infinity, -Infinity]
+  parts.forEach((p, i) => {
+    if (bones && !bones.includes(p.bone)) return
+    mesh.getMatrixAt(i, _m)
+    if (Math.abs(_m.determinant()) < 1e-12) return
+    _m.premultiply(view)
+    for (const c of CORNERS) {
+      _c.copy(c).applyMatrix4(_m)
+      b[0] = Math.min(b[0], _c.x)
+      b[1] = Math.max(b[1], _c.x)
+      b[2] = Math.min(b[2], _c.y)
+      b[3] = Math.max(b[3], _c.y)
+    }
+  })
+  return b
 }
 
 /** Daha önce çizilmiş portrenin adresi ya da null. opts: { size } (drawPortrait gibi). */
@@ -129,10 +154,9 @@ export function drawPortrait(avatar, { size = SIZE } = {}) {
   if (!ctx) return null
   const { renderer, scene, camera, material, bones, out } = ctx
   const look = parsePortrait(avatar.portrait)
-  const shot = PORTRAIT_SHOTS[look.pose] ?? PORTRAIT_SHOTS.stand
   const face = portraitFace(look.face)
   const parts = buildAvatarParts(avatar)
-  const pose = shot.pose(avatar)
+  const { pose, hands } = portraitPose(avatar, look)
   computeBones(bones, pose, 0, 0, 0)
   // desen ve parlama öznitelikleri portreye özel geometride (look.js)
   const box = lookGeometry(parts.length)
@@ -144,30 +168,37 @@ export function drawPortrait(avatar, { size = SIZE } = {}) {
   mesh.frustumCulled = false
 
   const target = HEAD_CENTER.clone().applyMatrix4(bones[HEAD]).lerp(NECK_POINT.clone().applyMatrix4(bones[TORSO]), 0.3)
-  const top = headTop(bones, new Vector3(), parts.crown)
-  const flat = Math.cos(ELEVATION) * 10
-  camera.position.set(target.x + Math.sin(AZIMUTH) * flat, target.y + Math.sin(ELEVATION) * 10, target.z + Math.cos(AZIMUTH) * flat)
+  const [az, el] = (ANGLES[look.angle] ?? ANGLES.t).map((d) => d * DEG)
+  const flat = Math.cos(el) * 10
+  camera.position.set(target.x + Math.sin(az) * flat, target.y + Math.sin(el) * 10, target.z + Math.cos(az) * flat)
   camera.lookAt(target)
-  // baş ve omuzlar (eski portre); poz el gösteriyorsa kadraj ellere kadar genişler, ortası kayar
-  let span = Math.max(SPAN, (top.y - target.y + 0.1) * 2)
-  if (shot.hands.length) {
-    camera.updateMatrixWorld()
-    const view = camera.matrixWorldInverse
+  camera.updateMatrixWorld()
+  const view = camera.matrixWorldInverse
+  // kadraj kamera düzleminde: yakın baş kemiğinin parçaları (şapka, kulaklık dahil), boy bütün parçalar;
+  // büst baş ve omuzlar, poz el ya da eşya gösteriyorsa o önkolların parçalarına (eşya dahil) kadar genişler
+  let b
+  if (look.crop === 'c') b = bounds(mesh, parts, view, [HEAD])
+  else if (look.crop === 'f') b = bounds(mesh, parts, view)
+  else {
     const t = target.clone().applyMatrix4(view)
-    let [x0, x1, y0, y1] = [t.x - span / 2, t.x + span / 2, t.y - span / 2, t.y + span / 2]
-    for (const bone of shot.hands) {
-      const h = HAND.clone().applyMatrix4(bones[bone]).applyMatrix4(view)
-      x0 = Math.min(x0, h.x - HAND_PAD)
-      x1 = Math.max(x1, h.x + HAND_PAD)
-      y0 = Math.min(y0, h.y - HAND_PAD)
-      y1 = Math.max(y1, h.y + HAND_PAD)
+    const top = headTop(bones, new Vector3(), parts.crown)
+    const half = Math.max(SPAN, (top.y - target.y + 0.1) * 2) / 2
+    b = [t.x - half, t.x + half, t.y - half, t.y + half]
+    if (hands.length) {
+      const h = bounds(mesh, parts, view, hands)
+      const pad = SPAN * PAD
+      b = [Math.min(b[0], h[0] - pad), Math.max(b[1], h[1] + pad), Math.min(b[2], h[2] - pad), Math.max(b[3], h[3] + pad)]
     }
-    span = Math.max(x1 - x0, y1 - y0)
-    // kamera kendi düzleminde kayar: sağ ve yukarı eksenleri dünya matrisinin ilk iki sütunu
-    const right = new Vector3().setFromMatrixColumn(camera.matrixWorld, 0)
-    const up = new Vector3().setFromMatrixColumn(camera.matrixWorld, 1)
-    camera.position.addScaledVector(right, (x0 + x1) / 2 - t.x).addScaledVector(up, (y0 + y1) / 2 - t.y)
   }
+  let span = Math.max(b[1] - b[0], b[3] - b[2])
+  // yakında baş kadrajı doldurmasın: daha geniş pay
+  if (look.crop !== 'b') span *= 1 + (look.crop === 'c' ? 6 : 2) * PAD
+  // kamera kendi düzleminde kayar: sağ ve yukarı eksenleri dünya matrisinin ilk iki sütunu; görüş
+  // düzleminde hedef (0, 0)
+  const t = target.clone().applyMatrix4(view)
+  const right = new Vector3().setFromMatrixColumn(camera.matrixWorld, 0)
+  const up = new Vector3().setFromMatrixColumn(camera.matrixWorld, 1)
+  camera.position.addScaledVector(right, (b[0] + b[1]) / 2 - t.x).addScaledVector(up, (b[2] + b[3]) / 2 - t.y)
   camera.left = camera.bottom = -span / 2
   camera.right = camera.top = span / 2
   camera.updateProjectionMatrix()

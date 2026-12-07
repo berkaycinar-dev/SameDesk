@@ -24,7 +24,7 @@ import {
   WRISTWEAR,
   EARRINGS,
 } from '../avatars/options'
-import { PORTRAIT_BACKGROUNDS, PORTRAIT_COLORS, PORTRAIT_FACES, PORTRAIT_FRAMES, PORTRAIT_POSES, packPortrait, parsePortrait } from '../avatars/portrait'
+import { PORTRAIT_ANGLES, PORTRAIT_BACKGROUNDS, PORTRAIT_COLORS, PORTRAIT_CROPS, PORTRAIT_FACES, PORTRAIT_FRAMES, PORTRAIT_ITEMS, PORTRAIT_POSES, POSE_FREE_HANDS, itemFits, packPortrait, parsePortrait } from '../avatars/portrait'
 import Icon from './AvatarIcons'
 import { revealEl } from './scroll'
 import './CharacterMenu.css'
@@ -46,11 +46,18 @@ const FIXED_COLOR_HATS = ['none', 'crown', 'viking', 'flowers']
 const KEYS_HINT = 'Sol ve sağ ok tuşları seçeneği değiştirir, yukarı ve aşağı ok tuşları kategoriler arasında gezer; Home ve End ilk ve son seçeneğe gider.'
 const SECOND_HAIR = [{ id: 'none', label: 'Yok', color: null }, ...HAIR_COLORS]
 
-// Portre satırı: dört ayar tek `portrait` alanında paketli (portrait.js); satır kendi parçasını okur ve yazar.
+// Portre satırı: bütün portre ayarları tek `portrait` alanında paketli (portrait.js); satır kendi parçasını okur ve yazar.
 // change: seçilen kimlikten başka parçalar da değişecekse (çerçeve seçilince kendi rengi gelir).
 const portraitRow = (a, part, label, options, extra = {}, change = (id) => ({ [part]: id })) => {
   const now = parsePortrait(a.portrait)
   return { key: `portrait-${part}`, field: 'portrait', label, zone: 'face', options, get: () => now[part], put: (id) => packPortrait({ ...now, ...change(id) }), ...extra }
+}
+
+// Eldeki eşya satırı: pozda boş el yoksa kapalı; seçili eşya bu pozda tutulamıyorsa (iki elli eşya tek boş
+// elde) not düşer, eşya portrede görünmez ama seçimi kalır (poz değişince geri gelir).
+function itemNote({ pose, item }) {
+  if (!POSE_FREE_HANDS[pose]) return { disabled: true, note: 'bu pozda iki el de dolu' }
+  return itemFits(pose, item) ? {} : { note: 'iki elle tutulur: bu pozda görünmez' }
 }
 
 // Satırlar: key satır kimliği ve avatar alanı (field verilirse alan o); color: renk satırı (nokta); thumbs:
@@ -140,6 +147,9 @@ function menuSections(a, n) {
       rows: [
         portraitRow(a, 'pose', 'Poz', PORTRAIT_POSES),
         portraitRow(a, 'face', 'İfade', PORTRAIT_FACES),
+        portraitRow(a, 'item', 'Eldeki eşya', PORTRAIT_ITEMS, itemNote(portrait)),
+        portraitRow(a, 'crop', 'Kadraj', PORTRAIT_CROPS),
+        portraitRow(a, 'angle', 'Açı', PORTRAIT_ANGLES),
         portraitRow(a, 'bg', 'Arka plan', PORTRAIT_BACKGROUNDS),
         bg.id !== 'none' && portraitRow(a, 'c1', bg.id === 'grad' ? 'Gradyan: 1. renk' : 'Zemin rengi', PORTRAIT_COLORS, { color: true }),
         bg.two && portraitRow(a, 'c2', pattern ? 'Desen rengi' : 'Gradyan: 2. renk', PORTRAIT_COLORS, { color: true }),

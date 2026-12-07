@@ -60,12 +60,14 @@ function useShot(avatar, size) {
 /**
  * Portre kutusu: çizilen PNG (yoksa düz büst) ve seçilen çerçeve (PersonCard.css: data-frame, rengi
  * --frame-color). Atölyedeki önizleme ve büyütme de kullanır. size: çizim pikseli (kart 160, büyütme 512).
+ * framed: false ise çerçeve çizilmez (lobi, listeler ve üst menüdeki küçük portre: className
+ * 'person-card__shot portrait-mini', kutu kapsayıcıyı doldurur).
  */
-export function PortraitShot({ avatar, size = 160, className = 'person-card__shot' }) {
+export function PortraitShot({ avatar, size = 160, className = 'person-card__shot', framed = true }) {
   const shot = useShot(avatar, size)
   const { frame, fc } = parsePortrait(avatar?.portrait)
   return (
-    <span className={className} data-frame={frame === 'none' ? undefined : frame} style={{ '--frame-color': portraitColor(fc) }} aria-hidden="true">
+    <span className={className} data-frame={!framed || frame === 'none' ? undefined : frame} style={{ '--frame-color': portraitColor(fc) }} aria-hidden="true">
       {shot ? <img src={shot} alt="" width="72" height="72" /> : <AvatarPortrait avatar={avatar} size={56} />}
     </span>
   )

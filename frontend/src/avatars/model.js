@@ -48,6 +48,10 @@ export const PROPS = [
   'dart', 'cue', 'paddle', 'ladle', 'vr', 'watering', 'rod', 'stone', 'newspaper', 'thumb',
 ]
 
+// Portrede sol ele de alınabilen eşyalar (aynası kurulur, etiketi sonunda L).
+const MIRRORED_PROPS = ['mug', 'teaGlass', 'paperCup', 'simit', 'phone', 'pen', 'quill', 'dart', 'paddle']
+const MIRROR_X = new Matrix4().makeScale(-1, 1, 1)
+
 // Kitap kapakları: herkesin kitabı farklı renkte olsun diye kişiye göre seçilir.
 const BOOK_COVERS = ['#7a2a24', '#24503a', '#2a3556', '#8a5a1e', '#5a2a5e', '#1f5a66', '#a0522d', '#3d3d3d']
 const MUG_COLORS = ['#f2efe8', '#d9534f', '#3a7bd5', '#f0ad4e', '#5cb85c', '#2a2a2e']
@@ -798,6 +802,13 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
   if (want('newspaper')) {
     for (const s of [-1, 1]) add('head', [s * 0.09, 0.215, 0.19], [0.19, 0.28, 0.01], '#ece6d6', { show: 'newspaper', rot: [0, s * -0.35, 0] })
     add('head', [-0.09, 0.27, 0.198], [0.12, 0.03, 0.004], '#3a3a3a', { show: 'newspaper', rot: [0, 0.35, 0] })
+  }
+  // sol elde tutulan eşyalar (portrede pozun sağ eli doluysa): sağ eldekilerin x'te aynası, etiket sonunda L
+  // (ör. 'mugL'). Yalnızca istenirse (portrede bütün eşyalar kurulur, odada kurulmaz).
+  for (const p of [...parts]) {
+    if (p.bone !== BONE_INDEX.foreR || !MIRRORED_PROPS.includes(p.show) || !want(`${p.show}L`)) continue
+    const matrix = MIRROR_X.clone().multiply(p.matrix).multiply(MIRROR_X)
+    parts.push({ ...p, bone: BONE_INDEX.foreL, matrix, show: `${p.show}L` })
   }
   parts.crown = crown * SCALE
   return parts

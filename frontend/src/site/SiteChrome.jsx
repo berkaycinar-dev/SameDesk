@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import RoomShot from './RoomShot'
+import { PortraitShot } from './PersonCard'
 
 // Sitenin çerçevesi: marka, üst menü, açık/koyu mod düğmesi ve alt bilgi.
 
@@ -100,7 +101,7 @@ const ICON_LOGOUT = 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12
 // geçerken kapanmasın); tıklama, dokunma ve klavye de açar. Esc kapatır ve odağı düğmeye verir, dışarı
 // tıklama kapatır. İçinde: ad ve kullanıcı adı, Profilim (hesap ayarları), Avatarım, görünüm (açık / koyu)
 // ve Çıkış yap.
-function UserMenu({ user, page, onGo, onLogout }) {
+function UserMenu({ user, avatar, page, onGo, onLogout }) {
   const [open, setOpen] = useState(false)
   const wrapRef = useRef(null)
   const btnRef = useRef(null)
@@ -160,9 +161,7 @@ function UserMenu({ user, page, onGo, onLogout }) {
         aria-current={page === 'hesap' ? 'page' : undefined}
         onClick={() => setOpen((v) => !v)}
       >
-        <span className="user-chip__avatar" aria-hidden="true">
-          {initials(user.displayName)}
-        </span>
+        <ChipFace user={user} avatar={avatar} />
         <span className="user-chip__name">{user.displayName}</span>
         <svg className="user-chip__caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M6 9l6 6 6-6" />
@@ -170,9 +169,7 @@ function UserMenu({ user, page, onGo, onLogout }) {
       </button>
       <div id={popId} className="user-menu__pop" hidden={!open}>
         <div className="user-menu__who">
-          <span className="user-chip__avatar" aria-hidden="true">
-            {initials(user.displayName)}
-          </span>
+          <ChipFace user={user} avatar={avatar} />
           <span className="user-menu__names">
             <strong>{user.displayName}</strong>
             <span>@{user.username}</span>
@@ -206,6 +203,13 @@ function UserMenu({ user, page, onGo, onLogout }) {
     </div>
   )
 }
+
+// Kullanıcı yuvarlağı: avatarın portresi (çerçevesiz), avatar yoksa baş harfler.
+const ChipFace = ({ user, avatar }) => (
+  <span className={`user-chip__avatar${avatar ? ' user-chip__avatar--shot' : ''}`} aria-hidden="true">
+    {avatar ? <PortraitShot avatar={avatar} size={80} framed={false} className="person-card__shot portrait-mini" /> : initials(user.displayName)}
+  </span>
+)
 
 const initials = (name) =>
   name
@@ -306,7 +310,7 @@ function HeaderTimer({ timer, onOpen }) {
 // Header: masaüstünde logo solda, sekmeler ortada yüzen bir kapsülde (simgeli), sağda mini sayaç, mod
 // düğmesi ve hesap. Telefonda (≤640) sekmeler ekranın altındaki sekme çubuğuna iner; üstte logo, sayfanın
 // adı, mini sayaç ve hesap kalır. İki menüden ekranda yalnızca biri görünür (öbürü display: none).
-export function SiteHeader({ user, pages, page, navPage = page, onGo, onLogout, modePref, onModeChange, wide = false, timer = null, onTimerOpen }) {
+export function SiteHeader({ user, avatar = null, pages, page, navPage = page, onGo, onLogout, modePref, onModeChange, wide = false, timer = null, onTimerOpen }) {
   const ref = useHeaderHeight()
   const current = pages.find((p) => p.id === navPage)
   const tabIndex = pages.findIndex((p) => p.id === navPage)
@@ -351,7 +355,7 @@ export function SiteHeader({ user, pages, page, navPage = page, onGo, onLogout, 
             <ModeToggle pref={modePref} onChange={onModeChange} />
           </span>
           {user ? (
-            <UserMenu user={user} page={page} onGo={onGo} onLogout={onLogout} />
+            <UserMenu user={user} avatar={avatar} page={page} onGo={onGo} onLogout={onLogout} />
           ) : (
             <>
               <button type="button" className="header-link" aria-current={page === 'giris' || page === 'sifremi-unuttum' ? 'page' : undefined} onClick={() => onGo('giris')}>

@@ -2,12 +2,14 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { RACE_COPY, listLayout, resetMinutesLeft } from './race'
 import { errorText } from './api'
 import { devPush, pushResultText } from './github'
+import { PortraitShot } from './PersonCard'
 
 /**
- * Sıralama listesi: sıra, ad, puan. Uzaktaki üye soluk görünür. commits: commit bonuslu odada commit sayısı,
- * bonussuz odada odak süresi yazılır.
+ * Sıralama listesi: sıra, portre, ad, puan. Uzaktaki üye soluk görünür. commits: commit bonuslu odada commit
+ * sayısı, bonussuz odada odak süresi yazılır. avatars: userId → avatar (odadakiler); yarış yanıtında avatar
+ * yok, odada olmayanın yerinde baş harfi durur.
  */
-export function RaceList({ race, failed, commits = false }) {
+export function RaceList({ race, failed, commits = false, avatars = {} }) {
   const entries = race?.entries ?? []
   const layout = listLayout(entries.length)
   const listRef = useRef(null)
@@ -38,6 +40,9 @@ export function RaceList({ race, failed, commits = false }) {
         <li key={e.userId} data-user={e.userId} className={`people__row race__row${e.me ? ' people__row--me' : ''}${e.inside ? '' : ' race__row--away'}`}>
           <span className="race__rank" data-rank={e.rank === 1 ? 1 : undefined}>
             {e.rank}
+          </span>
+          <span className="person-chip" aria-hidden="true">
+            {avatars[e.userId] ? <PortraitShot avatar={avatars[e.userId]} size={64} framed={false} className="person-card__shot portrait-mini" /> : e.username[0]?.toLocaleUpperCase('tr')}
           </span>
           <span className="people__name">
             {e.me ? RACE_COPY.me : e.username}

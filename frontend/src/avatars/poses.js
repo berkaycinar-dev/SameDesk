@@ -1,6 +1,7 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three'
 import { BONES, HIP_HEIGHT, SCALE } from './model'
 import { OVER_HEAD } from './options'
+import { PORTRAIT_ITEMS, POSE_FREE_HANDS, itemFits } from './portrait.js'
 
 // Procedural pozlar: her poz { hipY, hipX, hipZ, bones: [[rx, ry, rz] × kemik sayısı], show }
 // döndürür. hipY: kalça ekleminin yerden yüksekliği (dünya), hipX / hipZ: köke göre yana ve ileri
@@ -1244,28 +1245,6 @@ export const PORTRAIT_SHOTS = {
       return p
     },
   },
-  // kupa göğüs önünde, yudum arası (sipPose'un k = 0 anı), baş kameraya
-  mug: {
-    hands: [FORE_R],
-    pose: () => {
-      const p = standPose(0, 0)
-      arms(p, 0, 0.1, -0.15)
-      sipArm(p, 0)
-      // dirsek biraz dışa: önkol gövdeye girmez
-      p.bones[ARM_R][2] -= 0.12
-      p.show = 'mug'
-      return p
-    },
-  },
-  // açık kitap göğüs önünde, baş kameraya kalkık
-  book: {
-    hands: [FORE_L, FORE_R],
-    pose: () => {
-      const p = readPose(null, 0, 0, 'book')
-      p.bones[HEAD][0] = 0.05
-      return p
-    },
-  },
   // sağ önkol (kameraya yakın) öne ve hafif yukarı, yumruk göğüs önünde, başparmak yukarı
   thumb: {
     hands: [FORE_R],
@@ -1288,28 +1267,6 @@ export const PORTRAIT_SHOTS = {
       p.bones[HEAD][2] = 0.1
       reach(p, 1, headPoint(p, [0.055, -0.035, 0.19]), [0.2, -1, 0.6])
       reach(p, -1, headPoint(p, [-0.055, -0.035, 0.19]), [0.2, -1, 0.6])
-      return p
-    },
-  },
-  // çay bardağı göğüs önünde (kupa gibi tutulur)
-  tea: {
-    hands: [FORE_R],
-    pose: () => {
-      const p = standPose(0, 0)
-      arms(p, 0, 0.1, -0.15)
-      sipArm(p, 0)
-      // dirsek biraz dışa: önkol gövdeye girmez
-      p.bones[ARM_R][2] -= 0.12
-      p.show = 'teaGlass'
-      return p
-    },
-  },
-  // tablet iki elde göğüs önünde, baş kameraya kalkık
-  tablet: {
-    hands: [FORE_L, FORE_R],
-    pose: () => {
-      const p = readPose(null, 0, 0, 'tablet')
-      p.bones[HEAD][0] = 0.05
       return p
     },
   },
@@ -1361,6 +1318,92 @@ export const PORTRAIT_SHOTS = {
       return p
     },
   },
+}
+
+// Portrede eldeki eşyanın tutuşu (portrait.js PORTRAIT_ITEMS), eşyanın biçimine göre. Tek elli tutuşlar sağ
+// kolu kurar (sol ele portraitPose aynalar); iki elliler iki kolu.
+const PORTRAIT_HOLDS = {
+  // kulplu kupa ve bardaklar dik, göğüs önünde (sipPose'un yudum arası), dirsek biraz dışa
+  cup: (p) => {
+    set(p, ARM_R, 0, 0, -0.1)
+    set(p, FORE_R, -0.15)
+    sipArm(p, 0)
+    p.bones[ARM_R][2] -= 0.12
+  },
+  // simit elin üstünde dik halka, göğüs önünde
+  simit: (p) => {
+    sipArm(p, 0, true)
+    p.bones[ARM_R][2] -= 0.12
+  },
+  // telefon göğüs önünde, ekranı yüze dönük. phonePose'un kolu ayakta önkolu gövdeye 3 cm sokuyordu:
+  // dirsek biraz öne
+  phone: (p) => {
+    set(p, ARM_R, -0.45, 0, 0)
+    set(p, FORE_R, -1.5, 0, 0.4)
+  },
+  // kalem yumrukta dik: önkol öne ve hafif yukarı, ucu yukarı bakar
+  raise: (p) => {
+    set(p, ARM_R, -0.5, 0, -0.15)
+    set(p, FORE_R, -1.5)
+  },
+  // dart atışa hazır: dirsek öne kalkık, el omuz hizasında, ok öne bakar
+  dart: (p) => {
+    set(p, ARM_R, -1.2, 0, -0.15)
+    set(p, FORE_R, -1.2)
+  },
+  // raket başın yanında dik, yüzü kameraya: önkol dik yukarı, dirsek yana açık
+  racket: (p) => {
+    set(p, ARM_R, -0.55, 0, -0.5)
+    set(p, FORE_R, -2.35)
+  },
+  // açık kitap ve tablet iki elde göğüs önünde (readPose'un kolları)
+  book: (p) => {
+    set(p, ARM_L, -0.55, 0, -0.38)
+    set(p, FORE_L, -1.25)
+    set(p, ARM_R, -0.55, 0, 0.38)
+    set(p, FORE_R, -1.25)
+  },
+  // ramen: sol elde kâse, sağ elde çubuklar. eatPose'un kolları ayakta gövdeye 3 cm giriyordu: dirsekler öne
+  ramen: (p) => {
+    set(p, ARM_L, -0.45, 0, 0)
+    set(p, FORE_L, -1.5, 0, -0.4)
+    set(p, ARM_R, -0.5, 0, 0.05)
+    set(p, FORE_R, -1.3, 0, 0.1)
+  },
+}
+const HOLD_OF = { mug: 'cup', tea: 'cup', cup: 'cup', simit: 'simit', phone: 'phone', pen: 'raise', quill: 'raise', dart: 'dart', raket: 'racket', book: 'book', pad: 'book', ramen: 'ramen' }
+
+/**
+ * Portrenin duruşu: pozun duruşu ve eldeki eşya. Tek elli eşya pozun boş elinde (sağ doluysa sol ele
+ * aynalanır, eşya etiketi sonunda L); pozda yeri yoksa eşya gösterilmez. look: parsePortrait sonucu.
+ * Dönüş: { pose, hands } (hands: kadraja sığacak önkol kemikleri).
+ */
+export function portraitPose(avatar, look) {
+  const shot = PORTRAIT_SHOTS[look.pose] ?? PORTRAIT_SHOTS.stand
+  const p = shot.pose(avatar)
+  const hands = [...shot.hands]
+  const item = PORTRAIT_ITEMS.find((o) => o.id === look.item)
+  if (!item?.prop || !itemFits(look.pose, item.id)) return { pose: p, hands }
+  const shows = p.show ? [p.show] : []
+  const hold = PORTRAIT_HOLDS[HOLD_OF[item.id]]
+  if (item.hands === 2) {
+    hold(p)
+    hands.push(FORE_L, FORE_R)
+    shows.push(item.prop)
+  } else {
+    const t = standPose(0, 0)
+    hold(t)
+    const right = POSE_FREE_HANDS[look.pose][0] === 'R'
+    // sol kolda aynası: y ve z dönüşleri ters
+    const m = right ? [1, 1, 1] : [1, -1, -1]
+    const [arm, fore] = right ? [ARM_R, FORE_R] : [ARM_L, FORE_L]
+    p.bones[arm] = t.bones[ARM_R].map((v, i) => v * m[i])
+    p.bones[fore] = t.bones[FORE_R].map((v, i) => v * m[i])
+    hands.push(fore)
+    shows.push(right ? item.prop : `${item.prop}L`)
+  }
+  p.show = shows.length > 1 ? shows : shows[0]
+  return { pose: p, hands }
 }
 
 // Mola hareketleri: ad → (t, seed, prop) => poz. Mola yerleri (activities.js) bunlara bağlanır.
