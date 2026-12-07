@@ -292,7 +292,9 @@ function Strip({ r, value, innerRef, children, ...props }) {
 // slot'u (yoksa null); Portre bölümü görünürken önizleme portreyi gösterir.
 // Oklar yalnızca şeridi sığmayan satırlarda çizilir (seçeneklerin hepsi zaten görünüyorsa ok gereksiz).
 // Ölçü satırın seçici alanına göre yapılır; o alanın genişliği oklardan bağımsızdır, döngü olmaz.
-function useOverflowingStrips(rootRef, strips) {
+// rowKeys: görünen satırların anahtarları; koşullu satır (ikinci renk, çerçeve rengi, kaş rengi) eklenince kök
+// kutunun boyu değişmeyebilir (geniş ekranda sabit), ölçü satır listesi değişince de yapılır ve her şerit gözlenir.
+function useOverflowingStrips(rootRef, strips, rowKeys) {
   const [keys, setKeys] = useState(() => new Set())
   useLayoutEffect(() => {
     const root = rootRef.current
@@ -307,8 +309,9 @@ function useOverflowingStrips(rootRef, strips) {
     }
     const ro = new ResizeObserver(measure)
     ro.observe(root)
+    for (const strip of Object.values(strips.current)) if (strip) ro.observe(strip)
     return () => ro.disconnect()
-  }, [rootRef, strips])
+  }, [rootRef, strips, rowKeys])
   return keys
 }
 
@@ -406,7 +409,7 @@ export default function CharacterMenu({ avatar, set, notes, kit, onRow, onSectio
   if (active < 0) active = Math.min(current.index, rows.length - 1)
   const strips = useRef({})
   const rootRef = useRef(null)
-  const overflowing = useOverflowingStrips(rootRef, strips)
+  const overflowing = useOverflowingStrips(rootRef, strips, rows.map((r) => r.key).join())
   const hintId = useId()
   const baseId = useId()
   const sectionRefs = useRef([])
