@@ -58,8 +58,9 @@ const sameLook = (a, b) => JSON.stringify({ ...a, name: '' }) === JSON.stringify
 
 // Seçenek görselleri: scripts/render-avatar-thumbs.mjs ile avatar modelinden bir kez üretilir
 // her beden için ayrı (public/avatar-thumbs/<tür>-<id>-<beden>.webp; sakal ve bıyık yalnızca male).
-// thumbs: o alanın tür adı (hair, hat, glasses, beard, mustache); body: avatarın bedeni.
-const thumbOf = (kind, id, body) => `${import.meta.env.BASE_URL}avatar-thumbs/${kind}-${id}-${body === 'female' ? 'female' : 'male'}.webp`
+// thumbs: o alanın tür adı (hair, hat, glasses, beard, mustache); body: avatarın bedeni. Portre eşyası (item)
+// bedensiz: item-<id>.webp.
+const thumbOf = (kind, id, body) => `${import.meta.env.BASE_URL}avatar-thumbs/${kind}-${id}${kind === 'item' ? '' : body === 'female' ? '-female' : '-male'}.webp`
 
 // Seçenek görseli: yüklenirken iskelet, yüklenemezse çizgi ikonlu yer tutucu (kırık resim simgesi yok).
 function OptionThumb({ src }) {

@@ -211,7 +211,7 @@ function menuSections(a, n) {
       rows: [
         portraitRow(a, 'pose', 'Poz', PORTRAIT_POSES, { shot: poseShot }),
         portraitRow(a, 'face', 'İfade', PORTRAIT_FACES, { shot: faceShot, shotZoom: 0.45 }),
-        portraitRow(a, 'item', 'Eldeki eşya', PORTRAIT_ITEMS, itemNote(portrait)),
+        portraitRow(a, 'item', 'Eldeki eşya', PORTRAIT_ITEMS, { thumbs: 'item', ...itemNote(portrait) }),
         portraitRow(a, 'crop', 'Kadraj', PORTRAIT_CROPS),
         portraitRow(a, 'angle', 'Açı', PORTRAIT_ANGLES),
         portraitRow(a, 'bg', 'Arka plan', PORTRAIT_BACKGROUNDS),
