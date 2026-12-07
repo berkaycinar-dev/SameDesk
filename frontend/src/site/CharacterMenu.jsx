@@ -24,7 +24,8 @@ import {
   WRISTWEAR,
   EARRINGS,
 } from '../avatars/options'
-import { PORTRAIT_ANGLES, PORTRAIT_BACKGROUNDS, PORTRAIT_COLORS, PORTRAIT_CROPS, PORTRAIT_FACES, PORTRAIT_FRAMES, PORTRAIT_ITEMS, PORTRAIT_POSES, POSE_FREE_HANDS, itemFits, packPortrait, parsePortrait } from '../avatars/portrait'
+import { DEFAULT_PORTRAIT, PORTRAIT_ANGLES, PORTRAIT_BACKGROUNDS, PORTRAIT_COLORS, PORTRAIT_CROPS, PORTRAIT_FACES, PORTRAIT_FRAMES, PORTRAIT_ITEMS, PORTRAIT_POSES, POSE_FREE_HANDS, itemFits, packPortrait, parsePortrait } from '../avatars/portrait'
+import { cachedPortrait, drawPortrait } from '../avatars/portraitShot'
 import Icon from './AvatarIcons'
 import { revealEl } from './scroll'
 import './CharacterMenu.css'
@@ -51,6 +52,61 @@ const SECOND_HAIR = [{ id: 'none', label: 'Yok', color: null }, ...HAIR_COLORS]
 const portraitRow = (a, part, label, options, extra = {}, change = (id) => ({ [part]: id })) => {
   const now = parsePortrait(a.portrait)
   return { key: `portrait-${part}`, field: 'portrait', label, zone: 'face', options, get: () => now[part], put: (id) => packPortrait({ ...now, ...change(id) }), ...extra }
+}
+
+// Poz ve İfade satırlarının görseli: kullanıcının kendi avatarı, o poz ya da ifadeyle. Zemin, çerçeve ve eşya
+// yok; açı varsayılan (hafif yan), seçili portre ayarı değişince görseller yeniden çizilmez. Poz büst kadrajda
+// (boyda 48 px'te figür çok küçük, büstte eller görünür), ifade yakın kadrajda (küçük ifade farkı seçilsin).
+const SHOT_BASE = parsePortrait(DEFAULT_PORTRAIT)
+const poseShot = (id) => packPortrait({ ...SHOT_BASE, pose: id, crop: 'b' })
+const faceShot = (id) => packPortrait({ ...SHOT_BASE, face: id, crop: 'c' })
+// görsel 48 px, iki kat çizilir
+const SHOT_PX = 96
+
+// Görseller tek tek, tarayıcı boşta kalınca çizilir: 15 çizim (~10 ms) ilk açılışta tek karede kasmasın.
+// 3B önizleme ana iş parçacığını meşgul tutarsa boş an gelmeyebilir; en geç 300 ms'de bir çizim yapılır.
+const shotQueue = []
+let pumping = false
+function pumpShots() {
+  pumping = shotQueue.length > 0
+  if (!pumping) return
+  const idle = window.requestIdleCallback ?? ((cb) => setTimeout(cb, 16))
+  idle(
+    () => {
+      shotQueue.shift()()
+      pumpShots()
+    },
+    { timeout: 300 },
+  )
+}
+
+function usePortraitShot(avatar) {
+  const key = JSON.stringify({ ...avatar, name: '' })
+  const cached = cachedPortrait(avatar, { size: SHOT_PX })
+  const [drawn, setDrawn] = useState({ key: '', url: null })
+  useEffect(() => {
+    if (cached) return undefined
+    let live = true
+    shotQueue.push(() => live && setDrawn({ key, url: drawPortrait(avatar, { size: SHOT_PX }) }))
+    if (!pumping) pumpShots()
+    return () => {
+      live = false
+    }
+    // avatar key'den okunur; yeni nesne aynı görünüşse yeniden çizilmez
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, cached])
+  // undefined: sırada; null: çizilemedi (WebGL yok)
+  return cached ?? (drawn.key === key ? drawn.url : undefined)
+}
+
+function PortraitThumb({ avatar }) {
+  const url = usePortraitShot(avatar)
+  const state = url ? 'ready' : url === null ? 'error' : 'loading'
+  return (
+    <span className="tile__thumb" data-state={state}>
+      {url ? <img src={url} alt="" width="48" height="48" /> : url === null && <Icon name="image" size={20} />}
+    </span>
+  )
 }
 
 // Eldeki eşya satırı: pozda boş el yoksa kapalı; seçili eşya bu pozda tutulamıyorsa (iki elli eşya tek boş
@@ -145,8 +201,8 @@ function menuSections(a, n) {
       icon: 'image',
       slot: 'portrait',
       rows: [
-        portraitRow(a, 'pose', 'Poz', PORTRAIT_POSES),
-        portraitRow(a, 'face', 'İfade', PORTRAIT_FACES),
+        portraitRow(a, 'pose', 'Poz', PORTRAIT_POSES, { shot: poseShot }),
+        portraitRow(a, 'face', 'İfade', PORTRAIT_FACES, { shot: faceShot }),
         portraitRow(a, 'item', 'Eldeki eşya', PORTRAIT_ITEMS, itemNote(portrait)),
         portraitRow(a, 'crop', 'Kadraj', PORTRAIT_CROPS),
         portraitRow(a, 'angle', 'Açı', PORTRAIT_ANGLES),
@@ -162,7 +218,14 @@ function menuSections(a, n) {
 
 // Şerit seçeneğinin yüzü: görsel, renk noktası ya da ad. "Yok" görselli alanlarda boş kare yerine ikonla
 // gösterilir (görseli neredeyse boş bir kafa).
-function Face({ r, o, body, OptionThumb, thumbOf }) {
+function Face({ r, o, avatar, OptionThumb, thumbOf }) {
+  const body = avatar.body
+  if (r.shot)
+    return (
+      <span className="cstrip__thumb" aria-hidden="true">
+        <PortraitThumb avatar={{ ...avatar, portrait: r.shot(o.id) }} />
+      </span>
+    )
   if (r.color) return <span className={o.color ? 'cstrip__dot' : 'cstrip__dot cstrip__dot--none'} style={o.color ? { background: o.color } : undefined} aria-hidden="true" />
   if (r.thumbs)
     return (
@@ -209,7 +272,7 @@ function Strip({ r, value, innerRef, children, ...props }) {
         ref.current = el
         innerRef(el)
       }}
-      className={`cstrip cstrip--${r.color ? 'color' : r.thumbs ? 'thumb' : 'text'}`} {...props}>
+      className={`cstrip cstrip--${r.color ? 'color' : r.thumbs || r.shot ? 'thumb' : 'text'}`} {...props}>
       {children}
     </div>
   )
@@ -456,7 +519,7 @@ export default function CharacterMenu({ avatar, set, notes, kit, onRow, onSectio
                       {r.label}
                     </span>
                     {/* görsel ve renk şeritlerinde seçili seçeneğin adı satırın başında okunur */}
-                    {(r.color || r.thumbs) && <span className="cmenu__current">{cur.label}</span>}
+                    {(r.color || r.thumbs || r.shot) && <span className="cmenu__current">{cur.label}</span>}
                     {r.note && <span className="cmenu__note">{r.note}</span>}
                   </div>
                   <div className="cmenu__picker" data-arrows={arrows || undefined}>
@@ -489,13 +552,13 @@ export default function CharacterMenu({ avatar, set, notes, kit, onRow, onSectio
                             className={o.id === 'none' ? 'cstrip__opt cstrip__opt--none' : 'cstrip__opt'}
                             data-id={o.id}
                             aria-checked={checked}
-                            aria-label={r.color || r.thumbs ? o.label : undefined}
+                            aria-label={r.color || r.thumbs || r.shot ? o.label : undefined}
                             aria-disabled={r.disabled || undefined}
-                            title={r.color || r.thumbs ? o.label : undefined}
+                            title={r.color || r.thumbs || r.shot ? o.label : undefined}
                             tabIndex={on && checked ? 0 : -1}
                             onClick={() => pick(r, o.id)}
                           >
-                            <Face r={r} o={o} body={avatar.body} OptionThumb={OptionThumb} thumbOf={thumbOf} />
+                            <Face r={r} o={o} avatar={avatar} OptionThumb={OptionThumb} thumbOf={thumbOf} />
                           </button>
                         )
                       })}
