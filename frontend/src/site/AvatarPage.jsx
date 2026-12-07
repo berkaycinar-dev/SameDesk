@@ -13,6 +13,7 @@ import {
 import Icon from './AvatarIcons'
 import AvatarPortrait from './AvatarPortrait'
 import CharacterMenu from './CharacterMenu'
+import { DEFAULT_PORTRAIT } from '../avatars/portrait'
 import { PortraitShot } from './PersonCard'
 import PortraitStudio from './PortraitStudio'
 import { loadPresets, savePresets } from './avatarStore'
@@ -166,7 +167,15 @@ function Wardrobe({ avatar, onLoad }) {
               >
                 {/* kaydedilince soluk silüet yerini gerçek küçük resme bırakır (yeniden kurulup belirir) */}
                 <span key={p ? 'real' : 'ghost'} className={p ? 'wardrobe__real' : 'wardrobe__ghost'}>
-                  <AvatarPortrait avatar={p ?? avatar} />
+                  {p ? (
+                    // kayıtlı kombin: avatarın kendi portresi, sabit duruşla (ayakta, büst, hafif yan; zeminsiz,
+                    // çerçevesiz). Kombin portre ayarını taşımaz, slot başına bir çizim.
+                    <span className="portrait wardrobe__shot">
+                      <PortraitShot avatar={{ ...p, portrait: DEFAULT_PORTRAIT }} framed={false} className="person-card__shot portrait-mini" />
+                    </span>
+                  ) : (
+                    <AvatarPortrait avatar={avatar} />
+                  )}
                 </span>
                 <span className="wardrobe__name">
                   Kombin {i + 1}
