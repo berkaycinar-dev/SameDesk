@@ -37,9 +37,11 @@ test('portrait: old records keep the default portrait, bad parts fall back one b
   // eşyalı eski pozlar ayakta duruş ve aynı eşya olur
   assert.equal(sanitizeAvatar({ portrait: 'mug.smile.grad.neon.j8c' }).portrait, 'stand.smile.grad.neon.j8c.mug.bt')
   assert.equal(parsePortrait('tablet.calm.none.none.190').item, 'pad')
-  assert.deepEqual(parsePortrait('cross.firm.grad.badge.5c0.raket.fs'), { pose: 'cross', face: 'firm', bg: 'grad', frame: 'badge', c1: 'coral', c2: 'cyan', fc: 'white', item: 'raket', crop: 'f', angle: 's' })
+  assert.deepEqual(parsePortrait('cross.firm.grad.badge.5c0.phone.fs'), { pose: 'cross', face: 'firm', bg: 'grad', frame: 'badge', c1: 'coral', c2: 'cyan', fc: 'white', item: 'phone', crop: 'f', angle: 's' })
+  // listeden çıkarılan eşyalar (kalem, tüy kalem, dart, raket, ramen) kayıtta eşyasız olur, gerisi kalır
+  for (const gone of ['pen', 'quill', 'dart', 'raket', 'ramen']) assert.equal(sanitizeAvatar({ portrait: `wave.wink.grad.neon.j8c.${gone}.ct` }).portrait, 'wave.wink.grad.neon.j8c.none.ct')
   // kadraj ve açı tek tek düşer
-  assert.equal(packPortrait(parsePortrait('stand.smile.none.none.190.pen.xh')), 'stand.smile.none.none.190.pen.bh')
+  assert.equal(packPortrait(parsePortrait('stand.smile.none.none.190.mug.xh')), 'stand.smile.none.none.190.mug.bh')
   // tek elli eşya bir boş ele, iki elli iki boş ele sığar
   assert.ok(itemFits('wave', 'mug') && itemFits('stand', 'book') && !itemFits('wave', 'book') && !itemFits('cross', 'mug') && itemFits('cross', 'none'))
   // en uzun bileşim de sunucunun değer sınırına (40) sığar; renk sırası tek karaktere sığar

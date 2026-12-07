@@ -49,7 +49,7 @@ export const PROPS = [
 ]
 
 // Portrede sol ele de alınabilen eşyalar (aynası kurulur, etiketi sonunda L).
-const MIRRORED_PROPS = ['mug', 'teaGlass', 'paperCup', 'simit', 'phone', 'pen', 'quill', 'dart', 'paddle']
+const MIRRORED_PROPS = ['mug', 'teaGlass', 'paperCup', 'simit', 'phone']
 const MIRROR_X = new Matrix4().makeScale(-1, 1, 1)
 
 // Kitap kapakları: herkesin kitabı farklı renkte olsun diye kişiye göre seçilir.
