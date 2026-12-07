@@ -13,6 +13,7 @@ import {
 import Icon from './AvatarIcons'
 import AvatarPortrait from './AvatarPortrait'
 import CharacterMenu from './CharacterMenu'
+import PortraitStudio from './PortraitStudio'
 import { loadPresets, savePresets } from './avatarStore'
 import useImageState from './useImageState'
 
@@ -109,10 +110,12 @@ function Wardrobe({ avatar, onLoad }) {
     if (kind !== 'overwrote') setHold(false)
     return ok
   }
-  const wear = (i) => onLoad(sanitizeAvatar({ ...presets[i], name: avatar.name }))
+  // kombin kıyafettir: portre ayarı olduğu gibi kalır, karşılaştırmada da sayılmaz
+  const wear = (i) => onLoad(sanitizeAvatar({ ...presets[i], name: avatar.name, portrait: avatar.portrait }))
+  const sameOutfit = (p) => sameLook({ ...p, portrait: avatar.portrait }, avatar)
   const save = (i) => {
     const old = presets[i]
-    if (old && sameLook(old, avatar)) {
+    if (old && sameOutfit(old)) {
       setNotice((n) => ({ kind: 'same', slot: i, id: (n?.id ?? 0) + 1 }))
       setDone({ slot: i })
       return
@@ -145,7 +148,7 @@ function Wardrobe({ avatar, onLoad }) {
       </p>
       <ul className="wardrobe__slots">
         {presets.map((p, i) => {
-          const worn = p && sameLook(p, avatar)
+          const worn = p && sameOutfit(p)
           // boş slot şu anki görünümün soluk silüetini taşır (buraya ne asılacağını gösterir); yalnızca ilk boş
           // slot davet eder ve gövdesi de kaydeder, diğerleri sessiz kalır
           const first = !p && i === presets.findIndex((x) => !x)
@@ -434,7 +437,8 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
   const set = (key) => (value) => commit(resolveConflicts({ ...avatar, [key]: value }, key))
   const rollDice = () => {
     if (roll) return
-    const final = randomAvatar(Math.random, avatar.name)
+    // zar kıyafeti karıştırır; portre ayarı kalır
+    const final = { ...randomAvatar(Math.random, avatar.name), portrait: avatar.portrait }
     if (reducedMotion()) {
       commit(final)
       return
@@ -610,6 +614,7 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
               metal: metalUsers.length ? listOf(metalUsers) : null,
             }}
             kit={{ OptionThumb, thumbOf }}
+            slots={{ portrait: <PortraitStudio avatar={avatar} /> }}
             onRow={({ zone: z, hair: h }) => {
               setZone(z)
               if (h !== menuHair) setHatShown(false)
@@ -619,7 +624,7 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
 
           {/* sessiz sıfırlama: geri al ile döner; rastgele önizlemedeki zarda */}
           <div className="avatar-page__actions">
-            <button type="button" className="quiet-link" onClick={() => commit({ ...DEFAULT_AVATAR, name: avatar.name })}>
+            <button type="button" className="quiet-link" onClick={() => commit({ ...DEFAULT_AVATAR, name: avatar.name, portrait: avatar.portrait })}>
               Varsayılana dön
             </button>
           </div>

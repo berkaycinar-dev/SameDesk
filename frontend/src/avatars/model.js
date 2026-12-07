@@ -45,7 +45,7 @@ export const HEAD_CROWN = 0.5 * SCALE
 // Elde tutulan ve giyilen eşyalar; parça yalnızca pozun istediği etiketle görünür.
 export const PROPS = [
   'book', 'bookChest', 'tablet', 'pen', 'quill', 'mug', 'teaGlass', 'paperCup', 'simit', 'ramen', 'phone',
-  'dart', 'cue', 'paddle', 'ladle', 'vr', 'watering', 'rod', 'stone', 'newspaper',
+  'dart', 'cue', 'paddle', 'ladle', 'vr', 'watering', 'rod', 'stone', 'newspaper', 'thumb',
 ]
 
 // Kitap kapakları: herkesin kitabı farklı renkte olsun diye kişiye göre seçilir.
@@ -398,12 +398,15 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
   for (const s of [-1, 1]) {
     add('head', [s * 0.075, 0.2, 0.166], [0.052, 0.062, 0.012], eye)
     add('head', [s * 0.075 + 0.012, 0.215, 0.172], [0.018, 0.018, 0.004], '#ffffff')
-    // göz kapağı ve alt kenarında kirpik çizgisi: yalnızca göz kırpınca ve uykuda görünür (lid)
-    box('head', [s * 0.075 - 0.03, s * 0.075 + 0.03], [0.167, 0.233], [0.16, 0.1765], darker(skin, 0.06), { lid: true })
-    box('head', [s * 0.075 - 0.032, s * 0.075 + 0.032], [0.163, 0.1755], [0.1735, 0.1805], female ? '#241a18' : darker(skin, 0.45), { lid: true })
+    // göz kapağı ve alt kenarında kirpik çizgisi: yalnızca göz kırpınca ve uykuda görünür (lid; 'l' sol,
+    // 'r' sağ göz: portrede tek göz kırpılır)
+    const lid = s > 0 ? 'l' : 'r'
+    box('head', [s * 0.075 - 0.03, s * 0.075 + 0.03], [0.167, 0.233], [0.16, 0.1765], darker(skin, 0.06), { lid })
+    box('head', [s * 0.075 - 0.032, s * 0.075 + 0.032], [0.163, 0.1755], [0.1735, 0.1805], female ? '#241a18' : darker(skin, 0.45), { lid })
     const brow = darker(browColorOf(config), 0.1)
-    // kaş: rest (yerinde) ya da up (kalkık; sevinç, şaşkınlık); yalnızca biri görünür (brow)
-    for (const [pose, dy] of [['rest', 0], ['up', 0.018]]) {
+    // kaş: rest (yerinde), up (kalkık; sevinç, şaşkınlık) ya da down (inik; kararlı portre); yalnızca biri
+    // görünür (brow)
+    for (const [pose, dy] of [['rest', 0], ['up', 0.018], ['down', -0.013]]) {
       if (female) {
         box('head', sx(s, 0.045, 0.092), [0.25 + dy, 0.262 + dy], [0.162, 0.174], brow, { brow: pose })
         box('head', sx(s, 0.088, 0.118), [0.256 + dy, 0.268 + dy], [0.162, 0.174], brow, { brow: pose })
@@ -413,7 +416,8 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
     add('head', [s * 0.125, 0.135, 0.166], [0.045, 0.025, 0.008], mix(skin, '#e8607a', female ? 0.45 : 0.35))
   }
   const lips = female ? mix('#c4545e', skin, 0.25) : '#7a3a3a'
-  // ağız: neutral (düz), smile (köşeleri kalkık), open (açık: esneme, uyku); yalnızca biri görünür
+  // ağız: neutral (düz), smile (köşeleri kalkık), open (açık: esneme, uyku), o (küçük yuvarlak: şaşkın
+  // portre); yalnızca biri görünür
   // (mouth). z0..z1: ağzın derinliği (yüzde ya da sakalın önünde)
   const mouth = (z0, z1) => {
     const w = female ? 0.04 : 0.035
@@ -424,6 +428,8 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
     for (const s of [-1, 1]) box('head', sx(s, w - 0.012, w), [y0 + 0.006, y0 + 0.017], [z0, z1], lips, { mouth: 'smile' })
     box('head', [0.01 - w, w - 0.01], [y0 - 0.012, y1 + 0.002], [z0, z1 + 0.003], lips, { mouth: 'open' })
     box('head', [0.018 - w, w - 0.018], [y0 - 0.006, y1 - 0.004], [z0 + 0.002, z1 + 0.0045], '#3a1418', { mouth: 'open' })
+    box('head', [-0.02, 0.02], [y0 - 0.014, y1 + 0.002], [z0, z1 + 0.003], lips, { mouth: 'o' })
+    box('head', [-0.011, 0.011], [y0 - 0.007, y1 - 0.005], [z0 + 0.002, z1 + 0.0045], '#3a1418', { mouth: 'o' })
   }
   mouth(0.162, female ? 0.173 : 0.172)
 
@@ -708,6 +714,8 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
     add('torso', [0, 0.29, 0.29], [0.26, 0.02, 0.18], '#1e2028', { show: 'tablet', rot: [-0.95, 0, 0] })
     add('torso', [0, 0.298, 0.297], [0.23, 0.008, 0.15], '#5ae0ff', { show: 'tablet', rot: [-0.95, 0, 0] })
   }
+  // başparmak (portrede başparmak yukarı): yumruğun avuç önünden, önkolun +z'sine (önkol öne yatayken yukarı)
+  if (want('thumb')) add('foreR', [0.005, -0.235, 0.075], [0.035, 0.035, 0.06], skin, { show: 'thumb' })
   if (want('pen')) add('foreR', [0, -0.29, 0.03], [0.012, 0.012, 0.14], '#2a2a40', { show: 'pen' })
   if (want('quill')) {
     add('foreR', [0, -0.29, 0.06], [0.01, 0.01, 0.16], '#3a2a20', { show: 'quill' })

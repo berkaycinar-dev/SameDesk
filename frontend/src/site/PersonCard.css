@@ -40,6 +40,50 @@
   height: 100%;
 }
 
+/* Portre çerçeveleri (avatar.portrait, atölyede seçilir). Zemin PNG'de; çerçeve burada, rengi --frame-color
+   (PortraitShot verir). Ölçüler --u biriminde: 72 px kartta 1 px, büyük önizlemede kutuyla birlikte büyür. */
+.person-card__shot {
+  --u: 1px;
+}
+
+.person-card__shot[data-frame='polaroid'] {
+  padding: calc(4 * var(--u)) calc(4 * var(--u)) calc(12 * var(--u));
+  border-radius: calc(2 * var(--u));
+  background: var(--frame-color);
+  box-shadow: 0 calc(1 * var(--u)) 0 rgba(0, 0, 0, 0.08), 0 calc(4 * var(--u)) calc(10 * var(--u)) calc(-4 * var(--u)) rgba(0, 0, 0, 0.35);
+  transform: rotate(-3deg);
+}
+
+.person-card__shot[data-frame='polaroid'] img {
+  background: var(--surface-sunken);
+}
+
+/* basamaklı köşeler: voxel kenar (resmin üstünde, ::after), dışı çerçeve rengi, içi bir ton koyu */
+.person-card__shot[data-frame='voxel'] {
+  --step: calc(6 * var(--u));
+  position: relative;
+  border-radius: 0;
+  clip-path: polygon(0 var(--step), var(--step) var(--step), var(--step) 0, calc(100% - var(--step)) 0, calc(100% - var(--step)) var(--step), 100% var(--step), 100% calc(100% - var(--step)), calc(100% - var(--step)) calc(100% - var(--step)), calc(100% - var(--step)) 100%, var(--step) 100%, var(--step) calc(100% - var(--step)), 0 calc(100% - var(--step)));
+}
+
+.person-card__shot[data-frame='voxel']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 calc(4 * var(--u)) var(--frame-color), inset 0 0 0 calc(6 * var(--u)) color-mix(in srgb, var(--frame-color) 70%, #000);
+  clip-path: inherit;
+}
+
+.person-card__shot[data-frame='neon'] {
+  border-radius: var(--radius-control);
+  box-shadow: 0 0 0 calc(2 * var(--u)) var(--frame-color), 0 0 calc(10 * var(--u)) var(--u) color-mix(in srgb, var(--frame-color) 70%, transparent);
+}
+
+.person-card__shot[data-frame='badge'] {
+  border-radius: 50%;
+  box-shadow: 0 0 0 calc(3 * var(--u)) var(--surface), 0 0 0 calc(5 * var(--u)) var(--frame-color);
+}
+
 .person-card__body {
   display: flex;
   flex-direction: column;

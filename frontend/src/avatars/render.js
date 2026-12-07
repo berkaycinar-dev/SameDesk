@@ -47,14 +47,15 @@ export function transformBones(bones, matrix) {
 }
 
 // Parçaları mesh'e start indeksinden başlayarak yazar; görünmeyen eşyalar sıfır ölçekle gizlenir.
-// closed: göz kapakları (lid) iner; mouth: 'neutral' | 'smile' | 'open'; brow: 'rest' | 'up'.
+// closed: göz kapakları (lid) iner (true ikisi, 'l' / 'r' yalnızca o göz); mouth: 'neutral' | 'smile' |
+// 'open' | 'o'; brow: 'rest' | 'up' | 'down'.
 // sway: [geri, yana] radyan; sway etiketli parçalar (at kuyruğu, örgü, atkı ucu) kendi pivotları
 // çevresinde w ağırlığıyla döner.
 // Dönüş: yazılan parça sayısı.
 export function writeParts(mesh, start, parts, bones, show, closed = false, mouth = 'neutral', brow = 'rest', sway = null) {
   for (let i = 0; i < parts.length; i++) {
     const p = parts[i]
-    const hide = p.lid ? !closed : p.mouth ? p.mouth !== mouth : p.brow ? p.brow !== brow : p.show && p.show !== show
+    const hide = p.lid ? closed !== true && closed !== p.lid : p.mouth ? p.mouth !== mouth : p.brow ? p.brow !== brow : p.show && p.show !== show
     if (hide) mesh.setMatrixAt(start + i, HIDDEN)
     else if (sway && p.sway) {
       const { pivot, w } = p.sway

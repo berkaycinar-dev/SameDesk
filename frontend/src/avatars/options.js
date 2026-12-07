@@ -1,5 +1,6 @@
 // Avatar özelleştirme seçenekleri. Her seçenek { id, label } ya da renk paletleri { id, label, color }.
 // Avatar yapılandırması bu kimliklerden oluşur; model (model.js) ve atölye ekranı buradan okur.
+import { DEFAULT_PORTRAIT, packPortrait, parsePortrait } from './portrait.js'
 
 export const SKIN_TONES = [
   { id: 'porcelain', label: 'Açık', color: '#f6dcc4' },
@@ -292,6 +293,8 @@ export const DEFAULT_AVATAR = {
   headphones: 'gaming',
   accessoryColor: 'orange',
   metal: 'gold',
+  // portre ayarları tek alanda paketli (portrait.js)
+  portrait: DEFAULT_PORTRAIT,
 }
 
 const ids = (list) => list.map((o) => o.id)
@@ -360,6 +363,8 @@ export function sanitizeAvatar(input) {
   if (typeof src.name === 'string' && src.name.trim()) out.name = clipName(src.name.trim())
   for (const [key, allowed] of Object.entries(FIELDS)) if (allowed.includes(src[key])) out[key] = src[key]
   if (typeof src.bangs === 'boolean') out.bangs = src.bangs
+  // alanı olmayan eski kayıt bugünkü portreyi görür; bozuk parçalar tek tek düzelir
+  out.portrait = packPortrait(parsePortrait(src.portrait))
   return resolveConflicts(out)
 }
 
