@@ -1,5 +1,6 @@
 // Avatar özelleştirme seçenekleri. Her seçenek { id, label } ya da renk paletleri { id, label, color }.
 // Avatar yapılandırması bu kimliklerden oluşur; model (model.js) ve atölye ekranı buradan okur.
+import { DEFAULT_PORTRAIT, packPortrait, parsePortrait } from './portrait.js'
 
 export const SKIN_TONES = [
   { id: 'porcelain', label: 'Açık', color: '#f6dcc4' },
@@ -135,6 +136,18 @@ export const OUTFITS = [
 // Seçilen tek parçanın yerine geçtiği alanlar.
 export const OUTFIT_REPLACES = { dress: ['top', 'bottom'], onesie: ['top', 'bottom'], overalls: ['bottom'] }
 
+// Kıyafet deseni (üst ve alt ayrı; tek parça kendi rengini aldığı alanın desenini alır). İkinci renk
+// topPatternColor / bottomPatternColor. Desen shader'da çizilir (look.js).
+export const PATTERNS = [
+  { id: 'none', label: 'Düz' },
+  { id: 'hstripe', label: 'Yatay çizgili' },
+  { id: 'vstripe', label: 'Dikey çizgili' },
+  { id: 'dots', label: 'Puantiyeli' },
+  { id: 'plaid', label: 'Ekose' },
+  { id: 'camo', label: 'Kamuflaj' },
+  { id: 'gradient', label: 'Renk geçişli' },
+]
+
 export const FOOTWEAR = [
   { id: 'sneakers', label: 'Spor ayakkabı' },
   { id: 'boots', label: 'Ev botu (panduf)' },
@@ -142,6 +155,7 @@ export const FOOTWEAR = [
   { id: 'bear', label: 'Ayılı terlik' },
   { id: 'clogs', label: 'Crocs tarzı terlik' },
   { id: 'socks', label: 'Kalın yün çorap' },
+  { id: 'lightup', label: 'Işıklı ayakkabı' },
 ]
 
 export const CLOTH_COLORS = [
@@ -182,6 +196,7 @@ export const HATS = [
   { id: 'fedora', label: 'Fötr', group: 'Günlük' },
   { id: 'tophat', label: 'Silindir', group: 'Günlük' },
   { id: 'cowboy', label: 'Kovboy şapkası', group: 'Günlük' },
+  { id: 'bandana', label: 'Bandana', group: 'Günlük' },
   { id: 'wizard', label: 'Büyücü şapkası', group: 'Fantastik' },
   { id: 'crown', label: 'Taç', group: 'Fantastik' },
   { id: 'viking', label: 'Viking miğferi', group: 'Fantastik' },
@@ -212,6 +227,7 @@ export const GLASSES = [
   { id: 'sun', label: 'Güneş gözlüğü' },
   { id: 'pixel', label: 'Piksel gözlük' },
   { id: 'monocle', label: 'Monokl' },
+  { id: 'neon', label: 'Neon gözlük' },
 ]
 
 export const NECKWEAR = [
@@ -259,8 +275,12 @@ export const DEFAULT_AVATAR = {
   mustache: 'none',
   top: 'hoodie',
   topColor: 'teal',
+  topPattern: 'none',
+  topPatternColor: 'cream',
   bottom: 'pants',
   bottomColor: 'denim',
+  bottomPattern: 'none',
+  bottomPatternColor: 'navy',
   outfit: 'none',
   footwear: 'sneakers',
   shoes: 'white',
@@ -273,6 +293,8 @@ export const DEFAULT_AVATAR = {
   headphones: 'gaming',
   accessoryColor: 'orange',
   metal: 'gold',
+  // portre ayarları tek alanda paketli (portrait.js)
+  portrait: DEFAULT_PORTRAIT,
 }
 
 const ids = (list) => list.map((o) => o.id)
@@ -289,8 +311,12 @@ const FIELDS = {
   mustache: ids(MUSTACHES),
   top: ids(TOPS),
   topColor: ids(CLOTH_COLORS),
+  topPattern: ids(PATTERNS),
+  topPatternColor: ids(CLOTH_COLORS),
   bottom: ids(BOTTOMS),
   bottomColor: ids(CLOTH_COLORS),
+  bottomPattern: ids(PATTERNS),
+  bottomPatternColor: ids(CLOTH_COLORS),
   outfit: ids(OUTFITS),
   footwear: ids(FOOTWEAR),
   shoes: ids(SHOE_COLORS),
@@ -337,6 +363,8 @@ export function sanitizeAvatar(input) {
   if (typeof src.name === 'string' && src.name.trim()) out.name = clipName(src.name.trim())
   for (const [key, allowed] of Object.entries(FIELDS)) if (allowed.includes(src[key])) out[key] = src[key]
   if (typeof src.bangs === 'boolean') out.bangs = src.bangs
+  // alanı olmayan eski kayıt bugünkü portreyi görür; bozuk parçalar tek tek düzelir
+  out.portrait = packPortrait(parsePortrait(src.portrait))
   return resolveConflicts(out)
 }
 
@@ -418,6 +446,11 @@ export function randomAvatar(rnd, name) {
     headphones: rnd() < 0.25 ? pickId(HEADPHONES.filter((h) => h.id !== 'none')) : 'none',
     accessoryColor: pickId(CLOTH_COLORS),
     metal: pickId(METALS),
+    // yeni alanlar sonda: önceki alanların rastgele dizisi (simüle oda arkadaşlarının görünüşü) değişmesin
+    topPattern: some(0.45, PATTERNS),
+    topPatternColor: pickId(CLOTH_COLORS),
+    bottomPattern: some(0.3, PATTERNS),
+    bottomPatternColor: pickId(CLOTH_COLORS),
   })
 }
 

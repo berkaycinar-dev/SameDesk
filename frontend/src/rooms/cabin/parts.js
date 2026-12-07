@@ -232,18 +232,19 @@ export function fireplace(f, rnd, room) {
   f.box(-1.08, 1.4, 0, 2.16, 0.16, D + 0.14, C.woodDark)
   stoneFace(f, -0.68, 0.68, 1.56, WALL_HEIGHT, 0.44, rnd)
 
-  // ocak içi
-  f.box(-0.5, 0.13, 0, 1.0, 0.77, 0.16, C.soot)
-  f.box(-0.5, 0.13, 0.16, 0.03, 0.77, D - 0.2, C.soot)
-  f.box(0.47, 0.13, 0.16, 0.03, 0.77, D - 0.2, C.soot)
-  f.box(-0.47, 0.13, 0.16, 0.94, 0.004, D - 0.16, C.soot)
+  // ocak içi; tıklanınca ateş harlanır (FireEffect), ocağın içi tıklama alanı
+  const h = f.interactive('fire')
+  h.box(-0.5, 0.13, 0, 1.0, 0.77, 0.16, C.soot)
+  h.box(-0.5, 0.13, 0.16, 0.03, 0.77, D - 0.2, C.soot)
+  h.box(0.47, 0.13, 0.16, 0.03, 0.77, D - 0.2, C.soot)
+  h.box(-0.47, 0.13, 0.16, 0.94, 0.004, D - 0.16, C.soot)
 
   // ızgara, odunlar ve köz
-  f.box(-0.32, 0.13, 0.24, 0.04, 0.08, 0.32, C.iron)
-  f.box(0.28, 0.13, 0.24, 0.04, 0.08, 0.32, C.iron)
-  f.box(-0.34, 0.2, 0.26, 0.68, 0.11, 0.11, C.barks[0])
-  f.box(-0.3, 0.19, 0.4, 0.62, 0.1, 0.1, C.barks[1], { rot: [0, 0.15, 0] })
-  f.box(-0.28, 0.134, 0.2, 0.56, 0.03, 0.34, C.ember, BULB)
+  h.box(-0.32, 0.13, 0.24, 0.04, 0.08, 0.32, C.iron)
+  h.box(0.28, 0.13, 0.24, 0.04, 0.08, 0.32, C.iron)
+  h.box(-0.34, 0.2, 0.26, 0.68, 0.11, 0.11, C.barks[0])
+  h.box(-0.3, 0.19, 0.4, 0.62, 0.1, 0.1, C.barks[1], { rot: [0, 0.15, 0] })
+  h.box(-0.28, 0.134, 0.2, 0.56, 0.03, 0.34, C.ember, BULB)
   room.fires.push(f.point(0, 0, 0).toArray())
 
   // şömine rafı süsleri
@@ -601,6 +602,20 @@ export function wallShelf(f, length, rnd) {
     y += h
   }
   f.box(length * 0.78, 0.46, 0.08, 0.07, 0.08, 0.07, C.barks[2])
+  radio(f.interactive('machine', length * 0.31, 0.46, 0.05, 0, { puff: { at: [0.11, 0.16, 0.13], kind: 'notes' } }))
+}
+
+// Eski tip ahşap radyo (raf için): kumaş hoparlör, kadran, iki düğme, anten. Tıklanınca sarsılır,
+// nota çıkarır. Orijin sol arka alt köşe; 22 × 14 × 12 cm.
+function radio(f) {
+  f.box(0, 0, 0, 0.22, 0.14, 0.12, C.woodDark)
+  f.box(0.012, 0.012, 0.12, 0.11, 0.116, 0.008, C.wool)
+  for (const y of [0.04, 0.07, 0.1]) f.box(0.018, y, 0.128, 0.098, 0.006, 0.004, C.barks[1])
+  f.box(0.135, 0.07, 0.12, 0.072, 0.056, 0.006, C.brass)
+  f.box(0.14, 0.075, 0.126, 0.062, 0.046, 0.003, C.wool)
+  f.box(0.17, 0.08, 0.129, 0.004, 0.03, 0.002, C.enamel)
+  for (const x of [0.145, 0.185]) f.box(x, 0.02, 0.12, 0.024, 0.024, 0.016, C.iron)
+  f.frame(0.19, 0.14, 0.04, 0, 0, -0.45).box(-0.003, 0, -0.003, 0.006, 0.16, 0.006, C.iron)
 }
 
 export function sconce(f) {

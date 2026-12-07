@@ -54,6 +54,14 @@ const PATHS = {
   minus: <path d="M5 12h14" />,
   plus: <path d="M5 12h14M12 5v14" />,
   close: <path d="M18 6 6 18M6 6l12 12" />,
+  // portre: yakından bak (büyüteç) ve PNG indir
+  zoom: (
+    <>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5M11 8v6M8 11h6" />
+    </>
+  ),
+  download: <path d="M12 3v12m-5-5 5 5 5-5M5 21h14" />,
   // simge düğmeleri: davet kodunu kopyala, çalışma notunu düzenle / sil
   copy: (
     <>

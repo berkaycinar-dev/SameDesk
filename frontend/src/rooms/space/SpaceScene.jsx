@@ -63,7 +63,7 @@ export default function SpaceScene({ layout, onSpotClick, reducedMotion, childre
 
   return (
     <RoomCanvas bounds={room.bounds} lamps={room.lights} presets={SPACE_PRESETS} {...canvasProps}>
-      <VoxelMeshes layers={room.layers} season={false} />
+      <VoxelMeshes layers={room.layers} season={false} life="stars" />
       <StationEffect fx={room.fx} animated={animated} />
       {animated && <AnimationTicker fps={ANIMATION_FPS} />}
       <SpotRings spots={room.spots} onSpotClick={onSpotClick} />

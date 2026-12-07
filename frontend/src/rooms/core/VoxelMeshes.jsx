@@ -6,6 +6,7 @@ import { FLAT_PLANE, getGlowTexture } from './glow'
 import { useQuality, useShafts } from './quality'
 import { useTimeOfDay } from './roomContext'
 import SeasonWindows from './SeasonWindows'
+import WindowLife from './WindowLife'
 import SunShafts from './SunShafts'
 
 // Tüm odalar aynı geometriyi paylaşır; GPU'ya bir kez yüklenir.
@@ -66,7 +67,9 @@ const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion:
 // Tıklanabilir eşya varsa (lamba, bitki, makine) iki çağrı daha: görünmez çarpışma kutuları ve buhar.
 // reducedMotion: true iken lamba anında açılıp kapanır, bitki ve makine kıpırdamaz.
 // season: false ise pencerelerde mevsim efekti yok (dışı dünya olmayan temalar: uzay, sualtı).
-export default function VoxelMeshes({ layers, reducedMotion, season = true }) {
+// life: pencereden ara sıra geçen canlılık (WindowLife): 'birds' (gece kayan yıldız), 'stars' ya da 'none'.
+// Yalnızca yüksek kalitede ve hareket azaltılmamışken.
+export default function VoxelMeshes({ layers, reducedMotion, season = true, life = 'birds' }) {
   const preset = useTimeOfDay()
   const { solid, glass, bulb, glow, night } = layers
   const registry = useRef({})
@@ -118,6 +121,9 @@ export default function VoxelMeshes({ layers, reducedMotion, season = true }) {
       )}
       {interactives.length > 0 && (
         <Interactives getLayer={getLayer} interactives={interactives} layers={layers} animated={animated} />
+      )}
+      {life !== 'none' && animated && quality === 'high' && glass.length > 0 && (
+        <WindowLife glass={glass} solid={solid} life={life} night={preset.nightLights >= 1} />
       )}
       {season && quality === 'high' && glass.length > 0 && <SeasonWindows glass={glass} solid={solid} animated={animated} />}
       {shafts && glass.length > 0 && (

@@ -7,10 +7,13 @@ import { OVER_HEAD } from './options'
 import { GESTURES, STAND_POSES, blendPose, blinking, faceOf, fidgetAt, fidgetEyesClosed, fidgetPose, deskReadPose, gesturePose, sleepDeskPose, smooth, standPose, typePose, walkPose, writePose } from './poses'
 import { shadeEdges } from '../rooms/core/edgeShade'
 import usePinchDpr from '../rooms/core/usePinchDpr'
+import { GLOW_FLAT, lookGeometry, shadeLook, writeLooks } from './look'
 import { computeBones, createBoneMatrices, headTop, writeParts } from './render'
 import './AvatarPreview.css'
 
 const BOX = new BoxGeometry()
+// atölyede bloom yok: parlayan parçalar doymuş renkte görünür
+const lookCompile = shadeLook({ value: GLOW_FLAT })
 const SEAT_Y = 0.47
 const DESK_Y = 0.75
 const DESK_Z = 0.23
@@ -256,6 +259,8 @@ function Figure({ avatar, mode, activity, animated, view, focus, anchorsRef, api
   const parts = useMemo(() => buildAvatarParts(hideHeadwear ? bareHead(avatar) : avatar), [avatar, hideHeadwear])
   const statics = useMemo(() => sceneBoxes(mode === 'focus' || mode === 'away', activity, stage), [mode, activity, stage])
   const meshRef = useRef(null)
+  const lookGeo = useMemo(() => lookGeometry(parts.length), [parts])
+  useEffect(() => () => lookGeo.dispose(), [lookGeo])
   const sceneRef = useRef(null)
   const zzzRef = useRef(null)
   const bones = useMemo(() => createBoneMatrices(), [])
@@ -331,8 +336,9 @@ function Figure({ avatar, mode, activity, animated, view, focus, anchorsRef, api
     const color = new Color()
     parts.forEach((p, i) => meshRef.current.setColorAt(i, color.set(p.color)))
     meshRef.current.instanceColor.needsUpdate = true
+    writeLooks(lookGeo, 0, parts)
     invalidate()
-  }, [parts, invalidate])
+  }, [parts, lookGeo, invalidate])
 
   useLayoutEffect(() => {
     const m = new Matrix4()
@@ -442,8 +448,8 @@ function Figure({ avatar, mode, activity, animated, view, focus, anchorsRef, api
         <meshLambertMaterial onBeforeCompile={shadeEdges} />
       </instancedMesh>
       <group ref={bodyRef}>
-        <instancedMesh ref={meshRef} key={parts.length} args={[BOX, undefined, parts.length]} frustumCulled={false}>
-          <meshLambertMaterial onBeforeCompile={shadeEdges} />
+        <instancedMesh ref={meshRef} key={parts.length} args={[lookGeo, undefined, parts.length]} frustumCulled={false}>
+          <meshLambertMaterial onBeforeCompile={lookCompile} />
         </instancedMesh>
       </group>
       <instancedMesh ref={zzzRef} args={[BOX, undefined, 9]} frustumCulled={false}>

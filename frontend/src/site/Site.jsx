@@ -232,6 +232,9 @@ export default function Site() {
   // Eski kayıtta avatar hâlâ varsayılan adı ("Sen") taşıyorsa sayfalarda hesabın görünen adı görünür:
   // Sayfam, Avatarım ve odalarda aynı ad.
   const myAvatar = user ? { ...avatar, name: user.displayName } : avatar
+  // Header'daki portre başkalarının gördüğü, sunucuda kayıtlı avatar; hiç kaydedilmemişse yereldeki.
+  // Atölyedeki kaydedilmemiş değişiklik Kaydet'e kadar header'a yansımaz.
+  const headerAvatar = serverAvatar ?? myAvatar
   const current = rooms.find((r) => r.id === currentId) ?? null
 
   // Oda sahnesinde kaydırma şeridi ayrılmaz (site.css); ayrılmayan genişlik --sbw olarak ölçülür, geniş
@@ -785,7 +788,7 @@ export default function Site() {
 
   return (
     <div className={`site${focusMode ? ' site--focus' : ''}`}>
-      {!focusMode && <SiteHeader user={user} pages={PAGES} page={page} navPage={NAV_OF[page] ?? page} onGo={go} onLogout={signOut} modePref={modePref} onModeChange={setModePref} wide={Boolean(roomPage)} timer={headerTimer} onTimerOpen={() => go(timerHome)} />}
+      {!focusMode && <SiteHeader user={user} avatar={headerAvatar} pages={PAGES} page={page} navPage={NAV_OF[page] ?? page} onGo={go} onLogout={signOut} modePref={modePref} onModeChange={setModePref} wide={Boolean(roomPage)} timer={headerTimer} onTimerOpen={() => go(timerHome)} />}
 
       {/* Sayfa adı gezinmeden sonra burada duyurulur; aynı ad tekrar gelirse önce boşaltılır (go). */}
       <p className="sr-only" role="status" aria-live="polite">

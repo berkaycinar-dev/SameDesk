@@ -17,12 +17,14 @@ import {
   NECKWEAR,
   NO_BANGS,
   OUTFITS,
+  PATTERNS,
   SHOE_COLORS,
   SKIN_TONES,
   TOPS,
   WRISTWEAR,
   EARRINGS,
 } from '../avatars/options'
+import { PORTRAIT_ANGLES, PORTRAIT_BACKGROUNDS, PORTRAIT_COLORS, PORTRAIT_CROPS, PORTRAIT_FACES, PORTRAIT_FRAMES, PORTRAIT_ITEMS, PORTRAIT_POSES, POSE_FREE_HANDS, itemFits, packPortrait, parsePortrait } from '../avatars/portrait'
 import Icon from './AvatarIcons'
 import { revealEl } from './scroll'
 import './CharacterMenu.css'
@@ -44,10 +46,29 @@ const FIXED_COLOR_HATS = ['none', 'crown', 'viking', 'flowers']
 const KEYS_HINT = 'Sol ve sağ ok tuşları seçeneği değiştirir, yukarı ve aşağı ok tuşları kategoriler arasında gezer; Home ve End ilk ve son seçeneğe gider.'
 const SECOND_HAIR = [{ id: 'none', label: 'Yok', color: null }, ...HAIR_COLORS]
 
-// Satırlar: key avatar alanı; color: renk satırı (nokta); thumbs: seçenek görseli türü; hair: saç satırı
-// (önizlemede başlık gizlenir); get/put: alan değeri seçenek kimliği değilse; group: bölüm içi alt başlık.
+// Portre satırı: bütün portre ayarları tek `portrait` alanında paketli (portrait.js); satır kendi parçasını okur ve yazar.
+// change: seçilen kimlikten başka parçalar da değişecekse (çerçeve seçilince kendi rengi gelir).
+const portraitRow = (a, part, label, options, extra = {}, change = (id) => ({ [part]: id })) => {
+  const now = parsePortrait(a.portrait)
+  return { key: `portrait-${part}`, field: 'portrait', label, zone: 'face', options, get: () => now[part], put: (id) => packPortrait({ ...now, ...change(id) }), ...extra }
+}
+
+// Eldeki eşya satırı: pozda boş el yoksa kapalı; seçili eşya bu pozda tutulamıyorsa (iki elli eşya tek boş
+// elde) not düşer, eşya portrede görünmez ama seçimi kalır (poz değişince geri gelir).
+function itemNote({ pose, item }) {
+  if (!POSE_FREE_HANDS[pose]) return { disabled: true, note: 'bu pozda iki el de dolu' }
+  return itemFits(pose, item) ? {} : { note: 'iki elle tutulur: bu pozda görünmez' }
+}
+
+// Satırlar: key satır kimliği ve avatar alanı (field verilirse alan o); color: renk satırı (nokta); thumbs:
+// seçenek görseli türü; hair: saç satırı (önizlemede başlık gizlenir); get/put: alan değeri seçenek kimliği
+// değilse; group: bölüm içi alt başlık. Bölümün `slot`u: başlığın altına CharacterMenu'nun aynı adlı
+// çocuğu gelir (Portre önizlemesi).
 function menuSections(a, n) {
   const male = a.body !== 'female'
+  const portrait = parsePortrait(a.portrait)
+  const bg = PORTRAIT_BACKGROUNDS.find((b) => b.id === portrait.bg)
+  const pattern = bg.two && bg.id !== 'grad'
   const outfit = a.outfit
   const hatLabel = HATS.find((h) => h.id === a.hat)?.label ?? 'Başlık'
   return [
@@ -90,8 +111,12 @@ function menuSections(a, n) {
       rows: [
         { key: 'top', label: 'Üst', zone: 'upper', options: TOPS, thumbs: 'top', note: n.topReplaced },
         { key: 'topColor', label: outfit === 'dress' ? 'Elbise rengi' : outfit === 'onesie' ? 'Tulum rengi' : 'Üst rengi', zone: 'upper', options: CLOTH_COLORS, color: true },
+        { key: 'topPattern', label: outfit === 'dress' ? 'Elbise deseni' : outfit === 'onesie' ? 'Tulum deseni' : 'Üst deseni', zone: 'upper', options: PATTERNS },
+        a.topPattern !== 'none' && { key: 'topPatternColor', label: 'Desen rengi', zone: 'upper', options: CLOTH_COLORS, color: true },
         { key: 'bottom', label: 'Alt', zone: 'legs', options: BOTTOMS, thumbs: 'bottom', note: n.bottomReplaced },
         { key: 'bottomColor', label: outfit === 'overalls' ? 'Salopet rengi' : 'Alt rengi', zone: 'legs', options: CLOTH_COLORS, color: true },
+        outfit !== 'dress' && outfit !== 'onesie' && { key: 'bottomPattern', label: outfit === 'overalls' ? 'Salopet deseni' : 'Alt deseni', zone: 'legs', options: PATTERNS },
+        outfit !== 'dress' && outfit !== 'onesie' && a.bottomPattern !== 'none' && { key: 'bottomPatternColor', label: 'Desen rengi', zone: 'legs', options: CLOTH_COLORS, color: true },
         { key: 'outfit', label: 'Tek parça', zone: 'full', options: OUTFITS, thumbs: 'outfit' },
         { key: 'footwear', label: 'Ayakkabı', zone: 'feet', options: FOOTWEAR, thumbs: 'footwear' },
         { key: 'shoes', label: 'Ayakkabı rengi', zone: 'feet', options: SHOE_COLORS, color: true },
@@ -112,6 +137,24 @@ function menuSections(a, n) {
         { key: 'wrist', label: 'Bilek', zone: 'wrist', options: WRISTWEAR, thumbs: 'wrist', group: 'Boyun ve bilek' },
         n.acc && { key: 'accessoryColor', label: 'Kumaş', zone: 'upper', options: CLOTH_COLORS, color: true, note: n.acc, group: 'Renkler' },
         n.metal && { key: 'metal', label: 'Metal', zone: 'upper', options: METALS, color: true, note: n.metal, group: 'Renkler' },
+      ],
+    },
+    // Kişi kartındaki portre: odadakiler bunu görür
+    {
+      title: 'Portre',
+      icon: 'image',
+      slot: 'portrait',
+      rows: [
+        portraitRow(a, 'pose', 'Poz', PORTRAIT_POSES),
+        portraitRow(a, 'face', 'İfade', PORTRAIT_FACES),
+        portraitRow(a, 'item', 'Eldeki eşya', PORTRAIT_ITEMS, itemNote(portrait)),
+        portraitRow(a, 'crop', 'Kadraj', PORTRAIT_CROPS),
+        portraitRow(a, 'angle', 'Açı', PORTRAIT_ANGLES),
+        portraitRow(a, 'bg', 'Arka plan', PORTRAIT_BACKGROUNDS),
+        bg.id !== 'none' && portraitRow(a, 'c1', bg.id === 'grad' ? 'Gradyan: 1. renk' : 'Zemin rengi', PORTRAIT_COLORS, { color: true }),
+        bg.two && portraitRow(a, 'c2', pattern ? 'Desen rengi' : 'Gradyan: 2. renk', PORTRAIT_COLORS, { color: true }),
+        portraitRow(a, 'frame', 'Çerçeve', PORTRAIT_FRAMES, {}, (id) => ({ frame: id, fc: PORTRAIT_FRAMES.find((f) => f.id === id).color ?? portrait.fc })),
+        portrait.frame !== 'none' && portraitRow(a, 'fc', 'Çerçeve rengi', PORTRAIT_COLORS, { color: true }),
       ],
     },
   ].map((s) => ({ ...s, rows: s.rows.filter(Boolean) }))
@@ -281,7 +324,7 @@ function useBarSpy(sectionRefs, count) {
   return [Math.min(index, count - 1), set, barRef]
 }
 
-export default function CharacterMenu({ avatar, set, notes, kit, onRow }) {
+export default function CharacterMenu({ avatar, set, notes, kit, onRow, slots = {} }) {
   const { OptionThumb, thumbOf } = kit
   const sections = menuSections(avatar, notes)
   const rows = sections.flatMap((s) => s.rows)
@@ -316,7 +359,7 @@ export default function CharacterMenu({ avatar, set, notes, kit, onRow }) {
   }
 
   const valueOf = (r) => (r.get ? r.get(avatar[r.key]) : avatar[r.key])
-  const write = (r, id) => set(r.key)(r.put ? r.put(id) : id)
+  const write = (r, id) => set(r.field ?? r.key)(r.put ? r.put(id) : id)
   // kamera yalnızca satır (ya da satırın bölgesi) değişince döner; aynı satırda seçenek değiştirmek bölgeyi korur
   const reported = useRef(null)
   const activate = (r) => {
@@ -386,6 +429,7 @@ export default function CharacterMenu({ avatar, set, notes, kit, onRow }) {
           <h2 className="opt-section__title cmenu__title" tabIndex={-1}>
             {s.title}
           </h2>
+          {s.slot && slots[s.slot]}
           <ul className="cmenu__rows">
             {s.rows.map((r, k) => {
               const i = rows.indexOf(r)

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { cachedPortrait, drawPortrait } from '../avatars/portraitShot'
+import { parsePortrait, portraitColor } from '../avatars/portrait'
 import AvatarPortrait from './AvatarPortrait'
 import './PersonCard.css'
 
@@ -43,17 +44,33 @@ function placeCard(r, w, h, vw, vh, prefer) {
 }
 
 // Yakın plan portre: önbellekteyse hemen, değilse bir sonraki karede tek paylaşılan çizicide çizilir.
-// Çizilene kadar (ya da WebGL yoksa) düz voxel büst durur; kutu hiç boş kalmaz.
-function useShot(avatar) {
-  const key = avatar ? JSON.stringify({ ...avatar, name: '' }) : ''
-  const cached = cachedPortrait(avatar)
+// Çizilene kadar (ya da WebGL yoksa) düz voxel büst durur; kutu hiç boş kalmaz. size: çizim pikseli.
+function useShot(avatar, size) {
+  const key = avatar ? JSON.stringify({ ...avatar, name: '', size }) : ''
+  const cached = cachedPortrait(avatar, { size })
   const [drawn, setDrawn] = useState({ key: '', url: null })
   useEffect(() => {
     if (!avatar || cached) return undefined
-    const id = requestAnimationFrame(() => setDrawn({ key, url: drawPortrait(avatar) }))
+    const id = requestAnimationFrame(() => setDrawn({ key, url: drawPortrait(avatar, { size }) }))
     return () => cancelAnimationFrame(id)
-  }, [avatar, cached, key])
+  }, [avatar, cached, key, size])
   return cached ?? (drawn.key === key ? drawn.url : null)
+}
+
+/**
+ * Portre kutusu: çizilen PNG (yoksa düz büst) ve seçilen çerçeve (PersonCard.css: data-frame, rengi
+ * --frame-color). Atölyedeki önizleme ve büyütme de kullanır. size: çizim pikseli (kart 160, büyütme 512).
+ * framed: false ise çerçeve çizilmez (lobi, listeler ve üst menüdeki küçük portre: className
+ * 'person-card__shot portrait-mini', kutu kapsayıcıyı doldurur).
+ */
+export function PortraitShot({ avatar, size = 160, className = 'person-card__shot', framed = true }) {
+  const shot = useShot(avatar, size)
+  const { frame, fc } = parsePortrait(avatar?.portrait)
+  return (
+    <span className={className} data-frame={!framed || frame === 'none' ? undefined : frame} style={{ '--frame-color': portraitColor(fc) }} aria-hidden="true">
+      {shot ? <img src={shot} alt="" width="72" height="72" /> : <AvatarPortrait avatar={avatar} size={56} />}
+    </span>
+  )
 }
 
 /**
@@ -65,7 +82,6 @@ function useShot(avatar) {
  */
 export default function PersonCard({ id, person, anchor, prefer = 'left' }) {
   const ref = useRef(null)
-  const shot = useShot(person.avatar)
 
   useLayoutEffect(() => {
     const el = ref.current
@@ -97,9 +113,7 @@ export default function PersonCard({ id, person, anchor, prefer = 'left' }) {
   const host = document.fullscreenElement ?? document.body
   return createPortal(
     <div ref={ref} id={id} className="person-card" role="tooltip">
-      <span className="person-card__shot" aria-hidden="true">
-        {shot ? <img src={shot} alt="" width="72" height="72" /> : <AvatarPortrait avatar={person.avatar} size={56} />}
-      </span>
+      <PortraitShot avatar={person.avatar} />
       <span className="person-card__body">
         <span className="person-card__name">{person.name}</span>
         <span className={`person-card__status roster__item--${person.status}`}>
