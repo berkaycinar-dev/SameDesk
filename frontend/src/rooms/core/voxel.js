@@ -7,6 +7,11 @@ import { Euler, Quaternion, Vector3 } from 'three'
 //   bulb:  ışıksız ampul / abajur (gece parlar)
 //   glow:  masa ve zemindeki ışık havuzu (additive düzlem)
 //   night: yalnızca akşam/gece görünen ışıksız ışıklar (şehir pencereleri gibi)
+
+// Tıklanabilir ateşlerin ('fire') son tıklanma anı (performance.now() / 1000, sn); Interactives yazar,
+// temanın ateş efekti okur.
+export const flares = new WeakMap()
+
 export const LAYERS = ['solid', 'glass', 'bulb', 'glow', 'night']
 
 const FORWARD = new Vector3(0, 0, 1)
@@ -47,7 +52,8 @@ export function createVoxelBuilder() {
       /**
        * Tıklanabilir eşya çerçevesi (frame gibi; içine çizilen her kutu bu eşyaya ait sayılır).
        * kind: 'lamp' (açılıp kapanır) | 'screen' (bir an söner, kırpışıp yeniden açılır) | 'plant'
-       * (yaprakları sallanır) | 'machine' (sarsılır, buhar ya da kabarcık çıkarır).
+       * (yaprakları sallanır) | 'machine' (sarsılır, buhar ya da kabarcık çıkarır) | 'fire' (ateş bir an
+       * harlanır; alevleri temanın ateş efekti çizer, tıklama anını flares'ten okur).
        * opts: bend (bitki: sallanmanın başladığı yerel yükseklik; altındaki saksı kıpırdamaz), each
        * (bitki: her kutu kendi yerinde sallanır, sıra sıra fide ve asılı otlar için; pivot yüksekliği
        * çerçevenin orijini), puff (makine: { at: [x, y, z] yerel, kind: 'steam' | 'bubbles' |

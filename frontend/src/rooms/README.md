@@ -65,7 +65,8 @@ ile her koltuğun kalkış noktası ve mola yerlerinin erişilebilirliği denetl
   açılan çerçeveye çizilen kutular o eşyaya ait olur. `lamp` açılıp kapanır (ampul ve ışık havuzu),
   `screen` bir an söner ve kırpışarak açılır, `plant` sallanır (`bend`: saksı sabit; `each`: sıradaki
   her fide / asılı ot yerinde), `machine` boyuna göre sarsılır (alçak eşya ayrıca zıplar) ve `puff`
-  ile buhar, kabarcık, iksir ya da nota çıkarır. Kural: her temanın 1-10 kişilik her yerleşiminde en
+  ile buhar, kabarcık, iksir ya da nota çıkarır; `fire` ateşi bir an harlar: alevi temanın ateş efekti çizer, tıklama anını `voxel.js` `flares`'ten
+  okur (şömine). Hareket azaltılmışsa ateş harlanmaz. Kural: her temanın 1-10 kişilik her yerleşiminde en
   az üç tıklanabilir eşya bulunur (PRODUCT.md, Development Rules). `RoomCanvas`'ın `lamps` dizisi `[x, y, z]` ya da `{ position, color }` alır;
   renk verilmezse gün zamanı ayarındaki `lampColor` kullanılır. Builder'daki `glow(x, y, z, w, d, color)` ışık havuzunu
   bu renkle boyar (renk `lampColor` ile çarpılır).

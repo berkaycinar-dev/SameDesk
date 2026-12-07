@@ -1,10 +1,12 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { BoxGeometry, Color, Matrix4, Quaternion, Vector3 } from 'three'
+import { flares } from './voxel'
 
 // Tıklanabilir eşyalar (voxel.js `interactive`): lamba açılıp kapanır, ekran bir an söner ve
 // kırpışarak yeniden açılır, bitkinin yaprakları sallanıp durulur, makine kısa bir sarsıntıyla
-// buhar, kabarcık ya da nota çıkarır. Eşyanın kutuları oda
+// buhar, kabarcık ya da nota çıkarır, ateş bir an harlanır
+// (alevleri temanın ateş efekti çizer; burada yalnızca tıklama anı voxel.js flares'e yazılır). Eşyanın kutuları oda
 // katmanlarında kalır; tepki sırasında yalnızca o kutuların matrisi / rengi yeniden yazılır.
 // Görünmez çarpışma kutuları tek bir InstancedMesh'tir (renk ve derinlik yazmaz).
 
@@ -145,6 +147,9 @@ export default function Interactives({ getLayer, interactives, layers, animated 
       if (on) state.lampOff.delete(id)
       else state.lampOff.add(id)
       state.active.set(id, { start: animated ? t : -Infinity, on })
+    } else if (info.kind === 'fire') {
+      if (!animated) return
+      flares.set(info, t)
     } else {
       // hareket azaltılmışsa ekran kırpışması da (yanıp sönme) yok
       if (!animated) return

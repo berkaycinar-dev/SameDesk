@@ -37,6 +37,7 @@ const VIEW_DEPTH = -0.18
 const STRING_Y = 2.74
 const TAU = Math.PI * 2
 const GLASS = { layer: 'glass' }
+const BULB = { layer: 'bulb' }
 const NIGHT = { layer: 'night' }
 const X_AXIS = new Vector3(1, 0, 0)
 
@@ -470,6 +471,9 @@ export function crateShelf(f, rnd, fx) {
   }
   f.glow(jx - 0.12, y + 0.002, 0.03, 0.24, 0.26)
 
+  // en üst sandığın üstünde mantar gece lambası (tıklanınca açılıp kapanır)
+  nightLamp(f.interactive('lamp', 0, 3 * H, 0.17))
+
   // saksı
   f.box(0.26, y, 0.09, 0.15, 0.14, 0.15, C.pot)
   f.box(0.27, y + 0.14, 0.1, 0.13, 0.005, 0.13, C.soil)
@@ -485,6 +489,20 @@ export function crateShelf(f, rnd, fx) {
   for (let i = 0; i < 6; i++) f.box(0.0 + i * 0.06, 1.7 + Math.sin(i * 1.3) * 0.06 + 0.06, 0.004, 0.03, 0.012, 0.002, C.red)
   f.box(0.3, 1.82, 0.004, 0.04, 0.04, 0.002, C.leaf[2])
   for (const [x, y2] of [[-0.3, 1.82], [0.16, 1.96]]) f.box(x, y2, 0.004, 0.015, 0.015, 0.008, C.red)
+}
+
+// Mantar biçimli gece lambası; orijin sapın tabanı. Şapkanın altı ve noktaları ampul (lamba açıkken
+// parlar), altında küçük ışık havuzu.
+function nightLamp(f) {
+  f.box(-0.05, 0, -0.05, 0.1, 0.015, 0.1, C.lid)
+  f.box(-0.025, 0.015, -0.025, 0.05, 0.08, 0.05, C.cream, BULB)
+  f.box(-0.08, 0.095, -0.08, 0.16, 0.05, 0.16, C.red)
+  f.box(-0.055, 0.145, -0.055, 0.11, 0.03, 0.11, C.red)
+  f.box(-0.07, 0.09, -0.07, 0.14, 0.006, 0.14, C.cream, BULB)
+  // şapkada beyaz benekler: üstte ve önde
+  for (const [x, z] of [[-0.035, -0.02], [0.015, 0.02]]) f.box(x, 0.175, z, 0.025, 0.004, 0.025, C.paper)
+  for (const x of [-0.05, 0.02]) f.box(x, 0.105, 0.08, 0.025, 0.025, 0.004, C.paper)
+  f.glow(-0.16, 0.002, -0.16, 0.32, 0.32)
 }
 
 // Kakao köşesi; orijin tezgâhın ortası. Kasa tezgâh, kamp ocağında bakır çaydanlık (buharı
