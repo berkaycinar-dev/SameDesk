@@ -8,13 +8,15 @@ const SESSION_KEY = 'samedesk.api-session'
 // Oturum düşünce (yenileme başarısız) Site bunu dinleyip girişe döner.
 export const SIGNED_OUT_EVENT = 'samedesk:signed-out'
 
-/** Sunucu hatası: status 0 = sunucuya ulaşılamadı. code: sözleşmedeki makine kodu (ROOM_FULL...). */
+/** Sunucu hatası: status 0 = sunucuya ulaşılamadı. code: sözleşmedeki makine kodu (ROOM_FULL...).
+ * roomId: bazı hatalarda ilgili oda (SESSION_MOVED: şu an içinde olduğun oda), yoksa null. */
 export class ApiError extends Error {
-  constructor(status, code, message, fieldErrors = {}) {
+  constructor(status, code, message, fieldErrors = {}, roomId = null) {
     super(message)
     this.status = status
     this.code = code
     this.fieldErrors = fieldErrors
+    this.roomId = roomId
   }
 }
 
@@ -102,7 +104,7 @@ async function send(path,{ method = 'GET', body, token } = {}) {
   if (!res.ok) {
     // 502/503/504 barındırma servisinden gelir: sunucu uyuyor ya da uyanıyor (bkz. serverWaking).
     const detail = GATEWAY_STATUSES.includes(res.status) ? SERVER_WAKING_TEXT : data?.detail ?? `İstek başarısız (${res.status}).`
-    throw new ApiError(res.status, data?.code ?? `HTTP_${res.status}`, detail, data?.fieldErrors ?? {})
+    throw new ApiError(res.status, data?.code ?? `HTTP_${res.status}`, detail, data?.fieldErrors ?? {}, data?.roomId ?? null)
   }
   return data
 }
