@@ -430,6 +430,9 @@ export default function CharacterMenu({ avatar, set, notes, kit, onRow, slots = 
       revealEl(el)
     }
     el.querySelector('h2')?.focus({ preventScroll: true })
+    // Tab başlıktan bu bölümün satırlarına geçsin: tek sekme durağı (roving) bölümün ilk satırına taşınır
+    const first = sections[i].rows[0]
+    if (first) activate(first)
   }
 
   const valueOf = (r) => (r.get ? r.get(avatar[r.key]) : avatar[r.key])

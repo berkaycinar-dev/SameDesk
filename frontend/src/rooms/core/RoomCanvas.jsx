@@ -1,6 +1,6 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import './quietClock'
-import { Suspense, lazy, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Component, Suspense, lazy, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { NeutralToneMapping, Vector3 } from 'three'
 import { TimeOfDayContext } from './roomContext'
 import { TIME_LABELS, TIME_MODES, TIME_PRESETS, autoTimeOfDay } from './timeOfDay'
@@ -10,6 +10,18 @@ import './RoomCanvas.css'
 
 // bloom kütüphanesi yalnızca yüksek kalitede indirilir
 const PostFx = lazy(() => import('./PostFx'))
+
+// Parça yüklenemezse (yeni sürüm yayınında eski dosya adı kaybolur, ağ kesilir) hata köke çıkıp bütün
+// siteyi boş bırakıyordu; oda bloom'suz çizilmeye devam eder.
+class PostFxGuard extends Component {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
+}
 
 // İzometrik kamera: 45° azimut, sabit yükseklik açısı. Sürükleme yalnızca azimutu değiştirir.
 const BASE_AZIMUTH = Math.PI / 4
@@ -474,9 +486,11 @@ export default function RoomCanvas({
         <Lighting bounds={bounds} preset={preset} lamps={lamps} lampBoost={lampBoost} />
         <TimeOfDayContext.Provider value={preset}>{children}</TimeOfDayContext.Provider>
         {quality === 'high' && (
-          <Suspense fallback={null}>
-            <PostFx bloom={preset.bloom ?? 0.5} />
-          </Suspense>
+          <PostFxGuard>
+            <Suspense fallback={null}>
+              <PostFx bloom={preset.bloom ?? 0.5} />
+            </Suspense>
+          </PostFxGuard>
         )}
       </Canvas>
 
