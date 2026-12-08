@@ -288,8 +288,7 @@ function Strip({ r, value, innerRef, children, ...props }) {
 
 // avatar: şu anki görünüm. set(key)(value): AvatarPage'in çakışma çözen yazıcısı. notes: satır notları ve
 // ortak renk kullanıcıları (AvatarPage hesaplar). kit: seçenek görseli (OptionThumb, thumbOf).
-// onRow({ zone, hair }): satıra gelinince kamera ve başlık gizleme için. onSection(slot): görünen bölümün
-// slot'u (yoksa null); Portre bölümü görünürken önizleme portreyi gösterir.
+// onRow({ zone, hair }): satıra gelinince kamera ve başlık gizleme için.
 // Oklar yalnızca şeridi sığmayan satırlarda çizilir (seçeneklerin hepsi zaten görünüyorsa ok gereksiz).
 // Ölçü satırın seçici alanına göre yapılır; o alanın genişliği oklardan bağımsızdır, döngü olmaz.
 // rowKeys: görünen satırların anahtarları; koşullu satır (ikinci renk, çerçeve rengi, kaş rengi) eklenince kök
@@ -399,7 +398,7 @@ function useBarSpy(sectionRefs, count) {
   return [Math.min(index, count - 1), set, barRef]
 }
 
-export default function CharacterMenu({ avatar, set, notes, kit, onRow, onSection, slots = {} }) {
+export default function CharacterMenu({ avatar, set, notes, kit, onRow, slots = {} }) {
   const { OptionThumb, thumbOf } = kit
   const sections = menuSections(avatar, notes)
   const rows = sections.flatMap((s) => s.rows)
@@ -414,8 +413,6 @@ export default function CharacterMenu({ avatar, set, notes, kit, onRow, onSectio
   const baseId = useId()
   const sectionRefs = useRef([])
   const [spy, setSpy, barRef] = useBarSpy(sectionRefs, sections.length)
-  const spySlot = sections[spy]?.slot ?? null
-  useEffect(() => onSection?.(spySlot), [onSection, spySlot])
   // bölüme atla: bölüm başı görünür alana gelir, odak başlığa geçer (klavye oradan devam eder). Gösterge
   // hemen hedefe kayar; kaydırma sürerken aradan geçilen bölümler onu oynatmaz.
   const jumpTo = (i) => {
