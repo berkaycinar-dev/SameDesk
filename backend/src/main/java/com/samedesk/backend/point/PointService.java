@@ -45,7 +45,7 @@ public class PointService {
      */
     @Transactional
     public Optional<PointEvent> awardFocusBlock(UUID userId, String preset, int focusSeconds, Instant endedAt) {
-        if (!eligibility.isEligible(userId, endedAt)) {
+        if (!eligibility.isEligible(userId, endedAt.minusSeconds(focusSeconds), endedAt)) {
             return Optional.empty();
         }
         PointRules.Award award = rules.forFocusBlock(preset, focusSeconds);

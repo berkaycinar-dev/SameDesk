@@ -27,7 +27,8 @@ import org.springframework.transaction.annotation.Transactional;
  * status and heartbeats) and finished pomodoros; this class turns them into period totals and standings.
  *
  * Public rooms race per day and only among the people inside: exiting the room clears your points
- * (a dropped connection keeps them for {@code app.race.reconnect-grace-seconds}). Invite rooms race per
+ * (a dropped connection, or moving to another room, keeps them for {@code app.race.reconnect-grace-seconds};
+ * they are not listed while you are away). Invite rooms race per
  * week among all members; points stay when you exit and go when you leave the room for good.
  * Rooms without the race write nothing.
  */
@@ -122,7 +123,8 @@ public class RaceService {
 
     /**
      * A new visit to a public room starts from zero, unless the last one ended moments ago (the connection
-     * dropped and the client came straight back): then the points of the day carry on.
+     * dropped, or the person went to another room, and came straight back; any end reason but an EXIT, which
+     * already cleared them): then the points of the day carry on.
      */
     @Transactional
     public void entered(Room room, UUID userId, Instant now) {

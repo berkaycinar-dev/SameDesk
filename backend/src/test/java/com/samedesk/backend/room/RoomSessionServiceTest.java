@@ -186,6 +186,51 @@ class RoomSessionServiceTest {
                         e -> assertThat(e.getCode()).isEqualTo("SESSION_NOT_FOUND"));
     }
 
+    @Test
+    void heartbeatAfterMovingToAnotherRoomIsSessionMoved() {
+        UUID there = stubMovedTo(NOW.minusSeconds(30)); // the other room's tab is alive
+
+        assertThatThrownBy(() -> service.heartbeat(ME, ROOM))
+                .isInstanceOfSatisfying(BusinessRuleException.class, e -> {
+                    assertThat(e.getCode()).isEqualTo("SESSION_MOVED");
+                    assertThat(e.getDetails()).containsEntry("roomId", there); // where the person is now
+                });
+    }
+
+    @Test
+    void heartbeatAfterMovingIsSessionNotFoundWhenTheOtherRoomsTabIsGoneToo() {
+        stubMovedTo(NOW.minusSeconds(2 * 86_400)); // older than the timeout of this service (a day)
+
+        assertThatThrownBy(() -> service.heartbeat(ME, ROOM))
+                .isInstanceOfSatisfying(NotFoundException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("SESSION_NOT_FOUND"));
+    }
+
+    @Test
+    void heartbeatAfterMovingIsSessionNotFoundWhenNotInsideAnyRoom() {
+        when(sessions.findByRoomIdAndUserIdAndEndedAtIsNull(ROOM, ME)).thenReturn(Optional.empty());
+        when(sessions.findFirstByRoomIdAndUserIdAndEndedAtIsNotNullOrderByStartedAtDesc(ROOM, ME))
+                .thenReturn(Optional.of(ended(ROOM, SessionEndReason.MOVED)));
+        when(sessions.findByUserIdAndEndedAtIsNull(ME)).thenReturn(List.of()); // exited the other room since
+
+        assertThatThrownBy(() -> service.heartbeat(ME, ROOM))
+                .isInstanceOfSatisfying(NotFoundException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("SESSION_NOT_FOUND"));
+    }
+
+    @Test
+    void heartbeatAfterATimeoutIsSessionNotFoundEvenWhenInsideAnotherRoom() {
+        when(sessions.findByRoomIdAndUserIdAndEndedAtIsNull(ROOM, ME)).thenReturn(Optional.empty());
+        when(sessions.findFirstByRoomIdAndUserIdAndEndedAtIsNotNullOrderByStartedAtDesc(ROOM, ME))
+                .thenReturn(Optional.of(ended(ROOM, SessionEndReason.TIMEOUT))); // asleep, not moved
+        when(sessions.findByUserIdAndEndedAtIsNull(ME))
+                .thenReturn(List.of(new RoomSession(UUID.randomUUID(), ME, NOW.minusSeconds(30))));
+
+        assertThatThrownBy(() -> service.heartbeat(ME, ROOM))
+                .isInstanceOfSatisfying(NotFoundException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("SESSION_NOT_FOUND"));
+    }
+
     // ---------- exit ----------
 
     @Test
@@ -440,6 +485,17 @@ class RoomSessionServiceTest {
                         e -> assertThat(e.getCode()).isEqualTo("SESSION_NOT_FOUND"));
     }
 
+    @Test
+    void statusAfterMovingToAnotherRoomIsSessionMoved() {
+        stubRoom(RoomVisibility.PUBLIC, false);
+        stubMovedTo(NOW.minusSeconds(30));
+
+        assertThatThrownBy(() -> service.changeStatus(ME, ROOM, new ChangeStatusRequest(PresenceStatus.FOCUS, null, null)))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("SESSION_MOVED"));
+        verifyNoInteractions(race);
+    }
+
     // ---------- race ----------
 
     @Test
@@ -526,6 +582,82 @@ class RoomSessionServiceTest {
         service.enter(ME, ROOM);
 
         verify(race).entered(room, ME, NOW);
+    }
+
+    @Test
+    void enteringClosesTheSessionInAnotherRoomAsMovedAndKeepsItsRacePoints() {
+        UUID otherId = UUID.randomUUID();
+        Room other = raceRoom(RoomVisibility.PUBLIC);
+        org.springframework.test.util.ReflectionTestUtils.setField(other, "id", otherId);
+        when(rooms.findById(otherId)).thenReturn(Optional.of(other));
+        RoomSession there = new RoomSession(otherId, ME, NOW.minusSeconds(600));
+        there.changeStatus(PresenceStatus.FOCUS, null, null, NOW.minusSeconds(600));
+        when(sessions.findOpenByUserIdForUpdate(ME)).thenReturn(List.of(there));
+        stubRoom(RoomVisibility.PUBLIC, false);
+        when(sessions.findByRoomIdAndUserIdAndEndedAtIsNull(ROOM, ME)).thenReturn(Optional.empty());
+        when(sessions.save(any(RoomSession.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.enter(ME, ROOM);
+
+        ArgumentCaptor<RoomSession.FocusStretch> stretch = ArgumentCaptor.forClass(RoomSession.FocusStretch.class);
+        verify(race).recordFocus(eq(other), eq(ME), stretch.capture());
+        assertThat(stretch.getValue().seconds()).isEqualTo(600); // the focus there is counted up to now
+        // moving is not exiting: the public race there keeps the points (RaceService.entered carries them
+        // on when coming back within the reconnect grace)
+        verify(race, never()).exited(any(), any());
+        assertThat(there.isOpen()).isFalse();
+        assertThat(there.getEndReason()).isEqualTo(SessionEndReason.MOVED);
+        assertThat(there.getEndedAt()).isEqualTo(NOW);
+        // closed and written before the new session is inserted (one open session per person, V14)
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(sessions);
+        order.verify(sessions).flush();
+        order.verify(sessions).save(any(RoomSession.class));
+    }
+
+    @Test
+    void aStaleSessionInAnotherRoomIsClosedAsTimeoutWithoutEndingTheRace() {
+        UUID otherId = UUID.randomUUID();
+        Room other = raceRoom(RoomVisibility.PUBLIC);
+        when(rooms.findById(otherId)).thenReturn(Optional.of(other));
+        Instant lastSeen = NOW.minusSeconds(2 * 86_400); // older than the timeout of this service (a day)
+        RoomSession there = new RoomSession(otherId, ME, lastSeen);
+        when(sessions.findOpenByUserIdForUpdate(ME)).thenReturn(List.of(there));
+        stubRoom(RoomVisibility.PUBLIC, false);
+        when(sessions.findByRoomIdAndUserIdAndEndedAtIsNull(ROOM, ME)).thenReturn(Optional.empty());
+        when(sessions.save(any(RoomSession.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.enter(ME, ROOM);
+
+        assertThat(there.getEndReason()).isEqualTo(SessionEndReason.TIMEOUT);
+        assertThat(there.getEndedAt()).isEqualTo(lastSeen);
+        verify(race, never()).exited(any(), any()); // a lost connection keeps the points for the grace time
+    }
+
+    @Test
+    void enteringAgainDoesNotCloseTheSessionInThisRoom() {
+        stubRoom(RoomVisibility.PUBLIC, false);
+        RoomSession open = new RoomSession(ROOM, ME, NOW.minusSeconds(120));
+        when(sessions.findOpenByUserIdForUpdate(ME)).thenReturn(List.of(open));
+        when(sessions.findByRoomIdAndUserIdAndEndedAtIsNull(ROOM, ME)).thenReturn(Optional.of(open));
+
+        service.enter(ME, ROOM);
+
+        assertThat(open.isOpen()).isTrue();
+        verify(race, never()).exited(any(), any());
+        verify(sessions, never()).save(any());
+    }
+
+    @Test
+    void anEnterIntoAnotherRoomAtTheSameMomentIsSessionConflict() {
+        stubRoom(RoomVisibility.PUBLIC, false);
+        when(sessions.findByRoomIdAndUserIdAndEndedAtIsNull(ROOM, ME)).thenReturn(Optional.empty());
+        when(sessions.save(any(RoomSession.class))).thenAnswer(inv -> inv.getArgument(0));
+        doThrow(new org.springframework.dao.DataIntegrityViolationException("room_sessions_one_open_per_user_key"))
+                .when(sessions).flush();
+
+        assertThatThrownBy(() -> service.enter(ME, ROOM))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("SESSION_CONFLICT"));
     }
 
     @Test
@@ -629,6 +761,26 @@ class RoomSessionServiceTest {
                 visibility == RoomVisibility.PRIVATE ? "CODE2345" : null, 4, UUID.randomUUID(), NOW, true);
         org.springframework.test.util.ReflectionTestUtils.setField(room, "id", ROOM);
         return room;
+    }
+
+    /**
+     * No open session in ROOM, the last visit there ended because ME entered another room, and ME's session in
+     * that other room was last seen at {@code otherLastSeen}. Returns that other room's id.
+     */
+    private UUID stubMovedTo(Instant otherLastSeen) {
+        UUID other = UUID.randomUUID();
+        when(sessions.findByRoomIdAndUserIdAndEndedAtIsNull(ROOM, ME)).thenReturn(Optional.empty());
+        when(sessions.findFirstByRoomIdAndUserIdAndEndedAtIsNotNullOrderByStartedAtDesc(ROOM, ME))
+                .thenReturn(Optional.of(ended(ROOM, SessionEndReason.MOVED)));
+        when(sessions.findByUserIdAndEndedAtIsNull(ME)).thenReturn(List.of(new RoomSession(other, ME, otherLastSeen)));
+        return other;
+    }
+
+    /** ME's visit to the room that started ten minutes ago and ended a minute ago for that reason. */
+    private static RoomSession ended(UUID roomId, SessionEndReason reason) {
+        RoomSession session = new RoomSession(roomId, ME, NOW.minusSeconds(600));
+        session.end(reason, NOW.minusSeconds(60));
+        return session;
     }
 
     private void stubRoom(RoomVisibility visibility, boolean member) {

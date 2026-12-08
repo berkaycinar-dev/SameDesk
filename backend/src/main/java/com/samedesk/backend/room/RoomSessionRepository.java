@@ -21,8 +21,16 @@ public interface RoomSessionRepository extends JpaRepository<RoomSession, UUID> 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<RoomSession> findByRoomIdAndUserIdAndEndedAtIsNull(UUID roomId, UUID userId);
 
-    /** Every room the person is inside now (normally one). */
+    /** Every room the person is inside now (at most one since V14). */
     List<RoomSession> findByUserIdAndEndedAtIsNull(UUID userId);
+
+    /**
+     * Same, rows locked until the transaction ends: enter closes the person's sessions in other rooms, and a
+     * heartbeat or exit of the same session waits instead of counting the same focus seconds twice.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from RoomSession s where s.userId = :userId and s.endedAt is null")
+    List<RoomSession> findOpenByUserIdForUpdate(@Param("userId") UUID userId);
 
     boolean existsByRoomIdAndUserIdAndEndedAtIsNull(UUID roomId, UUID userId);
 
@@ -37,15 +45,16 @@ public interface RoomSessionRepository extends JpaRepository<RoomSession, UUID> 
     List<UUID> findOpenRoomIds(@Param("userId") UUID userId);
 
     /**
-     * Was the user inside any room at that moment? True when a session started at or before it
-     * and ended at or after it (or is still open). Used to decide whether a finished focus block earns points.
+     * The user's visits (any room) that overlap [from, to): started before it ends and ended after it starts
+     * (or still open). Used to decide whether a finished focus block earns points.
      */
     @Query("""
-            select case when count(s) > 0 then true else false end
-            from RoomSession s
-            where s.userId = :userId and s.startedAt <= :at and (s.endedAt is null or s.endedAt >= :at)
+            select s from RoomSession s
+            where s.userId = :userId and s.startedAt < :to and (s.endedAt is null or s.endedAt > :from)
+            order by s.startedAt asc
             """)
-    boolean existsActiveAt(@Param("userId") UUID userId, @Param("at") Instant at);
+    List<RoomSession> findOverlapping(@Param("userId") UUID userId, @Param("from") Instant from,
+                                      @Param("to") Instant to);
 
     /**
      * Everyone with an open session in the room, longest-inside first (public rooms: these are all the

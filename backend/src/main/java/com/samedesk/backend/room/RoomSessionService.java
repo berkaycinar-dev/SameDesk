@@ -10,8 +10,10 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,7 +34,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class RoomSessionService {
 
     static final String SESSION_NOT_FOUND = "SESSION_NOT_FOUND";
+    static final String SESSION_MOVED = "SESSION_MOVED";
     static final String SPOT_TAKEN = "SPOT_TAKEN";
+    static final String SESSION_CONFLICT = "SESSION_CONFLICT";
     /** Most break spots have two places (frontend AvatarCrowd); used when the client does not say. */
     static final int DEFAULT_SPOT_CAPACITY = 2;
 
@@ -71,6 +75,14 @@ public class RoomSessionService {
      * Linked but the GitHub App known not to be installed on their account and no user token kept for late
      * commit credit: 409 GITHUB_APP_NOT_INSTALLED
      * (unknown does not block).
+     *
+     * A person is inside one room at a time, so the same focus time never counts in two races: their open
+     * sessions in other rooms are closed first as MOVED (last focus counted; unlike {@link #exit}, a public
+     * race keeps the points there, so coming back within the reconnect grace carries on; a stale one closes
+     * as TIMEOUT, the way {@link #liveSession} does). The old room's heartbeats then answer 409 SESSION_MOVED
+     * (see {@link #noOpenSession}), so a second tab stops instead of entering back. If two enters of the same
+     * person into different rooms race each other, the one-open-session index (V14) refuses the second:
+     * 409 SESSION_CONFLICT, the client enters again.
      */
     @Transactional
     public RoomSessionResponse enter(UUID userId, UUID roomId) {
@@ -84,6 +96,7 @@ public class RoomSessionService {
         }
 
         Instant now = clock.instant();
+        exitOtherRooms(roomId, userId, now);
         RoomSession session = liveSession(roomId, userId, now);
         if (session == null) {
             session = new RoomSession(roomId, userId, now);
@@ -105,6 +118,13 @@ public class RoomSessionService {
                 race.entered(room, userId, now);
             }
             session = sessions.save(session);
+            try {
+                // written now, so a clash with an enter into another room at the same moment shows up here
+                sessions.flush();
+            } catch (DataIntegrityViolationException e) {
+                throw new BusinessRuleException(SESSION_CONFLICT,
+                        "You entered another room at the same moment. Try again.");
+            }
         } else {
             session.touch(now);
             if (session.getSeat() == null) {
@@ -129,15 +149,16 @@ public class RoomSessionService {
 
     /**
      * Keeps the open session alive and, while focusing, counts the focus time for the race.
-     * 404 SESSION_NOT_FOUND if there is none (it may have timed out; a stale one is closed first and that
-     * is kept, the client then enters again).
+     * Without an open session: 404 SESSION_NOT_FOUND (it may have timed out; a stale one is closed first and
+     * that is kept, the client then enters again), or 409 SESSION_MOVED when the person went to another
+     * room (see {@link #noOpenSession}).
      */
     @Transactional(noRollbackFor = NotFoundException.class)
     public void heartbeat(UUID userId, UUID roomId) {
         Instant now = clock.instant();
         RoomSession session = liveSession(roomId, userId, now);
         if (session == null) {
-            throw sessionNotFound();
+            throw noOpenSession(roomId, userId, now);
         }
         recordFocus(roomId, userId, session.takeFocus(now, maxFocus));
         session.touch(now);
@@ -149,7 +170,8 @@ public class RoomSessionService {
      * the lowest free one), so every screen shows each person in the same place. If the others already
      * fill the spot, 409 SPOT_TAKEN and nothing changes (the client picks another spot). The room row is
      * locked while counting, so two people who pick the same place at the same moment are handled one
-     * after the other. 404 SESSION_NOT_FOUND without an open session. Counts as a heartbeat.
+     * after the other. Without an open session 404 SESSION_NOT_FOUND, or 409 SESSION_MOVED (see
+     * {@link #noOpenSession}). Counts as a heartbeat.
      *
      * Race: the focus time up to now is counted with the old status first. FOCUS carries the timer in use
      * (mode). completedPreset reports a pomodoro that just ran out; it earns its bonus only when the server
@@ -158,9 +180,10 @@ public class RoomSessionService {
     @Transactional(noRollbackFor = NotFoundException.class)
     public SessionStatusResponse changeStatus(UUID userId, UUID roomId, ChangeStatusRequest request) {
         Room room = rooms.findByIdForUpdate(roomId).orElseThrow(RoomSessionService::roomNotFound);
-        RoomSession session = liveSession(roomId, userId, clock.instant());
+        Instant seen = clock.instant();
+        RoomSession session = liveSession(roomId, userId, seen);
         if (session == null) {
-            throw sessionNotFound();
+            throw noOpenSession(roomId, userId, seen);
         }
 
         String spot = request.status() == PresenceStatus.BREAK ? request.spot() : null;
@@ -202,12 +225,44 @@ public class RoomSessionService {
         if (session == null) {
             return;
         }
+        close(session, now, SessionEndReason.EXIT);
+    }
+
+    /**
+     * Ends an open session: EXIT (on purpose) or MOVED (entered another room). Race: counts the last focus
+     * time; only EXIT tells the race (a public room clears the points), MOVED keeps them, so
+     * {@link RaceService#entered} carries them on when the person comes back within the reconnect grace.
+     */
+    private void close(RoomSession session, Instant now, SessionEndReason reason) {
         RoomSession.FocusStretch stretch = session.takeFocus(now, maxFocus);
-        rooms.findById(roomId).filter(Room::isRaceEnabled).ifPresent(room -> {
-            race.recordFocus(room, userId, stretch);
-            race.exited(room, userId);
+        rooms.findById(session.getRoomId()).filter(Room::isRaceEnabled).ifPresent(room -> {
+            race.recordFocus(room, session.getUserId(), stretch);
+            if (reason == SessionEndReason.EXIT) {
+                race.exited(room, session.getUserId());
+            }
         });
-        session.end(SessionEndReason.EXIT, now);
+        session.end(reason, now);
+    }
+
+    /**
+     * Closes the caller's open sessions in rooms other than this one (entering a room leaves the others):
+     * a live one as MOVED, a stale one as TIMEOUT at its last heartbeat. Written at once, so the new session
+     * can be inserted in this transaction (V14 allows one open session per person).
+     */
+    private void exitOtherRooms(UUID roomId, UUID userId, Instant now) {
+        boolean closed = false;
+        for (RoomSession other : sessions.findOpenByUserIdForUpdate(userId)) {
+            if (other.getRoomId().equals(roomId)) {
+                continue;
+            }
+            if (!timedOut(other, now)) {
+                close(other, now, SessionEndReason.MOVED);
+            }
+            closed = true;
+        }
+        if (closed) {
+            sessions.flush();
+        }
     }
 
     /**
@@ -254,13 +309,21 @@ public class RoomSessionService {
      */
     private RoomSession liveSession(UUID roomId, UUID userId, Instant now) {
         RoomSession session = sessions.findByRoomIdAndUserIdAndEndedAtIsNull(roomId, userId).orElse(null);
-        if (session == null || !session.isStale(now.minus(timeout))) {
-            return session;
+        return session == null || timedOut(session, now) ? null : session;
+    }
+
+    /**
+     * If the session is stale, closes it as TIMEOUT at its last heartbeat (focus counted only up to then)
+     * and returns true; otherwise leaves it alone.
+     */
+    private boolean timedOut(RoomSession session, Instant now) {
+        if (!session.isStale(now.minus(timeout))) {
+            return false;
         }
-        recordFocus(roomId, userId, session.timeOut(maxFocus));
+        recordFocus(session.getRoomId(), session.getUserId(), session.timeOut(maxFocus));
         // written now, so a new session of the same person can be inserted in this transaction
         sessions.flush();
-        return null;
+        return true;
     }
 
     private void recordFocus(UUID roomId, UUID userId, RoomSession.FocusStretch stretch) {
@@ -269,7 +332,28 @@ public class RoomSessionService {
         }
     }
 
-    private static NotFoundException sessionNotFound() {
+    /**
+     * The error for a call that needs an open session in this room and found none. 409 SESSION_MOVED when the
+     * person's last visit here was closed because they entered another room (MOVED) and they are still inside
+     * that other room (an open session whose last heartbeat is within the timeout; its id is sent as roomId):
+     * the client stops instead of entering back, which would close the other room in turn. Otherwise 404 SESSION_NOT_FOUND (timed
+     * out, exited, or the other room's tab is gone too): the client enters again. Read only.
+     */
+    private RuntimeException noOpenSession(UUID roomId, UUID userId, Instant now) {
+        boolean movedAway = sessions.findFirstByRoomIdAndUserIdAndEndedAtIsNotNullOrderByStartedAtDesc(roomId, userId)
+                .filter(last -> last.getEndReason() == SessionEndReason.MOVED)
+                .isPresent();
+        Instant cutoff = now.minus(timeout);
+        UUID currentRoom = null;
+        if (movedAway) {
+            currentRoom = sessions.findByUserIdAndEndedAtIsNull(userId).stream()
+                    .filter(open -> !open.getRoomId().equals(roomId) && !open.isStale(cutoff))
+                    .map(RoomSession::getRoomId).findFirst().orElse(null);
+        }
+        if (currentRoom != null) {
+            return new BusinessRuleException(SESSION_MOVED, "You are in another room now.",
+                    Map.of("roomId", currentRoom));
+        }
         return new NotFoundException(SESSION_NOT_FOUND, "No open session in this room.");
     }
 

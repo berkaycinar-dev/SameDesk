@@ -186,7 +186,47 @@ class RaceServiceTest {
         verify(scores).deleteByRoomAndUser(ROOM, ME);
     }
 
+    @Test
+    void comingBackFromAnotherRoomWithinTheGraceKeepsThePoints() {
+        RoomSession last = new RoomSession(ROOM, ME, NOW.minusSeconds(3600));
+        last.end(SessionEndReason.MOVED, NOW.minusSeconds(300)); // exactly at the edge of the 300 s grace
+        when(sessions.findFirstByRoomIdAndUserIdAndEndedAtIsNotNullOrderByStartedAtDesc(ROOM, ME))
+                .thenReturn(Optional.of(last));
+
+        service.entered(room(RoomVisibility.PUBLIC, true), ME, NOW);
+
+        verify(scores, never()).deleteByRoomAndUser(any(), any());
+    }
+
+    @Test
+    void comingBackFromAnotherRoomAfterTheGraceStartsFromZero() {
+        RoomSession last = new RoomSession(ROOM, ME, NOW.minusSeconds(3600));
+        last.end(SessionEndReason.MOVED, NOW.minusSeconds(301));
+        when(sessions.findFirstByRoomIdAndUserIdAndEndedAtIsNotNullOrderByStartedAtDesc(ROOM, ME))
+                .thenReturn(Optional.of(last));
+
+        service.entered(room(RoomVisibility.PUBLIC, true), ME, NOW);
+
+        verify(scores).deleteByRoomAndUser(ROOM, ME);
+    }
+
     // ---------- standings ----------
+
+    @Test
+    void publicStandingsDoNotListTheKeptPointsOfSomeoneAway() {
+        Room room = room(RoomVisibility.PUBLIC, true);
+        when(rooms.findById(ROOM)).thenReturn(Optional.of(room));
+        var other = active(OTHER, "deniz");
+        when(sessions.findActive(ROOM)).thenReturn(List.of(other));
+        // ME moved to another room a moment ago: the row is kept for the grace, but ME is not inside
+        when(scores.findByRoomIdAndPeriodStart(ROOM, TODAY)).thenReturn(List.of(
+                new RaceScore(ROOM, ME, TODAY, 30 * 60, 0, 1, 10),
+                new RaceScore(ROOM, OTHER, TODAY, 10 * 60, 0, 0, 0)));
+
+        RaceResponse res = service.standings(OTHER, ROOM);
+
+        assertThat(res.entries()).extracting(RaceEntryResponse::username).containsExactly("deniz");
+    }
 
     @Test
     void publicStandingsRankThePeopleInsideBestFirst() {

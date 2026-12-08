@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 class PointRulesTest {
 
     private static PointRules rules(int perMinute, Map<String, Integer> bonus) {
-        return new PointRules(new PointProperties(perMinute, bonus, "UTC"));
+        return new PointRules(new PointProperties(perMinute, bonus, "UTC", 0.8));
     }
 
     private final PointRules defaults = rules(1, Map.of("25-5", 0, "50-10", 10, "90-15", 25));
