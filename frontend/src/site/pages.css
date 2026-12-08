@@ -90,6 +90,11 @@
   mask: var(--icon-alert) center / contain no-repeat;
 }
 
+/* hep çizilen boş hata satırında (kombinler) simge yalnız kalmasın */
+.form-error:empty::before {
+  content: none;
+}
+
 /* kayıt: "N alan boş kaldı." Hata değil, sessiz bir sayım: Kayıt ol'un hemen üstünde, soluk yazı.
    Boşken akıştan çıkar (boşluk bırakmaz) ama canlı bölge olarak sayfada kalır. */
 .site .form-remaining {

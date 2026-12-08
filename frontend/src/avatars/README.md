@@ -107,6 +107,7 @@ const { occupants, setMyStatus } = useRoomPeople({ capacity: 6, seed: 42, me: my
     Kendi adın ("Sen") hep görünür. Avatarın ya da noktanın üstüne gelince, `highlight` verilince ve `showNames` açıkken ad açılır. Üst üste binenler yukarı itilir.
 - `useRoomPeople.js`: kendin ve koltukları dolduran simüle edilmiş oda arkadaşları. Arkadaşların durumu kendi kendine değişir; `forced` ile herkes sabit bir durumda tutulur.
 - `AvatarPreview.jsx`: atölyedeki 3D önizleme.
+  - Hareket açıkken her ekran karesinde (rAF) çizer; düşük kalitede (`rooms/core/quality.js`) saniyede 30 kare ve dpr en fazla 1.5. Hareket azaltılmışsa yalnızca değişiklikte çizer.
   - Platformda, masa başında ya da ayakta duran karakter; sürükleyerek döndürülür.
   - Pozlar: Odakta (masadaki kitabı okuma ya da bilgisayar), Molada (içecek, telefon, gerinme, dans, manzara sırayla), Uzakta, Yürüyüş.
   - Kamera odağı (`focus`): tam boy, yüz, başlık (uzun şapka sığar), boyun, sol bilek, üst gövde, alt (uyluklar) ya da ayak. Açı ve yakınlık poza göre (`VIEWS`): odakta / uzakta masa başında, alt ve ayak alçaktan masanın altından, bilek yukarıdan; yakın odaklarda masaya eğilen baş kalkıp kameraya bakar (uyurken yarı kalkar, baş yatık kalır). Molada / yürüyüşte ayakta, alt ve ayak yukarıdan; yürürken daha geniş. Bakılan nokta, yükseklik ve yakınlık yumuşak geçer; hareket azaltılmışsa anında.
@@ -128,7 +129,9 @@ const { occupants, setMyStatus } = useRoomPeople({ capacity: 6, seed: 42, me: my
 - Bir odadaki tüm avatarlar tek instanced mesh. Yalnızca o odada kullanılan eşyalar kurulur.
 - zZz ve gölgeler ayrı birer mesh; toplam 3 draw call.
 - 10 kişilik odada GPU süresi avatarsız odayla aynı aralıkta (p50 2.6–3.5 ms, ölçüm gürültüsü içinde).
-- Yürüyen varken saniyede 30 kare istenir. Boştaki hareketleri temanın kendi zamanlayıcısı (12 fps) çizer.
+- Yüksek kalitede yürüyen, jest yapan, beliren ya da oturup kalkan avatar varken her ekran karesinde (rAF) kare istenir;
+  sakin odada ve düşük kalitede saniyede 30 kare (`CALM_FPS`, son çizilen kareden ölçülür: temanın zamanlayıcısıyla üst üste
+  binip kare sayısını katlamaz). Ölçüm (1×, 10 kişi): boşta 144 → 30 kare, ana iş 896 → 295 ms/sn.
 - `reducedMotion` (ya da sistemdeki "hareketi azalt"): avatarlar yürümeden yerlerine geçer, hareketler durur. Kimsenin durumu değişmiyorsa boşta 0 kare çizilir.
 - Yol bulma yalnızca hedef değişince ya da önü kapanınca çalışır.
 - Gölge, bulunduğu yerdeki zeminin (halı, kilim dahil) 5 mm üstüne çizilir; yüzeyle aynı düzleme düşmez.

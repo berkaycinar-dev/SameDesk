@@ -3353,7 +3353,9 @@ html:has(dialog:modal) {
   inset: 0;
   background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--surface) 70%, transparent) 50%, transparent 70%) var(--surface-sunken);
   background-size: 250% 100%;
-  animation: thumbShimmer 1.4s ease-in-out infinite;
+  /* sınırlı tur: şeritte görünmeyen tembel görseller hiç yüklenmez; sonsuz ışık her karede stil ve boyama
+     hesaplatıyordu (atölyede 93 iskelet, ana iş parçacığı ~1 sn/sn). Turlar bitince düz iskelet kalır. */
+  animation: thumbShimmer 1.4s ease-in-out 3;
 }
 
 .theme-option__img[data-state='loading']::after {

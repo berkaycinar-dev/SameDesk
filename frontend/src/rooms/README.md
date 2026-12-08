@@ -127,7 +127,8 @@ ile her koltuğun kalkış noktası ve mola yerlerinin erişilebilirliği denetl
 - Tema kendi gün zamanı renklerini `RoomCanvas`'ın `presets` prop'u ile verir (bkz. `CabinScene.jsx`)
 - `night` katmanı yalnızca akşam/gece görünür (ofisteki şehir ışıkları, çay bahçesinde karşı kıyı ve ay, kampta yıldızlar, istasyonda zemin yönlendirme LED'leri ve gezegendeki şehir ışıkları, sualtı üssünde parlayan plankton, barda karşı binanın pencereleri ve sokak lambası, ağaç evde pencerelerdeki ay ve yıldızlar, Siber Loft'ta kulelerin ışıklı pencere şeritleri); görünürlüğü `nightLights` ayarından gelir
 
-Yeni tema: `core/`'u kullanan yeni bir klasör, kendi `parts.js` + `buildX.js` + `XRoom1..N.jsx`.
+Yeni tema: `core/`'u kullanan yeni bir klasör, kendi `parts.js` + `buildX.js` + `XRoom1..N.jsx`; `themes.js`'e
+`lazyRoom(() => import('./x').then(...))` satırı (oda sayısı `ROOM_MAX` ile aynı olmalı, `test/themes.test.mjs` denetler).
 
 ## Performans
 
@@ -136,7 +137,7 @@ Yeni tema: `core/`'u kullanan yeni bir klasör, kendi `parts.js` + `buildX.js` +
 - Kenar koyuluğu (`core/edgeShade.js`): solid katmanın Lambert malzemesine shader yaması; her kutu yüzü kenarına 2.5 cm kala %20 kararır (köşe gölgesi hissi), en dış kenarda ~1.5 piksellik açık çizgi (%25, pahlı kenar; ekranda küçük kutularda yok), aynı renkli bitişik ya da biraz iç içe kutuların ortak kenarı (`aJoin`, odanın açılışında bir kez hesaplanır, en büyük odada ~15 ms) kararmaz. 80 cm'den küçük kutulara ±%4 parlaklık farkı. Draw call artmaz. Avatarlar ve atölye sahnesi aynı yamayı (bitişiklik olmadan) kullanır.
 - Ton eşleme: `NeutralToneMapping` (RoomCanvas ve atölye). Ana renkler korunur; lamba, şömine, akvaryum gibi parlak yüzler beyaza patlamak yerine doyar. Pozlama gün zamanı ayarında (`exposure`: gündüz 1.15, akşam 1.2, gece 1.4); eğrinin dibi koyu tonları kıstığı için gece daha çok açılır. Portre görüntüleri (`portraitShot`) ton eşlemesiz kalır.
 - Görsel kalite (`core/quality.js`, Ayarlar > Görünüm > Oda görüntüsü; cihaz başına `samedesk.quality`, seçilmemişse dokunmatik ya da ≤4 çekirdekte Düşük). Yüksekte:
-  - `core/PostFx.jsx`: bloom (eşik 1.6: yalnızca yüksek kalitede HDR yapılan ampuller taşar; güç `preset.bloom`: gündüz 0.25, akşam 0.5, gece 0.7), Neutral ton eşleme ve FXAA (kompozitörde MSAA yok, kareyi yarıya indirir) (kompozitör renderer'ın ton eşlemesini kapatır; pozlama yine `gl.toneMappingExposure`).
+  - `core/PostFx.jsx`: bloom (eşik 1.6: yalnızca yüksek kalitede HDR yapılan ampuller taşar; güç `preset.bloom`: gündüz 0.25, akşam 0.5, gece 0.7), Neutral ton eşleme ve FXAA (kompozitörde MSAA yok, kareyi yarıya indirir) (kompozitör renderer'ın ton eşlemesini kapatır; pozlama yine `gl.toneMappingExposure`). Ayrı parça olarak indirilir; indirilemezse (yeni sürüm yayını, ağ kesintisi) `PostFxGuard` hatayı yutar, oda bloom'suz çizilir.
   - `core/SunShafts.jsx` (VoxelMeshes çizer; ayrıca Ayarlar > Güneş huzmesi açık olmalı, varsayılan kapalı, `samedesk.sunShafts`): glass katmanından pencere huzmesi. Pencere: zemin dikdörtgeninin (üstü y≈0 geniş solid kutular) kenarına 45 cm içindeki dikey cam; y çevresinde 90° dönük camlar da sayılır. Güneş camın dışından geliyorsa camın iç yüzünden güneş yönünde zemine (en fazla 3.5 m) uzanan, camda parlak sonunda sönen toplamalı prizma; opaklık `preset.shaft` (gündüz 0.018, akşam 0.025, gece 0 = yok). İçinde en fazla 40 soluk toz zerresi shader'da süzülür; hareket azaltılmışsa durur, yoksa sürekli kare ister.
   - Düşükte bunların hiçbiri yok; ton eşleme renderer'da kalır. Ayar canlı değişir (sayfa yenilenmez).
   - `core/SeasonWindows.jsx`: pencere camlarında mevsim (`core/season.js`, tarihe göre): Aralık-Şubat kar, Mart-Mayıs çiçek yaprağı, Eylül-Kasım düşen yaprak, yazın yok. Parçacıklar camın iç yüzünün 6 mm önünde, bölme içinde düşer (voxel diline uygun dünya ölçüsünde kare piksel, m² başına 8, en fazla 120). Pencereler `core/windows.js` (`findWindows`, huzmeyle ortak). Uzay, sualtı ve kendi karı olan dağ evi kapatır (`VoxelMeshes season={false}`). Önizlemede `?season=winter`.
@@ -185,7 +186,10 @@ Yeni tema: `core/`'u kullanan yeni bir klasör, kendi `parts.js` + `buildX.js` +
   halkaları, titreyen "ODAK" neonu, süzülen drone (`cyber/CyberEffect.jsx`) ve kahve / erişte buharı tek zamanlayıcıyla saniyede
   12 kare ister (~10 draw call/kare, efektin tamamı 3 instanced mesh). `reducedMotion` ile durur. En büyük oda ~850 kutu, en
   fazla 3 renkli nokta ışık (eflatun, kehribar, camgöbeği).
-- three.js paketi büyük (~320 kB gzip); oda ekranını `React.lazy` ile ayrı yükleyin.
+- three.js paketi büyük (~190 kB gzip) ve ilk açılışta inmez: 3B sayfalar `site/Site.jsx`'te `React.lazy`, her tema
+  `themes.js`'te `core/lazyRoom.jsx` ile ayrı parça (oda ilk çizilince iner; oda sayfasında `Room.preload()` sayfa parçasıyla
+  aynı anda ister), üst menü portresi çiziciyi (`avatars/portraitShot.js`) ilk portrede indirir. Parça inmezse
+  `core/LoadGuard.jsx` yalnız o bölümde yenileme önerir. Temayı `themes.js` dışından statik içe aktarmayın: tema ana pakete döner.
 
 Önizleme: `npm run dev`, adres çubuğunda `?theme=office&c=4&t=night` ile tema (`library`, `cabin`, `office`, `teagarden`, `camp`, `space`, `underwater`, `bar`, `treehouse`, `cyber`), kapasite ve gün zamanı seçilebilir.
 Parametresiz adres sitenin sade test arayüzünü açar (`src/site/`): Lobi, Odam, Oda oluştur (tema ve kapasite seçimi, canlı
