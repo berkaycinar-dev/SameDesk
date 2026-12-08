@@ -129,7 +129,9 @@ const { occupants, setMyStatus } = useRoomPeople({ capacity: 6, seed: 42, me: my
 - Bir odadaki tüm avatarlar tek instanced mesh. Yalnızca o odada kullanılan eşyalar kurulur.
 - zZz ve gölgeler ayrı birer mesh; toplam 3 draw call.
 - 10 kişilik odada GPU süresi avatarsız odayla aynı aralıkta (p50 2.6–3.5 ms, ölçüm gürültüsü içinde).
-- Yürüyen varken saniyede 30 kare istenir. Boştaki hareketleri temanın kendi zamanlayıcısı (12 fps) çizer.
+- Yüksek kalitede yürüyen, jest yapan, beliren ya da oturup kalkan avatar varken her ekran karesinde (rAF) kare istenir;
+  sakin odada ve düşük kalitede saniyede 30 kare (`CALM_FPS`, son çizilen kareden ölçülür: temanın zamanlayıcısıyla üst üste
+  binip kare sayısını katlamaz). Ölçüm (1×, 10 kişi): boşta 144 → 30 kare, ana iş 896 → 295 ms/sn.
 - `reducedMotion` (ya da sistemdeki "hareketi azalt"): avatarlar yürümeden yerlerine geçer, hareketler durur. Kimsenin durumu değişmiyorsa boşta 0 kare çizilir.
 - Yol bulma yalnızca hedef değişince ya da önü kapanınca çalışır.
 - Gölge, bulunduğu yerdeki zeminin (halı, kilim dahil) 5 mm üstüne çizilir; yüzeyle aynı düzleme düşmez.

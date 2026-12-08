@@ -127,7 +127,8 @@ ile her koltuğun kalkış noktası ve mola yerlerinin erişilebilirliği denetl
 - Tema kendi gün zamanı renklerini `RoomCanvas`'ın `presets` prop'u ile verir (bkz. `CabinScene.jsx`)
 - `night` katmanı yalnızca akşam/gece görünür (ofisteki şehir ışıkları, çay bahçesinde karşı kıyı ve ay, kampta yıldızlar, istasyonda zemin yönlendirme LED'leri ve gezegendeki şehir ışıkları, sualtı üssünde parlayan plankton, barda karşı binanın pencereleri ve sokak lambası, ağaç evde pencerelerdeki ay ve yıldızlar, Siber Loft'ta kulelerin ışıklı pencere şeritleri); görünürlüğü `nightLights` ayarından gelir
 
-Yeni tema: `core/`'u kullanan yeni bir klasör, kendi `parts.js` + `buildX.js` + `XRoom1..N.jsx`.
+Yeni tema: `core/`'u kullanan yeni bir klasör, kendi `parts.js` + `buildX.js` + `XRoom1..N.jsx`; `themes.js`'e
+`lazyRoom(() => import('./x').then(...))` satırı (oda sayısı `ROOM_MAX` ile aynı olmalı, `test/themes.test.mjs` denetler).
 
 ## Performans
 
@@ -185,7 +186,10 @@ Yeni tema: `core/`'u kullanan yeni bir klasör, kendi `parts.js` + `buildX.js` +
   halkaları, titreyen "ODAK" neonu, süzülen drone (`cyber/CyberEffect.jsx`) ve kahve / erişte buharı tek zamanlayıcıyla saniyede
   12 kare ister (~10 draw call/kare, efektin tamamı 3 instanced mesh). `reducedMotion` ile durur. En büyük oda ~850 kutu, en
   fazla 3 renkli nokta ışık (eflatun, kehribar, camgöbeği).
-- three.js paketi büyük (~320 kB gzip); oda ekranını `React.lazy` ile ayrı yükleyin.
+- three.js paketi büyük (~190 kB gzip) ve ilk açılışta inmez: 3B sayfalar `site/Site.jsx`'te `React.lazy`, her tema
+  `themes.js`'te `core/lazyRoom.jsx` ile ayrı parça (oda ilk çizilince iner; oda sayfasında `Room.preload()` sayfa parçasıyla
+  aynı anda ister), üst menü portresi çiziciyi (`avatars/portraitShot.js`) ilk portrede indirir. Parça inmezse
+  `core/LoadGuard.jsx` yalnız o bölümde yenileme önerir. Temayı `themes.js` dışından statik içe aktarmayın: tema ana pakete döner.
 
 Önizleme: `npm run dev`, adres çubuğunda `?theme=office&c=4&t=night` ile tema (`library`, `cabin`, `office`, `teagarden`, `camp`, `space`, `underwater`, `bar`, `treehouse`, `cyber`), kapasite ve gün zamanı seçilebilir.
 Parametresiz adres sitenin sade test arayüzünü açar (`src/site/`): Lobi, Odam, Oda oluştur (tema ve kapasite seçimi, canlı

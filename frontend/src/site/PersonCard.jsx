@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { cachedPortrait, drawPortrait } from '../avatars/portraitShot'
 import { parsePortrait, portraitColor } from '../avatars/portrait'
 import AvatarPortrait from './AvatarPortrait'
 import './PersonCard.css'
@@ -45,15 +44,30 @@ function placeCard(r, w, h, vw, vh, prefer) {
 
 // Yakın plan portre: önbellekteyse hemen, değilse bir sonraki karede tek paylaşılan çizicide çizilir.
 // Çizilene kadar (ya da WebGL yoksa) düz voxel büst durur; kutu hiç boş kalmaz. size: çizim pikseli.
+// Çizici (three.js) ayrı parça: üst menüdeki portre her sayfada olduğu için statik içe aktarma three'yi
+// ana pakete çekiyordu. İlk portrede bir kez iner; o sırada düz büst görünür.
+let shotModule = null
+const loadShot = () => import('../avatars/portraitShot').then((m) => (shotModule = m))
+
 function useShot(avatar, size) {
   const key = avatar ? JSON.stringify({ ...avatar, name: '', size }) : ''
-  const cached = cachedPortrait(avatar, { size })
+  const [shot, setShot] = useState(shotModule)
+  const cached = shot?.cachedPortrait(avatar, { size })
   const [drawn, setDrawn] = useState({ key: '', url: null })
   useEffect(() => {
-    if (!avatar || cached) return undefined
-    const id = requestAnimationFrame(() => setDrawn({ key, url: drawPortrait(avatar, { size }) }))
+    if (!avatar || shot) return undefined
+    let live = true
+    // parça inmezse düz büst kalır
+    loadShot().then((m) => live && setShot(m), () => {})
+    return () => {
+      live = false
+    }
+  }, [avatar, shot])
+  useEffect(() => {
+    if (!avatar || !shot || cached) return undefined
+    const id = requestAnimationFrame(() => setDrawn({ key, url: shot.drawPortrait(avatar, { size }) }))
     return () => cancelAnimationFrame(id)
-  }, [avatar, cached, key, size])
+  }, [avatar, shot, cached, key, size])
   return cached ?? (drawn.key === key ? drawn.url : null)
 }
 

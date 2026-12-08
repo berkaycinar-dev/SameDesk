@@ -185,6 +185,24 @@ const HIDDEN = new Matrix4().makeScale(0, 0, 0)
  * gidilir. Yürürken kimseye 0.5 m'den fazla yaklaşılmaz: önü kesilen bekler, karşı karşıya gelinirse
  * sırası sonra olan kenara çekilip yol verir, duran birinin etrafından dolaşılır.
  */
+// Sakin odada (kimse yürümüyor, jest yok) avatar karelerinin hızı
+const CALM_FPS = 30
+
+// Ekran karesine hizalı gecikmeli kare isteği: son çizilen kareden (state.drawnAt) ms geçene dek her rAF'ta
+// bakar, sonra bir kare ister. setTimeout ekran yenilemesiyle hizasız kalıp kareleri düzensiz aralıyordu.
+// Arada temanın zamanlayıcısı çizerse bekleme ondan sayılır: iki kaynak üst üste kare sayısını katlamaz.
+function wakeAfter(state, ms, invalidate) {
+  if (state.wake) return
+  const tick = (now) => {
+    // 2 ms pay: 60 Hz'de her ikinci kare 33.3 ms'nin hemen altında gelebilir
+    if (now - state.drawnAt >= ms - 2) {
+      state.wake = 0
+      invalidate()
+    } else state.wake = requestAnimationFrame(tick)
+  }
+  state.wake = requestAnimationFrame(tick)
+}
+
 export default function AvatarCrowd({ occupants, theme, showNames = false, highlight = null, reducedMotion, onPersonPoint = null, onMyTarget = null }) {
   const room = useRoom()
   const invalidate = useThree((s) => s.invalidate)
@@ -243,6 +261,7 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
   }, [])
   const latest = useRef({ occupants, showNames, highlight, onPersonPoint, onMyTarget })
   const sim = useRef({ bursts: createBursts(), agents: new Map(), slots: new Map(), beds: new Map(), labels: null, hoverMesh: null, hoverLabel: null, pointed: null })
+  useEffect(() => () => cancelAnimationFrame(sim.current.wake), [])
 
   useEffect(() => {
     latest.current = { occupants, showNames, highlight, onPersonPoint, onMyTarget }
@@ -333,6 +352,7 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
     const t = clock.elapsedTime
     const dt = Math.min(delta, 0.1)
     state.t = t
+    state.drawnAt = performance.now()
     const { occupants: people, showNames: names, highlight: picked } = latest.current
     const agents = state.agents
 
@@ -390,9 +410,23 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
       if (animated) step(state, world, a, t, dt)
       else snap(state, world, a)
     }
-    // Odada biri varken her ekran karesinde (rAF) yeni kare iste: yürüyen de oturup nefes alan, yazan,
-    // okuyan da akıcı görünsün. Temanın düşük fps zamanlayıcısı (10-15) avatar hareketini takıltıyordu.
-    if (animated && agents.size) next()
+    // Kare isteği: yürüyen, jest yapan ya da poz geçişindeki biri varken her ekran karesi (adımlar akıcı);
+    // yalnızca oturup nefes alan, yazan, okuyan varken saniyede CALM_FPS. Her ekran karesi (144 Hz'de 144)
+    // boşta ana iş parçacığını dolduruyordu; temanın 10-15 fps zamanlayıcısı ise hareketi takıltıyordu.
+    // Düşük kalitede her durumda CALM_FPS.
+    if (animated && agents.size) {
+      let busy = false
+      if (quality === 'high') {
+        for (const a of agents.values()) {
+          if (a.mode === 'walking' || a.gesture || a.fade || a.trans) {
+            busy = true
+            break
+          }
+        }
+      }
+      if (busy) next()
+      else wakeAfter(state, 1000 / CALM_FPS, next)
+    }
     checkArrivals(state, world, t)
 
     // Kendi avatarının yöneldiği mola yeri ya da oradaki yeri değişince sayfaya bildirilir (sunucuya
