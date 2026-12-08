@@ -7,10 +7,14 @@ import { OVER_HEAD } from './options'
 import { GESTURES, STAND_POSES, blendPose, blinking, faceOf, fidgetAt, fidgetEyesClosed, fidgetPose, deskReadPose, gesturePose, sleepDeskPose, smooth, standPose, typePose, walkPose, writePose } from './poses'
 import { shadeEdges } from '../rooms/core/edgeShade'
 import usePinchDpr from '../rooms/core/usePinchDpr'
+import { useQuality } from '../rooms/core/quality'
+import { GLOW_FLAT, lookGeometry, shadeLook, writeLooks } from './look'
 import { computeBones, createBoneMatrices, headTop, writeParts } from './render'
 import './AvatarPreview.css'
 
 const BOX = new BoxGeometry()
+// atölyede bloom yok: parlayan parçalar doymuş renkte görünür
+const lookCompile = shadeLook({ value: GLOW_FLAT })
 const SEAT_Y = 0.47
 const DESK_Y = 0.75
 const DESK_Z = 0.23
@@ -219,18 +223,32 @@ function shuffleStep(group, shuffle, swapAt, seated) {
   group.rotation.y = seated ? 0 : Math.PI * 2 * (1 - (1 - p) ** 3)
 }
 
-// Animasyon açıkken her ekran karesinde (rAF) yeni kare ister; setInterval ekran yenilemesiyle
-// hizasız olduğundan kareler atlıyor, hareket takılıyordu.
-function Ticker({ animated }) {
+// Animasyon açıkken ekran karesiyle (rAF) hizalı yeni kare ister; setInterval ekran yenilemesiyle
+// hizasız olduğundan kareler atlıyor, hareket takılıyordu. fps verilirse (düşük kalite) aradaki ekran
+// kareleri atlanır: hareket gerçek saatle hesaplandığı için yavaşlamaz, yalnızca seyrekleşir.
+function Ticker({ animated, fps }) {
   const invalidate = useThree((s) => s.invalidate)
   useEffect(() => {
-    if (animated) invalidate()
-  }, [animated, invalidate])
-  useFrame((state) => {
-    if (animated) state.invalidate()
-  })
+    if (!animated) return undefined
+    // 2 ms pay: 60 Hz'de her ikinci kare 33.3 ms'nin hemen altında gelebilir
+    const gap = fps ? 1000 / fps - 2 : 0
+    let id
+    let last = -Infinity
+    const loop = (t) => {
+      if (t - last >= gap) {
+        last = t
+        invalidate()
+      }
+      id = requestAnimationFrame(loop)
+    }
+    id = requestAnimationFrame(loop)
+    return () => cancelAnimationFrame(id)
+  }, [animated, fps, invalidate])
   return null
 }
+
+// düşük kalitede önizlemenin kare hızı
+const LOW_FPS = 30
 
 const zParts = [
   new Matrix4().compose(new Vector3(0, 0.05, 0), new Quaternion(), new Vector3(0.12, 0.024, 0.02)),
@@ -256,6 +274,8 @@ function Figure({ avatar, mode, activity, animated, view, focus, anchorsRef, api
   const parts = useMemo(() => buildAvatarParts(hideHeadwear ? bareHead(avatar) : avatar), [avatar, hideHeadwear])
   const statics = useMemo(() => sceneBoxes(mode === 'focus' || mode === 'away', activity, stage), [mode, activity, stage])
   const meshRef = useRef(null)
+  const lookGeo = useMemo(() => lookGeometry(parts.length), [parts])
+  useEffect(() => () => lookGeo.dispose(), [lookGeo])
   const sceneRef = useRef(null)
   const zzzRef = useRef(null)
   const bones = useMemo(() => createBoneMatrices(), [])
@@ -331,8 +351,9 @@ function Figure({ avatar, mode, activity, animated, view, focus, anchorsRef, api
     const color = new Color()
     parts.forEach((p, i) => meshRef.current.setColorAt(i, color.set(p.color)))
     meshRef.current.instanceColor.needsUpdate = true
+    writeLooks(lookGeo, 0, parts)
     invalidate()
-  }, [parts, invalidate])
+  }, [parts, lookGeo, invalidate])
 
   useLayoutEffect(() => {
     const m = new Matrix4()
@@ -442,8 +463,8 @@ function Figure({ avatar, mode, activity, animated, view, focus, anchorsRef, api
         <meshLambertMaterial onBeforeCompile={shadeEdges} />
       </instancedMesh>
       <group ref={bodyRef}>
-        <instancedMesh ref={meshRef} key={parts.length} args={[BOX, undefined, parts.length]} frustumCulled={false}>
-          <meshLambertMaterial onBeforeCompile={shadeEdges} />
+        <instancedMesh ref={meshRef} key={parts.length} args={[lookGeo, undefined, parts.length]} frustumCulled={false}>
+          <meshLambertMaterial onBeforeCompile={lookCompile} />
         </instancedMesh>
       </group>
       <instancedMesh ref={zzzRef} args={[BOX, undefined, 9]} frustumCulled={false}>
@@ -466,7 +487,9 @@ function Figure({ avatar, mode, activity, animated, view, focus, anchorsRef, api
 // görünüm döndürmesi sıfırlanır (çift tıkla aynı).
 export default function AvatarPreview({ avatar, mode = 'focus', activity = 'read', focus = 'full', hideHeadwear = false, hint = true, resetKey = 0, shuffle = null, reducedMotion, stage = true, className = '' }) {
   const animated = !(reducedMotion ?? prefersReducedMotion())
-  const dpr = usePinchDpr(2)
+  // düşük kalitede (zayıf ya da dokunmatik cihaz) daha az piksel ve saniyede 30 kare
+  const low = useQuality() === 'low'
+  const dpr = usePinchDpr(low ? 1.5 : 2)
   const view = useRef({ yaw: 0 })
   const anchors = useRef({
     head: new Vector3(0, 1.05, 0),
@@ -534,7 +557,7 @@ export default function AvatarPreview({ avatar, mode = 'focus', activity = 'read
         <hemisphereLight color="#fff6e8" groundColor="#8a7a68" intensity={2.2} />
         <directionalLight position={[3, 6, 4]} intensity={1.6} color="#fff1d8" />
         <Figure avatar={avatar} mode={mode} activity={activity} animated={animated} view={view} focus={focus} anchorsRef={anchors} apiRef={figure} hideHeadwear={hideHeadwear} shuffle={shuffle} stage={stage} />
-        <Ticker animated={animated} />
+        <Ticker animated={animated} fps={low ? LOW_FPS : 0} />
       </Canvas>
       {hint && (
         <p className="avatar-preview__hint">

@@ -50,16 +50,14 @@ export async function saveAvatarToServer(avatar) {
 }
 
 /**
- * Girişte bir kez: sunucudaki avatarı döner (bu tarayıcıya da yazılır). Hesabın sunucuda hiç avatarı
+ * Girişte bir kez: sunucudaki avatarı döner (bu tarayıcıya yazmak çağıranın işi: Site.jsx). Hesabın sunucuda hiç avatarı
  * yoksa (yeni hesap) bu tarayıcıdaki görünüm (ilk kez gelende varsayılan kostüm) ilk kayıt olarak
  * sunucuya yazılır ve o döner: odadakiler baştan aynı avatarı görür, sayfada "kaydedilmemiş" görünmez.
  */
 export async function syncAvatar(local) {
   const me = await api('/api/v1/auth/me')
   if (!me.avatar) return saveAvatarToServer(local)
-  const next = sanitizeAvatar({ ...me.avatar, name: local.name })
-  saveAvatar(next)
-  return next
+  return sanitizeAvatar({ ...me.avatar, name: local.name })
 }
 
 // Kombin slotları (gardırop): üç kayıtlı görünüm; boş slot null. Ad kaydedilmez (yüklenince mevcut

@@ -1,0 +1,21 @@
+/* yükleme hatası kutusu (LoadGuard) */
+.load-failed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px 16px;
+  text-align: center;
+}
+
+/* oda parçası gelene kadar yer tutucu: kutu RoomCanvas ile aynı boyda kalır, sayfa zıplamaz */
+.room-loading {
+  width: 100%;
+  height: 100%;
+  min-height: 320px;
+}
+
+.room-loading--showcase {
+  min-height: 0;
+}

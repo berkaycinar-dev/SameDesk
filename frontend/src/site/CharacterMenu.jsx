@@ -4,6 +4,7 @@ import {
   BODIES,
   BOTTOMS,
   BROW_MODES,
+  DEFAULT_AVATAR,
   CLOTH_COLORS,
   EYE_COLORS,
   FOOTWEAR,
@@ -17,12 +18,15 @@ import {
   NECKWEAR,
   NO_BANGS,
   OUTFITS,
+  PATTERNS,
   SHOE_COLORS,
   SKIN_TONES,
   TOPS,
   WRISTWEAR,
   EARRINGS,
 } from '../avatars/options'
+import { DEFAULT_PORTRAIT, PORTRAIT_ANGLES, PORTRAIT_BACKGROUNDS, PORTRAIT_COLORS, PORTRAIT_CROPS, PORTRAIT_FACES, PORTRAIT_FRAMES, PORTRAIT_ITEMS, PORTRAIT_POSES, POSE_FREE_HANDS, itemFits, packPortrait, parsePortrait } from '../avatars/portrait'
+import { cachedPortrait, drawPortrait } from '../avatars/portraitShot'
 import Icon from './AvatarIcons'
 import { revealEl } from './scroll'
 import './CharacterMenu.css'
@@ -44,10 +48,91 @@ const FIXED_COLOR_HATS = ['none', 'crown', 'viking', 'flowers']
 const KEYS_HINT = 'Sol ve sağ ok tuşları seçeneği değiştirir, yukarı ve aşağı ok tuşları kategoriler arasında gezer; Home ve End ilk ve son seçeneğe gider.'
 const SECOND_HAIR = [{ id: 'none', label: 'Yok', color: null }, ...HAIR_COLORS]
 
-// Satırlar: key avatar alanı; color: renk satırı (nokta); thumbs: seçenek görseli türü; hair: saç satırı
-// (önizlemede başlık gizlenir); get/put: alan değeri seçenek kimliği değilse; group: bölüm içi alt başlık.
+// Portre satırı: bütün portre ayarları tek `portrait` alanında paketli (portrait.js); satır kendi parçasını okur ve yazar.
+// change: seçilen kimlikten başka parçalar da değişecekse (çerçeve seçilince kendi rengi gelir).
+const portraitRow = (a, part, label, options, extra = {}, change = (id) => ({ [part]: id })) => {
+  const now = parsePortrait(a.portrait)
+  return { key: `portrait-${part}`, field: 'portrait', label, zone: 'face', options, get: () => now[part], put: (id) => packPortrait({ ...now, ...change(id) }), ...extra }
+}
+
+// Poz ve İfade satırlarının görseli: shot(avatar, id) o seçeneğin çizilecek avatarı. Poz: kullanıcının kendi
+// avatarı, büst kadraj (boyda 48 px'te figür çok küçük, büstte eller görünür). İfade: yalnızca yüz, önden;
+// saç, sakal ve aksesuar yok, yüz kareyi doldurur (shotZoom), ten, göz ve kaş rengi kullanıcınınki. Zemin,
+// çerçeve ve eşya yok: seçili portre ayarı değişince görseller yeniden çizilmez, ifadeler kıyafetle de.
+const SHOT_BASE = parsePortrait(DEFAULT_PORTRAIT)
+const poseShot = (a, id) => ({ ...a, portrait: packPortrait({ ...SHOT_BASE, pose: id, crop: 'b' }) })
+const faceShot = (a, id) => ({
+  ...DEFAULT_AVATAR,
+  ...Object.fromEntries(['body', 'skin', 'eyes', 'brows', 'browColor', 'hairColor'].map((k) => [k, a[k]])),
+  hairStyle: 'bald',
+  headphones: 'none',
+  portrait: packPortrait({ ...SHOT_BASE, face: id, crop: 'c', angle: 'f' }),
+})
+// görsel 48 px, iki kat çizilir
+const SHOT_PX = 96
+
+// Görseller tek tek, tarayıcı boşta kalınca çizilir: 15 çizim (~10 ms) ilk açılışta tek karede kasmasın.
+// 3B önizleme ana iş parçacığını meşgul tutarsa boş an gelmeyebilir; en geç 50 ms'de bir çizim yapılır (300 ms'de kıyafet değişince 15 görsel ~4 sn sürüyordu).
+const shotQueue = []
+let pumping = false
+function pumpShots() {
+  pumping = shotQueue.length > 0
+  if (!pumping) return
+  const idle = window.requestIdleCallback ?? ((cb) => setTimeout(cb, 16))
+  idle(
+    () => {
+      shotQueue.shift()()
+      pumpShots()
+    },
+    { timeout: 50 },
+  )
+}
+
+function usePortraitShot(avatar, zoom) {
+  const key = JSON.stringify({ ...avatar, name: '', zoom })
+  const cached = cachedPortrait(avatar, { size: SHOT_PX, zoom })
+  const [drawn, setDrawn] = useState({ key: '', url: null })
+  useEffect(() => {
+    if (cached) return undefined
+    let live = true
+    shotQueue.push(() => live && setDrawn({ key, url: drawPortrait(avatar, { size: SHOT_PX, zoom }) }))
+    if (!pumping) pumpShots()
+    return () => {
+      live = false
+    }
+    // avatar key'den okunur; yeni nesne aynı görünüşse yeniden çizilmez
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, cached])
+  // undefined: sırada; null: çizilemedi (WebGL yok)
+  return cached ?? (drawn.key === key ? drawn.url : undefined)
+}
+
+function PortraitThumb({ avatar, zoom = 1 }) {
+  const url = usePortraitShot(avatar, zoom)
+  const state = url ? 'ready' : url === null ? 'error' : 'loading'
+  return (
+    <span className="tile__thumb" data-state={state}>
+      {url ? <img src={url} alt="" width="48" height="48" /> : url === null && <Icon name="image" size={20} />}
+    </span>
+  )
+}
+
+// Eldeki eşya satırı: pozda boş el yoksa kapalı; seçili eşya bu pozda tutulamıyorsa (iki elli eşya tek boş
+// elde) not düşer, eşya portrede görünmez ama seçimi kalır (poz değişince geri gelir).
+function itemNote({ pose, item }) {
+  if (!POSE_FREE_HANDS[pose]) return { disabled: true, note: 'bu pozda iki el de dolu' }
+  return itemFits(pose, item) ? {} : { note: 'iki elle tutulur: bu pozda görünmez' }
+}
+
+// Satırlar: key satır kimliği ve avatar alanı (field verilirse alan o); color: renk satırı (nokta); thumbs:
+// seçenek görseli türü; hair: saç satırı (önizlemede başlık gizlenir); get/put: alan değeri seçenek kimliği
+// değilse; group: bölüm içi alt başlık. Bölümün `slot`u: başlığın altına CharacterMenu'nun aynı adlı
+// çocuğu gelir (Portre önizlemesi).
 function menuSections(a, n) {
   const male = a.body !== 'female'
+  const portrait = parsePortrait(a.portrait)
+  const bg = PORTRAIT_BACKGROUNDS.find((b) => b.id === portrait.bg)
+  const pattern = bg.two && bg.id !== 'grad'
   const outfit = a.outfit
   const hatLabel = HATS.find((h) => h.id === a.hat)?.label ?? 'Başlık'
   return [
@@ -90,8 +175,12 @@ function menuSections(a, n) {
       rows: [
         { key: 'top', label: 'Üst', zone: 'upper', options: TOPS, thumbs: 'top', note: n.topReplaced },
         { key: 'topColor', label: outfit === 'dress' ? 'Elbise rengi' : outfit === 'onesie' ? 'Tulum rengi' : 'Üst rengi', zone: 'upper', options: CLOTH_COLORS, color: true },
+        { key: 'topPattern', label: outfit === 'dress' ? 'Elbise deseni' : outfit === 'onesie' ? 'Tulum deseni' : 'Üst deseni', zone: 'upper', options: PATTERNS },
+        a.topPattern !== 'none' && { key: 'topPatternColor', label: 'Desen rengi', zone: 'upper', options: CLOTH_COLORS, color: true },
         { key: 'bottom', label: 'Alt', zone: 'legs', options: BOTTOMS, thumbs: 'bottom', note: n.bottomReplaced },
         { key: 'bottomColor', label: outfit === 'overalls' ? 'Salopet rengi' : 'Alt rengi', zone: 'legs', options: CLOTH_COLORS, color: true },
+        outfit !== 'dress' && outfit !== 'onesie' && { key: 'bottomPattern', label: outfit === 'overalls' ? 'Salopet deseni' : 'Alt deseni', zone: 'legs', options: PATTERNS },
+        outfit !== 'dress' && outfit !== 'onesie' && a.bottomPattern !== 'none' && { key: 'bottomPatternColor', label: 'Desen rengi', zone: 'legs', options: CLOTH_COLORS, color: true },
         { key: 'outfit', label: 'Tek parça', zone: 'full', options: OUTFITS, thumbs: 'outfit' },
         { key: 'footwear', label: 'Ayakkabı', zone: 'feet', options: FOOTWEAR, thumbs: 'footwear' },
         { key: 'shoes', label: 'Ayakkabı rengi', zone: 'feet', options: SHOE_COLORS, color: true },
@@ -114,12 +203,37 @@ function menuSections(a, n) {
         n.metal && { key: 'metal', label: 'Metal', zone: 'upper', options: METALS, color: true, note: n.metal, group: 'Renkler' },
       ],
     },
+    // Kişi kartındaki portre: odadakiler bunu görür
+    {
+      title: 'Portre',
+      icon: 'image',
+      slot: 'portrait',
+      rows: [
+        portraitRow(a, 'pose', 'Poz', PORTRAIT_POSES, { shot: poseShot }),
+        portraitRow(a, 'face', 'İfade', PORTRAIT_FACES, { shot: faceShot, shotZoom: 0.45 }),
+        portraitRow(a, 'item', 'Eldeki eşya', PORTRAIT_ITEMS, { thumbs: 'item', ...itemNote(portrait) }),
+        portraitRow(a, 'crop', 'Kadraj', PORTRAIT_CROPS),
+        portraitRow(a, 'angle', 'Açı', PORTRAIT_ANGLES),
+        portraitRow(a, 'bg', 'Arka plan', PORTRAIT_BACKGROUNDS),
+        bg.id !== 'none' && portraitRow(a, 'c1', bg.id === 'grad' ? 'Gradyan: 1. renk' : 'Zemin rengi', PORTRAIT_COLORS, { color: true }),
+        bg.two && portraitRow(a, 'c2', pattern ? 'Desen rengi' : 'Gradyan: 2. renk', PORTRAIT_COLORS, { color: true }),
+        portraitRow(a, 'frame', 'Çerçeve', PORTRAIT_FRAMES, {}, (id) => ({ frame: id, fc: PORTRAIT_FRAMES.find((f) => f.id === id).color ?? portrait.fc })),
+        portrait.frame !== 'none' && portraitRow(a, 'fc', 'Çerçeve rengi', PORTRAIT_COLORS, { color: true }),
+      ],
+    },
   ].map((s) => ({ ...s, rows: s.rows.filter(Boolean) }))
 }
 
 // Şerit seçeneğinin yüzü: görsel, renk noktası ya da ad. "Yok" görselli alanlarda boş kare yerine ikonla
 // gösterilir (görseli neredeyse boş bir kafa).
-function Face({ r, o, body, OptionThumb, thumbOf }) {
+function Face({ r, o, avatar, OptionThumb, thumbOf }) {
+  const body = avatar.body
+  if (r.shot)
+    return (
+      <span className="cstrip__thumb" aria-hidden="true">
+        <PortraitThumb avatar={r.shot(avatar, o.id)} zoom={r.shotZoom} />
+      </span>
+    )
   if (r.color) return <span className={o.color ? 'cstrip__dot' : 'cstrip__dot cstrip__dot--none'} style={o.color ? { background: o.color } : undefined} aria-hidden="true" />
   if (r.thumbs)
     return (
@@ -166,7 +280,7 @@ function Strip({ r, value, innerRef, children, ...props }) {
         ref.current = el
         innerRef(el)
       }}
-      className={`cstrip cstrip--${r.color ? 'color' : r.thumbs ? 'thumb' : 'text'}`} {...props}>
+      className={`cstrip cstrip--${r.color ? 'color' : r.thumbs || r.shot ? 'thumb' : 'text'}`} {...props}>
       {children}
     </div>
   )
@@ -177,7 +291,9 @@ function Strip({ r, value, innerRef, children, ...props }) {
 // onRow({ zone, hair }): satıra gelinince kamera ve başlık gizleme için.
 // Oklar yalnızca şeridi sığmayan satırlarda çizilir (seçeneklerin hepsi zaten görünüyorsa ok gereksiz).
 // Ölçü satırın seçici alanına göre yapılır; o alanın genişliği oklardan bağımsızdır, döngü olmaz.
-function useOverflowingStrips(rootRef, strips) {
+// rowKeys: görünen satırların anahtarları; koşullu satır (ikinci renk, çerçeve rengi, kaş rengi) eklenince kök
+// kutunun boyu değişmeyebilir (geniş ekranda sabit), ölçü satır listesi değişince de yapılır ve her şerit gözlenir.
+function useOverflowingStrips(rootRef, strips, rowKeys) {
   const [keys, setKeys] = useState(() => new Set())
   useLayoutEffect(() => {
     const root = rootRef.current
@@ -192,8 +308,9 @@ function useOverflowingStrips(rootRef, strips) {
     }
     const ro = new ResizeObserver(measure)
     ro.observe(root)
+    for (const strip of Object.values(strips.current)) if (strip) ro.observe(strip)
     return () => ro.disconnect()
-  }, [rootRef, strips])
+  }, [rootRef, strips, rowKeys])
   return keys
 }
 
@@ -281,7 +398,7 @@ function useBarSpy(sectionRefs, count) {
   return [Math.min(index, count - 1), set, barRef]
 }
 
-export default function CharacterMenu({ avatar, set, notes, kit, onRow }) {
+export default function CharacterMenu({ avatar, set, notes, kit, onRow, slots = {} }) {
   const { OptionThumb, thumbOf } = kit
   const sections = menuSections(avatar, notes)
   const rows = sections.flatMap((s) => s.rows)
@@ -291,7 +408,7 @@ export default function CharacterMenu({ avatar, set, notes, kit, onRow }) {
   if (active < 0) active = Math.min(current.index, rows.length - 1)
   const strips = useRef({})
   const rootRef = useRef(null)
-  const overflowing = useOverflowingStrips(rootRef, strips)
+  const overflowing = useOverflowingStrips(rootRef, strips, rows.map((r) => r.key).join())
   const hintId = useId()
   const baseId = useId()
   const sectionRefs = useRef([])
@@ -313,10 +430,13 @@ export default function CharacterMenu({ avatar, set, notes, kit, onRow }) {
       revealEl(el)
     }
     el.querySelector('h2')?.focus({ preventScroll: true })
+    // Tab başlıktan bu bölümün satırlarına geçsin: tek sekme durağı (roving) bölümün ilk satırına taşınır
+    const first = sections[i].rows[0]
+    if (first) activate(first)
   }
 
   const valueOf = (r) => (r.get ? r.get(avatar[r.key]) : avatar[r.key])
-  const write = (r, id) => set(r.key)(r.put ? r.put(id) : id)
+  const write = (r, id) => set(r.field ?? r.key)(r.put ? r.put(id) : id)
   // kamera yalnızca satır (ya da satırın bölgesi) değişince döner; aynı satırda seçenek değiştirmek bölgeyi korur
   const reported = useRef(null)
   const activate = (r) => {
@@ -386,6 +506,7 @@ export default function CharacterMenu({ avatar, set, notes, kit, onRow }) {
           <h2 className="opt-section__title cmenu__title" tabIndex={-1}>
             {s.title}
           </h2>
+          {s.slot && slots[s.slot]}
           <ul className="cmenu__rows">
             {s.rows.map((r, k) => {
               const i = rows.indexOf(r)
@@ -409,7 +530,7 @@ export default function CharacterMenu({ avatar, set, notes, kit, onRow }) {
                       {r.label}
                     </span>
                     {/* görsel ve renk şeritlerinde seçili seçeneğin adı satırın başında okunur */}
-                    {(r.color || r.thumbs) && <span className="cmenu__current">{cur.label}</span>}
+                    {(r.color || r.thumbs || r.shot) && <span className="cmenu__current">{cur.label}</span>}
                     {r.note && <span className="cmenu__note">{r.note}</span>}
                   </div>
                   <div className="cmenu__picker" data-arrows={arrows || undefined}>
@@ -442,13 +563,13 @@ export default function CharacterMenu({ avatar, set, notes, kit, onRow }) {
                             className={o.id === 'none' ? 'cstrip__opt cstrip__opt--none' : 'cstrip__opt'}
                             data-id={o.id}
                             aria-checked={checked}
-                            aria-label={r.color || r.thumbs ? o.label : undefined}
+                            aria-label={r.color || r.thumbs || r.shot ? o.label : undefined}
                             aria-disabled={r.disabled || undefined}
-                            title={r.color || r.thumbs ? o.label : undefined}
+                            title={r.color || r.thumbs || r.shot ? o.label : undefined}
                             tabIndex={on && checked ? 0 : -1}
                             onClick={() => pick(r, o.id)}
                           >
-                            <Face r={r} o={o} body={avatar.body} OptionThumb={OptionThumb} thumbOf={thumbOf} />
+                            <Face r={r} o={o} avatar={avatar} OptionThumb={OptionThumb} thumbOf={thumbOf} />
                           </button>
                         )
                       })}

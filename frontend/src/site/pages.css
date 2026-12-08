@@ -90,6 +90,11 @@
   mask: var(--icon-alert) center / contain no-repeat;
 }
 
+/* hep çizilen boş hata satırında (kombinler) simge yalnız kalmasın */
+.form-error:empty::before {
+  content: none;
+}
+
 /* kayıt: "N alan boş kaldı." Hata değil, sessiz bir sayım: Kayıt ol'un hemen üstünde, soluk yazı.
    Boşken akıştan çıkar (boşluk bırakmaz) ama canlı bölge olarak sayfada kalır. */
 .site .form-remaining {
@@ -332,6 +337,11 @@
   color: var(--avatar-fg);
   font-size: var(--text-label);
   font-weight: 700;
+}
+
+/* portreli yuvarlak (SiteChrome ChipFace): portre kenara taşmaz */
+.user-chip__avatar--shot {
+  overflow: hidden;
 }
 
 /* ---------- ana sayfa ----------
@@ -3055,21 +3065,6 @@
 
 .people__name {
   font-weight: 600;
-}
-
-/* voxel portresi: saç / şapka, ten, üst giysi üç blok; blok kenarı --voxel-face */
-.person-chip {
-  flex: none;
-  width: 24px;
-  height: 28px;
-  border-radius: 4px;
-  background: linear-gradient(
-    180deg,
-    var(--chip-crown) 0 30%,
-    var(--chip-skin) 30% 68%,
-    var(--chip-top) 68% 100%
-  );
-  box-shadow: inset 0 0 0 1px var(--line-strong), var(--voxel-face);
 }
 
 .people__name {
@@ -6724,7 +6719,16 @@ button.people__row.people__row--me {
   white-space: nowrap;
 }
 
+/* yarışta odada olmayanın portresi yok: baş harfi */
+.race__row .person-chip {
+  place-items: center;
+  color: var(--text-2);
+  font-size: var(--text-label);
+  font-weight: 700;
+}
+
 .race__row--away .people__name,
+.race__row--away .person-chip,
 .race__row--away .race__rank {
   opacity: 0.55;
 }

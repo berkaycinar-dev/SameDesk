@@ -1,0 +1,182 @@
+/* Atölyede Portre bölümünün başı (PortraitStudio.jsx). Portre kutusu ve çerçeveleri PersonCard.css'ten
+   (PersonCard.jsx yükler). */
+
+.portrait-studio {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 4px 0 12px;
+}
+
+.portrait-studio__main {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.portrait-studio__thumb {
+  position: relative;
+  flex: none;
+}
+
+.portrait-studio__shot {
+  --u: calc(96px / 72);
+  width: 96px;
+  height: 96px;
+}
+
+/* büyüteç: portrenin sağ alt köşesinde küçük yuvarlak düğme */
+.portrait-studio__zoom {
+  position: absolute;
+  right: -8px;
+  bottom: -8px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--line-strong), 0 2px 6px -2px rgba(0, 0, 0, 0.35);
+  cursor: zoom-in;
+  transition: transform var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.portrait-studio__zoom:hover {
+  color: var(--primary);
+  transform: scale(1.08);
+}
+
+.portrait-studio__zoom:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.portrait-studio__side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.portrait-studio__hint {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--text-label);
+}
+
+.portrait-studio__download {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Yakından bakma penceresi: perde üstünde büyük portre ve altında düğmeler. Büyüme ve küçülme JS'te
+   (Web Animations, küçük portrenin yerinden); perde solar. Popover (üst katman): bütün ekranı kaplar,
+   içerik ortada; boş yere tıklamak kapatır. Perdede bulanıklık yok: animasyon boyunca her karede
+   yeniden hesaplanıyordu. */
+.portrait-zoom:popover-open {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+.portrait-zoom::backdrop {
+  /* bulanıklık yerine perde iki kat: arkadaki menü yazıları portreyle yarışmasın */
+  background: linear-gradient(var(--scrim), var(--scrim)), var(--scrim);
+  animation: motion-fade var(--dur-state) var(--ease-out);
+}
+
+.portrait-zoom[data-closing]::backdrop {
+  opacity: 0;
+  transition: opacity 380ms var(--ease-exit);
+}
+
+.portrait-zoom[data-closing] .portrait-zoom__bar {
+  opacity: 0;
+}
+
+.portrait-zoom__stage {
+  --side: min(72vmin, 440px);
+  transform-origin: center;
+}
+
+.portrait-zoom__shot {
+  --u: calc(var(--side) / 72);
+  width: var(--side);
+  height: var(--side);
+}
+
+.portrait-zoom__bar {
+  display: flex;
+  gap: 10px;
+  transition: opacity var(--dur-fast) var(--ease-exit);
+  animation: motion-fade var(--dur-state) var(--ease-out) 200ms backwards;
+}
+
+/* .site-btn (site.css, sonra yüklenir) zemini saydam yapıyordu: özgüllük bir kademe yüksek */
+.portrait-zoom .portrait-zoom__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  /* perdenin üstünde okunur: yüzey zemini */
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* Menüde portre ve düğmeleri, Portre bölümünde aşağı kayınca üstte kalır (bölümün sonuna kadar). Geniş
+   ekranda kayan alan menünün gövdesi, bölüm çubuğu onun dışında; dar ekranda sayfa kayar, çubuğun altına
+   yapışır ve portre küçülür. Zemin kâğıt, alt kenarda çizgi. Zemin kartın 5 px'lik ahşap çerçevesinin iç
+   kenarında durur (gövdenin yan dolgusu 24 px, dar ekranda 16 px; çerçeve iç gölge, üstüne biniyordu). */
+.portrait-studio {
+  position: sticky;
+  /* kayan gövdenin 8 px üst dolgusu: yapışınca alttaki satır o aralıktan görünmesin */
+  top: -8px;
+  z-index: 2;
+  margin: 4px -19px 12px;
+  padding: 10px 19px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--material-paper);
+}
+
+/* koyu modda menü kartının zemini kâğıt değil yüzey (pages.css) */
+:root[data-mode='dark'] .portrait-studio {
+  background: var(--surface);
+}
+
+/* yapışkan portrenin altında kalmasın: klavyeyle satıra geçince satır portrenin altından görünür */
+.cmenu__section:has(.portrait-studio) .cmenu__row {
+  scroll-margin-top: 140px;
+}
+
+@media (max-width: 900px) {
+  .portrait-studio {
+    top: calc(var(--pv-top, 0px) + var(--jump-h) + 7px);
+    margin: 4px -11px 12px;
+    padding: 8px 11px 10px;
+  }
+
+  .portrait-studio__shot {
+    --u: calc(64px / 72);
+    width: 64px;
+    height: 64px;
+  }
+
+  .cmenu__section:has(.portrait-studio) .cmenu__row {
+    scroll-margin-top: calc(var(--pv-top, 0px) + var(--jump-h) + 100px);
+  }
+}

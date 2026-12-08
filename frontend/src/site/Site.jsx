@@ -1,20 +1,15 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { SIGNED_OUT_EVENT, WAKING_TEXTS, errorText, serverWaking, wakeServer } from './api'
 import { currentUser, logout } from './auth'
 import AccountPage from './AccountPage'
 import SettingsPage from './SettingsPage'
 import HelpPage from './HelpPage'
 import { ForgotPasswordPage, LoginPage, RegisterPage } from './AuthPages'
-import AvatarPage from './AvatarPage'
 import UnsavedAvatarDialog from './UnsavedAvatarDialog'
 import Icon from './AvatarIcons'
 import { loadAvatar, sameLook, saveAvatar, saveAvatarToServer, syncAvatar } from './avatarStore'
-import CreateRoomPage from './CreateRoomPage'
-import HomePage from './HomePage'
-import LandingPage from './LandingPage'
 import LobbyPage from './LobbyPage'
 import { LegalPage } from './LegalPages'
-import MyRoomPage from './MyRoomPage'
 import NotFoundPage from './NotFoundPage'
 import {
   HEARTBEAT_MS,
@@ -40,7 +35,6 @@ import { GithubLinkDialog, RoomConfirmDialog, RoomLimitDialog } from './RoomDial
 import GithubLinkedPage, { GithubInstalledPage } from './GithubLinkedPage'
 import { GITHUB_INSTALLED_PAGE, GITHUB_PAGE, fetchGithub, githubAvailable, githubErrorText, needsGithubInstall, needsGithubLink, startGithubInstall, startGithubLink } from './github'
 import { SiteFooter, SiteHeader } from './SiteChrome'
-import SoloRoomPage from './SoloRoomPage'
 import useColorMode from './useColorMode'
 import useDaypart from './useDaypart'
 import usePomodoro, { formatClock } from './usePomodoro'
@@ -50,9 +44,19 @@ import { useGoals } from './goals'
 import { stageTimerOf, useTimerMode } from './timerMode'
 import { loadMyRoom } from './myRoom'
 import { afterBeatError, timerTarget } from './roomPresence'
+import { THEMES } from '../rooms/themes'
+import LoadGuard from '../rooms/core/LoadGuard'
 import './theme.css'
 import './site.css'
 import './pages.css'
+
+// 3B sahne ya da atölye taşıyan sayfalar ayrı parça: ilk açılışta yalnız gidilen sayfanın kodu iner
+const AvatarPage = lazy(() => import('./AvatarPage'))
+const CreateRoomPage = lazy(() => import('./CreateRoomPage'))
+const HomePage = lazy(() => import('./HomePage'))
+const LandingPage = lazy(() => import('./LandingPage'))
+const MyRoomPage = lazy(() => import('./MyRoomPage'))
+const SoloRoomPage = lazy(() => import('./SoloRoomPage'))
 
 const DELETED_KEY = 'samedesk.account-deleted'
 const DELETED_COPY = { note: 'Hesabın ve bu tarayıcıdaki kayıtların silindi.', close: 'Kapat' }
@@ -233,6 +237,9 @@ export default function Site() {
   // Eski kayıtta avatar hâlâ varsayılan adı ("Sen") taşıyorsa sayfalarda hesabın görünen adı görünür:
   // Sayfam, Avatarım ve odalarda aynı ad.
   const myAvatar = user ? { ...avatar, name: user.displayName } : avatar
+  // Header'daki portre başkalarının gördüğü, sunucuda kayıtlı avatar; hiç kaydedilmemişse yereldeki.
+  // Atölyedeki kaydedilmemiş değişiklik Kaydet'e kadar header'a yansımaz.
+  const headerAvatar = serverAvatar ?? myAvatar
   const current = rooms.find((r) => r.id === currentId) ?? null
 
   // Oda sahnesinde kaydırma şeridi ayrılmaz (site.css); ayrılmayan genişlik --sbw olarak ölçülür, geniş
@@ -306,10 +313,16 @@ export default function Site() {
   useEffect(() => {
     if (!userId) return undefined
     let stale = false
-    syncAvatar(loadAvatar())
+    const start = loadAvatar()
+    syncAvatar(start)
       .then((next) => {
         if (stale) return
-        if (next) setAvatar(next)
+        // senkron sürerken (sunucu uyanırken) atölyede değişiklik yapıldıysa yereldeki kalır; sunucudaki
+        // yalnızca kayıtlı görünüm olur, değişiklik Kaydet'i bekler (eskiden sessizce eziliyordu)
+        if (next && sameLook(loadAvatar(), start)) {
+          setAvatar(next)
+          saveAvatar(next)
+        }
         setServerAvatar(next)
       })
       .catch(() => {
@@ -785,6 +798,11 @@ export default function Site() {
   }
 
   const roomPage = page === 'odam' || (page === 'oda' && shownRoom)
+  // oda sayfasında tema parçası sayfa parçasını beklemeden istenir; inmezse odadaki LoadGuard gösterir
+  const roomTheme = page === 'odam' ? loadMyRoom(user).theme : page === 'oda' ? shownRoom?.theme : null
+  useEffect(() => {
+    if (THEMES[roomTheme]) THEMES[roomTheme].Room.preload().catch(() => {})
+  }, [roomTheme])
   // header sayacı içinde olduğun ortak odaya götürür (Lobi'deki "Odana dön" ile aynı oda; başka sayfaya ya
   // da Odam'a geçmek odadan çıkarmaz), ortak odada değilsen Odam'a. Başka sekmede başka odaya geçtiysen o
   // odaya (roomPresence.timerTarget). Yenilemede girilen oda hatırlanır (ROOM_KEY).
@@ -820,7 +838,7 @@ export default function Site() {
 
   return (
     <div className={`site${focusMode ? ' site--focus' : ''}`}>
-      {!focusMode && <SiteHeader user={user} pages={PAGES} page={page} navPage={NAV_OF[page] ?? page} onGo={go} onLogout={signOut} modePref={modePref} onModeChange={setModePref} wide={Boolean(roomPage)} timer={headerTimer} onTimerOpen={openTimer} />}
+      {!focusMode && <SiteHeader user={user} avatar={headerAvatar} pages={PAGES} page={page} navPage={NAV_OF[page] ?? page} onGo={go} onLogout={signOut} modePref={modePref} onModeChange={setModePref} wide={Boolean(roomPage)} timer={headerTimer} onTimerOpen={openTimer} />}
 
       {/* Sayfa adı gezinmeden sonra burada duyurulur; aynı ad tekrar gelirse önce boşaltılır (go). */}
       <p className="sr-only" role="status" aria-live="polite">
@@ -865,55 +883,60 @@ export default function Site() {
             </button>
           </div>
         )}
-        {page === 'anasayfa' && <LandingPage user={user} avatar={myAvatar} rooms={rooms} onGo={go} onEnter={enter} />}
-        {page === 'giris' && <LoginPage onDone={signedIn} onGo={go} />}
-        {page === 'kayit' && <RegisterPage onDone={signedIn} onGo={go} />}
-        {page === 'sifremi-unuttum' && <ForgotPasswordPage onGo={go} />}
-        {page === 'sayfam' && <HomePage user={user} avatar={myAvatar} timer={timer} goals={goals} rooms={rooms} joined={joined} onGo={go} onEnter={enter} />}
-        {page === 'odam' && <SoloRoomPage user={user} avatar={myAvatar} timer={timer} stopwatch={stopwatch} timerMode={timerMode} onTimerModeChange={setTimerMode} goals={goals} onGoalsChange={setGoals} focusMode={focusMode} onFocusModeChange={setFocusMode} arriving={arriving} isDark={isDark} />}
-        {page === 'oda' && (
-          <MyRoomPage
-            room={shownRoom}
-            waiting={Boolean(current) && !shownRoom}
-            meId={user?.id}
-            username={user?.username}
-            avatar={myAvatar}
-            timer={timer}
-            stopwatch={stopwatch}
-            timerMode={timerMode}
-            onTimerModeChange={setTimerMode}
-            focusMode={focusMode}
-            onFocusModeChange={setFocusMode}
-            arriving={arriving}
-            githubDevMode={github?.devMode === true}
-            visit={visit}
-            onLeave={(session) => {
-              setCurrentId(null)
-              go('lobi')
-              setReceipt({ room: current, ...session })
-            }}
-            onBrowse={() => go('lobi')}
-            onDelete={() => setConfirm({ kind: 'delete', room: current })}
-            onGone={roomGone}
-          />
-        )}
-        {page === 'lobi' && (
-          <LobbyPage
-            rooms={rooms}
-            joined={joined}
-            username={user?.username}
-            waking={waking}
-            current={current}
-            onResume={() => go('oda')}
-            receipt={receipt}
-            onCloseReceipt={() => setReceipt(null)}
-            onEnter={enter}
-            onEnterByCode={enterByCode}
-            onForget={(id) => setJoined(forgetJoin(user, id))}
-            onCreate={() => go('olustur')}
-            onRemove={(room) => setConfirm({ kind: room.myRole === 'OWNER' ? 'delete' : 'leave', room })}
-          />
-        )}
+        {/* tembel sayfalar: parça inene kadar boş; inmezse LoadGuard yenileme önerir */}
+        <LoadGuard>
+          <Suspense fallback={null}>
+            {page === 'anasayfa' && <LandingPage user={user} avatar={myAvatar} rooms={rooms} onGo={go} onEnter={enter} />}
+            {page === 'giris' && <LoginPage onDone={signedIn} onGo={go} />}
+            {page === 'kayit' && <RegisterPage onDone={signedIn} onGo={go} />}
+            {page === 'sifremi-unuttum' && <ForgotPasswordPage onGo={go} />}
+            {page === 'sayfam' && <HomePage user={user} avatar={myAvatar} timer={timer} goals={goals} rooms={rooms} joined={joined} onGo={go} onEnter={enter} />}
+            {page === 'odam' && <SoloRoomPage user={user} avatar={myAvatar} timer={timer} stopwatch={stopwatch} timerMode={timerMode} onTimerModeChange={setTimerMode} goals={goals} onGoalsChange={setGoals} focusMode={focusMode} onFocusModeChange={setFocusMode} arriving={arriving} isDark={isDark} />}
+            {page === 'oda' && (
+              <MyRoomPage
+                room={shownRoom}
+                waiting={Boolean(current) && !shownRoom}
+                meId={user?.id}
+                username={user?.username}
+                avatar={myAvatar}
+                timer={timer}
+                stopwatch={stopwatch}
+                timerMode={timerMode}
+                onTimerModeChange={setTimerMode}
+                focusMode={focusMode}
+                onFocusModeChange={setFocusMode}
+                arriving={arriving}
+                githubDevMode={github?.devMode === true}
+                visit={visit}
+                onLeave={(session) => {
+                  setCurrentId(null)
+                  go('lobi')
+                  setReceipt({ room: current, ...session })
+                }}
+                onBrowse={() => go('lobi')}
+                onDelete={() => setConfirm({ kind: 'delete', room: current })}
+                onGone={roomGone}
+              />
+            )}
+            {page === 'lobi' && (
+              <LobbyPage
+                rooms={rooms}
+                joined={joined}
+                username={user?.username}
+                waking={waking}
+                current={current}
+                onResume={() => go('oda')}
+                receipt={receipt}
+                onCloseReceipt={() => setReceipt(null)}
+                onEnter={enter}
+                onEnterByCode={enterByCode}
+                onForget={(id) => setJoined(forgetJoin(user, id))}
+                onCreate={() => go('olustur')}
+                onRemove={(room) => setConfirm({ kind: room.myRole === 'OWNER' ? 'delete' : 'leave', room })}
+              />
+            )}
+          </Suspense>
+        </LoadGuard>
         <RoomConfirmDialog
           ask={confirm}
           onClose={() => setConfirm(null)}
@@ -939,8 +962,12 @@ export default function Site() {
         <GithubLinkDialog ask={githubAsk} configured={githubAvailable(github)} onClose={() => setGithubAsk(null)} onLink={linkGithubNow} />
         {page === GITHUB_PAGE && <GithubLinkedPage onDone={githubLinked} onStatus={setGithub} onGo={go} />}
         {page === GITHUB_INSTALLED_PAGE && <GithubInstalledPage onDone={githubInstalled} onGo={go} />}
-        {page === 'olustur' && <CreateRoomPage initialTheme={createTheme} onCreate={create} onBack={() => go('lobi')} isDark={isDark} githubConfigured={githubAvailable(github)} />}
-        {page === 'avatar' && <AvatarPage avatar={myAvatar} onChange={changeAvatar} cloud={avatarCloudState} onEnterRoom={() => go('odam')} />}
+        <LoadGuard>
+          <Suspense fallback={null}>
+            {page === 'olustur' && <CreateRoomPage initialTheme={createTheme} onCreate={create} onBack={() => go('lobi')} isDark={isDark} githubConfigured={githubAvailable(github)} />}
+            {page === 'avatar' && <AvatarPage avatar={myAvatar} onChange={changeAvatar} cloud={avatarCloudState} onEnterRoom={() => go('odam')} />}
+          </Suspense>
+        </LoadGuard>
         <UnsavedAvatarDialog
           open={!!leaving}
           saving={avatarCloud.saving}

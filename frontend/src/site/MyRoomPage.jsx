@@ -9,11 +9,10 @@ import { TimerArea, TimerModePicker } from './TimerModePicker'
 import { focusStateOf, stageTimerOf } from './timerMode'
 import Dotted from './Dotted'
 import ThemeLabel from './ThemeLabel'
-import AvatarPortrait from './AvatarPortrait'
 import Icon from './AvatarIcons'
 import useFirstVisit from './useFirstVisit'
 import { activeMembers, setRoomStatus } from './roomStore'
-import PersonCard from './PersonCard'
+import PersonCard, { PortraitShot } from './PersonCard'
 import { DevPushButton, RaceInfo, RaceList, RaceSummary, TrophyIcon } from './RacePanel'
 import { RACE_COPY, listLayout, useRace } from './race'
 import WorkingOnField from './WorkingOnField'
@@ -237,10 +236,11 @@ function RoomTitle({ name }) {
   )
 }
 
-// Listedeki küçük avatar: kombin slotlarındaki düz voxel büst; kişi listede de odadaki haliyle tanınır.
+// Listedeki küçük avatar: kişinin seçtiği portre (çerçevesiz); çizilene kadar düz voxel büst. Kişi listede
+// de odadaki haliyle tanınır.
 const AvatarChip = ({ avatar }) => (
   <span className="person-chip">
-    <AvatarPortrait avatar={avatar} size={28} />
+    <PortraitShot avatar={avatar} size={64} framed={false} className="person-card__shot portrait-mini" />
   </span>
 )
 
@@ -550,6 +550,9 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
       })),
     [occupants, idle],
   )
+  // yarış listesinin portreleri: kullanıcı kimliğinden avatar (sen ve odadakiler; gerçek kişinin kimliği
+  // useRoomPeople'da "user-" önekli)
+  const raceAvatars = useMemo(() => Object.fromEntries(people.map((p) => [p.me ? meId : p.id.replace(/^user-/, ''), p.avatar]).filter(([, a]) => a)), [people, meId])
 
   // Kişi kartı: listede satırın üstüne gelince / odaklanınca / dokununca, sahnede avatarın üstüne
   // gelince / dokununca açılır. via: 'hover' (fare çıkınca kapanır), 'focus' (odak gidince kapanır),
@@ -795,7 +798,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
             </div>
             {room.race && (
               <div id={`${tabsId}-panel-race`} className="desk-tabs__panel desk-tabs__panel--list" role="tabpanel" aria-labelledby={`${tabsId}-race`} hidden={tab !== 'race'}>
-                <RaceList race={race} failed={raceFailed} commits={!!room.commitBonus} />
+                <RaceList race={race} failed={raceFailed} commits={!!room.commitBonus} avatars={raceAvatars} />
                 {/* geliştirme modu: GitHub App olmadan commit bonusunu denemek için; sayılıp sayılmadığına sunucu karar verir */}
                 {room.commitBonus && githubDevMode && <DevPushButton onDone={() => setRaceTick((n) => n + 1)} />}
                 {race && <RaceSummary race={race} />}

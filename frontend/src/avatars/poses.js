@@ -1,5 +1,7 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three'
 import { BONES, HIP_HEIGHT, SCALE } from './model'
+import { OVER_HEAD } from './options'
+import { PORTRAIT_ITEMS, POSE_FREE_HANDS, itemFits } from './portrait.js'
 
 // Procedural pozlar: her poz { hipY, hipX, hipZ, bones: [[rx, ry, rz] × kemik sayısı], show }
 // döndürür. hipY: kalça ekleminin yerden yüksekliği (dünya), hipX / hipZ: köke göre yana ve ileri
@@ -1210,6 +1212,176 @@ export function gesturePose(base, kind, e, opts) {
   if (!dur || e < 0 || e >= dur) return base
   const k = smooth(Math.min(1, e / GESTURE_IN[kind], (dur - e) / GESTURE_OUT))
   return blendPose(base, gestureTarget(base, kind, e, opts), k)
+}
+
+// ---------------------------------------------------------------- portre
+
+// Gövdeye göre nokta (tasarım birimi), köke göre. torsoFrame _v'yi kullanır: matris önce alınır.
+const torsoPoint = (p, [x, y, z]) => {
+  const m = torsoFrame(p)
+  return _v.set(x, y, z).multiplyScalar(SCALE).applyMatrix4(m).toArray()
+}
+
+// Kişi kartı portresinin pozları (seçenekleri portrait.js PORTRAIT_POSES): durağan, kameraya dönük. pose(avatar):
+// avatar yalnızca eşyaya göre değişen pozlarda okunur (müzik: kafa üstü kulaklık).
+// hands: kadraja sığması gereken eller (portraitShot kadrajı bunlara göre genişler); ayakta yok (baş ve omuz).
+// müzik pozunda elin başa göre yanal yeri, kafa üstü kulaklıkta (kulaklığın dış yüzü)
+const MUSIC_X_PHONES = 0.31
+export const PORTRAIT_SHOTS = {
+  stand: { hands: [], pose: () => standPose(0, 0) },
+  // el sallamanın en açık anı
+  wave: { hands: [FORE_L], pose: () => gesturePose(standPose(0, 0), 'wave', 1.05) },
+  // sağ yumruk çenenin altında (dirsek aşağıda), sol kol yanda; baş hafif yana, gözler yukarıda. Sol elin
+  // sağ dirseği tutması denendi: önkol gövdeye 3 cm giriyordu.
+  think: {
+    hands: [FORE_R],
+    pose: () => {
+      const p = standPose(0, 0)
+      p.bones[HEAD][0] = -0.1
+      p.bones[HEAD][2] = 0.12
+      const m = headFrame(p)
+      const chin = new Vector3(-0.02, -0.03, 0.2).multiplyScalar(SCALE).applyMatrix4(m).toArray()
+      reach(p, -1, chin, [0.3, -1, 0.8])
+      return p
+    },
+  },
+  // sağ önkol (kameraya yakın) öne ve hafif yukarı, yumruk göğüs önünde, başparmak yukarı
+  thumb: {
+    hands: [FORE_R],
+    pose: () => {
+      const p = standPose(0, 0)
+      set(p, ARM_R, -0.5, 0, -0.15)
+      set(p, FORE_R, -1.5, 0, 0)
+      p.bones[HEAD][2] = 0.06
+      p.show = 'thumb'
+      return p
+    },
+  },
+  // iki yumruk çenenin altında, dirsekler aşağıda; baş hafif yana yatık
+  chin: {
+    hands: [FORE_L, FORE_R],
+    pose: () => {
+      const p = standPose(0, 0)
+      p.bones[TORSO][0] = 0.06
+      p.bones[HEAD][0] = -0.04
+      p.bones[HEAD][2] = 0.1
+      reach(p, 1, headPoint(p, [0.055, -0.035, 0.19]), [0.2, -1, 0.6])
+      reach(p, -1, headPoint(p, [-0.055, -0.035, 0.19]), [0.2, -1, 0.6])
+      return p
+    },
+  },
+  // iki el kulakların üstünde, baş müzikle hafif yana yatık; kafa üstü kulaklıkta eller kulaklığın dış
+  // yüzünde (içine girmez)
+  music: {
+    hands: [FORE_L, FORE_R],
+    pose: (avatar) => {
+      const p = standPose(0, 0)
+      const x = OVER_HEAD.includes(avatar?.headphones) ? MUSIC_X_PHONES : 0.28
+      p.bones[HEAD][2] = 0.14
+      reach(p, 1, headPoint(p, [x, 0.21, 0.02]), [1, -0.6, -0.2])
+      reach(p, -1, headPoint(p, [-x, 0.21, 0.02]), [1, -0.6, -0.2])
+      return p
+    },
+  },
+  // sağ el alnın yanında (asker selamı), dirsek yana açık
+  salute: {
+    hands: [FORE_R],
+    pose: () => {
+      const p = standPose(0, 0)
+      p.bones[HEAD][0] = -0.04
+      reach(p, -1, headPoint(p, [-0.22, 0.3, 0.2]), [1, -0.2, -0.2])
+      return p
+    },
+  },
+  // iki kol havada (pomodoro sevinci)
+  cheer: { hands: [FORE_L, FORE_R], pose: () => gesturePose(standPose(0, 0), 'cheer', 1.3) },
+  // eller belde, dirsekler yana açık; baş hafif yana
+  hips: {
+    hands: [FORE_L, FORE_R],
+    pose: () => {
+      const p = standPose(0, 0)
+      p.bones[HEAD][2] = -0.08
+      reach(p, 1, torsoPoint(p, [0.25, 0.05, 0.01]), [1, 0.1, -0.4])
+      reach(p, -1, torsoPoint(p, [-0.25, 0.05, 0.01]), [1, 0.1, -0.4])
+      return p
+    },
+  },
+  // kollar göğsün önünde bağlı: eller öbür kolun dirseğinde, biri öbürünün üstünde
+  cross: {
+    hands: [FORE_L, FORE_R],
+    pose: () => {
+      const p = standPose(0, 0)
+      // hedefler ve dirsek yönleri önkollar birbirine ve gövdeye en az girecek biçimde tarandı (~1 cm)
+      reach(p, 1, torsoPoint(p, [-0.12, 0.27, 0.31]), [0.67, -0.08, -0.2])
+      reach(p, -1, torsoPoint(p, [0.07, 0.12, 0.3]), [0.51, -0.6, -0.15])
+      p.bones[HEAD][0] = -0.04
+      return p
+    },
+  },
+}
+
+// Portrede eldeki eşyanın tutuşu (portrait.js PORTRAIT_ITEMS), eşyanın biçimine göre. Tek elli tutuşlar sağ
+// kolu kurar (sol ele portraitPose aynalar); iki elliler iki kolu.
+const PORTRAIT_HOLDS = {
+  // kulplu kupa ve bardaklar dik, göğüs önünde (sipPose'un yudum arası), dirsek biraz dışa
+  cup: (p) => {
+    set(p, ARM_R, 0, 0, -0.1)
+    set(p, FORE_R, -0.15)
+    sipArm(p, 0)
+    p.bones[ARM_R][2] -= 0.12
+  },
+  // simit elin üstünde dik halka, göğüs önünde
+  simit: (p) => {
+    sipArm(p, 0, true)
+    p.bones[ARM_R][2] -= 0.12
+  },
+  // telefon göğüs önünde, ekranı yüze dönük. phonePose'un kolu ayakta önkolu gövdeye 3 cm sokuyordu:
+  // dirsek biraz öne
+  phone: (p) => {
+    set(p, ARM_R, -0.45, 0, 0)
+    set(p, FORE_R, -1.5, 0, 0.4)
+  },
+  // açık kitap ve tablet iki elde göğüs önünde (readPose'un kolları)
+  book: (p) => {
+    set(p, ARM_L, -0.55, 0, -0.38)
+    set(p, FORE_L, -1.25)
+    set(p, ARM_R, -0.55, 0, 0.38)
+    set(p, FORE_R, -1.25)
+  },
+}
+const HOLD_OF = { mug: 'cup', tea: 'cup', cup: 'cup', simit: 'simit', phone: 'phone', book: 'book', pad: 'book' }
+
+/**
+ * Portrenin duruşu: pozun duruşu ve eldeki eşya. Tek elli eşya pozun boş elinde (sağ doluysa sol ele
+ * aynalanır, eşya etiketi sonunda L); pozda yeri yoksa eşya gösterilmez. look: parsePortrait sonucu.
+ * Dönüş: { pose, hands } (hands: kadraja sığacak önkol kemikleri).
+ */
+export function portraitPose(avatar, look) {
+  const shot = PORTRAIT_SHOTS[look.pose] ?? PORTRAIT_SHOTS.stand
+  const p = shot.pose(avatar)
+  const hands = [...shot.hands]
+  const item = PORTRAIT_ITEMS.find((o) => o.id === look.item)
+  if (!item?.prop || !itemFits(look.pose, item.id)) return { pose: p, hands }
+  const shows = p.show ? [p.show] : []
+  const hold = PORTRAIT_HOLDS[HOLD_OF[item.id]]
+  if (item.hands === 2) {
+    hold(p)
+    hands.push(FORE_L, FORE_R)
+    shows.push(item.prop)
+  } else {
+    const t = standPose(0, 0)
+    hold(t)
+    const right = POSE_FREE_HANDS[look.pose][0] === 'R'
+    // sol kolda aynası: y ve z dönüşleri ters
+    const m = right ? [1, 1, 1] : [1, -1, -1]
+    const [arm, fore] = right ? [ARM_R, FORE_R] : [ARM_L, FORE_L]
+    p.bones[arm] = t.bones[ARM_R].map((v, i) => v * m[i])
+    p.bones[fore] = t.bones[FORE_R].map((v, i) => v * m[i])
+    hands.push(fore)
+    shows.push(right ? item.prop : `${item.prop}L`)
+  }
+  p.show = shows.length > 1 ? shows : shows[0]
+  return { pose: p, hands }
 }
 
 // Mola hareketleri: ad → (t, seed, prop) => poz. Mola yerleri (activities.js) bunlara bağlanır.

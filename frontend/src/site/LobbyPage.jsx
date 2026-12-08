@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { sanitizeAvatar } from '../avatars/options'
 import { THEMES } from '../rooms/themes'
 import WorkingOnField from './WorkingOnField'
 import { activeMembers, codeMatches } from './roomStore'
@@ -11,6 +12,7 @@ import { GITHUB_COPY } from './github'
 import ThemeLabel from './ThemeLabel'
 import { revealEl } from './scroll'
 import Icon from './AvatarIcons'
+import { PortraitShot } from './PersonCard'
 
 const LockIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -461,12 +463,14 @@ function Seats({ room }) {
   )
 }
 
-// Odadaki tek kişi: baş harfli renkli kutu, @kullanıcı adı ve ne zamandır içeride olduğu.
+// Odadaki tek kişi: portresi (avatarı yoksa baş harfli renkli kutu), @kullanıcı adı ve ne zamandır içeride
+// olduğu.
 function Person({ person }) {
+  const avatar = useMemo(() => (person.avatar ? sanitizeAvatar(person.avatar) : null), [person.avatar])
   return (
     <li className="lobby-person">
-      <span className="lobby-person__av" style={{ background: colorOf(person.username) }} aria-hidden="true">
-        {person.username[0]?.toLocaleUpperCase('tr')}
+      <span className="lobby-person__av" style={{ background: avatar ? undefined : colorOf(person.username) }} aria-hidden="true">
+        {avatar ? <PortraitShot avatar={avatar} size={80} framed={false} className="person-card__shot portrait-mini" /> : person.username[0]?.toLocaleUpperCase('tr')}
       </span>
       <span className="lobby-person__text">
         <strong>@{person.username}</strong>

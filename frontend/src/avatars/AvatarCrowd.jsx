@@ -1,8 +1,8 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { BoxGeometry, Color, Euler, Matrix4, Quaternion, Sphere, Vector3 } from 'three'
-import { shadeEdges } from '../rooms/core/edgeShade'
 import { FLAT_PLANE, getGlowTexture } from '../rooms/core/glow'
+import { useQuality } from '../rooms/core/quality'
 import { useRoom } from '../rooms/core/roomContext'
 import { roomProps, seatBehavior, spotActivity, styleOf } from './activities'
 import { CONFETTI_MAX, RING_COLORS, RING_GEOMETRY, RING_MAX, createBursts, ringFade, spawnConfetti, spawnRing, writeBursts } from './bursts'
@@ -36,10 +36,13 @@ import {
   walkPose,
   writePose,
 } from './poses'
+import { GLOW_BLOOM, GLOW_FLAT, lookGeometry, shadeLook, writeLooks } from './look'
 import { computeBones, createBoneMatrices, headTop, hideParts, transformBones, writeParts } from './render'
 import './AvatarCrowd.css'
 
 const BOX = new BoxGeometry()
+// parlayan parçalar: yüksek kalitede bloom eşiğini geçer, düşükte yalnızca doymuş renk (malzeme kaliteyle yeniden kurulur)
+const LOOK_COMPILE = { high: shadeLook({ value: GLOW_BLOOM }), low: shadeLook({ value: GLOW_FLAT }) }
 const WALK_SPEED = 0.95
 const TURN_SPEED = 9
 const STAND_UP_TIME = 0.7
@@ -182,6 +185,24 @@ const HIDDEN = new Matrix4().makeScale(0, 0, 0)
  * gidilir. Yürürken kimseye 0.5 m'den fazla yaklaşılmaz: önü kesilen bekler, karşı karşıya gelinirse
  * sırası sonra olan kenara çekilip yol verir, duran birinin etrafından dolaşılır.
  */
+// Sakin odada (kimse yürümüyor, jest yok) avatar karelerinin hızı
+const CALM_FPS = 30
+
+// Ekran karesine hizalı gecikmeli kare isteği: son çizilen kareden (state.drawnAt) ms geçene dek her rAF'ta
+// bakar, sonra bir kare ister. setTimeout ekran yenilemesiyle hizasız kalıp kareleri düzensiz aralıyordu.
+// Arada temanın zamanlayıcısı çizerse bekleme ondan sayılır: iki kaynak üst üste kare sayısını katlamaz.
+function wakeAfter(state, ms, invalidate) {
+  if (state.wake) return
+  const tick = (now) => {
+    // 2 ms pay: 60 Hz'de her ikinci kare 33.3 ms'nin hemen altında gelebilir
+    if (now - state.drawnAt >= ms - 2) {
+      state.wake = 0
+      invalidate()
+    } else state.wake = requestAnimationFrame(tick)
+  }
+  state.wake = requestAnimationFrame(tick)
+}
+
 export default function AvatarCrowd({ occupants, theme, showNames = false, highlight = null, reducedMotion, onPersonPoint = null, onMyTarget = null }) {
   const room = useRoom()
   const invalidate = useThree((s) => s.invalidate)
@@ -226,6 +247,10 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
   const partCount = looks.reduce((s, l) => s + l.parts.length, 0)
 
   const meshRef = useRef(null)
+  // desen ve parlama öznitelikleri bu meshe özel geometride (look.js); parça sayısı değişince yenilenir
+  const lookGeo = useMemo(() => lookGeometry(partCount), [partCount])
+  useEffect(() => () => lookGeo.dispose(), [lookGeo])
+  const quality = useQuality()
   const zzzRef = useRef(null)
   const shadowRef = useRef(null)
   const confettiRef = useRef(null)
@@ -236,6 +261,7 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
   }, [])
   const latest = useRef({ occupants, showNames, highlight, onPersonPoint, onMyTarget })
   const sim = useRef({ bursts: createBursts(), agents: new Map(), slots: new Map(), beds: new Map(), labels: null, hoverMesh: null, hoverLabel: null, pointed: null })
+  useEffect(() => () => cancelAnimationFrame(sim.current.wake), [])
 
   useEffect(() => {
     latest.current = { occupants, showNames, highlight, onPersonPoint, onMyTarget }
@@ -272,7 +298,10 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
     const mesh = meshRef.current
     if (!mesh) return
     const color = new Color()
-    for (const look of looks) look.parts.forEach((p, i) => mesh.setColorAt(look.start + i, color.set(p.color)))
+    for (const look of looks) {
+      look.parts.forEach((p, i) => mesh.setColorAt(look.start + i, color.set(p.color)))
+      writeLooks(lookGeo, look.start, look.parts)
+    }
     mesh.instanceColor.needsUpdate = true
     // üstüne gelme testi için sınır küresi bütün odayı kapsar (avatarlar yürüdükçe eskimesin)
     const [x0, y0, z0] = room.bounds.min
@@ -281,7 +310,7 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
     const max = new Vector3(x1, y1, z1)
     mesh.boundingSphere = new Sphere(min.clone().add(max).multiplyScalar(0.5), min.distanceTo(max) / 2)
     invalidate()
-  }, [looks, room, invalidate])
+  }, [looks, lookGeo, room, invalidate])
 
   // Etiketler: tuvalin üstünde DOM katmanı; konumları her karede güncellenir. Üstüne gelinen
   // etiket adını gösterir.
@@ -323,6 +352,7 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
     const t = clock.elapsedTime
     const dt = Math.min(delta, 0.1)
     state.t = t
+    state.drawnAt = performance.now()
     const { occupants: people, showNames: names, highlight: picked } = latest.current
     const agents = state.agents
 
@@ -380,9 +410,23 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
       if (animated) step(state, world, a, t, dt)
       else snap(state, world, a)
     }
-    // Odada biri varken her ekran karesinde (rAF) yeni kare iste: yürüyen de oturup nefes alan, yazan,
-    // okuyan da akıcı görünsün. Temanın düşük fps zamanlayıcısı (10-15) avatar hareketini takıltıyordu.
-    if (animated && agents.size) next()
+    // Kare isteği: yürüyen, jest yapan ya da poz geçişindeki biri varken her ekran karesi (adımlar akıcı);
+    // yalnızca oturup nefes alan, yazan, okuyan varken saniyede CALM_FPS. Her ekran karesi (144 Hz'de 144)
+    // boşta ana iş parçacığını dolduruyordu; temanın 10-15 fps zamanlayıcısı ise hareketi takıltıyordu.
+    // Düşük kalitede her durumda CALM_FPS.
+    if (animated && agents.size) {
+      let busy = false
+      if (quality === 'high') {
+        for (const a of agents.values()) {
+          if (a.mode === 'walking' || a.gesture || a.fade || a.trans) {
+            busy = true
+            break
+          }
+        }
+      }
+      if (busy) next()
+      else wakeAfter(state, 1000 / CALM_FPS, next)
+    }
     checkArrivals(state, world, t)
 
     // Kendi avatarının yöneldiği mola yeri ya da oradaki yeri değişince sayfaya bildirilir (sunucuya
@@ -525,8 +569,8 @@ export default function AvatarCrowd({ occupants, theme, showNames = false, highl
   }
   return (
     <>
-      <instancedMesh ref={meshRef} args={[BOX, undefined, partCount]} frustumCulled={false} onPointerMove={pointAt} onPointerOut={pointOut} onClick={tapAt}>
-        <meshLambertMaterial onBeforeCompile={shadeEdges} />
+      <instancedMesh ref={meshRef} args={[lookGeo, undefined, partCount]} frustumCulled={false} onPointerMove={pointAt} onPointerOut={pointOut} onClick={tapAt}>
+        <meshLambertMaterial key={quality} onBeforeCompile={LOOK_COMPILE[quality] ?? LOOK_COMPILE.low} />
       </instancedMesh>
       <instancedMesh ref={zzzRef} args={[BOX, undefined, looks.length * ZZZ_PER_AVATAR * 3]} frustumCulled={false} raycast={() => null}>
         <meshBasicMaterial color="#e6eeff" />
