@@ -141,9 +141,10 @@ tags:
       settings (`app.points`), not part of the contract; clients read `points`, `basePoints` and `bonusPoints`
       from the responses.
 
-      **Who is eligible.** The user must have had an open room session at the moment the block ended (inside
-      a room, see `rooms`). A block that ended while the user was in no room earns nothing; the timer still
-      counts it in `completedFocusBlocks`. Eligibility sits behind one interface on the server, so the
+      **Who is eligible.** The user must have been inside a room (any room, one visit or several, see `rooms`)
+      for at least 80% of the block (`app.points.min-block-share`), from its start (end minus focus length)
+      to its end: joining a few minutes late still counts, walking in at the last minute does not. Otherwise
+      the block earns nothing; the timer still counts it in `completedFocusBlocks`. Eligibility sits behind one interface on the server, so the
       later "at the desk" rule can replace it without changing this contract.
 
       **Today.** `todayPoints` counts the current day in the server's time zone (default `Europe/Istanbul`).
@@ -641,7 +642,14 @@ paths:
         Public room: anyone signed in, while a seat is free (409 `ROOM_FULL` otherwise); the seat of the
         last visit is given again when free. Private room: members only (404 for others), at their member
         seat. If the caller already has an open session in this room it is kept and refreshed, so a page
-        reload does not create a second one. A commit-bonus room (`commitBonusEnabled`) needs a linked
+        reload does not create a second one. A person is inside one room at a time: an open session in
+        another room is closed first with end reason `MOVED` (its last focus is counted; unlike `exitRoom`,
+        a public race room keeps the points there, so coming back within the reconnect grace of 5 minutes
+        carries them on, later they start from zero; they are not listed while the person is away). A
+        session there whose connection was already lost closes as a timeout at its last heartbeat. The old
+        room's later heartbeats and status changes answer 409 `SESSION_MOVED` while the person is still
+        inside the new room: the client should stop and not enter the old room again by itself (that would
+        move the new room's session back, and two tabs would take turns). A commit-bonus room (`commitBonusEnabled`) needs a linked
         GitHub account, the owner included and also when an open session is refreshed (409
         `GITHUB_NOT_LINKED`, then 409 `GITHUB_APP_NOT_INSTALLED` when the GitHub App is not installed on it; see the
         `integrations` tag).
@@ -664,7 +672,8 @@ paths:
           description: |
             The room is full (`code` is ROOM_FULL), or it has the commit bonus and the caller has no linked
             GitHub account (`code` is GITHUB_NOT_LINKED) or the GitHub App is not installed on it (`code` is
-            GITHUB_APP_NOT_INSTALLED).
+            GITHUB_APP_NOT_INSTALLED), or the caller entered another room at the same moment (`code` is
+            SESSION_CONFLICT; nothing changed, enter again).
           content:
             application/problem+json:
               schema:
@@ -686,6 +695,12 @@ paths:
         `SESSION_NOT_FOUND` and the client should enter the room again. A heartbeat that arrives after
         the timeout closes the session itself (at the last heartbeat) and answers the same 404, so the gap
         is never counted as focus.
+
+        **Moved.** If the session was closed because the person entered another room (`enterRoom`
+        there, e.g. in another tab) and they are still inside that room (its last heartbeat within the
+        timeout), the answer is 409 `SESSION_MOVED` with `roomId` = the room they are in now. The client
+        stops heartbeating and does not enter again by itself; entering this room again on purpose moves
+        the person back. Once the other room is left or timed out, this answers 404 `SESSION_NOT_FOUND` again.
 
         **Focus cap.** One uninterrupted `FOCUS` counts at most 240 minutes
         (`app.room-sessions.max-focus-minutes`). After that the server sets the person `IDLE` itself
@@ -710,6 +725,20 @@ paths:
                 title: Not found
                 detail: No open session in this room.
                 code: SESSION_NOT_FOUND
+        "409":
+          description: |
+            The caller went to another room and is still inside it (`code` is SESSION_MOVED, `roomId` is
+            that room). Do not enter again by itself.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 409
+                title: Business rule violated
+                detail: You are in another room now.
+                code: SESSION_MOVED
+                roomId: 7b1e6a52-3c0f-4f7e-9a51-2d8c4e0f9b13
 
   /api/v1/rooms/{roomId}/sessions/current/status:
     put:
@@ -758,7 +787,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: The break spot is full (`code` is SPOT_TAKEN).
+          description: |
+            The break spot is full (`code` is SPOT_TAKEN), or the caller went to another room and is still
+            inside it (`code` is SESSION_MOVED, `roomId` is that room; see `heartbeatSession`).
           content:
             application/problem+json:
               schema:
@@ -774,7 +805,9 @@ paths:
       tags: [rooms]
       operationId: exitRoom
       summary: Exit a room (close the open session)
-      description: Calling it with no open session is allowed and changes nothing (204).
+      description: |
+        Calling it with no open session is allowed and changes nothing (204). Exiting on purpose clears
+        the caller's points in a public race room (moving to another room through `enterRoom` does not).
       security:
         - bearerAuth: []
       parameters:
@@ -1271,6 +1304,10 @@ components:
             type: string
           example:
             name: must not be blank
+        roomId:
+          type: string
+          format: uuid
+          description: Only for SESSION_MOVED. The room the caller is inside now.
 
     RegisterRequest:
       type: object

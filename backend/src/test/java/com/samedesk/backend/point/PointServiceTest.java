@@ -32,7 +32,7 @@ class PointServiceTest {
     private final PointEventRepository events = mock(PointEventRepository.class);
     private final PointEligibility eligibility = mock(PointEligibility.class);
     private final PointProperties properties =
-            new PointProperties(1, Map.of("25-5", 0, "50-10", 10, "90-15", 25), "Europe/Istanbul");
+            new PointProperties(1, Map.of("25-5", 0, "50-10", 10, "90-15", 25), "Europe/Istanbul", 0.8);
     private final PointService service = new PointService(events, eligibility, new PointRules(properties),
             properties, Clock.fixed(NOW, ZoneOffset.UTC));
 
@@ -40,7 +40,7 @@ class PointServiceTest {
 
     @Test
     void eligibleBlockIsSavedWithItsBreakdownAndEndTime() {
-        when(eligibility.isEligible(ME, ENDED)).thenReturn(true);
+        when(eligibility.isEligible(eq(ME), any(), eq(ENDED))).thenReturn(true);
         when(events.save(any(PointEvent.class))).thenAnswer(i -> i.getArgument(0));
 
         Optional<PointEvent> saved = service.awardFocusBlock(ME, "50-10", 3000, ENDED);
@@ -61,7 +61,7 @@ class PointServiceTest {
 
     @Test
     void userOutsideAnyRoomEarnsNothing() {
-        when(eligibility.isEligible(ME, ENDED)).thenReturn(false);
+        when(eligibility.isEligible(eq(ME), any(), eq(ENDED))).thenReturn(false);
 
         assertThat(service.awardFocusBlock(ME, "25-5", 1500, ENDED)).isEmpty();
 
@@ -69,17 +69,17 @@ class PointServiceTest {
     }
 
     @Test
-    void eligibilityIsAskedAboutTheMomentTheBlockEndedNotNow() {
-        when(eligibility.isEligible(ME, ENDED)).thenReturn(false);
+    void eligibilityIsAskedAboutTheBlockItselfNotNow() {
+        when(eligibility.isEligible(ME, ENDED.minusSeconds(1500), ENDED)).thenReturn(false);
 
         service.awardFocusBlock(ME, "25-5", 1500, ENDED);
 
-        verify(eligibility).isEligible(ME, ENDED);
+        verify(eligibility).isEligible(ME, ENDED.minusSeconds(1500), ENDED); // started focus length before it ended
     }
 
     @Test
     void sameBlockIsCreditedOnlyOnce() {
-        when(eligibility.isEligible(ME, ENDED)).thenReturn(true);
+        when(eligibility.isEligible(eq(ME), any(), eq(ENDED))).thenReturn(true);
         when(events.existsByUserIdAndKindAndSourceKey(ME, PointKind.FOCUS_BLOCK, "timer:" + ENDED.toEpochMilli()))
                 .thenReturn(true);
 
@@ -90,10 +90,10 @@ class PointServiceTest {
 
     @Test
     void blockWorthNothingIsNotSaved() {
-        PointProperties zero = new PointProperties(0, Map.of(), "UTC");
+        PointProperties zero = new PointProperties(0, Map.of(), "UTC", 0.8);
         PointService free = new PointService(events, eligibility, new PointRules(zero), zero,
                 Clock.fixed(NOW, ZoneOffset.UTC));
-        when(eligibility.isEligible(ME, ENDED)).thenReturn(true);
+        when(eligibility.isEligible(eq(ME), any(), eq(ENDED))).thenReturn(true);
 
         assertThat(free.awardFocusBlock(ME, "25-5", 1500, ENDED)).isEmpty();
 

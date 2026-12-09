@@ -7,5 +7,10 @@ public enum SessionEndReason {
     /** No heartbeat for longer than the timeout (connection lost). */
     TIMEOUT,
     /** The user gave up membership, so the open session was closed with it. */
-    LEFT_ROOM
+    LEFT_ROOM,
+    /**
+     * The user entered another room (one room at a time), so this one was closed. The old tab then hears
+     * SESSION_MOVED instead of SESSION_NOT_FOUND, and a public race keeps the points for the reconnect grace.
+     */
+    MOVED
 }

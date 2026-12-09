@@ -103,10 +103,12 @@ const STATUS_RETRY_MS = 2_000
  * Puan yarışı için: odaktayken hangi sayaçla çalışıldığı (report.mode: 'pomodoro' | 'stopwatch') ve süresi
  * dolarak biten pomodorolar (report.block: { n: biten blok sayısı, preset }) da yazılır. Biten blok bir kez
  * bildirilir; sunucu odak süresini kendisi sayar ve yeterince görmediği bloğa bonus vermez.
+ *
+ * visit: odaya yeniden girilince (yeni oturum) artar; durum değişmemiş olsa da yeni oturuma yeniden yazılır.
  */
-function useReportStatus(roomId, report, { onSpotTaken, onSaved, onPlaced }) {
+function useReportStatus(roomId, report, { onSpotTaken, onSaved, onPlaced }, visit = 0) {
   const mode = report.status === 'focus' ? report.mode : ''
-  const key = `${report.status}|${report.spot?.id ?? ''}|${report.spot?.slot ?? ''}|${mode}|${report.block.n}`
+  const key = `${visit}|${report.status}|${report.spot?.id ?? ''}|${report.spot?.slot ?? ''}|${mode}|${report.block.n}`
   const sent = useRef('')
   // odaya girerken zaten biten bloklar bu odada bitmedi: bildirilmez
   const sentBlock = useRef(report.block.n)
@@ -446,7 +448,7 @@ function StatusMenu({ status, away, onAway, spotName, aside, children }) {
   )
 }
 
-function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, onTimerModeChange, onLeave, onDelete, onGone, focusMode, onFocusModeChange, arriving, githubDevMode = false }) {
+function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, onTimerModeChange, onLeave, onDelete, onGone, focusMode, onFocusModeChange, arriving, githubDevMode = false, visit = 0 }) {
   const [spot, setSpot] = useState(null)
   const [spots, setSpots] = useState([])
   const [names, setNames] = useState(false)
@@ -528,6 +530,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
       },
       onPlaced: (place) => setMyPlace((cur) => (cur?.spot === place?.spot && cur?.slot === place?.slot ? cur : place)),
     },
+    visit,
   )
   const crowd = useMemo(() => occupants.map((o) => (o.me && idle ? { ...o, shown: 'idle' } : o)), [occupants, idle])
 

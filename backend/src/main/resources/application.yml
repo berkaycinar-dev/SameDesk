@@ -97,6 +97,8 @@ app:
       "90-15": 25
     # Time zone that decides where "today" starts in GET /points/me.
     day-zone: Europe/Istanbul
+    # A finished block earns points only if the user was inside a room for at least 80% of it.
+    min-block-share: 0.8
   race:
     # Score race in rooms created with it (public rooms: daily, invite rooms: weekly, see RaceRules).
     # Points for every whole minute of focus in the room (pomodoro or stopwatch).

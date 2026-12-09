@@ -10,6 +10,9 @@ import java.util.UUID;
  */
 public interface PointEligibility {
 
-    /** @param at the moment the focus block ended (not the moment the server noticed) */
-    boolean isEligible(UUID userId, Instant at);
+    /**
+     * @param from when the focus block started (its end minus its focus length)
+     * @param to   the moment the focus block ended (not the moment the server noticed)
+     */
+    boolean isEligible(UUID userId, Instant from, Instant to);
 }

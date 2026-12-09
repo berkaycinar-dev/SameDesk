@@ -33,6 +33,7 @@ public class GlobalExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
         problem.setTitle("Business rule violated");
         problem.setProperty("code", ex.getCode());
+        ex.getDetails().forEach(problem::setProperty);
         return problem;
     }
 

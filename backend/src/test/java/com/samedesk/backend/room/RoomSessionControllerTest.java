@@ -100,6 +100,19 @@ class RoomSessionControllerTest {
     }
 
     @Test
+    void heartbeatAfterMovingToAnotherRoomReturns409SessionMoved() throws Exception {
+        UUID there = UUID.randomUUID();
+        doThrow(new BusinessRuleException("SESSION_MOVED", "You are in another room now.",
+                java.util.Map.of("roomId", there)))
+                .when(sessionService).heartbeat(ME, ROOM);
+
+        mockMvc.perform(post(BASE + "/current/heartbeat"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SESSION_MOVED"))
+                .andExpect(jsonPath("$.roomId").value(there.toString()));
+    }
+
+    @Test
     void exitReturns204() throws Exception {
         mockMvc.perform(delete(BASE + "/current"))
                 .andExpect(status().isNoContent());

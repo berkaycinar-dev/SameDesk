@@ -43,6 +43,7 @@ import { startAliveBeat } from './siteAlive'
 import { useGoals } from './goals'
 import { stageTimerOf, useTimerMode } from './timerMode'
 import { loadMyRoom } from './myRoom'
+import { afterBeatError, timerTarget } from './roomPresence'
 import { THEMES } from '../rooms/themes'
 import LoadGuard from '../rooms/core/LoadGuard'
 import './theme.css'
@@ -59,6 +60,8 @@ const SoloRoomPage = lazy(() => import('./SoloRoomPage'))
 
 const DELETED_KEY = 'samedesk.account-deleted'
 const DELETED_COPY = { note: 'Hesabın ve bu tarayıcıdaki kayıtların silindi.', close: 'Kapat' }
+// Başka bir odaya geçildiğinde (ör. başka sekmede) eski odada görünen not.
+const MOVED_COPY = { note: 'Başka bir odaya geçtin.', back: 'Buraya dön' }
 
 // Sitenin kabuğu: sayfa akışı, oturum ve sitenin tasarım çerçevesi.
 // Sayfa adres çubuğundaki yolla seçilir: /sayfam, /odam... (ana sayfa /).
@@ -130,8 +133,6 @@ function focusPageStart(main) {
 
 // Girilen oda yenilemede kaybolmasın: kimliği saklanır, açılışta oda listesinde varsa ona dönülür.
 const ROOM_KEY = 'samedesk.current-room'
-// Header sayacının götürdüğü son oda sayfası: 'odam' | 'oda'.
-const STAGE_KEY = 'samedesk.last-stage'
 function loadCurrentId() {
   try {
     const id = JSON.parse(localStorage.getItem(ROOM_KEY) ?? 'null')?.id
@@ -365,6 +366,13 @@ export default function Site() {
   // (/oda adresi, yenileme, hatırlanan oda, oluşturma sonrası) karar sunucudadır: böyle bir oda ancak sunucu
   // oturumu açınca gösterilir (admittedId); 409 GITHUB_NOT_LINKED gelirse Lobi'ye dönülür, uyarı açılır.
   const [admittedId, setAdmittedId] = useState(null)
+  // Başka bir odaya geçildi (SESSION_MOVED, ör. başka sekmede): { from: bu odanın kimliği, to: şu an
+  // içinde olduğun oda ya da null } | null. Odada "Buraya dön" notu görünür; header sayacı yeni odaya götürür.
+  const [moved, setMoved] = useState(null)
+  // Odaya yeniden girilince (zaman aşımından sonra ya da "Buraya dön") artar: yeni oturuma durum yeniden yazılır.
+  const [visit, setVisit] = useState(0)
+  // "Buraya dön": bu odaya yeniden girer (öbür odadaki oturum kapanır), sinyali yeniden başlatır.
+  const resumeRef = useRef(() => {})
   // Ortak odadayken sunucuda oturum açık tutulur: girişte açılır, düzenli sinyal gider, "Odadan çık"la
   // kapanır. Başka sayfaya geçmek odadan çıkarmaz (Lobi ve header sayacı odaya geri götürür).
   // Böylece odadaki gerçek kişiler (aktif üyeler) listelenebilir.
@@ -453,10 +461,14 @@ export default function Site() {
   })
   // Arka plandaki sekmede tarayıcı zamanlayıcıları yavaşlatır; sinyal gecikip sunucu oturumu kapatırsa
   // (SESSION_NOT_FOUND) odaya yeniden girilir (sunucu boşsa eski koltuğu geri verir). Sekme öne gelince
-  // hemen sinyal gider.
+  // hemen sinyal gider. Kişi aynı anda tek odadadır: başka bir odaya girilince (ör. başka sekmede) bu odanın
+  // sinyali SESSION_MOVED alır; sinyal durur ve kendiliğinden geri girilmez (iki sekme birbirini sırayla
+  // çıkarmasın), odada "Buraya dön" notu çıkar.
   useEffect(() => {
     if (!inRoomId) return undefined
     let stopped = false
+    let away = false
+    let beat = 0
     // commit bonuslu oda ve GitHub bağlı değil ya da App kurulu değil (kurucu da olsa): oda gösterilmez,
     // uyarı açılır
     const refused = (e) => {
@@ -472,11 +484,42 @@ export default function Site() {
         if (refused(e)) return
         if (!stopped) setNotice(errorText(e, 'Odaya girilemedi.'))
       })
-    const beatNow = () =>
+    const beatNow = () => {
+      if (away) return
       heartbeat(inRoomId).catch((e) => {
-        if (!stopped && e.code === 'SESSION_NOT_FOUND') enterRoom(inRoomId).catch(refused)
+        if (stopped || away) return
+        const next = afterBeatError(e.code)
+        if (next === 'moved') {
+          away = true
+          clearInterval(beat)
+          setMoved({ from: inRoomId, to: e.roomId ?? null })
+        } else if (next === 'reenter') {
+          enterRoom(inRoomId)
+            .then(() => {
+              if (!stopped) setVisit((n) => n + 1)
+            })
+            .catch(refused)
+        }
       })
-    const beat = setInterval(beatNow, HEARTBEAT_MS)
+    }
+    const startBeat = () => {
+      clearInterval(beat)
+      beat = setInterval(beatNow, HEARTBEAT_MS)
+    }
+    resumeRef.current = () =>
+      enterRoom(inRoomId)
+        .then(() => {
+          if (stopped) return
+          away = false
+          setMoved(null)
+          setVisit((n) => n + 1)
+          startBeat()
+        })
+        .catch((e) => {
+          if (refused(e)) return
+          if (!stopped) setNotice(errorText(e, 'Odaya girilemedi.'))
+        })
+    startBeat()
     const onVisible = () => {
       if (document.visibilityState === 'visible') beatNow()
     }
@@ -485,6 +528,8 @@ export default function Site() {
       stopped = true
       clearInterval(beat)
       document.removeEventListener('visibilitychange', onVisible)
+      resumeRef.current = () => {}
+      setMoved(null)
       setAdmittedId(null)
       exitRoom(inRoomId).catch(() => {})
     }
@@ -493,7 +538,7 @@ export default function Site() {
   // sayfasına dönünce MyRoomPage gerçek durumu yeniden yazar.
   useEffect(() => {
     if (admittedId && page !== 'oda') setRoomStatus(admittedId, { status: 'away' }).catch(() => {})
-  }, [admittedId, page])
+  }, [admittedId, page, visit])
 
   // Sınır penceresi: kurduğun ya da üyesi olduğun odalardan biri silinir / ayrılınır.
   const LIMIT_ROOMS = {
@@ -758,24 +803,14 @@ export default function Site() {
   useEffect(() => {
     if (THEMES[roomTheme]) THEMES[roomTheme].Room.preload().catch(() => {})
   }, [roomTheme])
-  // header sayacı en son açılan odaya (Odam ya da ortak oda) götürür; ortak odadan çıkıldıysa Odam'a
-  // (yenilemede de hatırlanır: bu tarayıcıda STAGE_KEY)
-  const [lastStage, setLastStage] = useState(() => {
-    try {
-      return localStorage.getItem(STAGE_KEY)
-    } catch {
-      return null
-    }
-  })
-  if ((page === 'odam' || page === 'oda') && lastStage !== page) setLastStage(page)
-  useEffect(() => {
-    try {
-      if (lastStage) localStorage.setItem(STAGE_KEY, lastStage)
-    } catch {
-      /* yok say: yalnızca bu oturumda hatırlanır */
-    }
-  }, [lastStage])
-  const timerHome = current && lastStage !== 'odam' ? 'oda' : 'odam'
+  // header sayacı içinde olduğun ortak odaya götürür (Lobi'deki "Odana dön" ile aynı oda; başka sayfaya ya
+  // da Odam'a geçmek odadan çıkarmaz), ortak odada değilsen Odam'a. Başka sekmede başka odaya geçtiysen o
+  // odaya (roomPresence.timerTarget). Yenilemede girilen oda hatırlanır (ROOM_KEY).
+  const timerHome = timerTarget(current, moved, rooms)
+  const openTimer = () => {
+    if (timerHome.room && timerHome.room.id !== current?.id) enter(timerHome.room)
+    else go(timerHome.page)
+  }
   const baseClass = roomPage ? 'site-stage-main' : page === 'anasayfa' ? 'site-landing-main' : GUEST_PAGES.has(page) ? 'site-main site-main--auth' : 'site-main'
   const mainClass = navTarget ? `${baseClass} site-enter` : baseClass
   // Odaya bir gezinmeyle gelindiyse varış anı oynar (yenilemede oynamaz).
@@ -796,14 +831,14 @@ export default function Site() {
       clock: pomodoro ? formatClock(timer.remaining) : st.clock,
       progress: pomodoro && !timer.fresh && timer.total > 0 ? 1 - timer.remaining / timer.total : null,
       toggle: st.toggle,
-      theme: timerHome === 'oda' ? current.theme : loadMyRoom(user).theme,
+      theme: timerHome.room ? timerHome.room.theme : loadMyRoom(user).theme,
       ghost: Boolean(roomPage),
     }
   })()
 
   return (
     <div className={`site${focusMode ? ' site--focus' : ''}`}>
-      {!focusMode && <SiteHeader user={user} avatar={headerAvatar} pages={PAGES} page={page} navPage={NAV_OF[page] ?? page} onGo={go} onLogout={signOut} modePref={modePref} onModeChange={setModePref} wide={Boolean(roomPage)} timer={headerTimer} onTimerOpen={() => go(timerHome)} />}
+      {!focusMode && <SiteHeader user={user} avatar={headerAvatar} pages={PAGES} page={page} navPage={NAV_OF[page] ?? page} onGo={go} onLogout={signOut} modePref={modePref} onModeChange={setModePref} wide={Boolean(roomPage)} timer={headerTimer} onTimerOpen={openTimer} />}
 
       {/* Sayfa adı gezinmeden sonra burada duyurulur; aynı ad tekrar gelirse önce boşaltılır (go). */}
       <p className="sr-only" role="status" aria-live="polite">
@@ -827,6 +862,14 @@ export default function Site() {
           <div className="site-notice site-notice--waking" role="status">
             <span className="site-notice__pulse" aria-hidden="true" />
             <span>{rooms.length ? WAKING_NOTE : WAKING_NOTE_EMPTY}</span>
+          </div>
+        )}
+        {page === 'oda' && shownRoom && moved?.from === shownRoom.id && (
+          <div className="site-notice" role="status">
+            <span>{MOVED_COPY.note}</span>
+            <button type="button" className="site-btn site-btn--small site-btn--primary" onClick={() => resumeRef.current()}>
+              {MOVED_COPY.back}
+            </button>
           </div>
         )}
         {page === 'anasayfa' && deletedNote && (
@@ -864,6 +907,7 @@ export default function Site() {
                 onFocusModeChange={setFocusMode}
                 arriving={arriving}
                 githubDevMode={github?.devMode === true}
+                visit={visit}
                 onLeave={(session) => {
                   setCurrentId(null)
                   go('lobi')
