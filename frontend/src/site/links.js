@@ -8,3 +8,22 @@ export const urlOf = (id) => (id === 'anasayfa' ? '/' : `/${id}`)
  * tarayıcıya kalır (yeni sekme, yeni pencere, indirme).
  */
 export const isPlainClick = (e) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && !e.defaultPrevented
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * Adres yolunu sayfaya ve parametresine ayırır: "/oda/<id>/" → { page: 'oda', param: '<id>' }. Baştaki ve
+ * sondaki eğik çizgi atılır, sayfa adı küçük harfe iner; parametre olduğu gibi kalır (davet kodu, oda id).
+ * Üç ve daha çok parçalı yol bilinmeyen sayfa olur (bulunamadı).
+ */
+export function parsePath(path) {
+  const parts = path.replace(/^\/+|\/+$/g, '').split('/')
+  if (parts.length > 2) return { page: parts.join('/'), param: null }
+  return { page: parts[0].toLowerCase(), param: parts[1] || null }
+}
+
+/** Oda adresindeki kimlik: geçerli UUID ise küçük harfli hâli, değilse null. */
+export const roomIdOf = (param) => (param && UUID.test(param) ? param.toLowerCase() : null)
+
+/** Ortak odanın adresi. */
+export const roomUrl = (id) => urlOf(`oda/${id}`)

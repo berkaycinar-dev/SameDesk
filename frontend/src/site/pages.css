@@ -2407,6 +2407,13 @@ p.invite-code {
   margin-block: -10px;
 }
 
+/* genel odada "Bağlantıyı kopyala": simge ve metin arası */
+.invite-code .link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .invite-code code {
   padding: 3px 8px;
   border-radius: var(--radius-sm);
@@ -3917,6 +3924,7 @@ p.account__saved {
 
   .stage--focus {
     --panel-w: min(300px, 40vw);
+    --panel-right: max(8px, env(safe-area-inset-right));
     display: block;
     height: 100svh;
   }

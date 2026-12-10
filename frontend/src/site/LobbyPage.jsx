@@ -13,6 +13,7 @@ import ThemeLabel from './ThemeLabel'
 import { revealEl } from './scroll'
 import Icon from './AvatarIcons'
 import { PortraitShot } from './PersonCard'
+import NavLink from './NavLink'
 
 const LockIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -513,10 +514,17 @@ function RoomCard({ room, people, onOpen, onRemove }) {
             </span>
           </div>
           <div className="lobby-room__actions">
-            <button type="button" className="site-btn site-btn--primary" onClick={() => onOpen(room)} aria-label={locked ? LOBBY_COPY.codeLabel(room.name) : LOBBY_COPY.enter(room.name)}>
-              {locked && <LockIcon />}
-              {locked ? LOBBY_COPY.enterCode : LOBBY_COPY.enterShort}
-            </button>
+            {/* kodlu oda kod penceresini açar; diğerleri odanın adresine bağlantı (Ctrl/orta tık yeni sekme) */}
+            {locked ? (
+              <button type="button" className="site-btn site-btn--primary" onClick={() => onOpen(room)} aria-label={LOBBY_COPY.codeLabel(room.name)}>
+                <LockIcon />
+                {LOBBY_COPY.enterCode}
+              </button>
+            ) : (
+              <NavLink to={`oda/${room.id}`} onGo={() => onOpen(room)} className="site-btn site-btn--primary" aria-label={LOBBY_COPY.enter(room.name)}>
+                {LOBBY_COPY.enterShort}
+              </NavLink>
+            )}
           </div>
         </div>
         {/* içeridekiler yalnızca üyesi olunan odalarda gelir (sunucu kuralı); diğerlerinde satır yok.
@@ -674,9 +682,9 @@ export default function LobbyPage({ rooms, joined, username, waking = false, cur
               {LOBBY_COPY.stillIn}
             </p>
           </div>
-          <button type="button" className="site-btn site-btn--primary" onClick={onResume}>
+          <NavLink to={`oda/${current.id}`} onGo={onResume} className="site-btn site-btn--primary">
             {LOBBY_COPY.resume}
-          </button>
+          </NavLink>
         </section>
       )}
       <header className="lobby-head">
@@ -834,9 +842,9 @@ export default function LobbyPage({ rooms, joined, username, waking = false, cur
                         <ThemeLabel theme={room.theme} /> · {sinceText(at)}
                       </span>
                     </span>
-                    <button type="button" className="site-btn site-btn--primary lobby-recent__go" onClick={() => onEnter(room)} aria-label={LOBBY_COPY.enter(room.name)}>
+                    <NavLink to={`oda/${room.id}`} onGo={() => onEnter(room)} className="site-btn site-btn--primary lobby-recent__go" aria-label={LOBBY_COPY.enter(room.name)}>
                       {LOBBY_COPY.enterShort}
-                    </button>
+                    </NavLink>
                     <button type="button" className="lobby-recent__remove" aria-label={`${room.name} odasını listeden kaldır`} title="Listeden kaldır" onClick={() => onForget(room.id)}>
                       ×
                     </button>

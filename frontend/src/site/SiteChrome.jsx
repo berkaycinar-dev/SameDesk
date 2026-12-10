@@ -297,7 +297,8 @@ function HeaderTimer({ timer, onOpen }) {
   const state = TIMER_COPY.state(timer)
   return (
     <div className="hdr-timer" data-running={timer.running || undefined} data-idle={(timer.fresh && !timer.running) || undefined} data-phase={timer.phase} data-ghost={timer.ghost || undefined} inert={timer.ghost || undefined} aria-hidden={timer.ghost || undefined}>
-      <button type="button" className="hdr-timer__open" onClick={onOpen} aria-label={TIMER_COPY.open(timer, state)}>
+      {/* gerçek bağlantı (/oda/<id> ya da /odam): Ctrl/orta tık yeni sekmede açar */}
+      <NavLink to={timer.to} onGo={onOpen} className="hdr-timer__open" aria-label={TIMER_COPY.open(timer, state)}>
         <span className="hdr-timer__shot" aria-hidden="true">
           <RoomShot theme={timer.theme} className="hdr-timer__img" />
         </span>
@@ -315,7 +316,7 @@ function HeaderTimer({ timer, onOpen }) {
             </span>
           )}
         </span>
-      </button>
+      </NavLink>
       <button type="button" className="hdr-timer__toggle" onClick={timer.toggle} aria-label={timer.running ? TIMER_COPY.pause : TIMER_COPY.start}>
         {timer.running ? <PauseIcon /> : <PlayIcon />}
       </button>
