@@ -43,6 +43,12 @@ html:has(dialog:modal) {
   line-height: 1.5;
 }
 
+/* odak modunda oda çentik payına kadar uzanır (pay sayfa renginde ayrı şerit kalmasın); sayaç paneli
+   çentikten pages.css'teki --panel-right ile uzak durur */
+.site--focus {
+  padding-inline: 0;
+}
+
 /* İki ses: sayfa başlığı (h1) başlık fontu (Rubik, 33 px); alt başlık (h2, h3, kart ve
    bölüm başlığı) ile okunan ve tıklanan her şey Inter. Alt başlığı boyut, ağırlık ve sıkı harf aralığı
    ayırır. Piksel ayrıntısı aşağıda. */

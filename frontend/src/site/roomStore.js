@@ -51,6 +51,12 @@ export const deleteRoom = (roomId) => api(`/api/v1/rooms/${roomId}`, { method: '
 /** Davetli odanın üyeliğinden ayrılır (sahip ayrılamaz, odayı siler). */
 export const leaveRoom = (roomId) => api(`/api/v1/rooms/${roomId}/leave`, { method: 'POST' })
 
+/**
+ * Tek oda (oda adresi /oda/<id>). Özel odayı üye olmayana sunucu 404 (ROOM_NOT_FOUND) verir: oda var mı
+ * yok mu belli olmaz.
+ */
+export const fetchRoom = async (roomId) => fromApi(await api(`/api/v1/rooms/${roomId}`))
+
 /** Herkese açık odalar + üyesi olduğun (gizliler dahil) odalar; en yeni başta, tekrarsız. */
 export async function fetchRooms() {
   const [open, mine] = await Promise.all([api('/api/v1/rooms?scope=PUBLIC'), api('/api/v1/rooms?scope=MINE')])

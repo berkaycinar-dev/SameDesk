@@ -22,6 +22,7 @@ import { matesDiff } from './roomPresence'
 import { useAutoAway } from './autoAway'
 import useShortcut from './useShortcut'
 import Notice from './Notice'
+import { roomUrl } from './links'
 
 // Odadaki gerçek kişiler (ve molaya kalkan, uzağa geçen) bu aralıkla sunucudan tazelenir. Kendi durumun
 // değişince hemen de tazelenir. (Canlı bağlantı siteye bağlanınca aynı veri 2 sn'de bir kendiliğinden gelir.)
@@ -178,6 +179,14 @@ const STATUS_LABELS = { idle: 'Masada', focus: 'Odakta', break: 'Molada', away: 
 
 // Durum sayaçtan gelir (sayaç durmuşken: Masada, odak bloku: Odakta, mola: Molada); elle yalnızca
 // Uzakta seçilir.
+// Genel odanın adresini kopyalama (/oda/<id>).
+const LINK_COPY = {
+  copy: 'Bağlantıyı kopyala',
+  done: 'Kopyalandı',
+  copied: 'Oda bağlantısı kopyalandı.',
+  failed: 'Kopyalanamadı. Adres çubuğundaki bağlantıyı elle kopyalayabilirsin.',
+}
+
 const STATUS_COPY = {
   label: 'Durumun',
   // çipin ekran okuyucu adı: "Durumun: Odakta"
@@ -304,15 +313,41 @@ function StatusText({ person, now, compact = false }) {
 
 // Çok kişili oda: oda tam alanda, sağ panelde durum, sayaç, sıralama ve odadakiler. Oda seçilmemişse
 // odalar sayfasına yönlendirir.
-// waiting: oda biliniyor ama sunucu henüz içeri almadı (commit bonuslu oda; GitHub bağı sunucuda bakılır).
-export default function MyRoomPage({ room, onBrowse, waiting = false, ...rest }) {
+// Odasız durumlar. Bulunamadı metni özel odada üye olmayana da aynı: oda var mı yok mu belli olmaz.
+const EMPTY_COPY = {
+  waiting: 'Odaya giriliyor…',
+  none: 'Henüz bir odaya girmedin',
+  browse: 'Odalara göz at',
+  missing: 'Oda bulunamadı',
+  missingNote: 'Bağlantı yanlış olabilir ya da oda kapanmış olabilir.',
+  failed: 'Odaya girilemedi',
+  back: 'Lobi’ye dön',
+}
+
+// waiting: oda biliniyor ama sunucu henüz içeri almadı (commit bonuslu oda; GitHub bağı sunucuda bakılır)
+// ya da adresteki oda (/oda/<id>) açılıyor. problem: adresteki odaya girilemedi ('missing' | 'failed');
+// nedeni ('failed') sayfanın üstündeki bildirimde.
+export default function MyRoomPage({ room, onBrowse, waiting = false, problem = null, ...rest }) {
+  if (!room && problem) {
+    return (
+      <div className="site-main">
+        <section className="site-card empty-state">
+          <h1>{problem === 'missing' ? EMPTY_COPY.missing : EMPTY_COPY.failed}</h1>
+          {problem === 'missing' && <p className="site-muted">{EMPTY_COPY.missingNote}</p>}
+          <button type="button" className="site-btn site-btn--primary" onClick={onBrowse}>
+            {EMPTY_COPY.back}
+          </button>
+        </section>
+      </div>
+    )
+  }
   if (!room && waiting) {
     return (
       <div className="site-main">
         <section className="site-card empty-state" aria-busy="true">
-          <h1>Odaya giriliyor…</h1>
+          <h1>{EMPTY_COPY.waiting}</h1>
           <button type="button" className="site-btn" onClick={onBrowse}>
-            Odalara göz at
+            {EMPTY_COPY.browse}
           </button>
         </section>
       </div>
@@ -322,9 +357,9 @@ export default function MyRoomPage({ room, onBrowse, waiting = false, ...rest })
     return (
       <div className="site-main">
         <section className="site-card empty-state">
-          <h1>Henüz bir odaya girmedin</h1>
+          <h1>{EMPTY_COPY.none}</h1>
           <button type="button" className="site-btn site-btn--primary" onClick={onBrowse}>
-            Odalara göz at
+            {EMPTY_COPY.browse}
           </button>
         </section>
       </div>
@@ -682,10 +717,13 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
     }
     flash('failed', 8000)
   }
-  const copyCode = () => {
+  // davet kodu (özel oda) ya da odanın adresi (genel oda); ikisi aynı odada olmaz, kopyalama durumu ortak
+  const copyText = (text) => {
     if (!navigator.clipboard?.writeText) return copyFailed()
-    navigator.clipboard.writeText(room.code).then(() => flash('ok', 1600), copyFailed)
+    navigator.clipboard.writeText(text).then(() => flash('ok', 1600), copyFailed)
   }
+  const copyCode = () => copyText(room.code)
+  const copyLink = () => copyText(new URL(roomUrl(room.id), window.location.origin).href)
 
   // Mola yeri seçmek molayı başlatmaz: molada o yere yürünür, değilse sıradaki molada.
   const goToSpot = (s) => setSpot(s)
@@ -737,6 +775,19 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
               <span className={copy === 'failed' ? 'invite-code__msg' : 'sr-only'} role="status">
                 {copy === 'ok' && 'Davet kodu kopyalandı.'}
                 {copy === 'failed' && 'Kopyalanamadı. Kod seçili; elle kopyalayabilirsin.'}
+              </span>
+            </p>
+          )}
+          {/* genel odanın adresi herkeste açılır; özel odanın adresi üye olmayana açılmaz (davet bağlantısı F-Q1) */}
+          {room.access === 'public' && (
+            <p className="invite-code">
+              <button type="button" className="link-btn" onClick={copyLink} data-done={copy === 'ok' || undefined}>
+                <Icon name={copy === 'ok' ? 'check' : 'copy'} size={16} />
+                {copy === 'ok' ? LINK_COPY.done : LINK_COPY.copy}
+              </button>
+              <span className={copy === 'failed' ? 'invite-code__msg' : 'sr-only'} role="status">
+                {copy === 'ok' && LINK_COPY.copied}
+                {copy === 'failed' && LINK_COPY.failed}
               </span>
             </p>
           )}

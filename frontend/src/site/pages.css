@@ -2407,6 +2407,13 @@ p.invite-code {
   margin-block: -10px;
 }
 
+/* genel odada "Bağlantıyı kopyala": simge ve metin arası */
+.invite-code .link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .invite-code code {
   padding: 3px 8px;
   border-radius: var(--radius-sm);
@@ -3917,6 +3924,7 @@ p.account__saved {
 
   .stage--focus {
     --panel-w: min(300px, 40vw);
+    --panel-right: max(8px, env(safe-area-inset-right));
     display: block;
     height: 100svh;
   }
@@ -6133,13 +6141,23 @@ button.people__row.people__row--me {
 
 /* pasif seçenek (kilitli süre, düşük kalitede huzme): soluklaştırılmaz, okunur kalır; kabartısı kalkar,
    zemini batar, yazısı sessizleşir */
-.mode-choice button:disabled {
+.mode-choice button:disabled,
+.mode-choice button[aria-disabled='true'] {
   border-style: solid;
   background: var(--surface-sunken);
   box-shadow: none;
   color: var(--muted);
   cursor: not-allowed;
   opacity: 1;
+}
+
+/* hazır olmayan seçeneğin "Yakında" etiketi (dil) */
+.settings__soon {
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--text-micro);
 }
 
 /* hedef değeri ve yanında bu günün / haftanın ilerleme çubuğu */

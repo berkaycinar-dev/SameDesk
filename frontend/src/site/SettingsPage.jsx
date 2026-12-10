@@ -13,10 +13,14 @@ import { weekOf } from './weekStats'
 
 // Ayarlar: header'daki hesap menüsünden açılır. Siteyle ilgili tercihler tek yerde: görünüm, dil, sayaç ve
 // çalışma hedefleri. Hesapla ilgili olanlar (ad, şifre) Hesap ayarları'nda kalır.
-// Dil seçimi yok: site yalnızca Türkçe (çeviri gelince Görünüm'e eklenir).
+// Dil: site şimdilik yalnızca Türkçe; English görünür ama pasif (aria-disabled: odaklanır, notu okunur).
 const SETTINGS_COPY = {
   title: 'Ayarlar',
   look: 'Görünüm',
+  language: 'Dil',
+  languageGroup: 'Site dili',
+  languageHint: 'Site şimdilik yalnızca Türkçe. İngilizce çeviri hazırlanıyor.',
+  soon: 'Yakında',
   theme: 'Tema',
   quality: 'Oda görüntüsü',
   qualityGroup: 'Oda görüntü kalitesi',
@@ -54,6 +58,11 @@ const SETTINGS_COPY = {
   edit: 'Hedefleri değiştir',
   progress: (label, pct) => `${label}: hedefin yüzde ${pct}’i tamam`,
 }
+
+const LANGUAGES = [
+  { id: 'tr', label: 'Türkçe', ready: true },
+  { id: 'en', label: 'English', ready: false },
+]
 
 // hedef değeri ve yanında ilerleme çubuğu (Sayfam'daki haftalık çubukla aynı)
 function GoalValue({ label, minutes, goal }) {
@@ -122,6 +131,22 @@ export default function SettingsPage({ modePref, onModeChange, timer, timerMode,
             <div className="account__rows">
               <Row label={SETTINGS_COPY.theme}>
                 <ModeChoice pref={modePref} onChange={onModeChange} />
+              </Row>
+              <Row label={SETTINGS_COPY.language} hint={<span id="ayarDilNot">{SETTINGS_COPY.languageHint}</span>}>
+                <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.languageGroup}>
+                  {LANGUAGES.map((l) =>
+                    l.ready ? (
+                      <button key={l.id} type="button" lang={l.id} aria-pressed="true">
+                        {l.label}
+                      </button>
+                    ) : (
+                      <button key={l.id} type="button" lang={l.id} aria-pressed="false" aria-disabled="true" aria-describedby="ayarDilNot">
+                        {l.label}
+                        <span className="settings__soon" lang="tr">{SETTINGS_COPY.soon}</span>
+                      </button>
+                    ),
+                  )}
+                </div>
               </Row>
               <Row label={SETTINGS_COPY.quality} hint={SETTINGS_COPY.qualityHint}>
                 <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.qualityGroup}>

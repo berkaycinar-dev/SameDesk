@@ -11,7 +11,7 @@ import LobbyPage from './LobbyPage'
 import { LegalPage } from './LegalPages'
 import NotFoundPage from './NotFoundPage'
 import Notice from './Notice'
-import { urlOf } from './links'
+import { parsePath, roomIdOf, urlOf } from './links'
 import {
   HEARTBEAT_MS,
   MAX_OWNED_ROOMS,
@@ -19,6 +19,7 @@ import {
   deleteRoom,
   enterRoom,
   exitRoom,
+  fetchRoom,
   fetchRooms,
   forgetJoin,
   heartbeat,
@@ -105,11 +106,34 @@ const MOVED = { katil: 'lobi' }
 const GUEST_PAGES = new Set(['giris', 'kayit', 'sifremi-unuttum'])
 // Oturum olsun olmasın herkesin açabildiği sayfalar.
 const PUBLIC_PAGES = new Set(['anasayfa', 'kosullar', 'gizlilik'])
+// Ortak odaya giriş düğmesi olan sayfalar: odadan çıkınca geri dönülür.
+const ROOM_ENTRY_PAGES = new Set(['lobi', 'sayfam', 'anasayfa'])
 
-// Adres: sayfa yolun kendisidir (/sayfam, /lobi...); ana sayfa "/". Sunucu (vercel.json, Vite) her yolda
-// uygulamayı açar, sayfayı burası seçer.
+// Adres: sayfa yolun kendisidir (/sayfam, /lobi...); ana sayfa "/". Ortak oda /oda/<id> (links.parsePath).
+// Sunucu (vercel.json, Vite) her yolda uygulamayı açar, sayfayı burası seçer.
 const urlPage = () => decodeURIComponent(window.location.pathname).replace(/^\/+|\/+$/g, '')
 const atUrl = (id) => urlPage() === (id === 'anasayfa' ? '' : id)
+
+// Oturumsuz açılan uygulama adresi (ör. paylaşılan /oda/<id>): girişten ya da kayıttan sonra oraya dönülür.
+// Sekmeye özel; başka bir sayfaya gidince unutulur.
+const RETURN_KEY = 'samedesk.return-to'
+function keepReturn(path) {
+  try {
+    if (path) sessionStorage.setItem(RETURN_KEY, path)
+    else sessionStorage.removeItem(RETURN_KEY)
+  } catch {
+    /* yok say: girişten sonra Sayfam açılır */
+  }
+}
+function takeReturn() {
+  try {
+    const path = sessionStorage.getItem(RETURN_KEY)
+    sessionStorage.removeItem(RETURN_KEY)
+    return path
+  } catch {
+    return null
+  }
+}
 
 // Eski adresler (/#lobi) yeni biçime (/lobi) çevrilir: paylaşılmış, kaydedilmiş bağlantılar çalışmaya
 // devam eder. Uygulama açılmadan, bir kez.
@@ -160,10 +184,12 @@ function loadCurrentId() {
 
 // İstenen sayfa oturuma göre düzeltilir: oturum yoksa uygulama sayfaları girişe, oturum varken
 // giriş / kayıt sayfası Sayfam'a döner. Boş adres varsayılan sayfaya, bilinmeyen adres "bulunamadı"
-// sayfasına gider (sessizce yönlendirilmez; adres çubuğunda yazılan kalır).
+// sayfasına gider (sessizce yönlendirilmez; adres çubuğunda yazılan kalır). Parametre yalnızca odada var
+// (/oda/<id>); başka sayfada parametre "bulunamadı".
 const NOT_FOUND = 'bulunamadi'
-function resolvePage(requestedId, user) {
+function resolvePage({ page: requestedId, param }, user) {
   const id = MOVED[requestedId] ?? requestedId
+  if (param && id !== 'oda') return NOT_FOUND
   if (APP_PAGES.has(id)) return user ? id : 'giris'
   if (PUBLIC_PAGES.has(id)) return id
   if (GUEST_PAGES.has(id)) return user ? 'sayfam' : id
@@ -252,7 +278,11 @@ export default function Site() {
   }, [timer.running])
   // Site açıkken bunu düzenli yazar; site kapalıyken çalışan sayaçlar sonraki açılışta duraklatılmış gelir.
   useEffect(() => startAliveBeat(), [])
-  const page = resolvePage(requested, user)
+  const route = parsePath(requested)
+  const page = resolvePage(route, user)
+  // Adresteki oda: /oda/<id>. roomParam yazılan parça, urlRoomId geçerli UUID'si (yoksa null: bulunamadı).
+  const roomParam = page === 'oda' ? route.param : null
+  const urlRoomId = roomIdOf(roomParam)
   // Eski kayıtta avatar hâlâ varsayılan adı ("Sen") taşıyorsa sayfalarda hesabın görünen adı görünür:
   // Sayfam, Avatarım ve odalarda aynı ad.
   const myAvatar = user ? { ...avatar, name: user.displayName } : avatar
@@ -399,18 +429,33 @@ export default function Site() {
   const inRoomId = user && current ? current.id : null
   const showWaking = waking && (page === 'lobi' || page === 'sayfam')
   const shownRoom = current && (!current.commitBonus || admittedId === current.id) ? current : null
+  // Adres başka bir odayı gösteriyorsa (girilene kadar) içinde olduğun oda gösterilmez. /oda (kimliksiz)
+  // içinde olduğun odayı açar.
+  const roomOnPage = roomParam && urlRoomId !== currentId ? null : shownRoom
+  // Adresteki odaya girilemedi: { id, problem: 'missing' | 'failed' } | null. Geçersiz UUID hemen "bulunamadı".
+  const [urlRoom, setUrlRoom] = useState(null)
+  const roomProblem = roomParam && !urlRoomId ? 'missing' : urlRoom && urlRoom.id === urlRoomId ? urlRoom.problem : null
+  // Odaya gelinen sayfa: "Odadan çık" oraya döner (oda girişi olan sayfalar; yenilemede ve diğerlerinde Lobi).
+  const roomFrom = useRef('lobi')
+  const prevPage = useRef(page)
+  useEffect(() => {
+    if (page === 'oda' && prevPage.current !== 'oda') roomFrom.current = ROOM_ENTRY_PAGES.has(prevPage.current) ? prevPage.current : 'lobi'
+    prevPage.current = page
+  }, [page])
   // Geri / ileri düğmeleri. Avatar sayfasında kaydedilmemiş değişiklik varsa adres avatar sayfasında
   // tutulur ve önce sorulur (UnsavedAvatarDialog).
   useEffect(() => {
     const sync = () => {
       const next = urlPage()
-      if (leaveGuard.current && next !== 'avatar') {
+      const nextPage = parsePath(next).page
+      if (leaveGuard.current && nextPage !== 'avatar') {
         window.history.pushState(null, '', urlOf('avatar'))
         setLeaving(next)
         return
       }
       setRequested(next)
-      setNavTarget(next)
+      setNavTarget(nextPage)
+      setUrlRoom(null)
       setReceipt(null)
       setFocusMode(false)
     }
@@ -427,14 +472,20 @@ export default function Site() {
     }
   }, [currentId])
 
-  // Düzeltilen sayfa adres çubuğuna da yazılır (geçmişe yeni kayıt eklemeden).
+  // Düzeltilen sayfa adres çubuğuna da yazılır (geçmişe yeni kayıt eklemeden). Oda adresi küçük harfe iner;
+  // kimliksiz /oda içinde olduğun odanın adresini alır. Oturumsuz açılan uygulama adresi girişten sonrası
+  // için saklanır.
   useEffect(() => {
-    if (page !== NOT_FOUND && !atUrl(page)) window.history.replaceState(null, '', urlOf(page))
-  }, [page])
+    if (page === NOT_FOUND) return
+    const asked = parsePath(urlPage()).page
+    if (page === 'giris' && APP_PAGES.has(MOVED[asked] ?? asked)) keepReturn(urlPage())
+    const want = page !== 'oda' ? page : roomParam ? `oda/${urlRoomId ?? roomParam}` : currentId ? `oda/${currentId}` : page
+    if (!atUrl(want)) window.history.replaceState(null, '', urlOf(want))
+  }, [page, roomParam, urlRoomId, currentId])
 
   // Sekme başlığı sayfanın adı (pageTitle.js); ortak odada odanın adı, oda listesi sonradan gelirse yenilenir.
   // Canlı bölge aynı adı yalnızca bir gezinmeden sonra söyler (yenilemede değil).
-  const currentName = current?.name
+  const currentName = roomOnPage?.name
   useEffect(() => setDocTitle(docTitle(page, currentName)), [page, currentName])
   const announce = navTarget ? (pageName(page, currentName) ?? '') : ''
   // Gezinmeden sonra odak yeni sayfanın başına taşınır. Tembel sayfada parça inene kadar main izlenir;
@@ -451,15 +502,19 @@ export default function Site() {
   }, [page, navTarget])
 
   // force: kaydedilmemiş avatar uyarısını atla (uyarıda karar verildi ya da çıkış yapılıyor).
+  // id sayfa ya da parametreli yol (oda/<id>).
   const go = (id, { force = false, theme } = {}) => {
-    if (!force && leaveGuard.current && id !== 'avatar') {
+    const target = parsePath(id).page
+    if (!force && leaveGuard.current && target !== 'avatar') {
       setLeaving(id)
       return
     }
+    if (!GUEST_PAGES.has(target)) keepReturn(null)
     if (!atUrl(id)) window.history.pushState(null, '', urlOf(id))
     setRequested(id)
     setCreateTheme(theme)
-    setNavTarget(id)
+    setNavTarget(target)
+    setUrlRoom(null)
     setReceipt(null)
     setFocusMode(false)
     window.scrollTo(0, 0)
@@ -604,16 +659,16 @@ export default function Site() {
   const enter = async (room, { githubOk = false } = {}) => {
     if (!user) {
       go('giris')
-      return
+      return false
     }
     const returnTo = { kind: 'enter', roomId: room.id }
     if (!githubOk && needsGithubLink(room, github)) {
       askGithub(GITHUB_NOT_LINKED, returnTo)
-      return
+      return false
     }
     if (!githubOk && needsGithubInstall(room, github)) {
       askGithub(GITHUB_APP_NOT_INSTALLED, returnTo)
-      return
+      return false
     }
     try {
       if (room.access === 'invite') {
@@ -622,15 +677,16 @@ export default function Site() {
       }
       await enterRoom(room.id)
     } catch (e) {
-      if (showLimit(e.code)) return
-      if (askGithub(e.code, returnTo)) return
+      if (showLimit(e.code)) return false
+      if (askGithub(e.code, returnTo)) return false
       const why = { ROOM_FULL: ENTER_COPY.full, ROOM_NOT_FOUND: ENTER_COPY.notFound }[e.code]
       say(why ?? errorText(e, ENTER_COPY.failed), why ? 'warn' : 'error')
-      return
+      return false
     }
     setJoined(recordJoin(user, room.id))
     setCurrentId(room.id)
-    go('oda')
+    go(`oda/${room.id}`)
+    return true
   }
   // Davet koduyla giriş: oda sunucuda koddan bulunur, üye olunur ve girilir. Başarısızsa hata metni
   // (lobideki kod kutusunda görünür), başarılıysa null. Davetli oda sınırında sınır penceresi açılır.
@@ -660,7 +716,7 @@ export default function Site() {
     }
     setJoined(recordJoin(user, room.id))
     setCurrentId(room.id)
-    go('oda')
+    go(`oda/${room.id}`)
     return null
   }
   // Oda sunucuda oluşturulur; başarısızsa hata metni oluşturma sayfasına döner, başarılıysa null. Oda
@@ -671,7 +727,7 @@ export default function Site() {
       setRooms((list) => [room, ...list.filter((r) => r.id !== room.id)])
       setJoined(recordJoin(user, room.id))
       setCurrentId(room.id)
-      go('oda')
+      go(`oda/${room.id}`)
       return null
     } catch (e) {
       if (showLimit(e.code)) return `En fazla ${MAX_OWNED_ROOMS} oda kurabilirsin. Birini silip tekrar dene.`
@@ -731,6 +787,50 @@ export default function Site() {
     say(installed ? GITHUB_SITE_COPY.installed : returnTo.kind === 'create' ? GITHUB_SITE_COPY.linkedCreate : GITHUB_SITE_COPY.linked, 'success')
   }
   const githubInstalled = (status, returnTo) => githubLinked(status, returnTo, { installed: true })
+  // Adres (/oda/<id>; derin bağlantı, yenileme, geri / ileri) içinde olmadığın bir odayı gösteriyor ya da
+  // oda listede yok: oda listeden, yoksa sunucudan okunur ve Lobi'deki giriş akışıyla girilir. Sunucu 404
+  // derse (özel odada üye olmayana da) "bulunamadı"; giriş reddedilirse (dolu, GitHub) neden bildirimde.
+  // again: sunucu uyanıyorsa biraz sonra yeniden dener (true), süre dolduysa false.
+  const openUrlRoom = useEffectEvent(async (id, alive, again) => {
+    try {
+      const room = rooms.find((r) => r.id === id) ?? (await fetchRoom(id))
+      if (!alive()) return
+      setNotice((n) => (n && WAKING_TEXTS.includes(n.text) ? null : n))
+      setRooms((list) => (list.some((r) => r.id === room.id) ? list : [room, ...list]))
+      // yenileme: zaten bu odadasın, oda yalnızca listede yoktu
+      if (id === currentId) return
+      if (!(await enter(room)) && alive()) setUrlRoom({ id, problem: 'failed' })
+    } catch (e) {
+      // oturum bitti: giriş sayfası açılır, adres girişten sonrası için saklanır
+      if (!alive() || !readSession()) return
+      if (serverWaking(e) && again()) {
+        say(errorText(e))
+        return
+      }
+      const missing = e.status === 404 || e.code === 'ROOM_NOT_FOUND'
+      setUrlRoom({ id, problem: missing ? 'missing' : 'failed' })
+      if (!missing) say(errorText(e, ENTER_COPY.failed))
+    }
+  })
+  // Oda listeye eklenince (giriş sürerken) etki yeniden başlamasın diye tek koşul: açılacak oda var mı.
+  const urlRoomPending = Boolean(urlRoomId) && urlRoom?.id !== urlRoomId && (urlRoomId !== currentId || !rooms.some((r) => r.id === urlRoomId))
+  useEffect(() => {
+    if (!userId || !urlRoomPending) return undefined
+    let stale = false
+    let retry
+    const started = Date.now()
+    const again = () => {
+      if (Date.now() - started >= WAKE_WAIT_MS) return false
+      retry = setTimeout(open, WAKE_RETRY_MS)
+      return true
+    }
+    const open = () => openUrlRoom(urlRoomId, () => !stale, again)
+    open()
+    return () => {
+      stale = true
+      clearTimeout(retry)
+    }
+  }, [userId, urlRoomId, urlRoomPending])
   // Oda silme (sahip) ya da davetli odadan ayrılma (üye): listeden ve geçmişten çıkar. Hata metni ya da null.
   const forgetRoom = (roomId) => {
     setRooms((list) => list.filter((r) => r.id !== roomId))
@@ -814,7 +914,8 @@ export default function Site() {
     setRooms(loadRoomsCache(u.id))
     setNotice(null)
     setSessionEnded(false)
-    go('sayfam')
+    // oturumsuz açılan adres (ör. paylaşılan oda) varsa oraya, yoksa Sayfam'a
+    go(takeReturn() ?? 'sayfam')
   }
   // sayaç çalışırken çıkış önce sorulur (seans yarıda kalır); çalışmıyorsa sormadan çıkılır
   const signOut = () => {
@@ -836,9 +937,9 @@ export default function Site() {
     go('anasayfa', { force: true })
   }
 
-  const roomPage = page === 'odam' || (page === 'oda' && shownRoom)
+  const roomPage = page === 'odam' || (page === 'oda' && roomOnPage)
   // oda sayfasında tema parçası sayfa parçasını beklemeden istenir; inmezse odadaki LoadGuard gösterir
-  const roomTheme = page === 'odam' ? loadMyRoom(user).theme : page === 'oda' ? shownRoom?.theme : null
+  const roomTheme = page === 'odam' ? loadMyRoom(user).theme : page === 'oda' ? roomOnPage?.theme : null
   useEffect(() => {
     if (THEMES[roomTheme]) THEMES[roomTheme].Room.preload().catch(() => {})
   }, [roomTheme])
@@ -846,9 +947,10 @@ export default function Site() {
   // da Odam'a geçmek odadan çıkarmaz), ortak odada değilsen Odam'a. Başka sekmede başka odaya geçtiysen o
   // odaya (roomPresence.timerTarget). Yenilemede girilen oda hatırlanır (ROOM_KEY).
   const timerHome = timerTarget(current, moved, rooms)
+  const timerTo = timerHome.room ? `oda/${timerHome.room.id}` : timerHome.page
   const openTimer = () => {
     if (timerHome.room && timerHome.room.id !== current?.id) enter(timerHome.room)
-    else go(timerHome.page)
+    else go(timerTo)
   }
   const baseClass = roomPage ? 'site-stage-main' : page === 'anasayfa' ? 'site-landing-main' : GUEST_PAGES.has(page) ? 'site-main site-main--auth' : 'site-main'
   const mainClass = navTarget ? `${baseClass} site-enter` : baseClass
@@ -870,6 +972,7 @@ export default function Site() {
       clock: pomodoro ? formatClock(timer.remaining) : st.clock,
       progress: pomodoro && !timer.fresh && timer.total > 0 ? 1 - timer.remaining / timer.total : null,
       toggle: st.toggle,
+      to: timerTo,
       theme: timerHome.room ? timerHome.room.theme : loadMyRoom(user).theme,
       ghost: Boolean(roomPage),
     }
@@ -905,7 +1008,7 @@ export default function Site() {
             {rooms.length ? WAKING_NOTE : WAKING_NOTE_EMPTY}
           </Notice>
         )}
-        {page === 'oda' && shownRoom && moved?.from === shownRoom.id && (
+        {page === 'oda' && roomOnPage && moved?.from === roomOnPage.id && (
           <Notice className="notice--page" kind="warn" action={{ label: MOVED_COPY.back, onClick: () => resumeRef.current() }}>
             {MOVED_COPY.note}
           </Notice>
@@ -926,8 +1029,9 @@ export default function Site() {
             {page === 'odam' && <SoloRoomPage user={user} avatar={myAvatar} timer={timer} stopwatch={stopwatch} timerMode={timerMode} onTimerModeChange={setTimerMode} goals={goals} onGoalsChange={setGoals} focusMode={focusMode} onFocusModeChange={setFocusMode} arriving={arriving} isDark={isDark} />}
             {page === 'oda' && (
               <MyRoomPage
-                room={shownRoom}
-                waiting={Boolean(current) && !shownRoom}
+                room={roomOnPage}
+                problem={roomProblem}
+                waiting={!roomProblem && ((Boolean(current) && !shownRoom) || urlRoomPending)}
                 meId={user?.id}
                 username={user?.username}
                 avatar={myAvatar}
@@ -942,8 +1046,9 @@ export default function Site() {
                 visit={visit}
                 onLeave={(session) => {
                   setCurrentId(null)
-                  go('lobi')
-                  setReceipt({ room: current, ...session })
+                  go(roomFrom.current)
+                  // çıkış fişi Lobi'de görünür
+                  if (roomFrom.current === 'lobi') setReceipt({ room: current, ...session })
                 }}
                 onBrowse={() => go('lobi')}
                 onDelete={() => setConfirm({ kind: 'delete', room: current })}
@@ -957,7 +1062,7 @@ export default function Site() {
                 username={user?.username}
                 waking={waking}
                 current={current}
-                onResume={() => go('oda')}
+                onResume={() => go(`oda/${current.id}`)}
                 receipt={receipt}
                 onCloseReceipt={() => setReceipt(null)}
                 onEnter={enter}

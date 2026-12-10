@@ -25,13 +25,14 @@ import {
   WRISTWEAR,
   EARRINGS,
 } from '../avatars/options'
-import { DEFAULT_PORTRAIT, PORTRAIT_ANGLES, PORTRAIT_BACKGROUNDS, PORTRAIT_COLORS, PORTRAIT_CROPS, PORTRAIT_FACES, PORTRAIT_FRAMES, PORTRAIT_ITEMS, PORTRAIT_POSES, POSE_FREE_HANDS, itemFits, packPortrait, parsePortrait } from '../avatars/portrait'
+import { DEFAULT_PORTRAIT, PORTRAIT_ANGLES, PORTRAIT_BACKGROUNDS, PORTRAIT_COLORS, PORTRAIT_CROPS, PORTRAIT_FACES, PORTRAIT_FRAMES, PORTRAIT_ITEMS, PORTRAIT_POSES, POSE_FREE_HANDS, itemFits, packPortrait, parsePortrait, portraitColor } from '../avatars/portrait'
 import { idleQueue } from '../avatars/idleQueue'
 import { lookKey } from '../avatars/options'
 import { cachedPortrait, drawPortrait } from '../avatars/portraitShot'
 import Icon from './AvatarIcons'
 import { revealEl } from './scroll'
 import './CharacterMenu.css'
+import './PersonCard.css'
 
 // Karakter menüsü: avatar atölyesinin düzenleyicisi. Her kategori bir satır; satırda o kategorinin bütün
 // seçenekleri yatay kaydırılabilen bir şeritte durur (saç, kıyafet ve aksesuarlarda voxel görsel, renklerde
@@ -205,7 +206,7 @@ function menuSections(a, n) {
         portraitRow(a, 'bg', 'Arka plan', PORTRAIT_BACKGROUNDS),
         bg.id !== 'none' && portraitRow(a, 'c1', bg.id === 'grad' ? 'Gradyan: 1. renk' : 'Zemin rengi', PORTRAIT_COLORS, { color: true }),
         bg.two && portraitRow(a, 'c2', pattern ? 'Desen rengi' : 'Gradyan: 2. renk', PORTRAIT_COLORS, { color: true }),
-        portraitRow(a, 'frame', 'Çerçeve', PORTRAIT_FRAMES, {}, (id) => ({ frame: id, fc: PORTRAIT_FRAMES.find((f) => f.id === id).color ?? portrait.fc })),
+        portraitRow(a, 'frame', 'Çerçeve', PORTRAIT_FRAMES, { frames: true }, (id) => ({ frame: id, fc: PORTRAIT_FRAMES.find((f) => f.id === id).color ?? portrait.fc })),
         portrait.frame !== 'none' && portraitRow(a, 'fc', 'Çerçeve rengi', PORTRAIT_COLORS, { color: true }),
       ],
     },
@@ -236,6 +237,26 @@ function Face({ r, o, avatar, OptionThumb, thumbOf }) {
         <PortraitThumb avatar={r.shot(avatar, o.id)} zoom={r.shotZoom} />
       </span>
     )
+  // çerçeve: kartın CSS çerçevesi (PersonCard.css data-frame) küçük ölçekte, içi boş. Seçili olan şu anki
+  // rengiyle, ötekiler seçilince gelecek kendi rengiyle
+  if (r.frames) {
+    const now = parsePortrait(avatar.portrait)
+    return (
+      <span className="cstrip__thumb" aria-hidden="true">
+        {o.id === 'none' ? (
+          <span className="tile__thumb cstrip__none">
+            <Icon name="none" size={20} />
+          </span>
+        ) : (
+          <span className="tile__thumb cstrip__frame">
+            <span className="person-card__shot" data-frame={o.id} style={{ '--frame-color': portraitColor(now.frame === o.id ? now.fc : o.color) }}>
+              <span className="cstrip__frame-in" />
+            </span>
+          </span>
+        )}
+      </span>
+    )
+  }
   if (r.color) return <span className={o.color ? 'cstrip__dot' : 'cstrip__dot cstrip__dot--none'} style={o.color ? { background: o.color } : undefined} aria-hidden="true" />
   if (r.thumbs)
     return (
@@ -307,7 +328,7 @@ function Strip({ r, value, innerRef, children, ...props }) {
       // taşan şerit Chrome'da kendiliğinden Tab durağı olur (keyboard-focusable scrollers): satır başına ikinci
       // durak. -1 onu sıradan çıkarır; satırın tek durağı seçili seçenek kalır (roving)
       tabIndex={-1}
-      className={`cstrip cstrip--${r.color ? 'color' : r.thumbs || r.shot ? 'thumb' : 'text'}`} {...props}>
+      className={`cstrip cstrip--${r.color ? 'color' : r.thumbs || r.shot || r.frames ? 'thumb' : 'text'}`} {...props}>
       {children}
     </div>
   )
@@ -331,8 +352,8 @@ const MenuRow = memo(function MenuRow({ r, i, on, value, arrows, groupStart, lab
           <span id={labelId} className="cmenu__name">
             {r.label}
           </span>
-          {/* görsel ve renk şeritlerinde seçili seçeneğin adı satırın başında okunur */}
-          {(r.color || r.thumbs || r.shot) && <span className="cmenu__current">{cur.label}</span>}
+          {/* seçili seçeneğin adı yazılmaz (görselde belli, ekran okuyucu radyonun adını ve aria-checked'i okur);
+              yalnızca uyarı notu (odada küçük görünür, ikinci renk aynı...) */}
           {r.note && <span className="cmenu__note">{r.note}</span>}
         </div>
         <div className="cmenu__picker" data-arrows={arrows || undefined}>
@@ -364,9 +385,9 @@ const MenuRow = memo(function MenuRow({ r, i, on, value, arrows, groupStart, lab
                   className={o.id === 'none' ? 'cstrip__opt cstrip__opt--none' : 'cstrip__opt'}
                   data-id={o.id}
                   aria-checked={checked}
-                  aria-label={r.color || r.thumbs || r.shot ? o.label : undefined}
+                  aria-label={r.color || r.thumbs || r.shot || r.frames ? o.label : undefined}
                   aria-disabled={r.disabled || undefined}
-                  title={r.color || r.thumbs || r.shot ? o.label : undefined}
+                  title={r.color || r.thumbs || r.shot || r.frames ? o.label : undefined}
                   tabIndex={on && checked ? 0 : -1}
                   onClick={() => api.current.pick(r.key, o.id)}
                 >
@@ -388,8 +409,9 @@ const MenuRow = memo(function MenuRow({ r, i, on, value, arrows, groupStart, lab
 
 // seçenek listesi aynı mı (çoğu sabit dizi; hesaplananlar her çizimde yeni dizi ama aynı içerik)
 const sameOptions = (a, b) => a === b || (a.length === b.length && a.every((o, k) => o.id === b[k].id && o.label === b[k].label && o.color === b[k].color))
-// satırın görselleri avatara bağlıysa: portre görselli satır bütün görünüşe, eşya görselli satır bedene
-const avatarOf = (r, avatar) => (r.shot ? `${lookKey(avatar)}|${avatar.portrait}` : r.thumbs ? avatar.body : '')
+// satırın görselleri avatara bağlıysa: portre görselli satır bütün görünüşe, eşya görselli satır bedene, çerçeve
+// satırı portre ayarına (çerçeve rengi)
+const avatarOf = (r, avatar) => (r.shot ? `${lookKey(avatar)}|${avatar.portrait}` : r.thumbs ? avatar.body : r.frames ? avatar.portrait : '')
 function sameRow(a, b) {
   const ra = a.r
   const rb = b.r

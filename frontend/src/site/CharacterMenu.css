@@ -264,13 +264,6 @@
   color: var(--primary);
 }
 
-/* görsel ve renk şeritlerinde seçili seçeneğin adı */
-.cmenu__current {
-  color: var(--text-2);
-  font-size: var(--type-label, var(--text-label));
-  line-height: 1.25;
-}
-
 .cmenu__note {
   flex-basis: 100%;
   color: var(--muted);
@@ -333,7 +326,7 @@
   }
 }
 
-/* geniş panel: ad, seçili değer ve not solda dar sütunda; şerit sağda */
+/* geniş panel: ad ve not solda dar sütunda; şerit sağda */
 @container cmenu (min-width: 600px) {
   .cmenu__row {
     grid-template-columns: 9.5rem minmax(0, 1fr);
@@ -435,6 +428,26 @@
 .cstrip__opt[aria-checked='true'] .tile__thumb {
   /* beyaz parlama koyu cevizde gri leke gibiydi: panelin kendi tonlarından bir kademe açık */
   background: radial-gradient(circle at 50% 40%, var(--surface-2), var(--surface));
+}
+
+/* Portre çerçevesi seçenekleri: kartın çerçevesi (PersonCard.css data-frame) 30 px kutuda, --u kartın ~0.42'si;
+   içi sade boşluk. Neon parıltısı zaten durağan (animasyon yok), hareket azaltmada da aynı */
+.cstrip__frame {
+  display: grid;
+  place-items: center;
+}
+
+.cstrip__frame .person-card__shot {
+  --u: 0.42px;
+  width: 30px;
+  height: 30px;
+}
+
+.cstrip__frame-in {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--surface-sunken);
 }
 
 /* "Yok": neredeyse boş kafa görseli yerine ikon; kesik çerçeve */
