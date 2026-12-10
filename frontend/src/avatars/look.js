@@ -67,8 +67,13 @@ float lookMask(float id, vec3 p, vec3 h) {
   if (id < 5.5) {
     // voxel kamuflaj: 2 cm'lik hücrelerde iki ölçekli gürültü
     vec3 q = floor(p / 0.02);
-    float n = 0.65 * lookHash(floor(q / 3.0)) + 0.35 * lookHash(q);
-    return step(0.55, n);
+    // uzakta iki adımda söner, titreşmez (STYLE: Okunabilirlik): hücre 2 pikselden küçükse ince gürültü
+    // ortalamasına (0.5; örtü yine ~%42), 3 hücrelik blok da 2 pikselden küçükse desen ortalama örtüye
+    vec3 fw3 = fwidth(p / 0.02);
+    float fw = max(fw3.x, max(fw3.y, fw3.z));
+    float fine = mix(lookHash(q), 0.5, clamp(2.0 * fw - 1.0, 0.0, 1.0));
+    float n = 0.65 * lookHash(floor(q / 3.0)) + 0.35 * fine;
+    return mix(step(0.55, n), 0.42, clamp(2.0 * fw / 3.0 - 1.0, 0.0, 1.0));
   }
   // gradyan: kutunun altına doğru ikinci renk
   return smoothstep(h.y, -h.y, p.y);

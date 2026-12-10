@@ -7,6 +7,7 @@ import VoxelMeshes from '../core/VoxelMeshes'
 import { RoomContext } from '../core/roomContext'
 import { buildTreehouse } from './buildTreehouse'
 import TreehouseEffect from './TreehouseEffect'
+import { roomMotionReduced } from '../core/quality'
 
 // Ormanın içinde ağaç ev: gündüz yaprakların arasından yeşilimsi açık ışık, akşam altın rengi,
 // gece koyu yeşil-lacivert; gece ana ışık fenerler ve süs ampulleri. glass orman manzarasını
@@ -47,7 +48,8 @@ const TREEHOUSE_PRESETS = {
 // Yapraklar, hamak ve alevler yavaş; saniyede 12 kare yeterli. Tek zamanlayıcı tüm efekti çizer.
 const ANIMATION_FPS = 12
 
-const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+// sistemdeki "hareketi azalt" ya da Ayarlar > Oda animasyonları kapalı (quality.js)
+const prefersReducedMotion = roomMotionReduced
 
 /**
  * Ağaç ev temasının ortak sahnesi. TreehouseRoom1..10 bunu kendi yerleşimiyle çağırır. Prop'lar

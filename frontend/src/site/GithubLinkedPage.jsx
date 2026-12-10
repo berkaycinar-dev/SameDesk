@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { errorText } from './api'
 import RoomShot from './RoomShot'
 import { GITHUB_COPY, fetchGithub, githubErrorText, githubInstallMissing, linkGithub, startGithubInstall, startGithubLink, takeGithubReturn } from './github'
+import Notice from './Notice'
 
 const PAGE_COPY = {
   title: 'GitHub bağlantısı',
@@ -77,9 +78,7 @@ export default function GithubLinkedPage({ onDone, onStatus, onGo }) {
         <OfficeShot />
         {problem ? (
           <>
-            <p className="form-error" role="alert">
-              {problem}
-            </p>
+            <Notice kind="error">{problem}</Notice>
             <div className="account__actions">
               <button type="button" className="site-btn site-btn--primary" onClick={relink} disabled={relinking}>
                 {relinking ? PAGE_COPY.relinkBusy : PAGE_COPY.relink}
@@ -93,9 +92,7 @@ export default function GithubLinkedPage({ onDone, onStatus, onGo }) {
             </div>
           </>
         ) : (
-          <p className="site-muted" role="status">
-            {PAGE_COPY.working}
-          </p>
+          <Notice busy>{PAGE_COPY.working}</Notice>
         )}
       </section>
     </div>
@@ -127,16 +124,8 @@ function InstallStep({ status, returnTo, onLater, note = '' }) {
       <section className="site-card account__card">
         <OfficeShot />
         {status?.login && <p className="site-muted">{`@${status.login} olarak bağlandın.`}</p>}
-        {note && (
-          <p className="form-error" role="alert">
-            {note}
-          </p>
-        )}
-        {problem && (
-          <p className="form-error" role="alert">
-            {problem}
-          </p>
-        )}
+        {note && <Notice kind="warn">{note}</Notice>}
+        {problem && <Notice kind="error">{problem}</Notice>}
         <div className="account__actions">
           <button type="button" className="site-btn site-btn--primary" onClick={install} disabled={busy} autoFocus>
             {busy ? GITHUB_COPY.installBusy : GITHUB_COPY.install}
@@ -197,9 +186,7 @@ export function GithubInstalledPage({ onDone, onGo }) {
         <OfficeShot />
         {state.kind === 'failed' ? (
           <>
-            <p className="form-error" role="alert">
-              {state.message}
-            </p>
+            <Notice kind="error">{state.message}</Notice>
             <div className="account__actions">
               <button type="button" className="site-btn site-btn--primary" onClick={retry}>
                 {PAGE_COPY.retry}
@@ -210,9 +197,7 @@ export function GithubInstalledPage({ onDone, onGo }) {
             </div>
           </>
         ) : (
-          <p className="site-muted" role="status">
-            {PAGE_COPY.checking}
-          </p>
+          <Notice busy>{PAGE_COPY.checking}</Notice>
         )}
       </section>
     </div>

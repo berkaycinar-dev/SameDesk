@@ -331,6 +331,24 @@ const FIELDS = {
   metal: ids(METALS),
 }
 
+// İkinci renk ana renkle aynıysa o seçim görünmez (ombre, desen). Dönüş: aynı olan ikinci renk alanları.
+export function sameSecondColors(a) {
+  return [
+    a.hairColor2 !== 'none' && a.hairColor2 === a.hairColor && 'hairColor2',
+    a.topPattern !== 'none' && a.topPatternColor === a.topColor && 'topPatternColor',
+    a.bottomPattern !== 'none' && a.bottomPatternColor === a.bottomColor && 'bottomPatternColor',
+  ].filter(Boolean)
+}
+
+// Odada (30-40 px'lik avatar) neredeyse görünmeyen seçenekler: STYLE.md "tanıtan biçim en az 2 cm" kuralının
+// altında kalanlar. Atölye satırında not düşülür.
+export const TINY_IN_ROOM = { earrings: ['studs'], glasses: ['rimless'], mustache: ['pencil'] }
+
+// Görünüşün anahtarı: yalnızca modelin okuduğu alanlar, FIELDS sırasıyla (ad, portre ve bilinmeyen alanlar hariç).
+// Kayıttaki alan sırası (randomAvatar, sanitizeAvatar, sunucu) anahtarı değiştirmez; aynı görünüş bir kez çizilir.
+const LOOK_KEYS = [...Object.keys(FIELDS), 'bangs']
+export const lookKey = (avatar) => JSON.stringify(LOOK_KEYS.map((k) => avatar[k] ?? null))
+
 // Eski kayıt biçimi (accessories listesi, bıyığı içeren sakallar, var/yok kulaklık) yeni alanlara
 // çevrilir.
 function migrate(input) {
@@ -353,6 +371,14 @@ function migrate(input) {
 const NAME_MAX = 24
 const graphemes = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('tr', { granularity: 'grapheme' }) : null
 const clipName = (s) => (graphemes ? [...graphemes.segment(s)].map((g) => g.segment) : [...s]).slice(0, NAME_MAX).join('')
+// Görünmez ve yön değiştiren karakterler (denetim: satır sonu, sekme; biçim: sıfır genişlikli boşluk, bidi
+// yön işaretleri) atılır: başkasının ekranında boş ya da ters ad olmasın. Birleştirici (U+200D) yalnızca emoji
+// dizisinin içinde kalır (aile, meslek emojileri). Görünür karakteri olmayan ad boş sayılır.
+const INVISIBLE = /(?!\u200d)[\p{Cc}\p{Cf}]|(?<!\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}]|\uFE0F)\u200d|\u200d(?!\p{Extended_Pictographic})/gu
+export const cleanName = (s) => {
+  const out = clipName(s.replace(/\s+/gu, ' ').replace(INVISIBLE, '').trim())
+  return /[\p{L}\p{N}\p{S}\p{P}]/u.test(out) ? out : ''
+}
 
 // Bilinmeyen alanları varsayılana çeker (eski kayıtlar, elle değiştirilmiş localStorage) ve
 // birbirini dışlayan seçimleri düzeltir.
@@ -360,7 +386,8 @@ export function sanitizeAvatar(input) {
   const out = { ...DEFAULT_AVATAR }
   if (!input || typeof input !== 'object') return out
   const src = migrate(input)
-  if (typeof src.name === 'string' && src.name.trim()) out.name = clipName(src.name.trim())
+  const name = typeof src.name === 'string' ? cleanName(src.name) : ''
+  if (name) out.name = name
   for (const [key, allowed] of Object.entries(FIELDS)) if (allowed.includes(src[key])) out[key] = src[key]
   if (typeof src.bangs === 'boolean') out.bangs = src.bangs
   // alanı olmayan eski kayıt bugünkü portreyi görür; bozuk parçalar tek tek düzelir
@@ -405,7 +432,23 @@ export function browColorOf(avatar) {
 const MALE_COMMON_HAIR = ['short', 'sidepart', 'quiff', 'spiky', 'undercut', 'manbun', 'buzz', 'curly', 'afro', 'bald']
 const FEMALE_COMMON_HAIR = ['long', 'wavy', 'halfup', 'bob', 'pixie', 'ponytail', 'bun', 'spacebuns', 'pigtails', 'braid', 'curly', 'afro']
 
-// Tohumlu rastgele avatar (simüle edilen oda arkadaşları için; atölyede "Rastgele").
+// Görünmeyen ya da örtülen seçimler (G11): odada fark edilmeyen, ama seçilmiş görünen alanlar. Zar bunları seçmez;
+// odada küçük kalan seçenekler (TINY_IN_ROOM, atölyede "odada küçük görünür" notu) de bu listeden okunur.
+export function hiddenChoices(a) {
+  const out = []
+  if (a.hairColor2 && a.hairColor2 !== 'none' && a.hairColor2 === a.hairColor) out.push('hairColor2')
+  if (a.topPattern !== 'none' && a.topPatternColor === a.topColor) out.push('topPatternColor')
+  if (a.bottomPattern !== 'none' && a.bottomPatternColor === a.bottomColor) out.push('bottomPatternColor')
+  if (a.earrings !== 'none' && (EAR_COVERING.includes(a.hairStyle) || OVER_HEAD.includes(a.headphones))) out.push('earrings')
+  for (const [key, ids] of Object.entries(TINY_IN_ROOM)) if (ids.includes(a[key]) && !out.includes(key)) out.push(key)
+  return out
+}
+
+const visibleIn = (key, list) => list.filter((o) => !TINY_IN_ROOM[key]?.includes(o.id))
+
+// Tohumlu rastgele avatar (simüle edilen oda arkadaşları için; atölyede "Rastgele"). Görünmeyen seçim yok
+// (hiddenChoices): ikinci renk ana renkten başka, odada küçük kalan seçenek yok, örtülen kulakta küpe yok. rnd()
+// çağrılarının sayısı ve sırası eskisiyle aynı; görünmez seçim düzeltilen az sayıdaki oda arkadaşının görünüşü değişti.
 export function randomAvatar(rnd, name) {
   const pickId = (list) => list[Math.floor(rnd() * list.length)].id
   const some = (p, list) => (rnd() < p ? pickId(list.filter((o) => o.id !== 'none')) : 'none')
@@ -417,41 +460,56 @@ export function randomAvatar(rnd, name) {
   const o = rnd()
   // saç çoğunlukla bedende yaygın modellerden; tek parça ve ev terlikleri seyrek
   const hairPool = male ? MALE_COMMON_HAIR : FEMALE_COMMON_HAIR
-  return resolveConflicts({
-    name,
-    body,
-    skin: pickId(SKIN_TONES),
-    eyes: pickId(EYE_COLORS),
-    hairStyle: rnd() < 0.85 ? hairPool[Math.floor(rnd() * hairPool.length)] : pickId(HAIR_STYLES),
-    hairColor: rnd() < 0.85 ? pickId(HAIR_COLORS.filter((h) => h.natural)) : pickId(HAIR_COLORS),
-    hairColor2: rnd() < 0.12 ? pickId(HAIR_COLORS) : 'none',
-    bangs: rnd() < 0.2,
-    brows: 'auto',
-    browColor: 'brown',
-    beard: male ? some(0.35, BEARDS) : 'none',
-    mustache: male ? some(0.3, MUSTACHES) : 'none',
-    top: pickId(TOPS),
-    topColor: pickId(CLOTH_COLORS),
-    bottom: rnd() < 0.6 ? 'pants' : pickId(BOTTOMS),
-    bottomColor: pickId(CLOTH_COLORS),
-    outfit: o < 0.06 ? 'dress' : o < 0.1 ? 'overalls' : o < 0.12 ? 'onesie' : 'none',
-    footwear: rnd() < 0.75 ? 'sneakers' : pickId(FOOTWEAR),
-    shoes: pickId(SHOE_COLORS),
-    hat,
-    hatColor: pickId(CLOTH_COLORS),
-    glasses: some(0.25, GLASSES),
-    neck: some(0.25, NECKWEAR),
-    wrist: some(0.3, WRISTWEAR),
-    earrings: some(male ? 0.1 : 0.45, EARRINGS),
-    headphones: rnd() < 0.25 ? pickId(HEADPHONES.filter((h) => h.id !== 'none')) : 'none',
-    accessoryColor: pickId(CLOTH_COLORS),
-    metal: pickId(METALS),
-    // yeni alanlar sonda: önceki alanların rastgele dizisi (simüle oda arkadaşlarının görünüşü) değişmesin
-    topPattern: some(0.45, PATTERNS),
-    topPatternColor: pickId(CLOTH_COLORS),
-    bottomPattern: some(0.3, PATTERNS),
-    bottomPatternColor: pickId(CLOTH_COLORS),
-  })
+  // alanlar sırayla: sonraki alan öncekine bakabilsin (ikinci renk ana renkten başka)
+  const a = { name, body }
+  a.skin = pickId(SKIN_TONES)
+  a.eyes = pickId(EYE_COLORS)
+  a.hairStyle = rnd() < 0.85 ? hairPool[Math.floor(rnd() * hairPool.length)] : pickId(HAIR_STYLES)
+  a.hairColor = rnd() < 0.85 ? pickId(HAIR_COLORS.filter((h) => h.natural)) : pickId(HAIR_COLORS)
+  a.hairColor2 = rnd() < 0.12 ? pickId(HAIR_COLORS.filter((h) => h.id !== a.hairColor)) : 'none'
+  a.bangs = rnd() < 0.2
+  a.brows = 'auto'
+  a.browColor = 'brown'
+  a.beard = male ? some(0.35, BEARDS) : 'none'
+  a.mustache = male ? some(0.3, visibleIn('mustache', MUSTACHES)) : 'none'
+  a.top = pickId(TOPS)
+  a.topColor = pickId(CLOTH_COLORS)
+  a.bottom = rnd() < 0.6 ? 'pants' : pickId(BOTTOMS)
+  a.bottomColor = pickId(CLOTH_COLORS)
+  a.outfit = o < 0.06 ? 'dress' : o < 0.1 ? 'overalls' : o < 0.12 ? 'onesie' : 'none'
+  a.footwear = rnd() < 0.75 ? 'sneakers' : pickId(FOOTWEAR)
+  a.shoes = pickId(SHOE_COLORS)
+  a.hat = hat
+  a.hatColor = pickId(CLOTH_COLORS)
+  a.glasses = some(0.25, visibleIn('glasses', GLASSES))
+  a.neck = some(0.25, NECKWEAR)
+  a.wrist = some(0.3, WRISTWEAR)
+  a.earrings = some(male ? 0.1 : 0.45, visibleIn('earrings', EARRINGS))
+  a.headphones = rnd() < 0.25 ? pickId(HEADPHONES.filter((h) => h.id !== 'none')) : 'none'
+  a.accessoryColor = pickId(CLOTH_COLORS)
+  a.metal = pickId(METALS)
+  // yeni alanlar sonda: önceki alanların rastgele dizisi (simüle oda arkadaşlarının görünüşü) değişmesin
+  a.topPattern = some(0.45, PATTERNS)
+  a.topPatternColor = pickId(CLOTH_COLORS.filter((c) => c.id !== a.topColor))
+  a.bottomPattern = some(0.3, PATTERNS)
+  a.bottomPatternColor = pickId(CLOTH_COLORS.filter((c) => c.id !== a.bottomColor))
+  return dropCovered(resolveConflicts(a))
+}
+
+// saç ya da kafa üstü kulaklık kulağı örtüyorsa küpe yok (rnd çağrısından sonra: dizi kaymaz)
+const dropCovered = (a) => (hiddenChoices(a).includes('earrings') ? { ...a, earrings: 'none' } : a)
+
+// Zar kilitleri (atölye, Q7): kilitli grubun alanları şu anki görünümden kalır, gerisi (kıyafet, aksesuar) karışır.
+export const DICE_LOCKS = {
+  face: ['body', 'skin', 'eyes', 'brows', 'browColor', 'beard', 'mustache'],
+  hair: ['hairStyle', 'hairColor', 'hairColor2', 'bangs'],
+}
+
+/** Zarın sonucu (rolled) üstüne kilitli grupların (locks: 'face' | 'hair' listesi) şu anki değerleri. */
+export function lockedRoll(rolled, current, locks) {
+  const kept = {}
+  for (const group of locks) for (const key of DICE_LOCKS[group] ?? []) kept[key] = current[key]
+  return dropCovered(resolveConflicts({ ...rolled, ...kept }))
 }
 
 export const colorOf = (list, id) => (list.find((o) => o.id === id) ?? list[0]).color

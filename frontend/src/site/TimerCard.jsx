@@ -109,7 +109,7 @@ export default function TimerCard({ timer, title = 'Sayaç', note, compact = fal
   const skipNote = isFocus ? SKIP_COPY.focus : SKIP_COPY.break
 
   return (
-    <div className="timer-card">
+    <div className="timer-card" data-skip-target>
       <div className="timer-card__head">
         <span className="timer-card__title">{title}</span>
         <span className="site-muted">{note ?? (timer.running ? 'Sayaç çalışıyor' : `${timer.presetInfo.focus} dk odak · ${timer.presetInfo.break} dk mola`)}</span>

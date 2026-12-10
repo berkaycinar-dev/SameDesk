@@ -3,8 +3,8 @@ import './quietClock'
 import { Component, Suspense, lazy, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { NeutralToneMapping, Vector3 } from 'three'
 import { TimeOfDayContext } from './roomContext'
-import { TIME_LABELS, TIME_MODES, TIME_PRESETS, autoTimeOfDay } from './timeOfDay'
-import { useQuality } from './quality'
+import { TIME_COPY, TIME_LABELS, TIME_MODES, TIME_PRESETS, autoTimeOfDay } from './timeOfDay'
+import { roomMotionReduced, setTimeMode, useQuality, useTimeMode } from './quality'
 import usePinchDpr from './usePinchDpr'
 import './RoomCanvas.css'
 
@@ -34,10 +34,12 @@ const ZOOM_STEP = 1.2
 const ZOOM_MIN = 0.7
 const ZOOM_MAX = 2.5
 const FIT_MARGIN = 0.9
-const SHADOW_MAP_SIZE = 2048
-// Maliyet piksel sayısıyla büyür. 1.5 tavanı 2x ekranda sahneyi %75 çözünürlükte çizip büyütüyordu
-// (bulanık görünüyordu); 2x ekranda tam çözünürlük.
-const MAX_DPR = 2
+// Düşük kalitede (zayıf cihaz, telefon) gölge haritası ve çözünürlük tavanı küçülür: maliyet piksel
+// sayısıyla büyür.
+const SHADOW_MAP_SIZE = { high: 2048, low: 1024 }
+// 1.5 tavanı 2x ekranda sahneyi %75 çözünürlükte çizip büyütüyordu (bulanık görünüyordu); yüksekte 2x
+// ekranda tam çözünürlük, düşükte 1.25.
+const MAX_DPR = { high: 2, low: 1.25 }
 
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
 
@@ -52,7 +54,8 @@ const easeOutQuart = (t) => 1 - (1 - t) ** 4
 // LAMP_MS içinde yumuşakça çıkar, duraklatınca aynı yoldan iner. "Hareketi azalt"ta anında.
 const LAMP_FOCUS = 1.6
 const LAMP_MS = 700
-const prefersReducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+// sistemdeki "hareketi azalt" ya da Ayarlar > Oda animasyonları kapalı (quality.js)
+const prefersReducedMotion = roomMotionReduced
 
 function useCurrentHour() {
   const [hour, setHour] = useState(() => new Date().getHours())
@@ -99,14 +102,14 @@ function frameRoom(bounds, size) {
   return { target, fit }
 }
 
-// Vitrin salınımı: kamera SWAY_YAW kadar sağa sola, SWAY_MS'de bir tur. Her karede yeni kare ister
-// (sahne zaten avatarlarla canlı); "hareketi azalt"ta hiç kurulmaz.
+// Vitrin salınımı: kamera SWAY_YAW kadar sağa sola, SWAY_MS'de bir tur. Kendi kare istemez: temanın
+// zamanlayıcısının (AnimationTicker, yüksekte 30 fps) karelerinde yaw'ı yazar; ekranın tazeleme hızında
+// (144 Hz) çizdirmez. "Hareketi azalt"ta hiç kurulmaz (zamanlayıcı da yok).
 const SWAY_YAW = 0.17
 const SWAY_MS = 20000
 function Sway({ viewRef }) {
-  useFrame(({ invalidate }) => {
+  useFrame(() => {
     viewRef.current.yaw = SWAY_YAW * Math.sin((performance.now() / SWAY_MS) * Math.PI * 2)
-    invalidate()
   })
   return null
 }
@@ -152,7 +155,7 @@ function CameraRig({ bounds, view, arrivalRef }) {
 
 // Güneş/ay + gökyüzü + lamba ışıkları. Gölge haritası yalnızca ışık değişince yeniden çizilir
 // (gl.shadowMap.autoUpdate = false); kamera dönerken dünya sabit kaldığı için gerek yok.
-function Lighting({ bounds, preset, lamps, lampBoost }) {
+function Lighting({ bounds, preset, lamps, lampBoost, shadowSize }) {
   const sun = useRef(null)
   const getState = useThree((s) => s.get)
   const lampRefs = useRef([])
@@ -214,6 +217,16 @@ function Lighting({ bounds, preset, lamps, lampBoost }) {
     state.gl.shadowMap.needsUpdate = true
     state.invalidate()
   }, [sunPosition, getState])
+  // Kalite canlı değişince gölge haritası yeni boyutla yeniden kurulur (three eski hedefi kendisi küçültmez).
+  useLayoutEffect(() => {
+    const light = sun.current
+    if (!light?.shadow.map || light.shadow.map.width === shadowSize) return
+    light.shadow.map.dispose()
+    light.shadow.map = null
+    const state = getState()
+    state.gl.shadowMap.needsUpdate = true
+    state.invalidate()
+  }, [shadowSize, getState])
 
   return (
     <>
@@ -224,7 +237,7 @@ function Lighting({ bounds, preset, lamps, lampBoost }) {
         color={preset.sun.color}
         intensity={preset.sun.intensity}
         castShadow
-        shadow-mapSize={[SHADOW_MAP_SIZE, SHADOW_MAP_SIZE]}
+        shadow-mapSize={[shadowSize, shadowSize]}
         shadow-bias={-0.0004}
         shadow-normalBias={0.025}
         shadow-radius={3}
@@ -261,6 +274,10 @@ function Lighting({ bounds, preset, lamps, lampBoost }) {
  *           <button> öğeleri verilir, kendi grubunda durur.
  * canvasStyle: 3D çizim alanının stili; arka plan tüm kutuyu doldururken sahneyi daraltmak için
  *              ({ width: 'calc(100% - 400px)' } gibi). Verilmezse sahne kutunun tamamını kullanır.
+ * defaultTimeOfDay: verilirse sahne bu gün zamanıyla açılır ve seçim yalnızca bu sahnede kalır (vitrin,
+ *              önizleme adresi). Verilmezse cihazda hatırlanan ortak seçim kullanılır (quality.js
+ *              useTimeMode): tema ya da kapasite değişip sahne yeniden kurulsa da korunur.
+ * label: sahnenin ekran okuyucu adı (tema, kapasite, kişi sayısı); verilirse tuval role="img" olur.
  */
 // Yakınlaştırma büyüteçle gösterilir: aynı sayfadaki kapasite seçicinin
 // −/+ düğmeleriyle karışmasın (sitenin ikon dili: 24 px ızgara, 2 px çizgi, yuvarlak uçlar).
@@ -311,9 +328,9 @@ function TimeGlyph({ mode, size = 16 }) {
   )
 }
 
-// Katlanır gün zamanı seçici: düğme o anki seçimi gösterir, menü yukarı açılır;
-// seçim, dışarı tıklama ya da Esc kapatır.
-function TimeMenu({ mode, onChange }) {
+// Katlanır gün zamanı seçici: düğme o anki seçimi gösterir (Otomatik'te saatin seçtiğiyle: "Otomatik ·
+// Akşam"), menü yukarı açılır; seçim, dışarı tıklama ya da Esc kapatır.
+function TimeMenu({ mode, resolved, onChange }) {
   const [open, setOpen] = useState(false)
   const root = useRef(null)
   const trigger = useRef(null)
@@ -321,6 +338,8 @@ function TimeMenu({ mode, onChange }) {
 
   useEffect(() => {
     if (!open) return undefined
+    // açılınca odak seçili seçeneğe geçer (klavyeyle Tab menünün içinden devam eder)
+    root.current?.querySelector('[aria-pressed="true"]')?.focus()
     const onDown = (e) => !root.current?.contains(e.target) && setOpen(false)
     const onKey = (e) => {
       if (e.key !== 'Escape') return
@@ -334,11 +353,11 @@ function TimeMenu({ mode, onChange }) {
       document.removeEventListener('keydown', onKey)
     }
   }, [open])
-
+  const shown = mode === 'auto' ? TIME_COPY.resolved(TIME_LABELS.auto, TIME_LABELS[resolved]) : TIME_LABELS[mode]
   return (
     <div className="room-canvas__time" ref={root}>
       {open && (
-        <div id={menuId} className="room-canvas__time-menu" role="group" aria-label="Gün zamanı">
+        <div id={menuId} className="room-canvas__time-menu" role="group" aria-label={TIME_COPY.menu}>
           {TIME_MODES.map((m) => (
             <button
               key={m}
@@ -365,11 +384,11 @@ function TimeMenu({ mode, onChange }) {
         className="room-canvas__time-btn"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        aria-label={`Gün zamanı: ${TIME_LABELS[mode]}`}
+        aria-label={TIME_COPY.button(shown)}
         onClick={() => setOpen((o) => !o)}
       >
         <TimeGlyph mode={mode} />
-        <span>{TIME_LABELS[mode]}</span>
+        <span>{shown}</span>
         <svg className="room-canvas__time-chev" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
           <path d="m6 15 6-6 6 6" />
         </svg>
@@ -382,7 +401,8 @@ export default function RoomCanvas({
   bounds,
   lamps = [],
   presets,
-  defaultTimeOfDay = 'auto',
+  defaultTimeOfDay,
+  label,
   className = '',
   style,
   canvasStyle,
@@ -393,9 +413,13 @@ export default function RoomCanvas({
   showcase = false,
   children,
 }) {
-  const [mode, setMode] = useState(defaultTimeOfDay)
-  const dpr = usePinchDpr(MAX_DPR)
+  const shared = useTimeMode()
+  const [ownMode, setOwnMode] = useState(defaultTimeOfDay)
+  const own = defaultTimeOfDay !== undefined || showcase
+  const mode = own ? (ownMode ?? 'auto') : shared
+  const setMode = own ? setOwnMode : setTimeMode
   const quality = useQuality()
+  const dpr = usePinchDpr(MAX_DPR[quality])
   const hour = useCurrentHour()
   const dark = useDocumentDark()
   const timeOfDay = mode === 'auto' ? autoTimeOfDay(hour, dark) : mode
@@ -469,6 +493,8 @@ export default function RoomCanvas({
         orthographic
         style={canvasStyle}
         frameloop="demand"
+        role={label ? 'img' : undefined}
+        aria-label={label || undefined}
         shadows="percentage"
         dpr={dpr}
         // nötr ton eşleme: ana renkler aynı kalır, lamba ve pencere ışığındaki parlak yüzler beyaza
@@ -483,7 +509,7 @@ export default function RoomCanvas({
       >
         {showcase && !prefersReducedMotion() && <Sway viewRef={view} />}
         <CameraRig bounds={bounds} view={view} arrivalRef={arrival} />
-        <Lighting bounds={bounds} preset={preset} lamps={lamps} lampBoost={lampBoost} />
+        <Lighting bounds={bounds} preset={preset} lamps={lamps} lampBoost={lampBoost} shadowSize={SHADOW_MAP_SIZE[quality]} />
         <TimeOfDayContext.Provider value={preset}>{children}</TimeOfDayContext.Provider>
         {quality === 'high' && (
           <PostFxGuard>
@@ -510,7 +536,7 @@ export default function RoomCanvas({
             </button>
           </div>
           {controls && <div className="room-canvas__group">{controls}</div>}
-          <TimeMenu mode={mode} onChange={setMode} />
+          <TimeMenu mode={mode} resolved={timeOfDay} onChange={setMode} />
         </div>
         {hint && <p className="room-canvas__hint">{hint}</p>}
       </div>

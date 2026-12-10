@@ -1,5 +1,5 @@
-// Ortak odada bulunmanın iki kararı (Site.jsx): sinyal hatasından sonra ne yapılır ve header sayacı
-// nereye götürür. İçe aktarma yok; node --test ile denenir.
+// Ortak odada bulunmanın kararları (Site.jsx, MyRoomPage.jsx): sinyal hatasından sonra ne yapılır, header sayacı
+// nereye götürür, odaya kim girdi / çıktı. İçe aktarma yok; node --test ile denenir.
 
 /**
  * Sinyal (heartbeat) hatasından sonra yapılacak:
@@ -25,4 +25,27 @@ export function timerTarget(current, moved, rooms) {
   if (now) return { page: 'oda', room: now }
   if (current) return { page: 'oda', room: current }
   return { page: 'odam', room: null }
+}
+
+/**
+ * Odadakiler listesinin iki tazelemesi arasındaki fark (giren / çıkan duyurusu): { joined, left }, ikisi de
+ * ad dizisi. Kişiler kimlikle (id) eşlenir. prev null ise ilk listedir: kimse girmiş sayılmaz (odaya yeni
+ * giren kişiye içeridekiler tek tek duyurulmaz).
+ */
+export function matesDiff(prev, next) {
+  if (!prev) return { joined: [], left: [] }
+  const before = new Set(prev.map((m) => m.id))
+  const after = new Set(next.map((m) => m.id))
+  return {
+    joined: next.filter((m) => !before.has(m.id)).map((m) => m.name),
+    left: prev.filter((m) => !after.has(m.id)).map((m) => m.name),
+  }
+}
+
+// Sekme bu kadar süre gizli kalırsa (sayaç çalışmıyorken) otomatik Uzakta (autoAway.js).
+export const AUTO_AWAY_MS = 10 * 60_000
+
+/** Otomatik Uzakta zamanı geldi mi: sekme hiddenAt'ten (ms, görünürse null) beri gizli ve sayaç durmuş. */
+export function autoAwayDue(hiddenAt, now, running) {
+  return hiddenAt != null && !running && now - hiddenAt >= AUTO_AWAY_MS
 }

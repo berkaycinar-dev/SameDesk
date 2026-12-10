@@ -11,6 +11,11 @@ export const ACCESS_IDS = ['public', 'invite']
 
 export const accessLabel = (id) => ACCESS[id]?.label ?? ACCESS.public.label
 
+// 3B sahnenin ekran okuyucu adı (RoomCanvas label): tema, kapasite ve (biliniyorsa) şu an odadaki kişi
+// sayısı. Tam cümle; çeviride sıra değişebilir.
+export const sceneLabel = (themeLabel, capacity, people) =>
+  people == null ? `${themeLabel} odası, ${capacity} kişilik` : `${themeLabel} odası, ${capacity} kişilik, şu an ${people} kişi`
+
 // Odanın kısa doluluk notu: davetli odada üye sayısı, herkese açık odada (üyelik yok) şu an içeride olan
 // kişi sayısı. Sayı yoksa hiçbir şey yazılmaz; uydurma sayı gösterilmez.
 const MEMBERS_COPY = { members: (n) => `${n} üye`, inside: (n) => (n ? `${n} kişi içeride` : null) }

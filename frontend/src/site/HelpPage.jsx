@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import Icon from './AvatarIcons'
 import { Field } from './AuthPages'
+import Notice from './Notice'
+import NavLink from './NavLink'
 
 // Yardım ve geri bildirim: header'daki hesap menüsünden açılır. Solda sık sorulan sorular (açılır kapanır),
 // sağda geri bildirim formu.
@@ -78,12 +80,12 @@ export default function HelpPage({ onGo }) {
             ))}
           </div>
           <p className="site-muted help__legal">
-            <button type="button" className="link-btn" onClick={() => onGo('kosullar')}>
+            <NavLink to="kosullar" onGo={onGo} className="link-btn">
               {HELP_COPY.legal}
-            </button>
-            <button type="button" className="link-btn" onClick={() => onGo('gizlilik')}>
+            </NavLink>
+            <NavLink to="gizlilik" onGo={onGo} className="link-btn">
               {HELP_COPY.privacy}
-            </button>
+            </NavLink>
           </p>
         </section>
         <FeedbackCard />
@@ -152,9 +154,9 @@ function FeedbackCard() {
             aria-describedby={error ? 'help-message-err' : undefined}
           />
         </Field>
-        <p className="form-note form-note--inline" role="status" hidden={!pending}>
+        <Notice kind="info" hidden={!pending}>
           {pending && HELP_COPY.pending}
-        </p>
+        </Notice>
         <div className="account__actions">
           <button type="submit" className="site-btn site-btn--primary" disabled={!message.trim()}>
             {HELP_COPY.submit}

@@ -3,6 +3,7 @@ import { BONE_INDEX, SCALE, buildAvatarParts } from './model'
 import { portraitPose } from './poses'
 import { GLOW_FLAT, lookGeometry, shadeLook, writeLooks } from './look'
 import { computeBones, createBoneMatrices, headTop, writeParts } from './render'
+import { lookKey } from './options'
 import { PORTRAIT_BACKGROUNDS, parsePortrait, portraitColor, portraitFace } from './portrait'
 
 // Avatar portresi (oda kişi kartı, lobi, yarış listesi, üst menü): avatarın kendisinden, seçilen kadraj
@@ -11,7 +12,9 @@ import { PORTRAIT_BACKGROUNDS, parsePortrait, portraitColor, portraitFace } from
 // adresi olarak saklanır (görünüş değişince anahtar değişir, yeniden çizilir). Böylece 10 kişilik odada
 // da en fazla bir ek WebGL bağlamı açılır ve kart her karede çizim yapmaz.
 // Portre ayarları (avatar.portrait, portrait.js): poz, ifade, eşya, kadraj, açı ve arka plan PNG'ye çizilir;
-// çerçeve kartta CSS.
+// çerçeve kartta CSS, indirilen PNG'de framedPortraitBlob çizer.
+// Yalnız pozun gösterdiği eşya kurulur (bütün eşyalar ~2 kat kutu demekti). PNG eşzamansız kodlanır (toBlob):
+// ana iş parçacığı kodlamayı beklemez; adres yine data: (önbellekten çıkınca bırakılacak bir blob adresi yok).
 
 // çizim boyutu (piksel): kart 72 px gösterir, 2× ekranlarda da keskin
 const SIZE = 160
@@ -31,14 +34,41 @@ const NECK_POINT = new Vector3(0, 0.36 * SCALE, 0.04 * SCALE)
 const CORNERS = [-0.5, 0.5].flatMap((x) => [-0.5, 0.5].flatMap((y) => [-0.5, 0.5].map((z) => new Vector3(x, y, z))))
 
 const cache = new Map()
+// çizilmiş, kodlanması süren portreler: aynı anahtar ikinci kez çizilmez
+const pending = new Map()
 let ctx = null
+
+// PNG'yi eşzamansız kodlar (tarayıcı kodlamayı ana iş parçacığı dışında yapar), data: adresi döner.
+function encode(canvas) {
+  return new Promise((ok) => {
+    canvas.toBlob((blob) => {
+      if (!blob) return ok(null)
+      const r = new FileReader()
+      r.onload = () => ok(r.result)
+      r.onerror = () => ok(null)
+      r.readAsDataURL(blob)
+    }, 'image/png')
+  })
+}
+
+// pozun gösterdiği eşyalar (pose.show: ad ya da ad listesi; sol eldeki 'mugL' sağdakinin aynası, ikisi de kurulur)
+function propsOf(show) {
+  const set = new Set()
+  for (const s of [show].flat()) {
+    if (!s) continue
+    set.add(s)
+    if (s.endsWith('L')) set.add(s.slice(0, -1))
+  }
+  return set
+}
 
 function setup() {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = SIZE
   let renderer
   try {
-    renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true })
+    // preserveDrawingBuffer gerekmez: çizim aynı görevde 2B tuvale kopyalanır
+    renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true })
   } catch {
     return null
   }
@@ -62,11 +92,11 @@ function setup() {
   return next
 }
 
-// Çizimi etkileyen her şey anahtarda: görünüş (ad hariç), poz, yüz, zemin ve renkleri, boyut, yakınlık. Çerçeve ve
+// Çizimi etkileyen her şey anahtarda: görünüş (ad hariç, alan sırasından bağımsız: lookKey), poz, yüz, zemin ve renkleri, boyut, yakınlık. Çerçeve ve
 // rengi resme girmez: yalnızca onlar değişince yeniden çizilmez.
 function keyOf(avatar, size, zoom = 1) {
   const { pose, face, bg, c1, c2, item, crop, angle } = parsePortrait(avatar.portrait)
-  return JSON.stringify({ ...avatar, name: '', portrait: '', pose, face, bg, c1: bg === 'none' ? '' : c1, c2: PORTRAIT_BACKGROUNDS.find((b) => b.id === bg)?.two ? c2 : '', item, crop, angle, size, zoom })
+  return JSON.stringify([lookKey(avatar), pose, face, bg, bg === 'none' ? '' : c1, PORTRAIT_BACKGROUNDS.find((b) => b.id === bg)?.two ? c2 : '', item, crop, angle, size, zoom])
 }
 
 // Görünen parçaların (bone listesindeki kemiklere bağlı; liste yoksa hepsi) kamera düzlemindeki sınırları
@@ -139,25 +169,43 @@ function paintBackground(g, kind, base, ink, size) {
   }
 }
 
-/** Portreyi çizer (önbellekteyse çizmez) ve PNG adresini döndürür; WebGL yoksa null. opts.size: piksel (kart 160, büyütme ve indirme 512).
- * opts.zoom: kadraj çarpanı (1 olağan; küçüğü yaklaştırır, atölyedeki ifade görseli yüzü doldurur). */
+/** Portreyi çizer (önbellekteyse çizmez); söz PNG adresine (data:) çözülür, WebGL yoksa null. opts.size: piksel (kart
+ * 160, büyütme ve indirme 512). opts.zoom: kadraj çarpanı (1 olağan; küçüğü yaklaştırır, atölyedeki ifade görseli yüzü
+ * doldurur). Çizim hemen (bu görevde), kodlama eşzamansız. */
 export function drawPortrait(avatar, { size = SIZE, zoom = 1 } = {}) {
-  if (!avatar) return null
+  if (!avatar) return Promise.resolve(null)
   const key = keyOf(avatar, size, zoom)
   const hit = cache.get(key)
   if (hit) {
     // en son kullanılan sona geçer (LRU)
     cache.delete(key)
     cache.set(key, hit)
-    return hit
+    return Promise.resolve(hit)
   }
+  if (pending.has(key)) return pending.get(key)
+  const out = render(avatar, parsePortrait(avatar.portrait), size, zoom)
+  if (!out) return Promise.resolve(null)
+  const job = encode(out).then((url) => {
+    pending.delete(key)
+    if (url) {
+      cache.set(key, url)
+      if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value)
+    }
+    return url
+  })
+  pending.set(key, job)
+  return job
+}
+
+// Avatarı zeminiyle birlikte ortak 2B tuvale çizer ve tuvali döner (WebGL yoksa null). Tuval bir sonraki çizime
+// kadar geçerli: toBlob çağrıldığı anki görüntüyü alır.
+function render(avatar, look, size, zoom) {
   ctx = ctx ?? setup()
   if (!ctx) return null
   const { renderer, scene, camera, material, bones, out } = ctx
-  const look = parsePortrait(avatar.portrait)
   const face = portraitFace(look.face)
-  const parts = buildAvatarParts(avatar)
   const { pose, hands } = portraitPose(avatar, look)
+  const parts = buildAvatarParts(avatar, { props: propsOf(pose.show) })
   computeBones(bones, pose, 0, 0, 0)
   // desen ve parlama öznitelikleri portreye özel geometride (look.js)
   const box = lookGeometry(parts.length)
@@ -211,16 +259,99 @@ export function drawPortrait(avatar, { size = SIZE, zoom = 1 } = {}) {
   scene.remove(mesh)
   mesh.dispose()
   box.dispose()
-  let url
-  if (look.bg !== 'none') {
-    out.width = out.height = size
-    const g = out.getContext('2d')
-    paintBackground(g, look.bg, portraitColor(look.c1), portraitColor(look.c2), size)
-    g.drawImage(renderer.domElement, 0, 0)
-    url = out.toDataURL('image/png')
-  } else url = renderer.domElement.toDataURL('image/png')
+  out.width = out.height = size
+  const g = out.getContext('2d')
+  if (look.bg !== 'none') paintBackground(g, look.bg, portraitColor(look.c1), portraitColor(look.c2), size)
+  g.drawImage(renderer.domElement, 0, 0)
+  return out
+}
 
-  cache.set(key, url)
-  if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value)
-  return url
+// ---------- indirilen PNG: çerçeve dahil ----------
+// Kartın CSS çerçevesinin (PersonCard.css) resimdeki karşılığı; ölçüler 72 px kartın birimi u'da (u = boyut / 72).
+// Kartta eğik duran polaroid PNG'de düz; gölge yok (resim kendi zemininde).
+const SURFACE = '#fffdf9'
+
+function stepPath(g, x, y, w, h, step) {
+  g.beginPath()
+  g.moveTo(x, y + step)
+  ;[[x + step, y + step], [x + step, y], [x + w - step, y], [x + w - step, y + step], [x + w, y + step], [x + w, y + h - step], [x + w - step, y + h - step], [x + w - step, y + h], [x + step, y + h], [x + step, y + h - step], [x, y + h - step]].forEach(([a, b]) => g.lineTo(a, b))
+  g.closePath()
+}
+
+const mix = (hex, k) => {
+  const n = parseInt(hex.slice(1), 16)
+  return `rgb(${[16, 8, 0].map((sh) => Math.round(((n >> sh) & 255) * k)).join(',')})`
+}
+
+/** Çerçeveli portre PNG'si (Blob) ya da null; çerçeve yoksa düz portre. size: portrenin kendi pikseli. */
+export async function framedPortraitBlob(avatar, size = 512) {
+  const url = await drawPortrait(avatar, { size })
+  if (!url) return null
+  const img = new Image()
+  img.src = url
+  await img.decode()
+  const { frame, fc } = parsePortrait(avatar.portrait)
+  const color = portraitColor(fc)
+  const u = size / 72
+  const c = document.createElement('canvas')
+  const g = c.getContext('2d')
+  if (frame === 'polaroid') {
+    // resim kare kalır; altta yazı payı
+    c.width = size + 8 * u
+    c.height = size + 16 * u
+    g.fillStyle = color
+    g.beginPath()
+    g.roundRect(0, 0, c.width, c.height, 2 * u)
+    g.fill()
+    g.drawImage(img, 4 * u, 4 * u, size, size)
+  } else if (frame === 'voxel') {
+    c.width = c.height = size
+    stepPath(g, 0, 0, size, size, 6 * u)
+    g.clip()
+    g.drawImage(img, 0, 0, size, size)
+    // dışta 4u çerçeve rengi, içte 2u bir ton koyusu
+    g.lineJoin = 'miter'
+    g.lineWidth = 12 * u
+    g.strokeStyle = mix(color, 0.7)
+    g.stroke()
+    g.lineWidth = 8 * u
+    g.strokeStyle = color
+    g.stroke()
+  } else if (frame === 'neon') {
+    const pad = 12 * u
+    c.width = c.height = size + 2 * pad
+    g.save()
+    g.beginPath()
+    g.roundRect(pad, pad, size, size, 12 * u)
+    g.clip()
+    g.drawImage(img, pad, pad, size, size)
+    g.restore()
+    g.shadowColor = color
+    g.shadowBlur = 10 * u
+    g.lineWidth = 2 * u
+    g.strokeStyle = color
+    g.beginPath()
+    g.roundRect(pad - u, pad - u, size + 2 * u, size + 2 * u, 13 * u)
+    g.stroke()
+  } else if (frame === 'badge') {
+    const pad = 5 * u
+    c.width = c.height = size + 2 * pad
+    const r = size / 2
+    g.fillStyle = color
+    g.beginPath()
+    g.arc(pad + r, pad + r, r + 5 * u, 0, Math.PI * 2)
+    g.fill()
+    g.fillStyle = SURFACE
+    g.beginPath()
+    g.arc(pad + r, pad + r, r + 3 * u, 0, Math.PI * 2)
+    g.fill()
+    g.beginPath()
+    g.arc(pad + r, pad + r, r, 0, Math.PI * 2)
+    g.clip()
+    g.drawImage(img, pad, pad, size, size)
+  } else {
+    c.width = c.height = size
+    g.drawImage(img, 0, 0, size, size)
+  }
+  return new Promise((ok) => c.toBlob(ok, 'image/png'))
 }

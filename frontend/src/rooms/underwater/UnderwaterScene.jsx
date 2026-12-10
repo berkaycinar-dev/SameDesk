@@ -7,6 +7,7 @@ import VoxelMeshes from '../core/VoxelMeshes'
 import { RoomContext } from '../core/roomContext'
 import { buildUnderwater } from './buildUnderwater'
 import ReefEffect from './ReefEffect'
+import { roomMotionReduced } from '../core/quality'
 
 // Üssün aydınlatma döngüsü: gündüz yüzeyden süzülen serin mavi ışık, akşam sıcak loş lambalar,
 // gece lacivert. Işık akvaryum camından gelir. glass deniz manzarasını ve havuz suyunu
@@ -53,7 +54,8 @@ const UNDERWATER_PRESETS = {
 // Balık, yosun ve denizanası yavaş; saniyede 12 kare akıcı görünür. Tek zamanlayıcı tüm efekti çizer.
 const ANIMATION_FPS = 12
 
-const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+// sistemdeki "hareketi azalt" ya da Ayarlar > Oda animasyonları kapalı (quality.js)
+const prefersReducedMotion = roomMotionReduced
 
 /**
  * Sualtı araştırma üssü temasının ortak sahnesi. UnderwaterRoom1..10 bunu kendi yerleşimiyle

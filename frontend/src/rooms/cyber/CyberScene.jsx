@@ -7,6 +7,7 @@ import VoxelMeshes from '../core/VoxelMeshes'
 import { RoomContext } from '../core/roomContext'
 import { buildCyber } from './buildCyber'
 import CyberEffect from './CyberEffect'
+import { roomMotionReduced } from '../core/quality'
 
 // Megakentte kule katı: gündüz dumanlı soluk gök, akşam mor-turuncu, gece lacivert ve tam neon.
 // Lambalar kendi rengini taşır (eflatun, camgöbeği, kehribar), bu yüzden lampColor beyaz; bulb da
@@ -56,7 +57,8 @@ const CYBER_PRESETS = {
 // LED'ler, araçlar ve hologram için saniyede 12 kare yeterli. Tek zamanlayıcı tüm efekti çizer.
 const ANIMATION_FPS = 12
 
-const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+// sistemdeki "hareketi azalt" ya da Ayarlar > Oda animasyonları kapalı (quality.js)
+const prefersReducedMotion = roomMotionReduced
 
 /**
  * Siber Loft temasının ortak sahnesi. CyberRoom1..10 bunu kendi yerleşimiyle çağırır. Prop'lar

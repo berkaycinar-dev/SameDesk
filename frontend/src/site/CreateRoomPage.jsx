@@ -7,9 +7,10 @@ import { MIN_MEMBERS } from './roomStore'
 // tema görseli: yüklenirken iskelet, yüklenemezse temanın renginde kutu ve tema adı
 import { ThemeShot } from './RoomShot'
 import Dotted from './Dotted'
-import { ACCESS, ACCESS_IDS } from './access'
+import { ACCESS, ACCESS_IDS, sceneLabel } from './access'
 import { GithubIcon } from './RoomDialogs'
 import { GITHUB_COPY } from './github'
+import Notice from './Notice'
 
 // Kimler girebilir kartlarının simgeleri: kişiler / kilit (yazının rengini alır)
 function AccessIcon({ id }) {
@@ -248,7 +249,7 @@ export default function CreateRoomPage({ initialTheme = DEFAULT_THEME, onCreate,
           <div className="room-frame create-room__stage">
             {/* tema ya da kapasite değişince yeni sahne yumuşakça belirir */}
             <div key={`${theme}-${capacity}`} className="create-preview__scene">
-              <Room capacity={capacity} onSpotClick={setSpot} hint="Halkalar mola yerleri · Sürükle: döndür" />
+              <Room capacity={capacity} onSpotClick={setSpot} hint="Halkalar mola yerleri · Sürükle: döndür" label={sceneLabel(label, capacity)} />
             </div>
           </div>
         </section>
@@ -357,9 +358,9 @@ export default function CreateRoomPage({ initialTheme = DEFAULT_THEME, onCreate,
               </span>
               {spot && <span className="create-room__spot">Seçilen mola noktası: {spot.label}</span>}
             </p>
-            <div className="create-room__error" role="alert">
-              {failure && <p>{failure}</p>}
-            </div>
+            <Notice kind="error" className="create-room__notice" hidden={!failure}>
+              {failure}
+            </Notice>
             <button type="submit" className="site-btn site-btn--primary site-btn--wide" disabled={busy}>
               {!busy && <Icon name="door" size={20} />}
               {busy ? 'Oda oluşturuluyor…' : failure ? 'Tekrar dene' : 'Odayı oluştur ve gir'}

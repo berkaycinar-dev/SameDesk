@@ -7,6 +7,7 @@ import VoxelMeshes from '../core/VoxelMeshes'
 import { RoomContext } from '../core/roomContext'
 import BarEffect from './BarEffect'
 import { buildBar } from './buildBar'
+import { roomMotionReduced } from '../core/quality'
 
 // Yağmurlu bir günde loş bar: gündüz pencereden gri-mavi ışık, lambalar sönük ama sıcak; akşam
 // kehribar, gece koyu ve lambalar parlak. glass sokak manzarasını ve aynayı renklendirir.
@@ -46,7 +47,8 @@ const BAR_PRESETS = {
 // Yağmur, alev ve vantilatör yavaş; saniyede 12 kare yeterli. Tek zamanlayıcı tüm efekti çizer.
 const ANIMATION_FPS = 12
 
-const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+// sistemdeki "hareketi azalt" ya da Ayarlar > Oda animasyonları kapalı (quality.js)
+const prefersReducedMotion = roomMotionReduced
 
 /**
  * Bar temasının ortak sahnesi. BarRoom1..10 bunu kendi yerleşimiyle çağırır. Prop'lar diğer

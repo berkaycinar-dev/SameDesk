@@ -7,11 +7,13 @@ import VoxelMeshes from '../core/VoxelMeshes'
 import { RoomContext } from '../core/roomContext'
 import { buildLibrary } from './buildLibrary'
 import ClockEffect from './ClockEffect'
+import { roomMotionReduced } from '../core/quality'
 
 // Buhar ve saniye ibresi yavaş; saniyede 10 kare yeter. Tek zamanlayıcı ikisini birlikte çizer.
 const ANIMATION_FPS = 10
 
-const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+// sistemdeki "hareketi azalt" ya da Ayarlar > Oda animasyonları kapalı (quality.js)
+const prefersReducedMotion = roomMotionReduced
 
 /**
  * Kütüphane temasının ortak sahnesi. LibraryRoom1..10 bunu kendi yerleşimiyle çağırır.

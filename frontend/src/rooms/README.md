@@ -36,8 +36,9 @@ Bileşen ebeveyninin boyutunu doldurur; ebeveyne yükseklik verin.
 | Prop | Açıklama |
 | --- | --- |
 | `capacity` | Yalnızca `LibraryRoom` / `CabinRoom` / `OfficeRoom` / `TeaGardenRoom` / `CampRoom` / `SpaceRoom` / `UnderwaterRoom` / `BarRoom` / `TreehouseRoom` / `CyberRoom`: 1-10, uygun oda bileşenini seçer |
-| `reducedMotion` | Tüm temalar: animasyonu durdurur (varsayılan: işletim sistemi tercihi) |
-| `defaultTimeOfDay` | `'auto'` (varsayılan, gerçek saati takip eder), `'day'`, `'evening'`, `'night'` |
+| `reducedMotion` | Tüm temalar: animasyonu durdurur (varsayılan: işletim sistemi tercihi ya da Ayarlar > Görünüm > Oda animasyonları kapalı; `core/quality.js` `roomMotionReduced`, `samedesk.roomMotion`) |
+| `defaultTimeOfDay` | `'auto'` (gerçek saati takip eder), `'day'`, `'evening'`, `'night'`. Verilirse seçim yalnızca o sahnede kalır (vitrin, önizleme). Verilmezse sahne düğmesindeki seçim cihazda hatırlanır ve bütün sahnelerde ortaktır (`core/quality.js` `useTimeMode`, `samedesk.timeOfDay`); tema ya da kapasite değişip sahne yeniden kurulsa da korunur. Otomatik'te düğme saatin seçtiğini de yazar ("Otomatik · Akşam") |
+| `label` | Sahnenin ekran okuyucu adı (tema, kapasite, kişi sayısı; site `access.js` `sceneLabel`); verilirse tuval `role="img"` olur |
 | `onSpotClick(spot)` | Zemindeki mola halkasına tıklanınca: `{ id, label, position }` |
 | `children` | Sahneye eklenecek 3D içerik (avatarlar) |
 | `className`, `style` | Dış kapsayıcıya gider |
@@ -145,8 +146,13 @@ Yeni tema: `core/`'u kullanan yeni bir klasör, kendi `parts.js` + `buildX.js` +
 - Kutular kameraya yakından uzağa sıralı yüklenir (`VoxelMeshes`): arkadaki zemin/duvar pikselleri
   derinlik testinde elenir. Büyük odada yakınlaşınca GPU süresi ~%40–55 düşer; yeni kutu katmanları
   da `InstancedLayer` üzerinden çizilirse sıralamayı otomatik alır.
-- Çözünürlük `dpr` en fazla 1.5 (maliyet piksel sayısıyla büyür; 2x ekranda fark görünmez).
-- Gölge haritası yalnızca ışık değişince yeniden çizilir (`shadowMap.autoUpdate = false`).
+- Çözünürlük `dpr` yüksek kalitede en fazla 2 (2x ekranda tam çözünürlük), düşükte 1.25 (maliyet piksel sayısıyla büyür).
+- Gölge haritası yüksekte 2048, düşükte 1024 piksel; kalite canlı değişince yeniden kurulur. Yalnızca ışık değişince
+  yeniden çizilir (`shadowMap.autoUpdate = false`).
+- Düşük kalitede tema efektleri (ateş, buhar, manzara...) durmaz: `AnimationTicker` temanın kendi 10-15 fps'iyle sürer.
+  Kapananlar bloom, güneş huzmesi, pencere hayatı ve anasayfa vitrininin canlı sahnesi (yerinde görsel kalır).
+- Vitrin salınımı (`showcase`) kendi kare istemez; temanın zamanlayıcısının karelerinde kamerayı döndürür (yüksekte 30 fps,
+  ekranın tazeleme hızında değil).
   Avatarlar gibi hareketli gölge atan nesneler eklenince `gl.shadowMap.needsUpdate = true` yapılmalı.
 - Işık sayısı sabit (en fazla 4 lamba ışığı), gün zamanı geçişinde shader yeniden derlenmez.
 - Avatarlarda sürekli animasyon olacaksa animasyon karelerinde `invalidate()` çağrılmalı.

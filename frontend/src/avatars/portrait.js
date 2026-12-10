@@ -48,7 +48,8 @@ export const PORTRAIT_BACKGROUNDS = [
   { id: 'stars', label: 'Yıldızlar', two: true },
 ]
 
-// Çerçeve kartta CSS ile çizilir (PersonCard.css, data-frame, --frame-color); PNG'ye girmez. color: çerçeve
+// Çerçeve kartta CSS ile (PersonCard.css, data-frame, --frame-color), indirilen PNG'de portraitShot.framedPortraitBlob
+// ile çizilir. color: çerçeve
 // seçilince gelen renk (sonra değiştirilebilir).
 export const PORTRAIT_FRAMES = [
   { id: 'none', label: 'Yok' },
@@ -167,3 +168,12 @@ export const itemFits = (pose, item) => (PORTRAIT_ITEMS.find((o) => o.id === ite
 
 export const portraitColor = (id) => (PORTRAIT_COLORS.find((c) => c.id === id) ?? PORTRAIT_COLORS[0]).color
 export const portraitFace = (face) => FACE_PARTS[face] ?? FACE_PARTS.smile
+
+// İndirilen PNG'nin adı: samedesk-portre-<ad>-<yyyy-aa-gg>.png. Dosya adında kullanılamayan ve görünmez karakterler
+// atılır, boşluk tire olur; ad yoksa yalnızca tarih.
+export function portraitFileName(name, date = new Date()) {
+  const day = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
+  const clean = (name ?? '').replace(/[\\/:*?"<>|\p{Cc}\p{Cf}]/gu, '').trim().replace(/\s+/gu, '-').replace(/^\.+/, '')
+  const who = [...clean].slice(0, 40).join('')
+  return `samedesk-portre${who ? `-${who}` : ''}-${day}.png`
+}

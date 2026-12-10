@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, memo, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import {
   BEARDS,
   BODIES,
@@ -26,6 +26,8 @@ import {
   EARRINGS,
 } from '../avatars/options'
 import { DEFAULT_PORTRAIT, PORTRAIT_ANGLES, PORTRAIT_BACKGROUNDS, PORTRAIT_COLORS, PORTRAIT_CROPS, PORTRAIT_FACES, PORTRAIT_FRAMES, PORTRAIT_ITEMS, PORTRAIT_POSES, POSE_FREE_HANDS, itemFits, packPortrait, parsePortrait } from '../avatars/portrait'
+import { idleQueue } from '../avatars/idleQueue'
+import { lookKey } from '../avatars/options'
 import { cachedPortrait, drawPortrait } from '../avatars/portraitShot'
 import Icon from './AvatarIcons'
 import { revealEl } from './scroll'
@@ -43,8 +45,8 @@ const ON_OFF = [
   { id: 'off', label: 'Yok' },
 ]
 const FIXED_COLOR_HATS = ['none', 'crown', 'viking', 'flowers']
-// Klavye kullanımı: şeritlere aria-describedby ile okunur, ekranda yer kaplamaz (ok tuşları
-// radiogroup'un olağan davranışı).
+// Klavye kullanımı: menü grubuna aria-describedby ile bağlı, menüye girerken bir kez okunur (her şeritte
+// yinelenmez), ekranda yer kaplamaz (ok tuşları radiogroup'un olağan davranışı).
 const KEYS_HINT = 'Sol ve sağ ok tuşları seçeneği değiştirir, yukarı ve aşağı ok tuşları kategoriler arasında gezer; Home ve End ilk ve son seçeneğe gider.'
 const SECOND_HAIR = [{ id: 'none', label: 'Yok', color: null }, ...HAIR_COLORS]
 
@@ -73,33 +75,17 @@ const SHOT_PX = 96
 
 // Görseller tek tek, tarayıcı boşta kalınca çizilir: 15 çizim (~10 ms) ilk açılışta tek karede kasmasın.
 // 3B önizleme ana iş parçacığını meşgul tutarsa boş an gelmeyebilir; en geç 50 ms'de bir çizim yapılır (300 ms'de kıyafet değişince 15 görsel ~4 sn sürüyordu).
-const shotQueue = []
-let pumping = false
-function pumpShots() {
-  pumping = shotQueue.length > 0
-  if (!pumping) return
-  const idle = window.requestIdleCallback ?? ((cb) => setTimeout(cb, 16))
-  idle(
-    () => {
-      shotQueue.shift()()
-      pumpShots()
-    },
-    { timeout: 50 },
-  )
-}
+// Görünüş değişince eski işler iptal edilir ve kuyruktan hemen çıkar (idleQueue).
+const shots = idleQueue((cb) => (window.requestIdleCallback ?? ((f) => setTimeout(f, 16)))(cb, { timeout: 50 }))
 
 function usePortraitShot(avatar, zoom) {
-  const key = JSON.stringify({ ...avatar, name: '', zoom })
+  const key = `${lookKey(avatar)}|${avatar.portrait}|${zoom}`
   const cached = cachedPortrait(avatar, { size: SHOT_PX, zoom })
   const [drawn, setDrawn] = useState({ key: '', url: null })
   useEffect(() => {
     if (cached) return undefined
-    let live = true
-    shotQueue.push(() => live && setDrawn({ key, url: drawPortrait(avatar, { size: SHOT_PX, zoom }) }))
-    if (!pumping) pumpShots()
-    return () => {
-      live = false
-    }
+    // çizim bu boşta turda, PNG kodlaması eşzamansız (portraitShot); geç gelen sonuç key ile ayrılır
+    return shots.add(() => drawPortrait(avatar, { size: SHOT_PX, zoom }).then((url) => setDrawn({ key, url })))
     // avatar key'den okunur; yeni nesne aynı görünüşse yeniden çizilmez
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, cached])
@@ -147,6 +133,8 @@ function menuSections(a, n) {
     },
     {
       title: 'Saç ve yüz',
+      // dar çubukta (≤330 px menü, ~410 px altı telefon) kısa ad; bölümdeki her satır saç, kaş ya da sakal
+      short: 'Saç',
       icon: 'hair',
       rows: [
         { key: 'hairStyle', label: 'Saç modeli', zone: 'face', options: HAIR_STYLES, thumbs: 'hair', hair: true },
@@ -162,11 +150,11 @@ function menuSections(a, n) {
           note: NO_BANGS.includes(a.hairStyle) ? 'bu saç modelinde yok' : null,
         },
         { key: 'hairColor', label: male ? 'Saç ve sakal rengi' : 'Saç rengi', zone: 'face', options: HAIR_COLORS, color: true, hair: true },
-        { key: 'hairColor2', label: 'İkinci saç rengi', zone: 'face', options: SECOND_HAIR, color: true, hair: true, note: 'parlama ve uçlar' },
+        { key: 'hairColor2', label: 'İkinci saç rengi', zone: 'face', options: SECOND_HAIR, color: true, hair: true, note: n.hair2 },
         { key: 'brows', label: 'Kaş', zone: 'face', options: BROW_MODES, hair: true, note: n.brow },
         a.brows === 'custom' && { key: 'browColor', label: 'Kaş rengi', zone: 'face', options: HAIR_COLORS, color: true, hair: true },
         male && { key: 'beard', label: 'Sakal', zone: 'face', options: BEARDS, thumbs: 'beard', hair: true },
-        male && { key: 'mustache', label: 'Bıyık', zone: 'face', options: MUSTACHES, thumbs: 'mustache', hair: true },
+        male && { key: 'mustache', label: 'Bıyık', zone: 'face', options: MUSTACHES, thumbs: 'mustache', hair: true, note: n.mustache },
       ],
     },
     {
@@ -176,11 +164,11 @@ function menuSections(a, n) {
         { key: 'top', label: 'Üst', zone: 'upper', options: TOPS, thumbs: 'top', note: n.topReplaced },
         { key: 'topColor', label: outfit === 'dress' ? 'Elbise rengi' : outfit === 'onesie' ? 'Tulum rengi' : 'Üst rengi', zone: 'upper', options: CLOTH_COLORS, color: true },
         { key: 'topPattern', label: outfit === 'dress' ? 'Elbise deseni' : outfit === 'onesie' ? 'Tulum deseni' : 'Üst deseni', zone: 'upper', options: PATTERNS },
-        a.topPattern !== 'none' && { key: 'topPatternColor', label: 'Desen rengi', zone: 'upper', options: CLOTH_COLORS, color: true },
+        a.topPattern !== 'none' && { key: 'topPatternColor', label: 'Desen rengi', zone: 'upper', options: CLOTH_COLORS, color: true, note: n.topPattern },
         { key: 'bottom', label: 'Alt', zone: 'legs', options: BOTTOMS, thumbs: 'bottom', note: n.bottomReplaced },
         { key: 'bottomColor', label: outfit === 'overalls' ? 'Salopet rengi' : 'Alt rengi', zone: 'legs', options: CLOTH_COLORS, color: true },
         outfit !== 'dress' && outfit !== 'onesie' && { key: 'bottomPattern', label: outfit === 'overalls' ? 'Salopet deseni' : 'Alt deseni', zone: 'legs', options: PATTERNS },
-        outfit !== 'dress' && outfit !== 'onesie' && a.bottomPattern !== 'none' && { key: 'bottomPatternColor', label: 'Desen rengi', zone: 'legs', options: CLOTH_COLORS, color: true },
+        outfit !== 'dress' && outfit !== 'onesie' && a.bottomPattern !== 'none' && { key: 'bottomPatternColor', label: 'Desen rengi', zone: 'legs', options: CLOTH_COLORS, color: true, note: n.bottomPattern },
         { key: 'outfit', label: 'Tek parça', zone: 'full', options: OUTFITS, thumbs: 'outfit' },
         { key: 'footwear', label: 'Ayakkabı', zone: 'feet', options: FOOTWEAR, thumbs: 'footwear' },
         { key: 'shoes', label: 'Ayakkabı rengi', zone: 'feet', options: SHOE_COLORS, color: true },
@@ -194,7 +182,7 @@ function menuSections(a, n) {
       rows: [
         { key: 'hat', label: 'Başlık', zone: 'hat', options: HATS, thumbs: 'hat', group: 'Başta' },
         !FIXED_COLOR_HATS.includes(a.hat) && { key: 'hatColor', label: `${hatLabel} rengi`, zone: 'hat', options: CLOTH_COLORS, color: true, group: 'Başta' },
-        { key: 'glasses', label: 'Gözlük', zone: 'face', options: GLASSES, thumbs: 'glasses', group: 'Başta' },
+        { key: 'glasses', label: 'Gözlük', zone: 'face', options: GLASSES, thumbs: 'glasses', note: n.glasses, group: 'Başta' },
         { key: 'headphones', label: 'Kulaklık', zone: a.headphones === 'neck' ? 'chest' : 'face', options: HEADPHONES, thumbs: 'headphones', note: n.phone, group: 'Başta' },
         { key: 'earrings', label: 'Küpe', zone: 'face', options: EARRINGS, thumbs: 'earrings', note: n.ear, group: 'Başta' },
         { key: 'neck', label: 'Boyun', zone: 'chest', options: NECKWEAR, thumbs: 'neck', group: 'Boyun ve bilek' },
@@ -224,6 +212,20 @@ function menuSections(a, n) {
   ].map((s) => ({ ...s, rows: s.rows.filter(Boolean) }))
 }
 
+// İki görünüş arasında değişen satırların adları (atölyenin "Geri alındı: Saç modeli" duyurusu için). İki
+// görünüşte de satırlar aranır: geri alınan değişiklik bir satırı gizlemiş ya da açmış olabilir.
+// eslint-disable-next-line react-refresh/only-export-components
+export function changedLabels(a, b) {
+  const all = { acc: true, metal: true }
+  const seen = new Map()
+  for (const r of [...menuSections(b, all), ...menuSections(a, all)].flatMap((s) => s.rows)) if (!seen.has(r.key)) seen.set(r.key, r)
+  const pa = parsePortrait(a.portrait)
+  const pb = parsePortrait(b.portrait)
+  return [...seen.values()]
+    .filter((r) => (r.field === 'portrait' ? pa[r.key.slice(9)] !== pb[r.key.slice(9)] : a[r.key] !== b[r.key]))
+    .map((r) => r.label)
+}
+
 // Şerit seçeneğinin yüzü: görsel, renk noktası ya da ad. "Yok" görselli alanlarda boş kare yerine ikonla
 // gösterilir (görseli neredeyse boş bir kafa).
 function Face({ r, o, avatar, OptionThumb, thumbOf }) {
@@ -250,6 +252,32 @@ function Face({ r, o, avatar, OptionThumb, thumbOf }) {
   return o.label
 }
 
+// Menünün bütün boyut gözlemleri tek ResizeObserver'da (şerit başına ayrı gözlemci ~40 nesne demekti). Öğe başına
+// geri çağrılar; bir bildirim turunda her geri çağrı bir kez çalışır. Öğe zaten gözleniyorsa yeni geri çağrı da ilk
+// ölçümünü alır (ResizeObserver'ın observe'daki ilk bildirimi gibi). Dönüş: bırakma işlevi.
+const sizeWatch = new Map()
+let sharedRO = null
+function watchSize(el, cb) {
+  sharedRO ??= new ResizeObserver((entries) => {
+    const due = new Set()
+    for (const e of entries) sizeWatch.get(e.target)?.forEach((f) => due.add(f))
+    due.forEach((f) => f())
+  })
+  let set = sizeWatch.get(el)
+  if (set) queueMicrotask(() => set.has(cb) && cb())
+  else {
+    sizeWatch.set(el, (set = new Set()))
+    sharedRO.observe(el)
+  }
+  set.add(cb)
+  return () => {
+    set.delete(cb)
+    if (set.size) return
+    sizeWatch.delete(el)
+    sharedRO.unobserve(el)
+  }
+}
+
 // Yatay şerit: seçili seçenek değişince (ve ilk açılışta) şeridin içinde görünür alana kayar; sayfa kaymaz.
 function Strip({ r, value, innerRef, children, ...props }) {
   const ref = useRef(null)
@@ -269,20 +297,106 @@ function Strip({ r, value, innerRef, children, ...props }) {
     first.current = false
   }, [value])
   // şerit genişliği değişince (kaydırma çubuğu belirince, pencere daralınca) seçili öğe görünür kalır
-  useLayoutEffect(() => {
-    const ro = new ResizeObserver(() => center(true))
-    ro.observe(ref.current)
-    return () => ro.disconnect()
-  }, [])
+  useLayoutEffect(() => watchSize(ref.current, () => center(true)), [])
   return (
     <div
       ref={(el) => {
         ref.current = el
         innerRef(el)
       }}
+      // taşan şerit Chrome'da kendiliğinden Tab durağı olur (keyboard-focusable scrollers): satır başına ikinci
+      // durak. -1 onu sıradan çıkarır; satırın tek durağı seçili seçenek kalır (roving)
+      tabIndex={-1}
       className={`cstrip cstrip--${r.color ? 'color' : r.thumbs || r.shot ? 'thumb' : 'text'}`} {...props}>
       {children}
     </div>
+  )
+}
+
+// Menü satırı. memo: renk değişince yalnızca değeri, etkinliği ya da görseli değişen satırlar yeniden çizilir (~250
+// seçenekli menünün tamamı değil). Olaylar api üzerinden (her çizimde güncel işlevler, satırı anahtarla bulur):
+// satır nesnesi (r) bir önceki çizimden kalmış olabilir, yazarken güncel satır kullanılır.
+const MenuRow = memo(function MenuRow({ r, i, on, value, arrows, groupStart, labelId, avatar, api, setStrip, OptionThumb, thumbOf }) {
+  const list = r.options
+  const cur = list.find((o) => o.id === value) ?? list[0]
+  return (
+      <Fragment key={r.key}>
+      {groupStart && (
+        <li className="cmenu__group">
+          <h3>{r.group}</h3>
+        </li>
+      )}
+      <li className="cmenu__row" data-active={on || undefined} data-off={r.disabled || undefined}>
+        <div className="cmenu__label">
+          <span id={labelId} className="cmenu__name">
+            {r.label}
+          </span>
+          {/* görsel ve renk şeritlerinde seçili seçeneğin adı satırın başında okunur */}
+          {(r.color || r.thumbs || r.shot) && <span className="cmenu__current">{cur.label}</span>}
+          {r.note && <span className="cmenu__note">{r.note}</span>}
+        </div>
+        <div className="cmenu__picker" data-arrows={arrows || undefined}>
+          {arrows && (
+            <button type="button" className="cmenu__arrow" tabIndex={-1} disabled={r.disabled} aria-label={`Önceki ${r.label.toLocaleLowerCase('tr')}`} onClick={() => api.current.step(r.key, -1)}>
+              <Icon name="chevronLeft" size={20} />
+            </button>
+          )}
+          {/* radiogroup: Tab sırasında yalnızca seçili seçenek durur; ↑/↓ burada satır değiştirir
+              (ipucu aria-describedby ile okunur) */}
+          <Strip
+            r={r}
+            value={value}
+            role="radiogroup"
+            aria-labelledby={labelId}
+            aria-disabled={r.disabled || undefined}
+            onKeyDown={(e) => api.current.onKey(e, r.key, i)}
+            onFocus={() => api.current.focus(r.key)}
+            onPointerDown={() => api.current.activate(r.key)}
+            innerRef={(el) => setStrip(r.key, el)}
+          >
+            {list.map((o) => {
+              const checked = o.id === cur.id
+              return (
+                <button
+                  key={o.id}
+                  type="button"
+                  role="radio"
+                  className={o.id === 'none' ? 'cstrip__opt cstrip__opt--none' : 'cstrip__opt'}
+                  data-id={o.id}
+                  aria-checked={checked}
+                  aria-label={r.color || r.thumbs || r.shot ? o.label : undefined}
+                  aria-disabled={r.disabled || undefined}
+                  title={r.color || r.thumbs || r.shot ? o.label : undefined}
+                  tabIndex={on && checked ? 0 : -1}
+                  onClick={() => api.current.pick(r.key, o.id)}
+                >
+                  <Face r={r} o={o} avatar={avatar} OptionThumb={OptionThumb} thumbOf={thumbOf} />
+                </button>
+              )
+            })}
+          </Strip>
+          {arrows && (
+            <button type="button" className="cmenu__arrow" tabIndex={-1} disabled={r.disabled} aria-label={`Sonraki ${r.label.toLocaleLowerCase('tr')}`} onClick={() => api.current.step(r.key, 1)}>
+              <Icon name="chevronRight" size={20} />
+            </button>
+          )}
+        </div>
+      </li>
+      </Fragment>
+  )
+}, sameRow)
+
+// seçenek listesi aynı mı (çoğu sabit dizi; hesaplananlar her çizimde yeni dizi ama aynı içerik)
+const sameOptions = (a, b) => a === b || (a.length === b.length && a.every((o, k) => o.id === b[k].id && o.label === b[k].label && o.color === b[k].color))
+// satırın görselleri avatara bağlıysa: portre görselli satır bütün görünüşe, eşya görselli satır bedene
+const avatarOf = (r, avatar) => (r.shot ? `${lookKey(avatar)}|${avatar.portrait}` : r.thumbs ? avatar.body : '')
+function sameRow(a, b) {
+  const ra = a.r
+  const rb = b.r
+  return (
+    a.i === b.i && a.on === b.on && a.value === b.value && a.arrows === b.arrows && a.groupStart === b.groupStart && a.labelId === b.labelId &&
+    ra.key === rb.key && ra.label === rb.label && ra.note === rb.note && ra.disabled === rb.disabled && ra.group === rb.group &&
+    sameOptions(ra.options, rb.options) && avatarOf(ra, a.avatar) === avatarOf(rb, b.avatar)
   )
 }
 
@@ -306,10 +420,8 @@ function useOverflowingStrips(rootRef, strips, rowKeys) {
       }
       setKeys((old) => (old.size === next.size && [...next].every((k) => old.has(k)) ? old : next))
     }
-    const ro = new ResizeObserver(measure)
-    ro.observe(root)
-    for (const strip of Object.values(strips.current)) if (strip) ro.observe(strip)
-    return () => ro.disconnect()
+    const offs = [root, ...Object.values(strips.current)].filter(Boolean).map((el) => watchSize(el, measure))
+    return () => offs.forEach((off) => off())
   }, [rootRef, strips, rowKeys])
   return keys
 }
@@ -370,13 +482,12 @@ function useBarSpy(sectionRefs, count) {
     }
     build()
     // çubuğun yüksekliği ya da yapışma payı (telefonda önizleme boyu) değişince bant yeniden ölçülür
-    const ro = new ResizeObserver(build)
-    ro.observe(bar)
+    const off = watchSize(bar, build)
     window.addEventListener('resize', build)
     return () => {
       io?.disconnect()
       endIo?.disconnect()
-      ro.disconnect()
+      off()
       window.removeEventListener('resize', build)
     }
   }, [sectionRefs, count])
@@ -468,6 +579,13 @@ export default function CharacterMenu({ avatar, set, notes, kit, onRow, slots = 
     strip?.querySelector('[aria-checked="true"]')?.focus({ preventScroll: true })
     strip?.closest('.cmenu__row')?.scrollIntoView({ block: 'nearest' })
   }
+  // Geri alma odaklı satırı kaldırırsa (ör. kaş rengi) odak body'ye düşer: aynı sıradaki satıra geçer. Odak
+  // menüden bilerek çıktıysa (başka bir öğeye) dokunulmaz.
+  const focusedKey = useRef(null)
+  const lost = !rows.some((r) => r.key === current.key)
+  useEffect(() => {
+    if (lost && focusedKey.current === current.key && document.activeElement === document.body) focusRow(active)
+  })
   const onKey = (e, r, i) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return
     const act = {
@@ -483,8 +601,26 @@ export default function CharacterMenu({ avatar, set, notes, kit, onRow, slots = 
     act()
   }
 
+  // satırların çağırdığı güncel işlevler (MenuRow memo; satır anahtarla bulunur)
+  const rowOf = (key) => rows.find((x) => x.key === key)
+  const api = useRef(null)
+  useLayoutEffect(() => {
+    api.current = {
+      pick: (key, id) => rowOf(key) && pick(rowOf(key), id),
+      step: (key, dir) => rowOf(key) && step(rowOf(key), dir),
+      onKey: (e, key, i) => rowOf(key) && onKey(e, rowOf(key), i),
+      activate: (key) => rowOf(key) && activate(rowOf(key)),
+      focus: (key) => {
+        focusedKey.current = key
+        if (rowOf(key)) activate(rowOf(key))
+      },
+    }
+  })
+  // şerit öğeleri (ölçüm ve odak için); satırlar ref geri çağrısıyla yazar, commit'te (api'den önce) çalışır
+  const [setStrip] = useState(() => (key, el) => (strips.current[key] = el))
+
   return (
-    <div ref={rootRef} className="cmenu" role="group" aria-label="Karakter menüsü">
+    <div ref={rootRef} className="cmenu" role="group" aria-label="Karakter menüsü" aria-describedby={hintId} onBlur={(e) => e.relatedTarget && !e.currentTarget.contains(e.relatedTarget) && (focusedKey.current = null)}>
       <p id={hintId} className="sr-only">
         {KEYS_HINT}
       </p>
@@ -492,9 +628,14 @@ export default function CharacterMenu({ avatar, set, notes, kit, onRow, slots = 
           görünen bölüm işaretlenir (aria-current + yükselen blok + koyu yazı) */}
       <nav ref={barRef} className="cmenu__jumps material-sign material-sign--adaptive" aria-label="Menü bölümleri" style={{ '--count': sections.length, '--at': spy }}>
         {sections.map((s, i) => (
-          <button key={s.title} type="button" onClick={() => jumpTo(i)} aria-current={spy === i ? 'true' : undefined}>
+          <button key={s.title} type="button" onClick={() => jumpTo(i)} aria-current={spy === i ? 'true' : undefined} aria-label={s.short ? s.title : undefined}>
             <Icon name={s.icon} />
-            <span>{s.title}</span>
+            <span className={s.short ? 'cmenu__long' : undefined}>{s.title}</span>
+            {s.short && (
+              <span className="cmenu__short" aria-hidden="true">
+                {s.short}
+              </span>
+            )}
           </button>
         ))}
         <span className="cmenu__mark" aria-hidden="true" />
@@ -510,78 +651,22 @@ export default function CharacterMenu({ avatar, set, notes, kit, onRow, slots = 
           <ul className="cmenu__rows">
             {s.rows.map((r, k) => {
               const i = rows.indexOf(r)
-              const on = i === active
-              const list = r.options
-              const value = valueOf(r)
-              const cur = list.find((o) => o.id === value) ?? list[0]
-              const labelId = `${baseId}-${r.key}`
-              const arrows = overflowing.has(r.key)
-              const groupStart = r.group && r.group !== s.rows[k - 1]?.group
               return (
-                <Fragment key={r.key}>
-                {groupStart && (
-                  <li className="cmenu__group">
-                    <h3>{r.group}</h3>
-                  </li>
-                )}
-                <li className="cmenu__row" data-active={on || undefined} data-off={r.disabled || undefined}>
-                  <div className="cmenu__label">
-                    <span id={labelId} className="cmenu__name">
-                      {r.label}
-                    </span>
-                    {/* görsel ve renk şeritlerinde seçili seçeneğin adı satırın başında okunur */}
-                    {(r.color || r.thumbs || r.shot) && <span className="cmenu__current">{cur.label}</span>}
-                    {r.note && <span className="cmenu__note">{r.note}</span>}
-                  </div>
-                  <div className="cmenu__picker" data-arrows={arrows || undefined}>
-                    {arrows && (
-                      <button type="button" className="cmenu__arrow" tabIndex={-1} disabled={r.disabled} aria-label={`Önceki ${r.label.toLocaleLowerCase('tr')}`} onClick={() => step(r, -1)}>
-                        <Icon name="chevronLeft" size={20} />
-                      </button>
-                    )}
-                    {/* radiogroup: Tab sırasında yalnızca seçili seçenek durur; ↑/↓ burada satır değiştirir
-                        (ipucu aria-describedby ile okunur) */}
-                    <Strip
-                      r={r}
-                      value={value}
-                      role="radiogroup"
-                      aria-labelledby={labelId}
-                      aria-describedby={hintId}
-                      aria-disabled={r.disabled || undefined}
-                      onKeyDown={(e) => onKey(e, r, i)}
-                      onFocus={() => activate(r)}
-                      onPointerDown={() => activate(r)}
-                      innerRef={(el) => (strips.current[r.key] = el)}
-                    >
-                      {list.map((o) => {
-                        const checked = o.id === cur.id
-                        return (
-                          <button
-                            key={o.id}
-                            type="button"
-                            role="radio"
-                            className={o.id === 'none' ? 'cstrip__opt cstrip__opt--none' : 'cstrip__opt'}
-                            data-id={o.id}
-                            aria-checked={checked}
-                            aria-label={r.color || r.thumbs || r.shot ? o.label : undefined}
-                            aria-disabled={r.disabled || undefined}
-                            title={r.color || r.thumbs || r.shot ? o.label : undefined}
-                            tabIndex={on && checked ? 0 : -1}
-                            onClick={() => pick(r, o.id)}
-                          >
-                            <Face r={r} o={o} avatar={avatar} OptionThumb={OptionThumb} thumbOf={thumbOf} />
-                          </button>
-                        )
-                      })}
-                    </Strip>
-                    {arrows && (
-                      <button type="button" className="cmenu__arrow" tabIndex={-1} disabled={r.disabled} aria-label={`Sonraki ${r.label.toLocaleLowerCase('tr')}`} onClick={() => step(r, 1)}>
-                        <Icon name="chevronRight" size={20} />
-                      </button>
-                    )}
-                  </div>
-                </li>
-                </Fragment>
+                <MenuRow
+                  key={r.key}
+                  r={r}
+                  i={i}
+                  on={i === active}
+                  value={valueOf(r)}
+                  arrows={overflowing.has(r.key)}
+                  groupStart={Boolean(r.group && r.group !== s.rows[k - 1]?.group)}
+                  labelId={`${baseId}-${r.key}`}
+                  avatar={avatar}
+                  api={api}
+                  setStrip={setStrip}
+                  OptionThumb={OptionThumb}
+                  thumbOf={thumbOf}
+                />
               )
             })}
           </ul>

@@ -3,10 +3,12 @@
 // şifre ve hesap silme Hesap sayfasında form değil, durum notu olarak görünür.
 
 import { ApiError, api, clearSession, errorText, readSession, writeSession } from './api'
+import { displayNameProblem, usernameProblem } from './nameRules'
 
-// Backend kuralı: harf, rakam, alt çizgi (nokta yok). Site küçük harf ister.
+export { DISPLAY_NAME_MAX, USERNAME_COPY } from './nameRules'
+
+// Backend kuralı: harf, rakam, alt çizgi (nokta yok). Site küçük harf ister. Hata metni nameRules.usernameProblem.
 export const USERNAME_RE = /^[a-z0-9_]{3,20}$/
-export const USERNAME_HINT = 'Küçük harf, rakam ve alt çizgi.'
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export const MIN_PASSWORD = 8
 
@@ -68,9 +70,10 @@ export function currentUser() {
 /** Alan hatalarını döner ({ alan: mesaj }); boşsa form geçerli. */
 export function validateRegistration({ displayName, username, email, password, password2, terms }) {
   const errors = {}
-  if (!displayName.trim()) errors.displayName = 'Görünen adını yaz.'
-  else if (displayName.trim().length > 40) errors.displayName = 'En fazla 40 karakter olabilir.'
-  if (!USERNAME_RE.test(username)) errors.username = `3-20 karakter; ${USERNAME_HINT.toLocaleLowerCase('tr')}`
+  const nameErr = displayNameProblem(displayName)
+  if (nameErr) errors.displayName = nameErr
+  const userErr = usernameProblem(username)
+  if (userErr) errors.username = userErr
   if (!EMAIL_RE.test(email.trim())) errors.email = 'Geçerli bir e-posta adresi yaz.'
   const weak = passwordProblem(password)
   if (weak) errors.password = weak
@@ -146,8 +149,8 @@ export function updateProfile({ displayName }) {
   const session = readSession()
   if (!session) return { error: { form: 'Oturum bulunamadı; yeniden giriş yap.' } }
   const errors = {}
-  if (!displayName.trim()) errors.displayName = 'Görünen adını yaz.'
-  else if (displayName.trim().length > 40) errors.displayName = 'En fazla 40 karakter olabilir.'
+  const nameErr = displayNameProblem(displayName)
+  if (nameErr) errors.displayName = nameErr
   if (Object.keys(errors).length) return { error: errors }
   saveName(session.user.id, displayName.trim())
   return { user: toUser(session.user) }

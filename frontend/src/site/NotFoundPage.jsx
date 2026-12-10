@@ -1,4 +1,5 @@
 import RoomShot from './RoomShot'
+import NavLink from './NavLink'
 
 // Bilinmeyen adres (#yanlis-sayfa): boş bir sayfa ya da sessizce ana sayfaya dönmek yerine ne olduğunu
 // söyler ve iki yol sunar. Görsel: kimsenin oturmadığı boş bir kamp; ağaçların üstünden bir bulut geçer.
@@ -24,13 +25,13 @@ export default function NotFoundPage({ path, user, onGo }) {
         <h1 id="notFoundTitle">{NOT_FOUND_COPY.title}</h1>
         <p className="site-muted">{NOT_FOUND_COPY.text(path)}</p>
         <div className="site-actions">
-          <button type="button" className="site-btn site-btn--primary" onClick={() => onGo(user ? 'sayfam' : 'anasayfa')}>
+          <NavLink to={user ? 'sayfam' : 'anasayfa'} onGo={onGo} className="site-btn site-btn--primary">
             {user ? NOT_FOUND_COPY.homeSignedIn : NOT_FOUND_COPY.home}
-          </button>
+          </NavLink>
           {user && (
-            <button type="button" className="site-btn" onClick={() => onGo('lobi')}>
+            <NavLink to="lobi" onGo={onGo} className="site-btn">
               {NOT_FOUND_COPY.lobby}
-            </button>
+            </NavLink>
           )}
         </div>
       </div>

@@ -1,29 +1,37 @@
 import { useState } from 'react'
-import { setQuality, setShafts, useQuality, useShaftsPref } from '../rooms/core/quality'
+import { setQuality, setRoomMotion, setShafts, useQuality, useRoomMotionPref, useShaftsPref } from '../rooms/core/quality'
+import { CHIME_LEVELS, useChimePref } from './ambient'
 import Icon from './AvatarIcons'
 import { GoalDialog } from './GoalPanel'
 import { goalPercent } from './goals'
 import useNotifyPref from './notify'
+import { useAutoAwayPref } from './autoAway'
+import { AUTO_AWAY_MS } from './roomPresence'
 import { ModeChoice } from './SiteChrome'
 import { PRESETS, formatMinutes } from './usePomodoro'
 import { weekOf } from './weekStats'
 
 // Ayarlar: header'daki hesap menüsünden açılır. Siteyle ilgili tercihler tek yerde: görünüm, dil, sayaç ve
 // çalışma hedefleri. Hesapla ilgili olanlar (ad, şifre) Hesap ayarları'nda kalır.
-// Dil: site şimdilik yalnızca Türkçe; İngilizce seçeneği görünür ama kapalı ("Yakında").
+// Dil seçimi yok: site yalnızca Türkçe (çeviri gelince Görünüm'e eklenir).
 const SETTINGS_COPY = {
   title: 'Ayarlar',
   look: 'Görünüm',
   theme: 'Tema',
-  language: 'Dil',
-  languageGroup: 'Site dili',
   quality: 'Oda görüntüsü',
   qualityGroup: 'Oda görüntü kalitesi',
   qualityHint: 'Yüksekte lamba, ateş ve neon ışıkları parlar. Yavaş cihazda Düşük seç.',
   shafts: 'Güneş huzmesi',
   shaftsGroup: 'Pencereden giren güneş huzmesi',
   shaftsHint: 'Pencereden giren ışık ve havada süzülen toz. Yalnızca yüksek kalitede görünür.',
-  soon: 'Yakında',
+  roomMotion: 'Oda animasyonları',
+  roomMotionGroup: 'Oda animasyonları',
+  roomMotionHint: 'Ateş, buhar, kuşlar ve yürüyen kişiler. Kapalıyken oda durgun çizilir; pil ve dikkat için.',
+  roomMotionSystem: 'Cihazında “hareketi azalt” açık: oda animasyonları zaten kapalı.',
+  chime: 'Aşama sesi',
+  chimeGroup: 'Odak ya da mola bitince çalan zil',
+  chimeHint: 'Odak ya da mola bitince kısa zil. Seçince bir kez çalar.',
+  chimeLevels: { off: 'Kapalı', low: 'Kısık', normal: 'Normal' },
   timer: 'Sayaç',
   mode: 'Sayaç türü',
   modeGroup: 'Sayaç türü',
@@ -35,6 +43,9 @@ const SETTINGS_COPY = {
   notifyHint: 'Başka sekmedeyken odak ya da mola bitince haber verir.',
   notifyDenied: 'Tarayıcı bildirim iznini engelledi. Açmak için adres çubuğundaki site ayarlarından izin ver.',
   notifyUnsupported: 'Bu tarayıcı bildirim göstermiyor.',
+  autoAway: 'Otomatik Uzakta',
+  autoAwayGroup: 'Sekme arka plandayken otomatik Uzakta',
+  autoAwayHint: (min) => `Ortak odada sayaç dururken sekme ${min} dakika arka planda kalırsa odadakiler seni Uzakta görür. Dönünce eski durumuna geçersin.`,
   off: 'Kapalı',
   on: 'Açık',
   goals: 'Çalışma hedefleri',
@@ -56,11 +67,6 @@ function GoalValue({ label, minutes, goal }) {
     </span>
   )
 }
-
-const LANGUAGES = [
-  { id: 'tr', label: 'Türkçe', ready: true },
-  { id: 'en', label: 'English', ready: false },
-]
 
 const QUALITY_OPTIONS = [
   { id: 'high', label: 'Yüksek' },
@@ -88,9 +94,14 @@ export default function SettingsPage({ modePref, onModeChange, timer, timerMode,
   const [goalsOpen, setGoalsOpen] = useState(false)
   const quality = useQuality()
   const shafts = useShaftsPref()
+  const roomMotion = useRoomMotionPref()
+  // sistem ayarı da odaları durdurur: anahtar açık görünse de hareket yok, not bunu söyler
+  const systemReduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+  const [chimeLevel, setChimeLevel] = useChimePref()
   // pomodoro süresi yalnızca sayaç baştayken değişir (usePomodoro.setPreset)
   const presetLocked = !timer.fresh
   const notify = useNotifyPref()
+  const [autoAway, setAutoAway] = useAutoAwayPref()
   const notifyHint =
     notify.permission === 'unsupported' ? SETTINGS_COPY.notifyUnsupported : notify.permission === 'denied' ? SETTINGS_COPY.notifyDenied : SETTINGS_COPY.notifyHint
   const notifyBlocked = notify.permission === 'unsupported' || notify.permission === 'denied'
@@ -112,16 +123,6 @@ export default function SettingsPage({ modePref, onModeChange, timer, timerMode,
               <Row label={SETTINGS_COPY.theme}>
                 <ModeChoice pref={modePref} onChange={onModeChange} />
               </Row>
-              <Row label={SETTINGS_COPY.language}>
-                <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.languageGroup}>
-                  {LANGUAGES.map((l) => (
-                    <button key={l.id} type="button" lang={l.id} aria-pressed={l.id === 'tr'} disabled={!l.ready} title={l.ready ? undefined : SETTINGS_COPY.soon}>
-                      {l.label}
-                      {!l.ready && <span className="settings__soon">{SETTINGS_COPY.soon}</span>}
-                    </button>
-                  ))}
-                </div>
-              </Row>
               <Row label={SETTINGS_COPY.quality} hint={SETTINGS_COPY.qualityHint}>
                 <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.qualityGroup}>
                   {QUALITY_OPTIONS.map((q) => (
@@ -140,9 +141,17 @@ export default function SettingsPage({ modePref, onModeChange, timer, timerMode,
                   ))}
                 </div>
               </Row>
+              <Row label={SETTINGS_COPY.roomMotion} hint={systemReduce ? SETTINGS_COPY.roomMotionSystem : SETTINGS_COPY.roomMotionHint}>
+                <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.roomMotionGroup}>
+                  {[false, true].map((on) => (
+                    <button key={String(on)} type="button" aria-pressed={roomMotion === on} onClick={() => setRoomMotion(on)}>
+                      {on ? SETTINGS_COPY.on : SETTINGS_COPY.off}
+                    </button>
+                  ))}
+                </div>
+              </Row>
             </div>
           </section>
-
 
           <section className="site-card account__card" aria-labelledby="ayarHedef">
             <h2 id="ayarHedef">
@@ -185,6 +194,24 @@ export default function SettingsPage({ modePref, onModeChange, timer, timerMode,
                 {PRESETS.map((p) => (
                   <button key={p.id} type="button" aria-pressed={timer.preset === p.id} disabled={presetLocked && timer.preset !== p.id} onClick={() => timer.setPreset(p.id)}>
                     {p.label}
+                  </button>
+                ))}
+              </div>
+            </Row>
+            <Row label={SETTINGS_COPY.autoAway} hint={SETTINGS_COPY.autoAwayHint(AUTO_AWAY_MS / 60_000)}>
+              <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.autoAwayGroup}>
+                {[false, true].map((on) => (
+                  <button key={String(on)} type="button" aria-pressed={autoAway === on} onClick={() => setAutoAway(on)}>
+                    {on ? SETTINGS_COPY.on : SETTINGS_COPY.off}
+                  </button>
+                ))}
+              </div>
+            </Row>
+            <Row label={SETTINGS_COPY.chime} hint={SETTINGS_COPY.chimeHint}>
+              <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.chimeGroup}>
+                {CHIME_LEVELS.map((l) => (
+                  <button key={l} type="button" aria-pressed={chimeLevel === l} onClick={() => setChimeLevel(l)}>
+                    {SETTINGS_COPY.chimeLevels[l]}
                   </button>
                 ))}
               </div>

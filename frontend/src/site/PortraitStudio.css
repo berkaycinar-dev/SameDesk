@@ -49,6 +49,12 @@
   transform: scale(1.08);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .portrait-studio__zoom:hover {
+    transform: none;
+  }
+}
+
 .portrait-studio__zoom:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
@@ -66,6 +72,7 @@
   color: var(--text-2);
   font-size: var(--text-label);
 }
+
 
 .portrait-studio__download {
   display: inline-flex;
@@ -103,7 +110,7 @@
 
 .portrait-zoom[data-closing]::backdrop {
   opacity: 0;
-  transition: opacity 380ms var(--ease-exit);
+  transition: opacity var(--dur-reveal) var(--ease-exit);
 }
 
 .portrait-zoom[data-closing] .portrait-zoom__bar {
@@ -128,11 +135,9 @@
   animation: motion-fade var(--dur-state) var(--ease-out) 200ms backwards;
 }
 
-/* .site-btn (site.css, sonra yüklenir) zemini saydam yapıyordu: özgüllük bir kademe yüksek */
+/* .site-btn (site.css, sonra yüklenir) zemini saydam yapıyordu: özgüllük bir kademe yüksek. Biçim
+   .site-btn'in; yalnız perde üstündeki zemin burada. */
 .portrait-zoom .portrait-zoom__btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   /* perdenin üstünde okunur: yüzey zemini */
   background: var(--surface);
   color: var(--text);

@@ -49,3 +49,6 @@ Yeni avatar öğesi (saç, kıyafet, aksesuar, desen, efekt) eklerken bu sayfaya
 | 2026-12-07 | Odaya göre hazır gradyan zeminler | reddedildi | Yerine kullanıcının iki rengini seçtiği tek gradyan seçeneği; düz ve desenli zeminin renkleri de seçilir. |
 | 2026-12-07 | Düşünme pozunda sol elin sağ dirseği tutması | reddedildi | Önkol gövdeye 3 cm giriyordu; sol kol yanda. |
 | 2026-12-07 | Portrede kalem, tüy kalem, dart, raket, ramen | reddedildi | Kullanıcı çıkardı. Odadaki pozlar bu eşyaları kullanmaya devam eder (yalnızca portrenin sol el kopyaları kalktı). |
+| 2026-12-10 | 4 mm altındaki kaplamalar | düzeltildi | Göz parlaması (göz 2 mm geri alındı), kadın kirpiği, ekose kesişimi (şeridin içine çekilip öne taşırıldı), oduncu önkol bandı (kol bandıyla aynı ölçü; yatarken kol yeniyle 1 mm kalıyordu), salopet tokası ve spor ayakkabı tabanı 2-3 mm'den 4 mm'ye çıktı. |
+| 2026-12-10 | Kamuflaj uzakta | düzeltildi | Odada 2 cm'lik hücre nefesle kumlanıyordu; ince gürültü, sonra blok ortalamaya söner. |
+| 2026-12-10 | Erkek dudak rengi | düzeltildi | Sabit `#7a3a3a` çok koyu tende tenden açık kalıyordu; tenin kızıla çalan koyusu. |

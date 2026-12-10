@@ -6,18 +6,22 @@ import {
   HAIR_COLORS,
   HEADPHONE_HATS,
   OVER_HEAD,
+  TINY_IN_ROOM,
+  lockedRoll,
   randomAvatar,
   resolveConflicts,
+  sameSecondColors,
   sanitizeAvatar,
 } from '../avatars/options'
 import Icon from './AvatarIcons'
 import AvatarPortrait from './AvatarPortrait'
-import CharacterMenu from './CharacterMenu'
+import CharacterMenu, { changedLabels } from './CharacterMenu'
 import { DEFAULT_PORTRAIT } from '../avatars/portrait'
 import { PortraitShot } from './PersonCard'
 import PortraitStudio from './PortraitStudio'
 import { loadPresets, savePresets } from './avatarStore'
 import useImageState from './useImageState'
+import Notice from './Notice'
 
 // icon: AvatarIcons adı; poz ve çalışma türü önizlemenin üstündeki HUD'da simge düğmesiyle seçilir (ad ipucu balonunda)
 const MODES = [
@@ -46,6 +50,16 @@ const metalUsersOf = (a) =>
     a.wrist === 'watch' && 'saat kasası',
     a.wrist === 'bracelet' && 'bileklik',
   ].filter(Boolean)
+// Menü satırı notları (yeni olanlar): odada küçük görünen seçenek, ana renkle aynı ikinci renk
+const NOTE_COPY = {
+  tiny: 'odada küçük görünür',
+  hair2: 'parlama ve uçlar',
+  sameHair: 'saç rengiyle aynı: görünmez',
+  sameTop: 'kumaş rengiyle aynı: desen görünmez',
+  sameBottom: 'kumaş rengiyle aynı: desen görünmez',
+}
+const tinyNote = (a, key) => (TINY_IN_ROOM[key].includes(a[key]) ? NOTE_COPY.tiny : null)
+
 // "kulaklık, atkı ve saat kayışı"
 const listOf = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} ve ${items.at(-1)}`)
 const HISTORY_LIMIT = 50
@@ -75,21 +89,30 @@ function OptionThumb({ src }) {
 
 // Kombin 1'in, 2'nin, 3'ün
 const OF = ["'in", "'nin", "'ün"]
-// Bildirim süreleri (ms): üstüne yazınca "Geri al" 5 sn durur; fare ya da odak üstündeyken süre işlemez.
-const NOTICE_MS = { saved: 2000, same: 2000, overwrote: 5000, restored: 2000, error: 6000 }
+// Kombin 1'i, 2'yi, 3'ü
+const ACC = ["'i", "'yi", "'ü"]
+// Bildirim süreleri (ms): üstüne yazınca ya da boşaltınca "Geri al" 5 sn durur; fare ya da odak üstündeyken süre işlemez.
+const NOTICE_MS = { saved: 2000, same: 2000, worn: 2000, overwrote: 5000, cleared: 5000, restored: 2000, error: 6000 }
+const UNDOABLE = ['overwrote', 'cleared']
 const noticeText = ({ kind, slot }) =>
   ({
     saved: `Kombin ${slot + 1}${SUFFIX[slot]} kaydedildi`,
     same: `Kombin ${slot + 1} zaten bu görünüm`,
+    worn: `Kombin ${slot + 1} giyildi`,
     overwrote: `Kombin ${slot + 1}${OF[slot]} üstüne yazıldı`,
+    cleared: `Kombin ${slot + 1} boşaltıldı`,
     restored: `Kombin ${slot + 1} eski hâline döndü`,
     error: 'Kaydedilemedi: tarayıcı depolaması dolu ya da kapalı. Kombin yalnızca bu oturumda duracak.',
   })[kind]
+const WARDROBE_COPY = {
+  clear: (i) => `Kombin ${i + 1}${ACC[i]} boşalt`,
+  clearTitle: 'Bu yuvayı boşalt (5 sn geri alınabilir)',
+}
 
 // Kombinler şeridi: üç slot. Portreye dokununca kayıtlı kombin giyilir (geri alınabilir); slotun kaydet ikonu
-// şu anki görünümü o slota yazar. Dolu slota yazınca 5 sn'lik "Geri al" çıkar; kayıt ve üstüne yazma ayrı
-// mesajla duyurulur. Durum metni başlık satırında durur, yalnızca bir işlemden sonra görünür.
-function Wardrobe({ avatar, onLoad }) {
+// şu anki görünümü o slota yazar, altındaki çöp ikonu yuvayı boşaltır. Dolu slota yazınca ya da boşaltınca 5 sn'lik
+// "Geri al" çıkar; kayıt, giyme, üstüne yazma ve boşaltma ayrı mesajla duyurulur. Durum metni başlık satırında durur, yalnızca bir işlemden sonra görünür.
+function Wardrobe({ avatar, onLoad, locked }) {
   const [presets, setPresets] = useState(loadPresets)
   // son işlem: { kind, slot, prev (üstüne yazılan kombin), id }; id her işlemde artar, metin yeniden belirir
   const [notice, setNotice] = useState(null)
@@ -110,11 +133,20 @@ function Wardrobe({ avatar, onLoad }) {
     setPresets(next)
     const ok = savePresets(next)
     setNotice((n) => ({ kind: ok ? kind : 'error', slot, prev, id: (n?.id ?? 0) + 1 }))
-    if (kind !== 'overwrote') setHold(false)
+    if (!UNDOABLE.includes(kind)) setHold(false)
     return ok
   }
+  // düğmesi kaybolan işlemden sonra odak yeni düğmeye geçer (body'ye düşmesin)
+  const root = useRef(null)
+  const focusLater = (selector) => requestAnimationFrame(() => root.current?.querySelector(selector)?.focus())
   // kombin kıyafettir: portre ayarı olduğu gibi kalır, karşılaştırmada da sayılmaz
-  const wear = (i) => onLoad(sanitizeAvatar({ ...presets[i], name: avatar.name, portrait: avatar.portrait }))
+  const wear = (i) => {
+    onLoad(sanitizeAvatar({ ...presets[i], name: avatar.name, portrait: avatar.portrait }))
+    setNotice((n) => ({ kind: 'worn', slot: i, id: (n?.id ?? 0) + 1 }))
+  }
+  const clear = (i) => {
+    if (write(presets.map((p, k) => (k === i ? null : p)), 'cleared', i, presets[i])) focusLater('.wardrobe__undo')
+  }
   const sameOutfit = (p) => sameLook({ ...p, portrait: avatar.portrait }, avatar)
   const save = (i) => {
     const old = presets[i]
@@ -128,11 +160,12 @@ function Wardrobe({ avatar, onLoad }) {
   const restore = () => {
     const { slot, prev } = notice
     write(presets.map((p, k) => (k === slot ? prev : p)), 'restored', slot)
+    focusLater(`.wardrobe__slot:nth-child(${slot + 1}) .wardrobe__wear`)
   }
   const justSaved = done?.slot ?? null
   const holdOn = { onMouseEnter: () => setHold(true), onMouseLeave: () => setHold(false), onFocus: () => setHold(true), onBlur: () => setHold(false) }
   return (
-    <section className="wardrobe" aria-labelledby="wardrobe-title">
+    <section ref={root} className="wardrobe" aria-labelledby="wardrobe-title" inert={locked}>
       <div className="wardrobe__head">
         <h2 id="wardrobe-title" className="wardrobe__title">Kombinler</h2>
         {/* canlı bölge sabit kalır; içindeki metin değişince yeniden kurulup belirir. Hata ayrı, ısrarlı
@@ -140,15 +173,15 @@ function Wardrobe({ avatar, onLoad }) {
         <span className="wardrobe__status" role="status" data-kind={notice?.kind}>
           <span key={notice?.id}>{notice && notice.kind !== 'error' && noticeText(notice)}</span>
         </span>
-        {notice?.kind === 'overwrote' && (
+        {UNDOABLE.includes(notice?.kind) && (
           <button type="button" className="link-btn wardrobe__undo" onClick={restore} {...holdOn}>
             Geri al
           </button>
         )}
       </div>
-      <p className="form-error wardrobe__error" role="alert">
+      <Notice kind="error" className="wardrobe__notice" hidden={notice?.kind !== 'error'}>
         {notice?.kind === 'error' && noticeText(notice)}
-      </p>
+      </Notice>
       <ul className="wardrobe__slots">
         {presets.map((p, i) => {
           const worn = p && sameOutfit(p)
@@ -193,6 +226,11 @@ function Wardrobe({ avatar, onLoad }) {
               >
                 <Icon name={justSaved === i ? 'check' : 'save'} size={18} />
               </button>}
+              {p && (
+                <button type="button" className="wardrobe__clear" onClick={() => clear(i)} aria-label={WARDROBE_COPY.clear(i)} title={WARDROBE_COPY.clearTitle}>
+                  <Icon name="trash" size={16} />
+                </button>
+              )}
             </li>
           )
         })}
@@ -213,7 +251,9 @@ function PoseSheet({ open, onClose, mode, setMode, activity, setActivity, childr
   }, [open])
   const seated = SEATED.includes(mode)
   return (
+    // iç boşluk dialog'da değil sarmalayıcıda: dialog'un kendisine dokunmak yalnızca perdeye dokunmaktır
     <dialog ref={ref} className="sheet" aria-labelledby="pose-sheet-title" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
+      <div className="sheet__body">
       <div className="sheet__head">
         <h2 id="pose-sheet-title" className="sheet__title">Poz ve kombinler</h2>
         <button type="button" className="sheet__close" onClick={onClose} aria-label="Kapat">
@@ -237,6 +277,7 @@ function PoseSheet({ open, onClose, mode, setMode, activity, setActivity, childr
         ))}
       </div>
       {children}
+      </div>
     </dialog>
   )
 }
@@ -285,6 +326,43 @@ function useHudFade(enabled) {
       }
     : undefined
   return [enabled && faded, onMenuTouch, onPreviewTouch]
+}
+
+// Ekran okuyucu duyuruları: geri al / ileri al neyi değiştirdi, zar, varsayılan. Üçten çok satır değiştiyse sayı.
+const ACTION_COPY = {
+  undo: (what) => `Geri alındı: ${what}`,
+  redo: (what) => `İleri alındı: ${what}`,
+  some: (n) => `${n} ayar`,
+  dice: 'Rastgele görünüm',
+  diceLocked: (what) => `Rastgele görünüm; ${what} kilitli kaldı`,
+  reset: 'Varsayılan görünüm',
+}
+// Zar kilitleri (Q7): kilitli grup zarda değişmez. Oturum boyunca kalır (sessionStorage), sayfa yenilense de.
+const LOCK_KEY = 'samedesk.diceLocks'
+const LOCK_COPY = {
+  face: 'Yüz',
+  hair: 'Saç',
+  // durumu aria-pressed söyler
+  label: (name) => `${name} kilidi`,
+  tip: (name, on) => (on ? `${name} zarda değişmez` : `${name} zarda değişsin mi? Kilitle`),
+  on: (name) => `${name} kilitlendi; zar yalnız gerisini karıştırır`,
+  off: (name) => `${name} kilidi açıldı`,
+  both: 'yüz ve saç',
+}
+const LOCK_GROUPS = ['face', 'hair']
+function readLocks() {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(LOCK_KEY) ?? '[]')
+    return Array.isArray(v) ? v.filter((g) => LOCK_GROUPS.includes(g)) : []
+  } catch {
+    return []
+  }
+}
+const lockedWhat = (locks) => (locks.length === 2 ? LOCK_COPY.both : LOCK_COPY[locks[0]].toLocaleLowerCase('tr'))
+
+const whatChanged = (a, b) => {
+  const labels = changedLabels(a, b)
+  return labels.length > 3 ? ACTION_COPY.some(labels.length) : listOf(labels)
 }
 
 // Otomatik kayıt duyurusu (ekran okuyucu): her değişiklikte değil, değişiklikler SAVE_ANNOUNCE_MS
@@ -389,6 +467,18 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
   const [sheetOpen, setSheetOpen] = useState(false)
   // zar: karışma sürerken önizlemede geçici görünüm; sonuç tek adımda kaydedilir (tek geri alma)
   const [roll, setRoll] = useState(null)
+  const [locks, setLocks] = useState(readLocks)
+  const toggleLock = (group) => {
+    const on = !locks.includes(group)
+    const next = on ? [...locks, group] : locks.filter((g) => g !== group)
+    setLocks(next)
+    try {
+      sessionStorage.setItem(LOCK_KEY, JSON.stringify(next))
+    } catch {
+      /* depolama kapalı: kilit bu sayfada kalır */
+    }
+    say(on ? LOCK_COPY.on(LOCK_COPY[group]) : LOCK_COPY.off(LOCK_COPY[group]))
+  }
   const rollTimers = useRef([])
   useEffect(() => () => rollTimers.current.forEach(clearTimeout), [])
   const previewRef = useRef(null)
@@ -403,6 +493,9 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
   const [history, setHistory] = useState({ past: [], future: [] })
 
   const [saveMessage, announceSave, saveStamp] = useSaveAnnouncer()
+  // işlem duyurusu: id her işlemde artar, aynı cümle yeniden okunur
+  const [said, setSaid] = useState(null)
+  const say = (text) => setSaid((s) => ({ id: (s?.id ?? 0) + 1, text }))
   // onChange bu tarayıcıya yazar; false dönerse depolama yazılamadı. Giriş yapılmışsa "Kaydedildi"
   // damgası yalnızca Kaydet düğmesinde görünür; burada yalnızca depolama hatası duyurulur.
   const save = (next) => {
@@ -414,17 +507,20 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
     setHistory((h) => ({ past: [...h.past, avatar].slice(-HISTORY_LIMIT), future: [] }))
     save(next)
   }
+  // zar sürerken geçmiş kilitli: zarın sonucu tek adımda yazılır, araya giren adım ezilirdi
   const undo = () => {
     const prev = history.past.at(-1)
-    if (!prev) return
+    if (!prev || roll) return
     setHistory((h) => ({ past: h.past.slice(0, -1), future: [avatar, ...h.future] }))
     save(prev)
+    say(ACTION_COPY.undo(whatChanged(avatar, prev)))
   }
   const redo = () => {
     const next = history.future[0]
-    if (!next) return
+    if (!next || roll) return
     setHistory((h) => ({ past: [...h.past, avatar], future: h.future.slice(1) }))
     save(next)
+    say(ACTION_COPY.redo(whatChanged(avatar, next)))
   }
   // Ctrl+Z / Ctrl+Y (ve Ctrl+Shift+Z); yazı alanındayken tarayıcının kendi geri alması çalışır
   const keys = useRef(null)
@@ -448,10 +544,13 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
   const set = (key) => (value) => commit(resolveConflicts({ ...avatar, [key]: value }, key))
   const rollDice = () => {
     if (roll) return
-    // zar kıyafeti karıştırır; portre ayarı kalır
-    const final = { ...randomAvatar(Math.random, avatar.name), portrait: avatar.portrait }
+    // zar kıyafeti karıştırır; portre ayarı ve kilitli gruplar (yüz, saç) kalır
+    const rolled = () => ({ ...lockedRoll(randomAvatar(Math.random, avatar.name), avatar, locks), portrait: avatar.portrait })
+    const final = rolled()
+    const diceSaid = locks.length ? ACTION_COPY.diceLocked(lockedWhat(locks)) : ACTION_COPY.dice
     if (reducedMotion()) {
       commit(final)
+      say(diceSaid)
       return
     }
     const ms = ROLL_STEPS.reduce((a, b) => a + b, 0)
@@ -459,13 +558,14 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
     let at = 0
     rollTimers.current = ROLL_STEPS.map((step, i) => {
       at += step
-      const look = i === ROLL_STEPS.length - 1 ? final : randomAvatar(Math.random, avatar.name)
+      const look = i === ROLL_STEPS.length - 1 ? final : rolled()
       return setTimeout(() => setRoll({ shuffle, look }), at - step)
     })
     rollTimers.current.push(
       setTimeout(() => {
         commit(final)
         setRoll(null)
+        say(diceSaid)
       }, at),
     )
   }
@@ -476,7 +576,8 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
   const seated = SEATED.includes(mode)
   const earsCovered = EAR_COVERING.includes(avatar.hairStyle)
   const overHead = OVER_HEAD.includes(avatar.headphones)
-  const earNote = avatar.earrings === 'none' ? null : earsCovered ? 'saç kulakları örtüyor' : overHead ? 'kulaklık örtüyor' : null
+  const earNote = avatar.earrings === 'none' ? null : earsCovered ? 'saç kulakları örtüyor' : overHead ? 'kulaklık örtüyor' : tinyNote(avatar, 'earrings')
+  const same = sameSecondColors(avatar)
   const phoneNote = avatar.headphones === 'earbuds' && earsCovered ? 'saç kulakları örtüyor' : HEADPHONE_HATS.includes(avatar.hat) ? null : 'kafa üstü modeller seçilirse başlık çıkar'
   const hair = HAIR_COLORS.find((h) => h.id === avatar.hairColor)
   // Otomatik kaş: doğal saç renginde saçla aynı, diğerlerinde doğal koyu. Not kuralı ve şu anki sonucu söyler.
@@ -504,6 +605,9 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
           </p>
           <p className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
             {saveMessage}
+          </p>
+          <p className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
+            <span key={said?.id}>{said?.text}</span>
           </p>
         </div>
         <div className="avatar-workshop__tools">
@@ -549,13 +653,13 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
               <div className="hud" role="toolbar" aria-label="Geçmiş">
                 {/* simge düğmeleri: fareyle üstüne gelince ya da klavye odağında ipucu balonu, dokunmatikte
                     (hover: none) etiket simgenin altında hep görünür. Kısayol yalnızca balonda. */}
-                <button type="button" className="hud__icon" onClick={undo} disabled={!history.past.length} aria-label="Geri al" aria-keyshortcuts="Control+Z">
+                <button type="button" className="hud__icon" onClick={undo} aria-disabled={!history.past.length || !!roll || undefined} aria-label="Geri al" aria-keyshortcuts="Control+Z">
                   <Icon name="undo" />
                   <span className="hud__label" aria-hidden="true">
                     Geri al<kbd className="hud__key">Ctrl+Z</kbd>
                   </span>
                 </button>
-                <button type="button" className="hud__icon" onClick={redo} disabled={!history.future.length} aria-label="İleri al" aria-keyshortcuts="Control+Y">
+                <button type="button" className="hud__icon" onClick={redo} aria-disabled={!history.future.length || !!roll || undefined} aria-label="İleri al" aria-keyshortcuts="Control+Y">
                   <Icon name="redo" />
                   <span className="hud__label" aria-hidden="true">
                     İleri al<kbd className="hud__key">Ctrl+Y</kbd>
@@ -569,6 +673,15 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
                     Poz
                   </button>
                 )}
+                {LOCK_GROUPS.map((g) => {
+                  const on = locks.includes(g)
+                  return (
+                    <button key={g} type="button" className="hud__text hud__opt hud__lock" aria-pressed={on} aria-label={LOCK_COPY.label(LOCK_COPY[g])} title={LOCK_COPY.tip(LOCK_COPY[g], on)} onClick={() => toggleLock(g)}>
+                      <Icon name="lock" size={16} />
+                      {LOCK_COPY[g]}
+                    </button>
+                  )
+                })}
                 <button type="button" className="hud__icon hud__dice" onClick={rollDice} data-rolling={roll ? '' : undefined} aria-label="Rastgele avatar">
                   <Icon name="dice" />
                   <span className="hud__label" aria-hidden="true">
@@ -604,14 +717,15 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
           </div>
           {compact ? (
             <PoseSheet open={sheetOpen} onClose={() => setSheetOpen(false)} mode={mode} setMode={setMode} activity={activity} setActivity={setActivity}>
-              <Wardrobe avatar={avatar} onLoad={(next) => commit(next)} />
+              <Wardrobe avatar={avatar} onLoad={(next) => commit(next)} locked={!!roll} />
             </PoseSheet>
           ) : (
-            <Wardrobe avatar={avatar} onLoad={(next) => commit(next)} />
+            <Wardrobe avatar={avatar} onLoad={(next) => commit(next)} locked={!!roll} />
           )}
         </section>
 
-        <div className="site-card create-form avatar-page__editor avatar-page__editor--menu" onPointerDown={onMenuTouch}>
+        {/* zar sürerken menü kilitli (inert): sonuç önceki görünümün üstüne yazılır, aradaki seçim kaybolurdu */}
+        <div className="site-card create-form avatar-page__editor avatar-page__editor--menu" onPointerDown={onMenuTouch} inert={!!roll}>
           <CharacterMenu
             avatar={avatar}
             set={set}
@@ -621,6 +735,11 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
               bottomReplaced: outfit === 'none' ? null : replacedNote,
               phone: phoneNote,
               ear: earNote,
+              glasses: tinyNote(avatar, 'glasses'),
+              mustache: tinyNote(avatar, 'mustache'),
+              hair2: same.includes('hairColor2') ? NOTE_COPY.sameHair : NOTE_COPY.hair2,
+              topPattern: same.includes('topPatternColor') ? NOTE_COPY.sameTop : null,
+              bottomPattern: same.includes('bottomPatternColor') ? NOTE_COPY.sameBottom : null,
               acc: accUsers.length ? listOf(accUsers) : null,
               metal: metalUsers.length ? listOf(metalUsers) : null,
             }}
@@ -635,7 +754,14 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
 
           {/* sessiz sıfırlama: geri al ile döner; rastgele önizlemedeki zarda */}
           <div className="avatar-page__actions">
-            <button type="button" className="quiet-link" onClick={() => commit({ ...DEFAULT_AVATAR, name: avatar.name, portrait: avatar.portrait })}>
+            <button
+              type="button"
+              className="quiet-link"
+              onClick={() => {
+                commit({ ...DEFAULT_AVATAR, name: avatar.name, portrait: avatar.portrait })
+                say(ACTION_COPY.reset)
+              }}
+            >
               Varsayılana dön
             </button>
           </div>

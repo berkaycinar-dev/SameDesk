@@ -8,6 +8,7 @@ import { RoomContext } from '../core/roomContext'
 import { buildCabin } from './buildCabin'
 import FireEffect from './FireEffect'
 import SnowEffect from './SnowEffect'
+import { roomMotionReduced } from '../core/quality'
 
 // Dışarısı karlı: gündüz soğuk mavi-gri arka plan, akşam pembe gün batımı, gece lacivert.
 const CABIN_PRESETS = {
@@ -19,7 +20,8 @@ const CABIN_PRESETS = {
 // Ateş titremesi için saniyede 15 kare; kar ve buhar aynı kareleri kullanır.
 const ANIMATION_FPS = 15
 
-const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+// sistemdeki "hareketi azalt" ya da Ayarlar > Oda animasyonları kapalı (quality.js)
+const prefersReducedMotion = roomMotionReduced
 
 /**
  * Dağ evi temasının ortak sahnesi. CabinRoom1..10 bunu kendi yerleşimiyle çağırır.

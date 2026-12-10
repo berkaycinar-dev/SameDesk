@@ -304,10 +304,23 @@ export default function Interactives({ getLayer, interactives, layers, animated 
     if (state.active.size || state.puffs.length) invalidate()
   })
 
+  // imleç: tıklanabilir eşyanın üstünde el. Eşya üstündeyken sahne değişir ya da bileşen kalkarsa çıkış olayı
+  // gelmez; el imleci tuvalde kalmasın diye son yazılan öğe temizlenir.
+  const cursorEl = useRef(null)
+  useEffect(
+    () => () => {
+      if (cursorEl.current) cursorEl.current.style.cursor = ''
+      cursorEl.current = null
+    },
+    [hits],
+  )
   if (!hits.length) return null
-  // imleç: tıklanabilir eşyanın üstünde el
-  const cursor = (value) => (e) => {
-    e.nativeEvent.target.style.cursor = value
+  const onOver = (e) => {
+    cursorEl.current = e.nativeEvent.target
+    e.nativeEvent.target.style.cursor = 'pointer'
+  }
+  const onOut = (e) => {
+    e.nativeEvent.target.style.cursor = ''
   }
   return (
     <>
@@ -320,8 +333,8 @@ export default function Interactives({ getLayer, interactives, layers, animated 
           const hit = hits[e.instanceId]
           if (hit) trigger(hit.id)
         }}
-        onPointerOver={cursor('pointer')}
-        onPointerOut={cursor('')}
+        onPointerOver={onOver}
+        onPointerOut={onOut}
       >
         <meshBasicMaterial colorWrite={false} depthWrite={false} />
       </instancedMesh>

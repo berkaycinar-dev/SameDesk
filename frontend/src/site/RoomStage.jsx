@@ -60,7 +60,11 @@ function useRoomTone(roomRef) {
       setRoom((old) => (old.color === next.color && old.tone === next.tone ? old : next))
     }
     measure()
-    const mo = new MutationObserver(measure)
+    // Avatar etiket katmanı (.avatar-labels) her karede style yazar; ton ondan değişmez, ölçüm her seferinde
+    // stil hesabını zorlardı. Yalnızca katman dışındaki değişimler (gün zamanı, tema, oda değişimi) ölçülür.
+    const mo = new MutationObserver((records) => {
+      if (records.some((r) => !r.target.closest?.('.avatar-labels'))) measure()
+    })
     mo.observe(host, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'data-time'] })
     const modeMo = new MutationObserver(measure)
     modeMo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-mode'] })
@@ -132,7 +136,8 @@ function useMainInView(panelRef, active) {
   return active && inView
 }
 
-export default function RoomStage({ renderRoom, panel, focusPanel, focusMode, onFocusModeChange, timer, arrival }) {
+// live: ekran okuyucuya duyurulan kısa not (odaya giren / çıkan); odak modunda da duyurulur, görünmez.
+export default function RoomStage({ renderRoom, panel, focusPanel, focusMode, onFocusModeChange, timer, arrival, live }) {
   const roomRef = useRef(null)
   const panelRef = useRef(null)
   const { tone, color } = useRoomTone(roomRef)
@@ -201,6 +206,11 @@ export default function RoomStage({ renderRoom, panel, focusPanel, focusMode, on
         )}
       </aside>
       {timer && !focusMode && <StageBar timer={timer} away={mainInView} />}
+      {live !== undefined && (
+        <p className="sr-only" role="status">
+          {live}
+        </p>
+      )}
     </div>
   )
 }
@@ -261,6 +271,8 @@ const KEYS_COPY = {
     { keys: ['Boşluk'], what: 'Başlat / duraklat' },
     { keys: ['1', '2', '3'], what: 'Süre seç' },
     { keys: ['F'], what: 'Odak modu' },
+    // yalnızca ortak odada (Odam'da Uzaktayım yok)
+    { keys: ['U'], what: 'Uzaktayım / döndüm', away: true },
     { keys: ['Esc'], what: 'Odak modundan çık' },
     { keys: ['?'], what: 'Bu liste' },
   ],
@@ -268,8 +280,8 @@ const KEYS_COPY = {
 
 // İstenince açılan kısayol listesi (görünür lejant değil): klavye simgeli küçük düğme ve altında bir
 // kutu. "?" ile de açılır/kapanır; dışarı tıklayınca ya da Esc ile kapanır, Esc odağı düğmeye verir.
-// Dokunmatik ekranda (fare yok) gizlidir: orada kısayol yoktur.
-export function ShortcutHelp() {
+// Dokunmatik ekranda (fare yok) gizlidir: orada kısayol yoktur. away: sayfada Uzaktayım kısayolu var.
+export function ShortcutHelp({ away = false }) {
   const [open, setOpen] = useState(false)
   const wrapRef = useRef(null)
   const btnRef = useRef(null)
@@ -313,7 +325,7 @@ export function ShortcutHelp() {
       </button>
       <div id={popId} className="keys-help__pop" role="group" aria-label={KEYS_COPY.button} hidden={!open}>
         <dl className="keys-help__list">
-          {KEYS_COPY.list.map((row) => (
+          {KEYS_COPY.list.filter((row) => away || !row.away).map((row) => (
             <div key={row.what} className="keys-help__row">
               <dt>
                 {row.keys.map((k) => (

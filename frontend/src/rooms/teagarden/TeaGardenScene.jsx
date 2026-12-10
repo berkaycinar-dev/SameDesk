@@ -7,6 +7,7 @@ import VoxelMeshes from '../core/VoxelMeshes'
 import { RoomContext } from '../core/roomContext'
 import { buildTeaGarden } from './buildTeaGarden'
 import SeaViewEffect from './SeaViewEffect'
+import { roomMotionReduced } from '../core/quality'
 
 // Buhar ve manzaradaki hareketler yavaş; saniyede 12 kare akıcı görünür. Tek zamanlayıcı ikisini
 // birlikte çizer, sahnenin geri kalanı boşta ek kare istemez.
@@ -42,7 +43,8 @@ const TEAGARDEN_PRESETS = {
   },
 }
 
-const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+// sistemdeki "hareketi azalt" ya da Ayarlar > Oda animasyonları kapalı (quality.js)
+const prefersReducedMotion = roomMotionReduced
 
 /**
  * Çay bahçesi temasının ortak sahnesi. TeaGardenRoom1..10 bunu kendi yerleşimiyle çağırır.

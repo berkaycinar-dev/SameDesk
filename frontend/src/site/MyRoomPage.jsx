@@ -3,7 +3,7 @@ import AvatarCrowd from '../avatars/AvatarCrowd'
 import useRoomPeople, { roomSeed as seedOf } from '../avatars/useRoomPeople'
 import { useRoom } from '../rooms/core/roomContext'
 import { THEMES } from '../rooms/themes'
-import { accessLabel } from './access'
+import { accessLabel, sceneLabel } from './access'
 import RoomStage, { FocusModeButton, FocusModeNote, ShortcutHelp } from './RoomStage'
 import { TimerArea, TimerModePicker } from './TimerModePicker'
 import { focusStateOf, stageTimerOf } from './timerMode'
@@ -18,20 +18,29 @@ import { RACE_COPY, listLayout, useRace } from './race'
 import WorkingOnField from './WorkingOnField'
 import useWorkingOn from './workingOn'
 import { PLACEHOLDER } from './placeholders'
+import { matesDiff } from './roomPresence'
+import { useAutoAway } from './autoAway'
+import useShortcut from './useShortcut'
+import Notice from './Notice'
 
 // Odadaki gerçek kişiler (ve molaya kalkan, uzağa geçen) bu aralıkla sunucudan tazelenir. Kendi durumun
 // değişince hemen de tazelenir. (Canlı bağlantı siteye bağlanınca aynı veri 2 sn'de bir kendiliğinden gelir.)
 const MEMBERS_POLL_MS = 3_000
 
+// Liste art arda bu kadar kez okunamazsa panelde "güncellenemiyor" notu çıkar (tek hata ağ titremesi olabilir).
+const MEMBERS_STALE_AFTER = 2
+
 // Sunucunun durumu → sitenin durumu
 const PRESENCE = { IDLE: 'idle', FOCUS: 'focus', BREAK: 'break', AWAY: 'away' }
 
 /** Sunucuda şu an bu odada olanlar (kendin hariç), kendi koltuğun ve listeyi hemen tazeleme:
- * { mates, mySeat, reload }. mates: [{ id, name, avatar, seat, joinedAt, presence: { status, spot, slot,
+ * { mates, mySeat, reload, loaded, stale }. loaded: liste en az bir kez geldi; stale: son okumalar art arda
+ * başarısız (gösterilen liste eski olabilir). mates: [{ id, name, avatar, seat, joinedAt, presence: { status, spot, slot,
  * since } }] ya da yüklenene kadar []. seat / mySeat: sunucunun verdiği koltuk numarası (herkeste aynı),
  * bilinmiyorsa null. joinedAt / since: ms (sunucunun startedAt / statusSince değeri), okunamazsa null. */
 function useLiveMates(roomId, meId, onGone) {
   const [members, setMembers] = useState([])
+  const [health, setHealth] = useState({ loaded: false, stale: false })
   const loadRef = useRef(() => {})
   const goneRef = useRef(onGone)
   useLayoutEffect(() => {
@@ -40,18 +49,27 @@ function useLiveMates(roomId, meId, onGone) {
   useEffect(() => {
     let stopped = false
     let last = ''
+    let fails = 0
+    // aynı değer tekrar çizdirmesin
+    const report = (next) => setHealth((h) => (h.loaded === next.loaded && h.stale === next.stale ? h : next))
     const load = () =>
       activeMembers(roomId)
         .then((list) => {
+          if (stopped) return
+          fails = 0
+          report({ loaded: true, stale: false })
           // aynı cevap tekrar çizdirmesin
           const key = JSON.stringify(list)
-          if (stopped || key === last) return
+          if (key === last) return
           last = key
           setMembers(list)
         })
         .catch((e) => {
+          if (stopped) return
           // oda silindi (sahibi kapattı): sayfa Lobi'ye döner
-          if (!stopped && e.code === 'ROOM_NOT_FOUND') goneRef.current?.(roomId)
+          if (e.code === 'ROOM_NOT_FOUND') return goneRef.current?.(roomId)
+          fails += 1
+          if (fails >= MEMBERS_STALE_AFTER) setHealth((h) => (h.stale ? h : { ...h, stale: true }))
         })
     loadRef.current = load
     load()
@@ -87,7 +105,7 @@ function useLiveMates(roomId, meId, onGone) {
   const mine = members.find((m) => m.userId === meId)
   const [mySeat, setMySeat] = useState(null)
   if (Number.isInteger(mine?.seat) && mine.seat !== mySeat) setMySeat(mine.seat)
-  return { mates, mySeat, reload }
+  return { mates, mySeat, reload, ...health }
 }
 
 // Sunucuya yazma denemesi oturum henüz açılmadıysa (odaya girişle aynı anda) bu kadar sonra yinelenir.
@@ -194,7 +212,21 @@ const LEAVE = 'Odadan çık'
 const DELETE_ROOM = 'Odayı sil'
 // Kişi listesi yalnızca şu an odada olanları gösterir. Başkalarının bugünkü odak süresi sunucuda yok;
 // uydurulmaz (seninki sayaçtaki "Bugün" satırında).
-const PEOPLE_COPY = { title: 'Odadakiler', tab: 'Kişiler', list: 'Şu an buradakiler', tabs: 'Masa', timer: 'Sayaç', emptySeat: 'Boş koltuk' }
+const PEOPLE_COPY = {
+  title: 'Odadakiler',
+  tab: 'Kişiler',
+  list: 'Şu an buradakiler',
+  tabs: 'Masa',
+  timer: 'Sayaç',
+  emptySeat: 'Boş koltuk',
+  // liste sunucudan art arda okunamadı: gösterilen kişiler eski olabilir
+  stale: 'Odadakiler şu an güncellenemiyor.',
+  // liste henüz hiç gelmedi: boş koltuk yerine yükleniyor satırları
+  loading: 'Odadakiler yükleniyor',
+  // giren / çıkan duyurusu (ekran okuyucu); her kişi ayrı cümle
+  joined: (name) => `${name} odaya girdi.`,
+  left: (name) => `${name} odadan çıktı.`,
+}
 
 // Şimdiki zaman; every ms'de bir yenilenir (listede uzaktaki dakikası).
 function useClock(every) {
@@ -206,8 +238,8 @@ function useClock(every) {
   return now
 }
 
-// Oda adı tek satır kalır ve piksel ızgarasından çıkmaz: 33 px'e sığmazsa 22 px'e iner (ara boyut yok),
-// orada da sığmazsa sonu "…" ile kesilir. Tam ad title'da (fareyle) ve metnin kendisinde (ekran okuyucu).
+// Oda adı piksel ızgarasından çıkmaz: 33 px'te tek satıra sığmazsa 22 px'e iner (ara boyut yok) ve en çok
+// üç satıra sarar (pages.css); orada da sığmazsa sonu "…" ile kesilir. Tam ad title'da (fareyle) ve metnin kendisinde (ekran okuyucu).
 // Ölçüm her genişlik değişiminde 33 px'ten yeniden yapılır; boyama öncesi çalıştığı için titreme olmaz.
 function RoomTitle({ name }) {
   const ref = useRef(null)
@@ -436,7 +468,7 @@ function StatusMenu({ status, away, onAway, spotName, aside, children }) {
       </div>
       <div id={popId} className="status-menu__pop" role="group" aria-label={STATUS_COPY.label} hidden={!open}>
         <div className="status-menu__away">
-          <button type="button" className="status-chip roster__item--away" aria-pressed={away} onClick={onAway}>
+          <button type="button" className="status-chip roster__item--away" aria-pressed={away} aria-keyshortcuts="U" onClick={onAway}>
             <span className="roster__dot" aria-hidden="true" />
             {STATUS_COPY.away}
           </button>
@@ -473,7 +505,19 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
   }
   const { Room } = THEMES[room.theme]
   const [away, setAway] = useState(false)
-  const { mates, mySeat, reload: reloadMates } = useLiveMates(room.id, meId, onGone)
+  // U: Uzaktayım / döndüm (durum değişimi çipin role=status'u ile duyurulur)
+  useShortcut('u', () => setAway((v) => !v))
+  const { mates, mySeat, reload: reloadMates, loaded, stale } = useLiveMates(room.id, meId, onGone)
+  // Giren / çıkan: önceki ve yeni liste farkı ekran okuyucuya duyurulur; görsel olarak yalnızca Kişiler
+  // sekmesindeki sayı bir kez büyüyüp oturur (odağı bölmez). İlk liste duyurulmaz.
+  const [seenMates, setSeenMates] = useState(null)
+  const [arrivals, setArrivals] = useState({ text: '', n: 0 })
+  if (loaded && seenMates !== mates) {
+    const { joined, left } = matesDiff(seenMates, mates)
+    setSeenMates(mates)
+    const text = [...joined.map(PEOPLE_COPY.joined), ...left.map(PEOPLE_COPY.left)].join(' ')
+    if (text) setArrivals((a) => ({ text, n: a.n + 1 }))
+  }
   // Sunucunun dolu dediği köşeler (o mola boyunca kalabalık bunlara gitmez), avatarının şu an
   // yöneldiği köşe (kalabalık bildirir: { id, capacity, slot } | null) ve sunucunun o köşede verdiği yer
   // ({ spot, slot } | null; avatar oraya geçer, herkes seni aynı yerde görür).
@@ -495,6 +539,8 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
   // (seçildiyse oraya) yürür, aksi hâlde masada. Kronometrede mola yok. Uzakta elle seçilir, sayaçtan önce gelir.
   const focus = focusStateOf(timerMode, timer, stopwatch)
   const derived = away ? 'away' : focus.phase === 'break' ? 'break' : 'focus'
+  // sayaç dururken sekme uzun süre gizliyse Uzakta; dönünce önceki duruma (Ayarlar'dan kapatılabilir)
+  useAutoAway({ running: focus.running, away, setAway })
   useEffect(() => {
     setMyStatus(derived, derived === 'break' ? (spot?.id ?? null) : null)
   }, [derived, spot, setMyStatus])
@@ -702,7 +748,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
           spotName={spotName}
           aside={
             <span className="desk__quick">
-              <ShortcutHelp />
+              <ShortcutHelp away />
               <FocusModeButton compact onClick={() => onFocusModeChange(true)} />
               <button type="button" className="site-btn site-btn--small desk__leave" onClick={leave}>
                 {LEAVE}
@@ -713,6 +759,10 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
           <SpotPicker spots={spots} value={spotValue} onPick={pickSpot} note={myStatus !== 'break' && spot ? STATUS_COPY.nextBreak : null} />
         </StatusMenu>
         <WorkingOnField username={username} className="desk__working" />
+        {/* kişi listesi okunamıyor: her sekmede görünür (oda sessizce boş sanılmasın) */}
+        <Notice kind="warn" hidden={!stale}>
+          {stale && PEOPLE_COPY.stale}
+        </Notice>
         {/* odak modunun açıklaması: yalnızca ekran okuyucuya (görünür kopyası düğmenin title'ında) */}
         <FocusModeNote />
         {/* masanın alt yarısı üç sekme: Sayaç (pomodoro / kronometre), Odadakiler ve (oda yarışla kurulduysa)
@@ -750,7 +800,9 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
                   <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
                 </svg>
                 <span className="desk-tabs__label">{PEOPLE_COPY.tab}</span>
-                <span className="fold__count">{occupants.length}</span>
+                <span className="fold__count" key={arrivals.n} data-pop={arrivals.n ? '' : undefined}>
+                  {loaded ? occupants.length : '…'}
+                </span>
               </button>
               {room.race && (
                 <button
@@ -805,7 +857,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
               </div>
             )}
             <div id={`${tabsId}-panel-people`} className="desk-tabs__panel desk-tabs__panel--list" role="tabpanel" aria-labelledby={`${tabsId}-people`} hidden={tab !== 'people'}>
-          <ul className={`people__list desk-list${peopleLayout.wide ? ' desk-list--wide' : ''}`} style={peopleLayout.style} aria-label={PEOPLE_COPY.list}>
+          <ul className={`people__list desk-list${peopleLayout.wide ? ' desk-list--wide' : ''}`} style={peopleLayout.style} aria-label={PEOPLE_COPY.list} aria-busy={!loaded || undefined}>
             {people.map((p) => (
               <li key={p.id} className="people__item">
                 <button
@@ -840,7 +892,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
             ))}
             {Array.from({ length: emptySeats }, (_, i) => (
               <li key={`empty-${i}`} className="people__item" aria-hidden="true">
-                <span className="people__row people__row--empty">{PEOPLE_COPY.emptySeat}</span>
+                {loaded ? <span className="people__row people__row--empty">{PEOPLE_COPY.emptySeat}</span> : <span className="people__row people__row--skeleton" />}
               </li>
             ))}
           </ul>
@@ -867,6 +919,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
       focusMode={focusMode}
       onFocusModeChange={onFocusModeChange}
       timer={stageTimerOf(timerMode, timer, stopwatch)}
+      live={arrivals.text}
       arrival={arriving ? { lead: ROOM_MOTION_COPY.arriveLead, name: room.name } : null}
       renderRoom={(canvasStyle) => (
         <Room
@@ -875,6 +928,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
           arrive={arriving}
           lampBoost={focus.focusing}
           hint={hints ? SCENE_HINT : false}
+          label={sceneLabel(THEMES[room.theme].label, room.capacity, loaded ? occupants.length : null)}
           controls={
             <button type="button" aria-pressed={names} onClick={() => setNames((v) => !v)}>
               İsimler
