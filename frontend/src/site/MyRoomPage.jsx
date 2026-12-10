@@ -804,10 +804,9 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
   // Seçili yer; seçilmediyse "en yakın boş yer".
   const spotValue = spot?.id ?? 'nearest'
   const spotName = useMemo(() => (spot ? spotOptions(spots).find((o) => o.id === spot.id)?.label : null), [spot, spots])
-  // Masanın alt sekmeleri: Odadakiler ve (oda yarışla kurulduysa) Puan yarışı. Listeden açılmış kişi kartı
-  // sekme değişince kapanır.
+  // Masanın sekmesi: Sayaç, Odadakiler, Puan yarışı. Listeden açılmış kişi kartı sekme değişince kapanır.
   const tabsId = useId()
-  const [tab, setTab] = useState('people')
+  const [tab, setTab] = useState('timer')
   const pickTab = (next) => {
     setTab(next)
     if (next !== 'people') setCard((c) => (c?.from === 'list' ? null : c))
@@ -820,61 +819,8 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
 
   const timerCard = <TimerArea mode={timerMode} timer={timer} stopwatch={stopwatch} compact={focusMode} hints={hints} />
 
-  const peopleIcon = (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-    </svg>
-  )
-  const peopleCount = (
-    <span className="fold__count" key={arrivals.n} data-pop={arrivals.n ? '' : undefined}>
-      {loaded ? occupants.length : '…'}
-    </span>
-  )
-  const peopleList = (
-    <ul className={`people__list desk-list${peopleLayout.wide ? ' desk-list--wide' : ''}`} style={peopleLayout.style} aria-label={PEOPLE_COPY.list} aria-busy={!loaded || undefined}>
-      {people.map((p) => (
-        <li key={p.id} className="people__item">
-          <button
-            type="button"
-            data-person-row=""
-            className={`people__row roster__item--${p.status}${p.me ? ' people__row--me' : ''}`}
-            aria-describedby={cardPerson && card.id === p.id ? cardId : undefined}
-            onPointerEnter={(e) => {
-              setPicked(p.id)
-              if (e.pointerType === 'mouse') setCard(rowCard(p, 'hover', e.currentTarget))
-            }}
-            onPointerLeave={(e) => {
-              setPicked(null)
-              if (e.pointerType === 'mouse') setCard((c) => (c?.via === 'hover' && c.id === p.id ? null : c))
-            }}
-            onFocus={(e) => {
-              const quiet = quietFocus.current
-              quietFocus.current = false
-              if (!quiet && e.currentTarget.matches(':focus-visible')) setCard(rowCard(p, 'focus', e.currentTarget))
-            }}
-            onBlur={() => setCard((c) => (c?.via === 'focus' && c.id === p.id ? null : c))}
-            onClick={(e) => {
-              const el = e.currentTarget
-              setCard((c) => (c?.id === p.id && c.via === 'tap' ? null : rowCard(p, 'tap', el)))
-            }}
-          >
-            <AvatarChip avatar={p.avatar} />
-            <span className="people__name">{p.name}</span>
-            <StatusText person={p} now={now} compact={peopleLayout.wide} />
-          </button>
-        </li>
-      ))}
-      {Array.from({ length: emptySeats }, (_, i) => (
-        <li key={`empty-${i}`} className="people__item" aria-hidden="true">
-          {loaded ? <span className="people__row people__row--empty">{PEOPLE_COPY.emptySeat}</span> : <span className="people__row people__row--skeleton" />}
-        </li>
-      ))}
-    </ul>
-  )
-
-  // Panel tek sütunda dört bölge, yukarıdan aşağıya: oda (levha, bilgi, ⋯ menüsü), sayaç (tür seçimi,
-  // halka, Başlat), sen (durum çipi ve üzerinde çalıştığın), odadakiler (Kişiler / Yarış sekmeleri) ve
-  // en altta odak modu, kısayollar ve Odadan çık. Masaüstünde liste kalan yeri alır, uzarsa kendi içinde kayar.
+  // Panel tek sütunda: oda (levha, bilgi, ⋯ menüsü), sen (durum çipi ve üzerinde çalıştığın), masanın üç
+  // sekmesi (Sayaç, Kişiler, yarış varsa Yarış) ve en altta odak modu, kısayollar ve Odadan çık.
   const canCopyLink = room.access === 'public'
   const canDelete = room.myRole === 'OWNER' && !!onDelete
   const panel = (
@@ -918,10 +864,6 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
             </span>
           )}
         </div>
-        <div className="desk__timer">
-          <TimerModePicker mode={timerMode} onPick={onTimerModeChange} plain />
-          {timerCard}
-        </div>
         <StatusMenu
           status={shownStatus}
           away={away}
@@ -937,26 +879,46 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
         </Notice>
         {/* odak modunun açıklaması: yalnızca ekran okuyucuya (görünür kopyası düğmenin title'ında) */}
         <FocusModeNote />
-        {/* odadakiler: yarışsız odada tek başlık, yarışlı odada Kişiler / Yarış sekmeleri. Yarışın kuralları
-            sağdaki (i) düğmesinin kutusunda. */}
+        {/* masanın alt yarısı üç sekme: Sayaç (pomodoro / kronometre), Odadakiler ve (oda yarışla kurulduysa)
+            Puan yarışı. Sekmeler ortada; yarışın kuralları sağdaki (i) düğmesinin kutusunda. */}
         <div className="desk-tabs">
-          {room.race ? (
-            <div className="desk-tabs__head">
-              <div className="desk-tabs__list" role="tablist" aria-label={PEOPLE_COPY.tabs}>
-                <button
-                  type="button"
-                  role="tab"
-                  id={`${tabsId}-people`}
-                  className="desk-tabs__tab"
-                  aria-selected={tab === 'people'}
-                  aria-controls={`${tabsId}-panel-people`}
-                  title={PEOPLE_COPY.title}
-                  onClick={() => pickTab('people')}
-                >
-                  {peopleIcon}
-                  <span className="desk-tabs__label">{PEOPLE_COPY.tab}</span>
-                  {peopleCount}
-                </button>
+          <div className="desk-tabs__head">
+            <div className="desk-tabs__list" role="tablist" aria-label={PEOPLE_COPY.tabs}>
+              <button
+                type="button"
+                role="tab"
+                id={`${tabsId}-timer`}
+                className="desk-tabs__tab"
+                aria-selected={tab === 'timer'}
+                aria-controls={`${tabsId}-panel-timer`}
+                title={PEOPLE_COPY.timer}
+                onClick={() => pickTab('timer')}
+              >
+                {/* kum saati: sekme hem pomodoroyu hem kronometreyi taşır; içindeki Kronometre kutusunun simgesinden ayrı */}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M5 2h14M5 22h14M17 2v4.2a2 2 0 0 1-.6 1.4L12 12l4.4 4.4a2 2 0 0 1 .6 1.4V22M7 2v4.2a2 2 0 0 0 .6 1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22" />
+                </svg>
+                <span className="desk-tabs__label">{PEOPLE_COPY.timer}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id={`${tabsId}-people`}
+                className="desk-tabs__tab"
+                aria-selected={tab === 'people'}
+                aria-controls={`${tabsId}-panel-people`}
+                title={PEOPLE_COPY.title}
+                onClick={() => pickTab('people')}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+                <span className="desk-tabs__label">{PEOPLE_COPY.tab}</span>
+                <span className="fold__count" key={arrivals.n} data-pop={arrivals.n ? '' : undefined}>
+                  {loaded ? occupants.length : '…'}
+                </span>
+              </button>
+              {room.race && (
                 <button
                   type="button"
                   role="tab"
@@ -968,7 +930,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
                   onClick={() => pickTab('race')}
                 >
                   <TrophyIcon />
-                  {/* sıradaysan kupanın yanında "2. sıra", yoksa "Yarış" */}
+                  {/* sıradaysan kupanın yanında "2. sıra" (yer dar: üç sekme ve (i) 390 px'te tek satır), yoksa "Yarış" */}
                   {myRace ? (
                     <span className="desk-tabs__label">
                       <span className="sr-only">{RACE_COPY.title}, </span>
@@ -978,35 +940,77 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
                     <span className="desk-tabs__label">{RACE_COPY.tab}</span>
                   )}
                 </button>
-              </div>
-              {/* (i) yalnızca yarış sekmesinde görünür ama yeri her sekmede ayrılır: sekmeler kaymaz */}
-              <span className="desk-tabs__tools" data-hide={tab !== 'race' || undefined}>
-                <RaceInfo period={race?.period} commitBonus={!!room.commitBonus} />
-              </span>
+              )}
             </div>
-          ) : (
-            <h2 className="desk-tabs__title" id={`${tabsId}-people`}>
-              {peopleIcon}
-              <span className="desk-tabs__label">{PEOPLE_COPY.title}</span>
-              {peopleCount}
-            </h2>
-          )}
+            {/* (i) yalnızca yarış sekmesinde görünür ama yeri her sekmede ayrılır: sekmeler kaymaz */}
+            <span className="desk-tabs__tools" data-hide={(room.race && tab !== 'race') || undefined}>
+              {room.race && <RaceInfo period={race?.period} commitBonus={!!room.commitBonus} />}
+            </span>
+          </div>
+          {/* sayaç sekmesindeyken liste panelleri gizli; liste sekmesinde sayaç alanı yer tutmaz, masa
+              listenin boyuna kısalır (pages.css .desk-tabs__body:has) */}
           <div className="desk-tabs__body">
+            <div
+              id={`${tabsId}-panel-timer`}
+              className="desk-tabs__panel desk-tabs__panel--timer"
+              role="tabpanel"
+              aria-labelledby={`${tabsId}-timer`}
+              data-shown={tab === 'timer' || undefined}
+              inert={tab !== 'timer'}
+              aria-hidden={tab !== 'timer' || undefined}
+            >
+              <TimerModePicker mode={timerMode} onPick={onTimerModeChange} />
+              {timerCard}
+            </div>
             {room.race && (
-              <div id={`${tabsId}-panel-race`} className="desk-tabs__panel" role="tabpanel" aria-labelledby={`${tabsId}-race`} hidden={tab !== 'race'}>
+              <div id={`${tabsId}-panel-race`} className="desk-tabs__panel desk-tabs__panel--list" role="tabpanel" aria-labelledby={`${tabsId}-race`} hidden={tab !== 'race'}>
                 <RaceList race={race} failed={raceFailed} commits={!!room.commitBonus} avatars={raceAvatars} />
                 {/* geliştirme modu: GitHub App olmadan commit bonusunu denemek için; sayılıp sayılmadığına sunucu karar verir */}
                 {room.commitBonus && githubDevMode && <DevPushButton onDone={() => setRaceTick((n) => n + 1)} />}
                 {race && <RaceSummary race={race} />}
               </div>
             )}
-            {room.race ? (
-              <div id={`${tabsId}-panel-people`} className="desk-tabs__panel" role="tabpanel" aria-labelledby={`${tabsId}-people`} hidden={tab !== 'people'}>
-                {peopleList}
-              </div>
-            ) : (
-              <div className="desk-tabs__panel">{peopleList}</div>
-            )}
+            <div id={`${tabsId}-panel-people`} className="desk-tabs__panel desk-tabs__panel--list" role="tabpanel" aria-labelledby={`${tabsId}-people`} hidden={tab !== 'people'}>
+          <ul className={`people__list desk-list${peopleLayout.wide ? ' desk-list--wide' : ''}`} style={peopleLayout.style} aria-label={PEOPLE_COPY.list} aria-busy={!loaded || undefined}>
+            {people.map((p) => (
+              <li key={p.id} className="people__item">
+                <button
+                  type="button"
+                  data-person-row=""
+                  className={`people__row roster__item--${p.status}${p.me ? ' people__row--me' : ''}`}
+                  aria-describedby={cardPerson && card.id === p.id ? cardId : undefined}
+                  onPointerEnter={(e) => {
+                    setPicked(p.id)
+                    if (e.pointerType === 'mouse') setCard(rowCard(p, 'hover', e.currentTarget))
+                  }}
+                  onPointerLeave={(e) => {
+                    setPicked(null)
+                    if (e.pointerType === 'mouse') setCard((c) => (c?.via === 'hover' && c.id === p.id ? null : c))
+                  }}
+                  onFocus={(e) => {
+                    const quiet = quietFocus.current
+                    quietFocus.current = false
+                    if (!quiet && e.currentTarget.matches(':focus-visible')) setCard(rowCard(p, 'focus', e.currentTarget))
+                  }}
+                  onBlur={() => setCard((c) => (c?.via === 'focus' && c.id === p.id ? null : c))}
+                  onClick={(e) => {
+                    const el = e.currentTarget
+                    setCard((c) => (c?.id === p.id && c.via === 'tap' ? null : rowCard(p, 'tap', el)))
+                  }}
+                >
+                  <AvatarChip avatar={p.avatar} />
+                  <span className="people__name">{p.name}</span>
+                  <StatusText person={p} now={now} compact={peopleLayout.wide} />
+                </button>
+              </li>
+            ))}
+            {Array.from({ length: emptySeats }, (_, i) => (
+              <li key={`empty-${i}`} className="people__item" aria-hidden="true">
+                {loaded ? <span className="people__row people__row--empty">{PEOPLE_COPY.emptySeat}</span> : <span className="people__row people__row--skeleton" />}
+              </li>
+            ))}
+          </ul>
+            </div>
           </div>
         </div>
         {/* alt satır: odak modu ve kısayollar solda, Odadan çık sağda */}

@@ -1719,8 +1719,8 @@ p.auth__switch {
   box-shadow: var(--card-edge);
 }
 
-/* Masa: oda panelinin tek nesnesi. Üstte ince ceviz levhada oda adı, altında oda bilgisi, sayaç, tam
-   genişlik Başlat, durum çipi, odadakiler ve en altta odak modu / Odadan çık. Malzemesi aşağıda (oda paneli:
+/* Masa: oda panelinin tek nesnesi. Üstte ince ceviz levhada oda adı, altında oda bilgisi, durum çipi,
+   sekmeler (sayaç, kişiler) ve en altta odak modu / Odadan çık. Malzemesi aşağıda (oda paneli:
    odanın malzemesi). */
 .desk {
   --desk-pad-y: 20px;
@@ -1806,40 +1806,6 @@ p.auth__switch {
   .timer-mode__opt {
     min-height: 44px;
   }
-}
-
-/* çok kişili odanın masası: tür seçimi kutusuz, halkanın üstünde ortada iki metin düğmesi; seçilinin
-   altında çizgi. Masada kutu içinde kutu kalmaz, dolu terakota yalnızca Başlat'ta. */
-.timer-mode--plain {
-  display: flex;
-  justify-content: center;
-  gap: 4px;
-  padding: 0;
-  background: none;
-  box-shadow: none;
-}
-
-.timer-mode--plain .timer-mode__opt {
-  flex: none;
-  padding: 0 10px;
-}
-
-.timer-mode--plain .timer-mode__opt svg {
-  width: 16px;
-  height: 16px;
-}
-
-.timer-mode--plain .timer-mode__opt[aria-pressed='true'] {
-  background: none;
-  box-shadow: inset 0 -2px 0 var(--text);
-  color: var(--text);
-}
-
-/* oda masasında sayaç bölgesi: tür seçimi, halka ve Başlat bir arada */
-.desk__timer {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
 }
 
 /* oda bilgisi solda, ⋯ menüsü sağda */
@@ -2463,23 +2429,6 @@ p.timer-card__note {
 
   .stage:not(.stage--focus) .stage__panel:has(.desk-tabs) .desk-tabs__head {
     margin-bottom: 8px;
-  }
-
-  /* sayaç, alt satır ve odadakilerin ilk satırı kaydırmadan görünür; liste kendi içinde kayar */
-  .stage:not(.stage--focus) .stage__panel:has(.desk-tabs) .desk > .desk-tabs {
-    min-height: 84px;
-  }
-
-  .stage:not(.stage--focus) .stage__panel:has(.desk-tabs) .desk__timer {
-    gap: 6px;
-  }
-
-  .stage:not(.stage--focus) .stage__panel:has(.desk-tabs) .timer-ring {
-    width: min(116px, 100%);
-  }
-
-  .stage:not(.stage--focus) .stage__panel:has(.desk-tabs) .timer-ring__clock {
-    font-size: var(--num-s);
   }
 
   .stage:not(.stage--focus) .stage__panel:has(.desk-tabs) .timer-card {
@@ -6651,57 +6600,28 @@ button.people__row.people__row--me {
   }
 }
 
-/* odadakiler: liste (ya da yarış) akışta durur; gelen sekme yerinde belirir (yer değiştirmez) */
-.desk-tabs__panel {
-  display: flex;
-  flex-direction: column;
+/* kartın boyu sekmeyle değişmez: yüksekliği sayaç alanı belirler (başka sekmedeyken yalnızca görünmez
+   olur), liste sekmeleri aynı alanın üstüne biner ve uzarsa içinde kayar */
+.desk-tabs__body {
+  position: relative;
+}
+
+.desk-tabs__panel--timer:not([data-shown]) {
+  visibility: hidden;
+}
+
+/* gelen sekme yerinde belirir (yer değiştirmez, hareketi azaltta da aynı) */
+.desk-tabs__panel--timer[data-shown],
+.desk-tabs__panel--list:not([hidden]) {
   animation: motion-fade var(--dur-fast) var(--ease-out);
 }
 
-.desk-tabs__panel[hidden] {
-  display: none;
-}
-
-/* yarışsız odada sekme yok: aynı görünüşte sade başlık (simge, ad, sayı) */
-.site .desk-tabs__title {
+.desk-tabs__panel--list {
+  position: absolute;
+  inset: 0;
   display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 8px;
-  color: var(--text);
-  font-size: inherit;
-}
-
-/* masaüstünde masa paneli doldurur, odadakiler kalan yeri alır: sayaç hep görünür, liste uzarsa kendi
-   içinde kayar (satırlar 32 px'in altına inmez). Telefonda panel akışta, liste kendi boyunda. */
-@media (min-width: 901px) {
-  .stage:not(.stage--focus) .stage__panel > .desk:has(.desk-tabs) {
-    flex: 1 0 auto;
-  }
-
-  .stage:not(.stage--focus) .desk > .desk-tabs {
-    display: flex;
-    flex: 1 1 0px;
-    flex-direction: column;
-    min-height: 150px;
-  }
-
-  .stage:not(.stage--focus) .desk-tabs__body {
-    display: flex;
-    flex: 1 1 0px;
-    flex-direction: column;
-    min-height: 0;
-    overflow-y: auto;
-    scrollbar-width: thin;
-  }
-
-  .stage:not(.stage--focus) .desk-tabs__panel {
-    flex: 1 0 auto;
-  }
-
-  .stage:not(.stage--focus) .desk-tabs__body .desk-list {
-    grid-template-rows: repeat(var(--rows, 1), minmax(32px, 44px));
-  }
+  flex-direction: column;
+  overflow: hidden;
 }
 
 /* masa listesi (kişiler, yarış): satırlar alana eşit bölünür, en çok 44 px; 5 kişiden sonra iki sütun,
@@ -6736,6 +6656,20 @@ button.people__row.people__row--me {
 .desk-list--wide .people__row {
   gap: 8px;
   padding-inline: 6px;
+}
+
+.desk-tabs__panel--list[hidden] {
+  display: none;
+}
+
+/* Kişiler / Yarış açıkken sayaç alanı yer tutmaz: liste kendi boyunda durur, altında boşluk kalmaz.
+   Sekmeler üstte olduğu için yerinden oynamaz; yalnızca masanın alt kenarı kısalır. */
+.desk-tabs__body:has(> .desk-tabs__panel--list:not([hidden])) > .desk-tabs__panel--timer {
+  display: none;
+}
+
+.desk-tabs__panel--list:not([hidden]) {
+  position: static;
 }
 
 /* puan yarışı: sıra rozeti, ad, puan. Lider rozeti kil dolgulu. */

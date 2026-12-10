@@ -23,10 +23,10 @@ const StopwatchIcon = () => (
   </svg>
 )
 
-/** Yan yana iki kutu: Pomodoro / Kronometre. plain: kutusuz metin seçici (çok kişili odanın masası). */
-export function TimerModePicker({ mode, onPick, plain = false }) {
+/** Yan yana iki kutu: Pomodoro / Kronometre. */
+export function TimerModePicker({ mode, onPick }) {
   return (
-    <div className={`timer-mode${plain ? ' timer-mode--plain' : ''}`} role="group" aria-label={MODE_COPY.group}>
+    <div className="timer-mode" role="group" aria-label={MODE_COPY.group}>
       <button type="button" className="timer-mode__opt" aria-pressed={mode === 'pomodoro'} onClick={() => onPick('pomodoro')}>
         <PomodoroIcon />
         <span className="timer-mode__text">
