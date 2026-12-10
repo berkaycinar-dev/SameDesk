@@ -94,7 +94,8 @@ const MenuIcon = ({ d }) => (
   </svg>
 )
 const ICON_PROFILE = 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'
-const ICON_AVATAR = 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0'
+// Kare voxel yüz (b38a640'taki çizim); portre yuvarlağıyla karışmasın diye kişi silüeti değil
+const ICON_AVATAR = 'M4 4h16v16H4zM9 9h.01M15 9h.01M9 15h6'
 const ICON_SETTINGS =
   'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'
 const ICON_HELP = 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01'
@@ -257,11 +258,11 @@ const BACK_TO = { oda: 'lobi', olustur: 'lobi', odam: 'sayfam' }
 const BACK_COPY = { lobi: 'Lobi’ye dön', sayfam: 'Sayfam’a dön' }
 
 // wide: oda sayfalarında sahne tam genişlik; header da sayfa kabına değil sahnenin kenarına hizalanır.
-// Sekme simgeleri (yazının rengini alır): Sayfam ev, Odam masa lambası, Avatarım kişi, Lobi kapı.
+// Sekme simgeleri (yazının rengini alır): Sayfam ev, Odam masa başı (masa + ekran), Avatarım kare yüz, Lobi kapı.
 const NAV_ICONS = {
   sayfam: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
-  odam: 'M4 20h16M7 20v-5h10v5M12 15V9M9 6h6l-3 3z',
-  avatar: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  odam: 'M3 16h18M5 16v5M19 16v5M7 4h10v8H7zM12 12v4',
+  avatar: ICON_AVATAR,
   lobi: 'M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16M3 21h18M14 12h.01',
 }
 

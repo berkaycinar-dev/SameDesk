@@ -6,7 +6,8 @@
   --notice-accent: var(--info);
   --notice-soft: var(--info-soft);
   display: flex;
-  align-items: flex-start;
+  /* kapatma düğmesi (40 px) satırı yazıdan uzun tutabilir: simge, yazı ve düğme hep satırın ortasında */
+  align-items: center;
   gap: 10px;
   width: fit-content;
   max-width: 100%;
@@ -41,10 +42,9 @@
   --notice-soft: var(--danger-soft);
 }
 
-/* simge ilk satırın ortasında (yazı 14 × 1.4 = 19.6 px) */
+/* simge yazı bloğunun ortasında (tek satırda 14 × 1.4 = 19.6 px satırın ortası) */
 .notice__icon {
   flex: none;
-  margin-top: 1px;
   color: var(--notice-accent);
 }
 
@@ -53,7 +53,7 @@
   display: flex;
   flex: 1 1 auto;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
   min-width: 0;
 }
@@ -91,7 +91,7 @@
   flex: none;
   width: 8px;
   height: 8px;
-  margin: 6px 5px 0;
+  margin: 0 5px;
   border-radius: 50%;
   background: var(--notice-accent);
 }
