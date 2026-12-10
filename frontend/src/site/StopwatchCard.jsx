@@ -31,7 +31,7 @@ export default function StopwatchCard({ stopwatch, stats, title = 'Kronometre', 
   const note = onBreak ? COPY.onBreak : stopwatch.running ? COPY.running : stopwatch.fresh ? COPY.idle : COPY.paused
 
   return (
-    <div className="timer-card stopwatch-card">
+    <div className="timer-card stopwatch-card" data-skip-target>
       <div className="timer-card__head">
         <span className="timer-card__title">{title}</span>
         <span className="site-muted">{note}</span>

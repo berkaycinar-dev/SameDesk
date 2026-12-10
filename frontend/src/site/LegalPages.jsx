@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { LEGAL_DOCS } from './legalText'
 import { revealEl } from './scroll'
+import NavLink from './NavLink'
 
 // İçindekiler (yalnızca ayrı sayfada): bağlantı değil düğme, çünkü adres çubuğundaki # sayfa yönlendirmesi
 // için kullanılıyor. Basınca bölüm görünür alana gelir, odak bölüm başlığına geçer.
@@ -56,9 +57,9 @@ export function LegalPage({ kind, onGo }) {
     <article className="site-card legal" aria-labelledby="legalTitle">
       <LegalBody doc={doc} headingId="legalTitle" toc />
       <p className="legal__other">
-        <button type="button" className="link-btn link-btn--strong" onClick={() => onGo(other)}>
+        <NavLink to={other} onGo={onGo} className="link-btn link-btn--strong">
           {LEGAL_DOCS[other].title} →
-        </button>
+        </NavLink>
       </p>
     </article>
   )

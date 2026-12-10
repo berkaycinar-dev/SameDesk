@@ -1,16 +1,17 @@
 import { Suspense, lazy, useEffect, useEffectEvent, useRef, useState } from 'react'
-import { SIGNED_OUT_EVENT, WAKING_TEXTS, errorText, serverWaking, wakeServer } from './api'
+import { SIGNED_OUT_EVENT, WAKING_TEXTS, errorText, readSession, serverWaking, wakeServer } from './api'
 import { currentUser, logout } from './auth'
 import AccountPage from './AccountPage'
 import SettingsPage from './SettingsPage'
 import HelpPage from './HelpPage'
 import { ForgotPasswordPage, LoginPage, RegisterPage } from './AuthPages'
 import UnsavedAvatarDialog from './UnsavedAvatarDialog'
-import Icon from './AvatarIcons'
 import { loadAvatar, sameLook, saveAvatar, saveAvatarToServer, syncAvatar } from './avatarStore'
 import LobbyPage from './LobbyPage'
 import { LegalPage } from './LegalPages'
 import NotFoundPage from './NotFoundPage'
+import Notice from './Notice'
+import { urlOf } from './links'
 import {
   HEARTBEAT_MS,
   MAX_OWNED_ROOMS,
@@ -43,6 +44,7 @@ import { startAliveBeat } from './siteAlive'
 import { useGoals } from './goals'
 import { stageTimerOf, useTimerMode } from './timerMode'
 import { loadMyRoom } from './myRoom'
+import { docTitle, pageName } from './pageTitle'
 import { afterBeatError, timerTarget } from './roomPresence'
 import { THEMES } from '../rooms/themes'
 import LoadGuard from '../rooms/core/LoadGuard'
@@ -59,9 +61,11 @@ const MyRoomPage = lazy(() => import('./MyRoomPage'))
 const SoloRoomPage = lazy(() => import('./SoloRoomPage'))
 
 const DELETED_KEY = 'samedesk.account-deleted'
-const DELETED_COPY = { note: 'Hesabın ve bu tarayıcıdaki kayıtların silindi.', close: 'Kapat' }
+const DELETED_COPY = { note: 'Hesabın ve bu tarayıcıdaki kayıtların silindi.' }
 // Başka bir odaya geçildiğinde (ör. başka sekmede) eski odada görünen not.
 const MOVED_COPY = { note: 'Başka bir odaya geçtin.', back: 'Buraya dön' }
+// Token yenilenemedi (oturum sunucuda bitti): giriş sayfasında, öbür bildirimlerden ayrı durur, onlarca ezilmez.
+const SESSION_COPY = { ended: 'Oturumun sona erdi; yeniden giriş yap.' }
 
 // Sitenin kabuğu: sayfa akışı, oturum ve sitenin tasarım çerçevesi.
 // Sayfa adres çubuğundaki yolla seçilir: /sayfam, /odam... (ana sayfa /).
@@ -82,6 +86,8 @@ const GITHUB_NOT_LINKED = 'GITHUB_NOT_LINKED'
 const GITHUB_APP_NOT_INSTALLED = 'GITHUB_APP_NOT_INSTALLED'
 // Sunucuda GitHub bağlama kapalı (ortam değişkenleri girilmemiş): bağlanılamaz, commit bonuslu oda kurulamaz.
 const GITHUB_NOT_CONFIGURED = 'GITHUB_NOT_CONFIGURED'
+// Odaya girişin reddi: Lobi'den, davet koduyla ve hatırlanan odaya otomatik girişte aynı not.
+const ENTER_COPY = { full: 'Oda dolu.', notFound: 'Oda bulunamadı ya da davet kodu yanlış.', badCode: 'Bu kodla bir oda bulunamadı. Kodu kontrol et.', gone: 'Bu oda artık yok.', failed: 'Odaya girilemedi.' }
 const GITHUB_SITE_COPY = {
   enterBlocked: 'Bu odaya girmek için önce GitHub hesabını bağla.',
   createBlocked: 'Commit bonuslu oda kurmak için önce GitHub hesabını bağla.',
@@ -103,7 +109,6 @@ const PUBLIC_PAGES = new Set(['anasayfa', 'kosullar', 'gizlilik'])
 // Adres: sayfa yolun kendisidir (/sayfam, /lobi...); ana sayfa "/". Sunucu (vercel.json, Vite) her yolda
 // uygulamayı açar, sayfayı burası seçer.
 const urlPage = () => decodeURIComponent(window.location.pathname).replace(/^\/+|\/+$/g, '')
-const urlOf = (id) => (id === 'anasayfa' ? '/' : `/${id}`)
 const atUrl = (id) => urlPage() === (id === 'anasayfa' ? '' : id)
 
 // Eski adresler (/#lobi) yeni biçime (/lobi) çevrilir: paylaşılmış, kaydedilmiş bağlantılar çalışmaya
@@ -114,21 +119,32 @@ function migrateHashUrl() {
 }
 migrateHashUrl()
 
-// Sayfa değişince sekme başlığı ve ekran okuyucu duyurusu sayfanın başlığından (h1) gelir. Çeviride
-// sıra değişebilsin diye kalıp tek yerde.
-const NAV_COPY = {
-  docTitle: (heading) => `${heading} · SameDesk`,
-  brand: 'SameDesk',
+const setDocTitle = (title) => {
+  document.title = title
+}
+
+// Sayfanın içine programla odak verir (klavyeyle gezilecek öğe değilse tabindex -1 alır).
+function focusEl(target) {
+  if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1')
+  target.focus({ preventScroll: true })
 }
 
 // Yeni sayfada odaklanacak öğe: önce sayfanın kendi seçtiği (data-autofocus, ör. odadan çıkış fişi),
-// yoksa sayfa başlığı. Başlık klavyeyle gezilecek bir öğe değildir; yalnızca programla odak alır.
+// yoksa sayfa başlığı. Sayfa henüz çizilmediyse (tembel parça inmedi) false.
 function focusPageStart(main) {
   const target = main?.querySelector('[data-autofocus]') ?? main?.querySelector('h1')
-  if (!target) return null
-  if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1')
-  target.focus({ preventScroll: true })
-  return main.querySelector('h1')?.textContent.trim() || null
+  if (!target) return false
+  focusEl(target)
+  return true
+}
+
+const MAIN_ID = 'icerik'
+const SKIP_COPY = { label: 'İçeriğe geç' }
+// "İçeriğe geç": sayfanın seçtiği hedef (data-skip-target, ör. odada sayaç paneli), yoksa main.
+function skipToContent(e) {
+  e.preventDefault()
+  const main = document.getElementById(MAIN_ID)
+  if (main) focusEl(main.querySelector('[data-skip-target]') ?? main)
 }
 
 // Girilen oda yenilemede kaybolmasın: kimliği saklanır, açılışta oda listesinde varsa ona dönülür.
@@ -175,7 +191,11 @@ export default function Site() {
   // Sunucu uyanırken liste tekrar tekrar istenir; bu sürede Lobi'de not görünür.
   const [waking, setWaking] = useState(false)
   // Sunucu hatası gibi kısa bildirimler (sayfanın üstünde, kapatılabilir).
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState(null)
+  // kısa bildirim: metin ve tür (Notice: info | warn | error | success); varsayılan hata
+  const say = (text, kind = 'error') => setNotice(text ? { text, kind } : null)
+  // oturum bitti notu (SESSION_COPY): ayrı durum, kısa bildirimle yan yana okunur
+  const [sessionEnded, setSessionEnded] = useState(false)
   const [joined, setJoined] = useState(() => (user ? loadJoined(user) : []))
   const [currentId, setCurrentId] = useState(() => (user ? loadCurrentId() : null))
   const [avatar, setAvatar] = useState(loadAvatar)
@@ -199,7 +219,6 @@ export default function Site() {
   const [navTarget, setNavTarget] = useState(null)
   // Odadan çıkış fişi: { room, blocks, minutes, stay } | null. Lobi'de görünür; başka sayfaya gidince kalkar.
   const [receipt, setReceipt] = useState(null)
-  const [announce, setAnnounce] = useState('')
   // hesap silindikten sonra sayfa yeniden yüklenir (bellekteki sayaç / avatar da gider); ana sayfada bir
   // kez görünen not bunu söyler
   const [deletedNote, setDeletedNote] = useState(() => {
@@ -287,14 +306,15 @@ export default function Site() {
           setWaking(false)
         })
         .catch((e) => {
-          if (stale) return
+          // oturum bu isteğin yenilemesinde bittiyse liste hatası söylenmez: neden zaten oturum notunda
+          if (stale || !readSession()) return
           if (serverWaking(e) && Date.now() - started < WAKE_WAIT_MS) {
             setWaking(true)
             retry = setTimeout(load, WAKE_RETRY_MS)
             return
           }
           setWaking(false)
-          setNotice(errorText(e, 'Odalar yüklenemedi.'))
+          say(errorText(e, 'Odalar yüklenemedi.'))
         })
     load()
     return () => {
@@ -356,7 +376,7 @@ export default function Site() {
       setWaking(false)
       setRooms([])
       setCurrentId(null)
-      setNotice('Oturumun sona erdi; yeniden giriş yap.')
+      setSessionEnded(true)
     }
     window.addEventListener(SIGNED_OUT_EVENT, out)
     return () => window.removeEventListener(SIGNED_OUT_EVENT, out)
@@ -412,15 +432,23 @@ export default function Site() {
     if (page !== NOT_FOUND && !atUrl(page)) window.history.replaceState(null, '', urlOf(page))
   }, [page])
 
-  // Gezinmeden sonra: odak yeni sayfanın başına taşınır, sekme başlığı ve canlı bölge sayfanın adını
-  // söyler. Açılışta yalnızca sekme başlığı yazılır (odak tarayıcıda kalır). Oda listesi sonradan
-  // gelince (/oda'da yeniden yükleme) başlık odanın adıyla yenilenir: bağımlılıkta odanın adı da var.
+  // Sekme başlığı sayfanın adı (pageTitle.js); ortak odada odanın adı, oda listesi sonradan gelirse yenilenir.
+  // Canlı bölge aynı adı yalnızca bir gezinmeden sonra söyler (yenilemede değil).
   const currentName = current?.name
+  useEffect(() => setDocTitle(docTitle(page, currentName)), [page, currentName])
+  const announce = navTarget ? (pageName(page, currentName) ?? '') : ''
+  // Gezinmeden sonra odak yeni sayfanın başına taşınır. Tembel sayfada parça inene kadar main izlenir;
+  // başlık gelince odak oraya. Açılışta (yenileme) odak tarayıcıda kalır.
   useEffect(() => {
-    const heading = navTarget ? focusPageStart(mainRef.current) : mainRef.current?.querySelector('h1')?.textContent.trim()
-    document.title = heading ? NAV_COPY.docTitle(heading) : NAV_COPY.brand
-    if (navTarget && heading) setAnnounce(heading)
-  }, [page, navTarget, currentId, currentName])
+    if (!navTarget) return undefined
+    const main = mainRef.current
+    if (!main || focusPageStart(main)) return undefined
+    const watch = new MutationObserver(() => {
+      if (focusPageStart(main)) watch.disconnect()
+    })
+    watch.observe(main, { childList: true, subtree: true })
+    return () => watch.disconnect()
+  }, [page, navTarget])
 
   // force: kaydedilmemiş avatar uyarısını atla (uyarıda karar verildi ya da çıkış yapılıyor).
   const go = (id, { force = false, theme } = {}) => {
@@ -433,7 +461,6 @@ export default function Site() {
     setCreateTheme(theme)
     setNavTarget(id)
     setReceipt(null)
-    setAnnounce('')
     setFocusMode(false)
     window.scrollTo(0, 0)
   }
@@ -456,8 +483,15 @@ export default function Site() {
   const bounceToGithub = useEffectEvent((roomId, code) => {
     setCurrentId(null)
     go('lobi', { force: true })
-    setNotice(blockedText(code))
+    say(blockedText(code), 'warn')
     askGithub(code, { kind: 'enter', roomId })
+  })
+  // Hatırlanan odaya (yenileme, header sayacı, zaman aşımı sonrası) girilemedi: oda dolu ya da silinmiş.
+  // Lobi'ye dönülür; liste orada sunucudan tazelenir.
+  const bounceToLobby = useEffectEvent((code) => {
+    setCurrentId(null)
+    go('lobi', { force: true })
+    say(code === 'ROOM_FULL' ? ENTER_COPY.full : ENTER_COPY.gone, 'warn')
   })
   // Arka plandaki sekmede tarayıcı zamanlayıcıları yavaşlatır; sinyal gecikip sunucu oturumu kapatırsa
   // (SESSION_NOT_FOUND) odaya yeniden girilir (sunucu boşsa eski koltuğu geri verir). Sekme öne gelince
@@ -470,9 +504,14 @@ export default function Site() {
     let away = false
     let beat = 0
     // commit bonuslu oda ve GitHub bağlı değil ya da App kurulu değil (kurucu da olsa): oda gösterilmez,
-    // uyarı açılır
+    // uyarı açılır. Oda dolu ya da artık yok: Lobi'ye dönülür, not görünür (oda açıkmış gibi kalmaz).
     const refused = (e) => {
-      if (stopped || (e.code !== GITHUB_NOT_LINKED && e.code !== GITHUB_APP_NOT_INSTALLED)) return false
+      if (stopped) return false
+      if (e.code === 'ROOM_FULL' || e.code === 'ROOM_NOT_FOUND') {
+        bounceToLobby(e.code)
+        return true
+      }
+      if (e.code !== GITHUB_NOT_LINKED && e.code !== GITHUB_APP_NOT_INSTALLED) return false
       bounceToGithub(inRoomId, e.code)
       return true
     }
@@ -482,7 +521,7 @@ export default function Site() {
       })
       .catch((e) => {
         if (refused(e)) return
-        if (!stopped) setNotice(errorText(e, 'Odaya girilemedi.'))
+        if (!stopped) say(errorText(e, ENTER_COPY.failed))
       })
     const beatNow = () => {
       if (away) return
@@ -517,7 +556,7 @@ export default function Site() {
         })
         .catch((e) => {
           if (refused(e)) return
-          if (!stopped) setNotice(errorText(e, 'Odaya girilemedi.'))
+          if (!stopped) say(errorText(e, ENTER_COPY.failed))
         })
     startBeat()
     const onVisible = () => {
@@ -585,8 +624,8 @@ export default function Site() {
     } catch (e) {
       if (showLimit(e.code)) return
       if (askGithub(e.code, returnTo)) return
-      const why = { ROOM_FULL: 'Oda dolu.', ROOM_NOT_FOUND: 'Oda bulunamadı ya da davet kodu yanlış.' }[e.code]
-      setNotice(why ?? errorText(e, 'Odaya girilemedi.'))
+      const why = { ROOM_FULL: ENTER_COPY.full, ROOM_NOT_FOUND: ENTER_COPY.notFound }[e.code]
+      say(why ?? errorText(e, ENTER_COPY.failed), why ? 'warn' : 'error')
       return
     }
     setJoined(recordJoin(user, room.id))
@@ -602,10 +641,10 @@ export default function Site() {
     } catch (e) {
       // commit bonuslu oda: üye olmak da GitHub (bağlı hesap + kurulu App) ister. Sonra aynı kodla yeniden denenir.
       if (askGithub(e.code, { kind: 'code', code })) return blockedText(e.code)
-      if (e.code === 'ROOM_NOT_FOUND') return 'Bu kodla bir oda bulunamadı. Kodu kontrol et.'
-      if (e.code === 'ROOM_FULL') return 'Oda dolu.'
+      if (e.code === 'ROOM_NOT_FOUND') return ENTER_COPY.badCode
+      if (e.code === 'ROOM_FULL') return ENTER_COPY.full
       if (showLimit(e.code)) return 'Davetli oda sınırına geldin. Birinden ayrılıp tekrar dene.'
-      return errorText(e, 'Odaya girilemedi.')
+      return errorText(e, ENTER_COPY.failed)
     }
     setRooms((list) => [room, ...list.filter((r) => r.id !== room.id)])
     // commit bonuslu oda: üyelik tamam, içeri girmek GitHub ister. Önce denenir; bağlı / kurulu değilse uyarı açılır.
@@ -615,7 +654,7 @@ export default function Site() {
         if (!githubOk && needsGithubInstall(room, github)) throw Object.assign(new Error(), { code: GITHUB_APP_NOT_INSTALLED })
         await enterRoom(room.id)
       } catch (e) {
-        if (!askGithub(e.code, { kind: 'enter', roomId: room.id })) return errorText(e, 'Odaya girilemedi.')
+        if (!askGithub(e.code, { kind: 'enter', roomId: room.id })) return errorText(e, ENTER_COPY.failed)
         return blockedText(e.code)
       }
     }
@@ -675,22 +714,21 @@ export default function Site() {
           return
         }
         go('lobi')
-        setNotice(installed ? GITHUB_SITE_COPY.installedRoomGone : GITHUB_SITE_COPY.roomGone)
+        say(installed ? GITHUB_SITE_COPY.installedRoomGone : GITHUB_SITE_COPY.roomGone, 'warn')
       } catch (e) {
         go('lobi')
-        setNotice(errorText(e, 'Odalar yüklenemedi.'))
+        say(errorText(e, 'Odalar yüklenemedi.'))
       }
       return
     }
     if (returnTo.kind === 'code' && typeof returnTo.code === 'string') {
       go('lobi')
       const problem = await enterByCode(returnTo.code, { githubOk: true })
-      if (problem) setNotice(problem)
+      if (problem) say(problem)
       return
     }
     go(returnTo.kind === 'create' ? 'olustur' : 'hesap')
-    if (installed) setNotice(GITHUB_SITE_COPY.installed)
-    else setNotice(returnTo.kind === 'create' ? GITHUB_SITE_COPY.linkedCreate : GITHUB_SITE_COPY.linked)
+    say(installed ? GITHUB_SITE_COPY.installed : returnTo.kind === 'create' ? GITHUB_SITE_COPY.linkedCreate : GITHUB_SITE_COPY.linked, 'success')
   }
   const githubInstalled = (status, returnTo) => githubLinked(status, returnTo, { installed: true })
   // Oda silme (sahip) ya da davetli odadan ayrılma (üye): listeden ve geçmişten çıkar. Hata metni ya da null.
@@ -713,7 +751,7 @@ export default function Site() {
   const roomGone = (roomId) => {
     forgetRoom(roomId)
     go('lobi', { force: true })
-    setNotice('Bu oda sahibi tarafından kapatıldı.')
+    say('Bu oda sahibi tarafından kapatıldı.', 'warn')
   }
   const changeAvatar = (next) => {
     setAvatar(next)
@@ -774,7 +812,8 @@ export default function Site() {
     setJoined(loadJoined(u))
     roomsSynced.current = false
     setRooms(loadRoomsCache(u.id))
-    setNotice('')
+    setNotice(null)
+    setSessionEnded(false)
     go('sayfam')
   }
   // sayaç çalışırken çıkış önce sorulur (seans yarıda kalır); çalışmıyorsa sormadan çıkılır
@@ -838,50 +877,43 @@ export default function Site() {
 
   return (
     <div className={`site${focusMode ? ' site--focus' : ''}`}>
+      {!focusMode && (
+        <a className="skip-link" href={`#${MAIN_ID}`} onClick={skipToContent}>
+          {SKIP_COPY.label}
+        </a>
+      )}
       {!focusMode && <SiteHeader user={user} avatar={headerAvatar} pages={PAGES} page={page} navPage={NAV_OF[page] ?? page} onGo={go} onLogout={signOut} modePref={modePref} onModeChange={setModePref} wide={Boolean(roomPage)} timer={headerTimer} onTimerOpen={openTimer} />}
 
-      {/* Sayfa adı gezinmeden sonra burada duyurulur; aynı ad tekrar gelirse önce boşaltılır (go). */}
+      {/* Sayfa adı gezinmeden sonra burada duyurulur. */}
       <p className="sr-only" role="status" aria-live="polite">
         {announce}
       </p>
 
-      <main key={page} ref={mainRef} className={mainClass}>
-        {notice && !(showWaking && WAKING_TEXTS.includes(notice)) && (
-          <div className={WAKING_TEXTS.includes(notice) ? 'site-notice site-notice--waking' : 'site-notice'} role="status">
-            {WAKING_TEXTS.includes(notice) && <span className="site-notice__pulse" aria-hidden="true" />}
-            <span>{notice}</span>
-            <button type="button" className="icon-btn" onClick={() => setNotice('')} aria-label={DELETED_COPY.close}>
-              <Icon name="close" size={16} />
-              <span className="icon-btn__tip" aria-hidden="true">
-                {DELETED_COPY.close}
-              </span>
-            </button>
-          </div>
+      <main key={page} id={MAIN_ID} ref={mainRef} className={mainClass}>
+        {sessionEnded && !user && (
+          <Notice className="notice--page" kind="warn" onClose={() => setSessionEnded(false)}>
+            {SESSION_COPY.ended}
+          </Notice>
+        )}
+        {notice && !(showWaking && WAKING_TEXTS.includes(notice.text)) && (
+          <Notice className="notice--page" kind={WAKING_TEXTS.includes(notice.text) ? 'info' : notice.kind} busy={WAKING_TEXTS.includes(notice.text)} onClose={() => setNotice(null)}>
+            {notice.text}
+          </Notice>
         )}
         {showWaking && (
-          <div className="site-notice site-notice--waking" role="status">
-            <span className="site-notice__pulse" aria-hidden="true" />
-            <span>{rooms.length ? WAKING_NOTE : WAKING_NOTE_EMPTY}</span>
-          </div>
+          <Notice className="notice--page" busy>
+            {rooms.length ? WAKING_NOTE : WAKING_NOTE_EMPTY}
+          </Notice>
         )}
         {page === 'oda' && shownRoom && moved?.from === shownRoom.id && (
-          <div className="site-notice" role="status">
-            <span>{MOVED_COPY.note}</span>
-            <button type="button" className="site-btn site-btn--small site-btn--primary" onClick={() => resumeRef.current()}>
-              {MOVED_COPY.back}
-            </button>
-          </div>
+          <Notice className="notice--page" kind="warn" action={{ label: MOVED_COPY.back, onClick: () => resumeRef.current() }}>
+            {MOVED_COPY.note}
+          </Notice>
         )}
         {page === 'anasayfa' && deletedNote && (
-          <div className="site-notice" role="status">
-            <span>{DELETED_COPY.note}</span>
-            <button type="button" className="icon-btn" onClick={() => setDeletedNote(false)} aria-label={DELETED_COPY.close}>
-              <Icon name="close" size={16} />
-              <span className="icon-btn__tip" aria-hidden="true">
-                {DELETED_COPY.close}
-              </span>
-            </button>
-          </div>
+          <Notice className="notice--page" kind="success" onClose={() => setDeletedNote(false)}>
+            {DELETED_COPY.note}
+          </Notice>
         )}
         {/* tembel sayfalar: parça inene kadar boş; inmezse LoadGuard yenileme önerir */}
         <LoadGuard>

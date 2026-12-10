@@ -78,11 +78,12 @@ html:has(dialog:modal) {
   margin: 0 0 12px;
 }
 
-.site a {
+/* metin bağlantısı; düğme görünümlü bağlantı (.nav-link) rengini kendi sınıfından alır */
+.site a:not(.nav-link) {
   color: var(--primary);
 }
 
-.site a:hover {
+.site a:not(.nav-link):hover {
   color: var(--primary-hover);
 }
 
@@ -152,6 +153,40 @@ html:has(dialog:modal) {
   outline-offset: 3px;
 }
 
+/* "İçeriğe geç": ilk Tab durağı, yalnız odakta görünür (header'ın üstünde, sol üstte). Hedef main ya da
+   sayfanın seçtiği öğe (Site.jsx skipToContent); main'in kendisi halka çizmez, sonraki Tab içerikten başlar. */
+.skip-link {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--card-edge);
+  color: var(--text);
+  font-size: var(--text-control);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.skip-link:not(:focus) {
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+#icerik:focus {
+  outline: none;
+}
+
 /* header */
 
 .site-header {
@@ -186,9 +221,18 @@ html:has(dialog:modal) {
   background: none;
   color: var(--header-text);
   font-family: var(--font-display);
-  font-size: 22px;
+  font-size: var(--pixel-l);
   font-weight: 700;
   cursor: pointer;
+}
+
+/* site içi bağlantı (NavLink.jsx): düğme görünümlü <a>; görünüm verilen sınıftan, alt çizgi yok. Satır içi
+   metin bağlantıları (.link-btn, .inline-link) kendi alt çizgisini sonra yeniden verir. Satır yüksekliği ve
+   hiza düğmeninki gibi (tarayıcının düğme varsayılanı). */
+.nav-link {
+  line-height: normal;
+  text-align: center;
+  text-decoration: none;
 }
 
 .site-nav {
@@ -197,7 +241,7 @@ html:has(dialog:modal) {
   gap: 4px;
 }
 
-.site-nav button {
+.site-nav :is(button, a) {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -210,11 +254,11 @@ html:has(dialog:modal) {
   cursor: pointer;
 }
 
-.site-nav button:hover {
+.site-nav :is(button, a):hover {
   color: var(--header-text);
 }
 
-.site-nav button[aria-current='page'] {
+.site-nav :is(button, a)[aria-current='page'] {
   background: var(--header-active);
   color: var(--header-text);
   font-weight: 600;
@@ -742,7 +786,7 @@ html:has(dialog:modal) {
   background: transparent;
   color: var(--sign-ink);
   font-family: var(--font-display);
-  font-size: 24px;
+  font-size: var(--text-title);
   font-weight: 600;
   letter-spacing: -0.01em;
   text-align: center;
@@ -785,7 +829,7 @@ html:has(dialog:modal) {
   background: var(--surface);
   box-shadow: var(--voxel-face);
   color: var(--text);
-  font: 600 24px/1 var(--font-display);
+  font: 600 var(--text-title)/1 var(--font-display);
   cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-standard), transform var(--dur-press) var(--ease-out);
 }
@@ -820,7 +864,7 @@ html:has(dialog:modal) {
 .stepper__count {
   font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums;
-  font-size: 24px;
+  font-size: var(--text-title);
   font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -1096,9 +1140,11 @@ html:has(dialog:modal) {
   background: var(--status-away);
 }
 
-/* durum değişince nokta bir kez büyüyüp yerine oturur (ilk çizimde değil; bkz. StatusDot). scale ayrı
+/* durum değişince nokta bir kez büyüyüp yerine oturur (ilk çizimde değil; bkz. StatusDot). Odaya biri girip
+   çıkınca Kişiler sekmesindeki sayı da aynı şekilde (MyRoomPage). scale ayrı
    özellik: moladaki elmasın rotate'i bozulmaz. Hareketi azaltta yalnızca soluklaşır. */
-.roster__dot[data-pop] {
+.roster__dot[data-pop],
+.fold__count[data-pop] {
   animation: dotPop var(--dur-reveal) var(--ease-out);
 }
 
@@ -1109,7 +1155,8 @@ html:has(dialog:modal) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .roster__dot[data-pop] {
+  .roster__dot[data-pop],
+  .fold__count[data-pop] {
     animation-name: motion-fade-soft;
   }
 }
@@ -1392,11 +1439,13 @@ html:has(dialog:modal) {
 }
 
 /* seçili seçenek hover'da da seçili dolgusunu korur (Raised Selection) */
-.hud button:hover:not(:disabled, [aria-pressed='true']) {
+.hud button:hover:not(:disabled, [aria-disabled='true'], [aria-pressed='true']) {
   background: var(--surface-2);
 }
 
-.hud button:disabled {
+/* aria-disabled: Geri al / İleri al odakta kalır (disabled odağı body'ye düşürürdü) */
+.hud button:disabled,
+.hud button[aria-disabled='true'] {
   color: var(--muted);
   opacity: 0.5;
   cursor: default;
@@ -1461,15 +1510,20 @@ html:has(dialog:modal) {
 .site .wardrobe__title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: var(--type-label, 14px);
+  font-size: var(--type-label, var(--text-label));
   line-height: 1.3;
 }
 
 .wardrobe__status {
   min-height: 1.3em;
   color: var(--success);
-  font-size: var(--type-caption, 14px);
+  font-size: var(--type-caption, var(--text-label));
   font-weight: 600;
+}
+
+/* kombin kaydı / giyme hatası: başlığın altında, yuvaların üstünde (Notice) */
+.wardrobe__notice {
+  margin: 0 0 8px;
 }
 
 .wardrobe__slots {
@@ -1590,7 +1644,7 @@ html:has(dialog:modal) {
 
 .wardrobe__name small {
   color: var(--muted);
-  font-size: var(--type-caption, 14px);
+  font-size: var(--type-caption, var(--text-label));
   font-weight: 500;
 }
 
@@ -1598,7 +1652,8 @@ html:has(dialog:modal) {
   color: var(--chip-on-fg, var(--primary));
 }
 
-.wardrobe__save {
+.wardrobe__save,
+.wardrobe__clear {
   position: absolute;
   top: 4px;
   right: 4px;
@@ -1614,6 +1669,18 @@ html:has(dialog:modal) {
 }
 
 .wardrobe__save:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* boşalt: kaydetin altında, daha sessiz; dolu slot iki ikon sığacak kadar uzar */
+.wardrobe__clear {
+  top: auto;
+  bottom: 4px;
+  color: var(--muted);
+}
+
+.wardrobe__clear:hover {
   background: var(--surface);
   color: var(--text);
 }
@@ -1637,13 +1704,14 @@ html:has(dialog:modal) {
   padding-top: 0;
 }
 
-/* atölye tip ölçeği: bölüm başlığı 20 / alan etiketi ve seçenek 14 / grup notu ve açıklama 12.
+/* atölye tip ölçeği (site token'larından): bölüm başlığı title-s 20 / alan etiketi ve seçenek control 15 /
+   grup notu ve açıklama label 14.
    Hiyerarşi iki katman: belirgin bölüm başlığı, sessiz grup notu; tek seçicili bölümde alan adı yalnızca
    ekran okuyucuda (.field__label--bare). */
 .avatar-page {
-  --type-section: 20px;
-  --type-label: 15px;
-  --type-caption: 14px;
+  --type-section: var(--text-title-s);
+  --type-label: var(--text-control);
+  --type-caption: var(--text-label);
 }
 
 .site .opt-section__title {
@@ -1672,7 +1740,7 @@ html:has(dialog:modal) {
 
 .field__note {
   color: var(--muted);
-  font-size: var(--type-caption, 14px);
+  font-size: var(--type-caption, var(--text-label));
   font-weight: 400;
 }
 
@@ -1749,6 +1817,7 @@ html:has(dialog:modal) {
 .avatar-page .wardrobe__slot,
 .avatar-page .wardrobe__wear,
 .avatar-page .wardrobe__save,
+.avatar-page .wardrobe__clear,
 .avatar-page .hud button {
   transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard), box-shadow var(--dur-fast) var(--ease-standard),
     opacity var(--dur-fast) var(--ease-standard), transform var(--dur-press) var(--ease-out);
@@ -1766,7 +1835,8 @@ html:has(dialog:modal) {
 .choice-row button:active:not(:disabled),
 .avatar-page .wardrobe__slot:has(.wardrobe__wear:active:not(:disabled)),
 .avatar-page .wardrobe__save:active,
-.avatar-page .hud button:active:not(:disabled) {
+.avatar-page .wardrobe__clear:active,
+.avatar-page .hud button:active:not(:disabled, [aria-disabled='true']) {
   transform: var(--press-shrink);
 }
 
@@ -1808,7 +1878,7 @@ html:has(dialog:modal) {
   gap: 8px;
   color: var(--header-text);
   font-family: var(--font-display);
-  font-size: 18px;
+  font-size: var(--text-lead);
   font-weight: 700;
 }
 
@@ -1819,7 +1889,7 @@ html:has(dialog:modal) {
   margin-left: auto;
 }
 
-.site-footer__nav button {
+.site-footer__nav :is(button, a) {
   display: inline-flex;
   align-items: center;
   min-height: 24px;
@@ -1831,7 +1901,7 @@ html:has(dialog:modal) {
   cursor: pointer;
 }
 
-.site-footer__nav button:hover {
+.site-footer__nav :is(button, a):hover {
   color: var(--header-text);
 }
 
@@ -1857,6 +1927,7 @@ html:has(dialog:modal) {
   .avatar-page .segmented button:active,
   .avatar-page .wardrobe__slot:has(.wardrobe__wear:active),
   .avatar-page .wardrobe__save:active,
+  .avatar-page .wardrobe__clear:active,
   .avatar-page .hud button:active {
     transform: none;
   }
@@ -1887,13 +1958,18 @@ html:has(dialog:modal) {
   max-width: 640px;
   max-height: calc(100svh - max(var(--pv-h, 38svh), 240px) - 24px);
   margin: 0 auto;
-  padding: 6px 16px calc(16px + env(safe-area-inset-bottom));
+  padding: 0;
   overflow: auto;
   border: 0;
   border-radius: var(--radius-card) var(--radius-card) 0 0;
   background: var(--surface);
   box-shadow: 0 -14px 32px -18px rgba(40, 26, 12, 0.5);
   color: var(--text);
+}
+
+/* iç boşluk sarmalayıcıda (AvatarPage PoseSheet): dialog'un kendisine düşen dokunuş perdeye dokunuştur */
+.sheet__body {
+  padding: 6px 16px calc(16px + env(safe-area-inset-bottom));
 }
 
 /* alt sayfanın perdesi aynı sıcak token, hafif: üstteki önizleme seçilen pozu göstermeye devam eder */
@@ -2046,11 +2122,21 @@ html:has(dialog:modal) {
     min-height: 44px;
   }
 
-  .wardrobe__save {
+  .wardrobe__save,
+  .wardrobe__clear {
     top: 2px;
     right: 2px;
     width: 44px;
     height: 44px;
+  }
+
+  .wardrobe__clear {
+    top: auto;
+    bottom: 2px;
+  }
+
+  .wardrobe__slot:not([data-empty]) .wardrobe__wear {
+    min-height: 96px;
   }
 
   .wardrobe__wear {
@@ -2096,7 +2182,7 @@ html:has(dialog:modal) {
     min-width: 0;
   }
 
-  .site-nav:not(.site-nav--sections) button {
+  .site-nav:not(.site-nav--sections) :is(button, a) {
     padding: 0 12px;
     white-space: nowrap;
   }
@@ -2191,7 +2277,7 @@ html:has(dialog:modal) {
     gap: 0;
   }
 
-  .site-nav:not(.site-nav--sections) button {
+  .site-nav:not(.site-nav--sections) :is(button, a) {
     min-width: 44px;
     min-height: 44px;
     padding: 0 8px;
@@ -2221,7 +2307,7 @@ html:has(dialog:modal) {
 
 /* 375 px altı (320-374): dört sekme 196 px'e sığmalı; 14 px'te "Avatarım" düğmesinden taşıyordu */
 @media (max-width: 374px) {
-  .site-nav:not(.site-nav--sections) button {
+  .site-nav:not(.site-nav--sections) :is(button, a) {
     padding: 0 4px;
     font-size: var(--text-meta);
   }
@@ -2588,7 +2674,12 @@ html:has(dialog:modal) {
     --fields-gap: 10px;
   }
 
-  .create-room__rail .create-room__cta {
+  .create-room__rail /* oda oluşturulamadı: oluştur düğmesinin hemen üstünde (Notice) */
+.create-room__notice {
+  margin: 0 0 12px;
+}
+
+.create-room__cta {
     padding-top: 12px;
   }
 }
@@ -2873,15 +2964,11 @@ html:has(dialog:modal) {
     padding-inline: 16px;
   }
 
-  /* boş uyarı kutusu yer kaplamaz ama DOM'da kalır (role=alert, içerik gelince duyurulsun) */
-  .create-room__cta > .create-room__error {
+  /* hata şeridi boşken gizli ama DOM'da kalır (role=alert, metin gelince duyurulsun) */
+  .create-room__cta > .create-room__notice {
     grid-row: 2;
     grid-column: 1 / -1;
     margin: 0;
-  }
-
-  .create-room__cta > .create-room__error:not(:empty) {
-    padding: 4px 4px 2px;
   }
 
   .create-room__cta .site-btn--wide {
@@ -3156,16 +3243,8 @@ html:has(dialog:modal) {
   min-height: 32px;
   margin: -8px -6px -8px 0;
   padding: 0 6px;
-  font-size: var(--type-caption, 14px);
+  font-size: var(--type-caption, var(--text-label));
   font-weight: 700;
-}
-
-.wardrobe__error {
-  margin: 0 0 8px;
-}
-
-.wardrobe__error:empty {
-  margin: 0;
 }
 
 .wardrobe__save {
@@ -3174,6 +3253,28 @@ html:has(dialog:modal) {
   width: 40px;
   height: 40px;
   margin-top: -20px;
+}
+
+/* dolu yuvada iki ikon üst üste: kaydet üstte, boşalt altta (ortalanmış kaydet boşaltmanın üstüne biniyordu) */
+.wardrobe__slot:not([data-empty]) .wardrobe__save {
+  top: 4px;
+  margin-top: 0;
+}
+
+.wardrobe__clear {
+  width: 40px;
+  height: 40px;
+}
+
+@media (max-width: 900px) {
+  .wardrobe__clear {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+.wardrobe__slot:not([data-empty]) .wardrobe__wear {
+  min-height: 88px;
 }
 
 .wardrobe__wear {
@@ -3399,7 +3500,7 @@ html:has(dialog:modal) {
 
 .theme-option__fallback {
   padding: 6px;
-  font-size: clamp(12px, 12cqi, 15px);
+  font-size: clamp(var(--text-micro), 12cqi, var(--text-control));
   font-weight: 600;
   line-height: 1.25;
   text-align: center;
@@ -3428,34 +3529,6 @@ html:has(dialog:modal) {
   .theme-option__img[data-state='loading']::after {
     animation: none;
   }
-}
-
-/* ---------- Oda oluşturulamadı: oluştur düğmesinin hemen üstünde, ne olduğu ve çıkış yolu ---------- */
-.create-room__error:empty {
-  display: none;
-}
-
-.create-room__error {
-  margin: 0 0 12px;
-  padding: 12px 14px;
-  border-radius: var(--radius-block);
-  background: var(--danger-soft);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 35%, transparent);
-  color: var(--danger);
-  font-size: var(--text-label);
-  line-height: 1.45;
-}
-
-.create-room__error p {
-  margin: 0;
-}
-
-.create-room__error .link-btn {
-  min-height: 40px;
-  margin-top: 4px;
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 /* ---------- Atölye dengesi (masaüstü): düzenleyici sol sütunla (önizleme + kombinler) aynı yükseklikte
@@ -3501,11 +3574,12 @@ html:has(dialog:modal) {
 /* ---------- header (oturum açıkken): ortada yüzen sekmeler, sağda mini sayaç; telefonda alt sekmeler ---------- */
 
 /* masaüstü: logo | sekmeler header'ın ortasında | araçlar sağda. Yan sütunlar eşit: odalarda mini sayaç
-   gizlenince sekmeler yerinden kaymaz. Araçlar sığmazsa yan sütun genişler, sekmeler üstüne binmez. */
+   gizlenince sekmeler yerinden kaymaz. Araçlar sığmazsa yan sütun genişler; orta sütun içeriğinden dar
+   olmaz, sekmeler yanlara binmez (V-T1). */
 @media (min-width: 901px) {
   .site-header--app {
     display: grid;
-    grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+    grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
   }
 
   .site-header--app .site-nav--dock {
@@ -3518,6 +3592,29 @@ html:has(dialog:modal) {
 
   .site-header--app .site-header__tools {
     justify-self: end;
+  }
+}
+
+/* dar masaüstü (901-1120: iPad yatay, küçük dizüstü): üç sütun sığsın diye hesap düğmesinde ad gizlenir
+   (ad düğmenin aria-label'ında ve menünün içinde); 1000 altında marka adı da ekran okuyucuya kalır */
+@media (min-width: 901px) and (max-width: 1120px) {
+  .site-header--app .user-chip__name {
+    display: none;
+  }
+
+  .site-header--app .user-chip {
+    padding: 3px;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1000px) {
+  .site-header--app .site-brand__text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
@@ -3538,7 +3635,7 @@ html:has(dialog:modal) {
     0 14px 30px -18px rgba(40, 26, 12, 0.5);
 }
 
-.site-nav--dock button {
+.site-nav--dock :is(button, a) {
   gap: 8px;
   min-height: 42px;
   padding: 0 16px;
@@ -3549,7 +3646,7 @@ html:has(dialog:modal) {
     color var(--dur-fast) var(--ease-standard);
 }
 
-.site-nav--dock button[aria-current='page'] {
+.site-nav--dock :is(button, a)[aria-current='page'] {
   background: var(--primary-fill);
   box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.18);
   color: var(--on-primary);
@@ -3698,8 +3795,8 @@ html:has(dialog:modal) {
   border-radius: inherit;
   background: var(--timer);
   transform-origin: left;
-  /* 1 s: saniyede bir gelen değer arasında kesintisiz akar (token değil, sayacın tik aralığı) */
-  transition: transform 1s linear;
+  /* geçiş yok: değer saniyede bir adım atar (25 dk'da adım 0.1 px, göze akar). Geçiş her karede stil
+     hesabı yaptırıyordu (F-P1). */
 }
 
 .hdr-timer__toggle {
@@ -3748,14 +3845,14 @@ html:has(dialog:modal) {
 
 /* tablet: sekmeler sıkışır */
 @media (max-width: 900px) {
-  .site-nav--dock button {
+  .site-nav--dock :is(button, a) {
     padding: 0 12px;
   }
 }
 
 /* dar tablet: sekmelerde yalnızca simge (ad ekran okuyucuya kalır) */
 @media (max-width: 780px) {
-  .site-nav--dock button {
+  .site-nav--dock :is(button, a) {
     position: relative;
     justify-content: center;
     width: 48px;
@@ -3785,6 +3882,28 @@ html:has(dialog:modal) {
     font-weight: 500;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* oda sayfalarında başlık geri düğmesi (SiteChrome BACK_TO): aynı yazı, solunda ok, 44 px hedef */
+  .site-header__back {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 44px;
+    margin-left: -6px;
+    padding: 0 8px 0 2px;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: none;
+    cursor: pointer;
+  }
+
+  .site-header__back svg {
+    flex: none;
+  }
+
+  .site-header__back:hover {
+    background: color-mix(in srgb, var(--header-text) 8%, transparent);
   }
 
   .site-header--app .site-header__tools {
@@ -3840,7 +3959,7 @@ html:has(dialog:modal) {
     backdrop-filter: blur(10px);
   }
 
-  .site-tabbar button {
+  .site-tabbar :is(button, a) {
     display: flex;
     flex: 1;
     flex-direction: column;
@@ -3888,19 +4007,19 @@ html:has(dialog:modal) {
     background: var(--primary-soft);
   }
 
-  .site-tabbar button {
+  .site-tabbar :is(button, a) {
     position: relative;
   }
 
-  .site-tabbar button[aria-current='page'] {
+  .site-tabbar :is(button, a)[aria-current='page'] {
     color: var(--header-text);
   }
 
-  .site-tabbar button[aria-current='page'] .site-tabbar__pill {
+  .site-tabbar :is(button, a)[aria-current='page'] .site-tabbar__pill {
     color: var(--primary);
   }
 
-  .site-tabbar button:focus-visible {
+  .site-tabbar :is(button, a):focus-visible {
     outline: 3px solid var(--focus, var(--primary));
     outline-offset: -3px;
     border-radius: var(--radius-control);
@@ -3990,7 +4109,7 @@ html:has(dialog:modal) {
     display: none;
   }
 
-  .site-header--app .site-nav--dock button {
+  .site-header--app .site-nav--dock :is(button, a) {
     flex: none;
   }
 }

@@ -1,6 +1,8 @@
 // Ortam sesleri: ses dosyası yok, hepsi Web Audio ile gerçek zamanlı üretilir (gürültü + filtreler +
 // rastgele olaylar). Aynı anda tek ses çalar; ses düzeyi ana kazançtan ayarlanır.
 
+import { useSyncExternalStore } from 'react'
+
 export const SOUNDS = [
   { id: 'rain', label: 'Yağmur' },
   { id: 'fire', label: 'Şömine' },
@@ -233,12 +235,53 @@ export function stopAmbient() {
   }, 1200)
 }
 
-/** Pomodoro aşaması bitince kısa zil. */
+// Aşama zili düzeyi (Ayarlar > Sayaç > Aşama sesi): bu tarayıcıda, varsayılan normal. Kazanç düzeye göre.
+const CHIME_KEY = 'samedesk.chime'
+const CHIME_CHANGED = 'samedesk:chime'
+export const CHIME_LEVELS = ['off', 'low', 'normal']
+const CHIME_GAIN = { low: 0.08, normal: 0.25 }
+
+export function chimeLevel() {
+  try {
+    const v = localStorage.getItem(CHIME_KEY)
+    return CHIME_LEVELS.includes(v) ? v : 'normal'
+  } catch {
+    return 'normal'
+  }
+}
+
+function subscribeChime(cb) {
+  window.addEventListener('storage', cb)
+  window.addEventListener(CHIME_CHANGED, cb)
+  return () => {
+    window.removeEventListener('storage', cb)
+    window.removeEventListener(CHIME_CHANGED, cb)
+  }
+}
+
+/** [level, setLevel]: aşama zili düzeyi. Seçince yeni düzeyde bir kez çalar (kapalıda sessiz). */
+export function useChimePref() {
+  const level = useSyncExternalStore(subscribeChime, chimeLevel, () => 'normal')
+  const setLevel = (next) => {
+    try {
+      localStorage.setItem(CHIME_KEY, next)
+    } catch {
+      /* depolama kapalı: tercih değişmez */
+    }
+    window.dispatchEvent(new Event(CHIME_CHANGED))
+    chime()
+  }
+  return [level, setLevel]
+}
+
+/** Pomodoro aşaması bitince kısa zil; düzey Ayarlar'dan (kapalıysa çalmaz). */
 export function chime() {
+  const gain = CHIME_GAIN[chimeLevel()]
+  if (!gain) return
   const c = audio()
   if (!c) return
   const out = c.createGain()
-  out.gain.value = 0.25
+  out.gain.value = gain
   out.connect(c.destination)
   ;[880, 1320].forEach((f, i) => tone(c, out, c.currentTime + i * 0.18, { freq: f, dur: 0.9, level: 0.5 }))
   setTimeout(() => out.disconnect(), 2000)

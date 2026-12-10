@@ -3,7 +3,7 @@ import Interactives from './Interactives'
 import { AdditiveBlending, BoxGeometry, Color, InstancedBufferAttribute, Matrix4, Vector3 } from 'three'
 import { edgeJoins, jitterColor, shadeJoinedEdges } from './edgeShade'
 import { FLAT_PLANE, getGlowTexture } from './glow'
-import { useQuality, useShafts } from './quality'
+import { roomMotionReduced, useQuality, useShafts } from './quality'
 import { useTimeOfDay } from './roomContext'
 import SeasonWindows from './SeasonWindows'
 import WindowLife from './WindowLife'
@@ -61,7 +61,8 @@ function InstancedLayer({ items, geometry, onReady, name, shaded = false, childr
   )
 }
 
-const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+// sistemdeki "hareketi azalt" ya da Ayarlar > Oda animasyonları kapalı (quality.js)
+const prefersReducedMotion = roomMotionReduced
 
 // Oda katmanlarını çizer: solid + glass + bulb + glow (+ akşam/gece night) = en fazla 5 draw call.
 // Tıklanabilir eşya varsa (lamba, bitki, makine) iki çağrı daha: görünmez çarpışma kutuları ve buhar.

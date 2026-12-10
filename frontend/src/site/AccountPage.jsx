@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import Icon from './AvatarIcons'
-import { passwordProblem, updateProfile } from './auth'
+import { DISPLAY_NAME_MAX, passwordProblem, updateProfile } from './auth'
+import NameHint from './NameHint'
+import { nameStatus } from './nameRules'
 import { Field, PasswordInput, PasswordStrength } from './AuthPages'
 import { errorText } from './api'
 import { GITHUB_COPY, githubAvailable, githubErrorText, githubInstallMissing, githubLateOnly, startGithubInstall, startGithubLink, unlinkGithub } from './github'
+import Notice from './Notice'
 
 // Hesap: header'daki hesap menüsünden (Profilim) açılır. Okuma sırasıyla: kim olduğun (ad, kullanıcı adı),
 // giriş bilgileri (e-posta), GitHub; geniş ekranda yanındaki sütunda şifre ve oturum. Görünüm ve dil Ayarlar sayfasında.
@@ -47,6 +50,7 @@ const GITHUB_CARD_COPY = {
   unlinked: 'GitHub bağlantısı kaldırıldı.',
 }
 
+// GitHub düğmeleri ikincil (One Ember): sayfanın dolgulu tek eylemi değişiklik olan formun Kaydet'i (pasifken nötr).
 // GitHub bağlantısı: commit bonuslu odalar için. Bağlama tarayıcıyı GitHub'a götürür, dönüşte bu sayfaya gelinir.
 function GithubCard({ github, onChange }) {
   const [busy, setBusy] = useState(false)
@@ -106,7 +110,7 @@ function GithubCard({ github, onChange }) {
               {GITHUB_CARD_COPY.unlink}
             </button>
           ) : (
-            <button type="button" className="site-btn site-btn--primary" onClick={link} disabled={busy || !githubAvailable(github)}>
+            <button type="button" className="site-btn" onClick={link} disabled={busy || !githubAvailable(github)}>
               {GITHUB_CARD_COPY.link}
             </button>
           )}
@@ -124,7 +128,7 @@ function GithubCard({ github, onChange }) {
                       : GITHUB_CARD_COPY.installNote}
               </span>
             </div>
-            <button type="button" className={`site-btn${missing ? ' site-btn--primary' : ''}`} onClick={install} disabled={busy}>
+            <button type="button" className="site-btn" onClick={install} disabled={busy}>
               {github.installed === true ? GITHUB_CARD_COPY.manage : GITHUB_COPY.install}
             </button>
           </div>
@@ -132,11 +136,7 @@ function GithubCard({ github, onChange }) {
       </div>
       {github?.devMode && <p className="account__nochange">{GITHUB_CARD_COPY.devNote}</p>}
       {!github?.linked && !githubAvailable(github) && <p className="account__nochange">{GITHUB_COPY.notConfigured}</p>}
-      {problem && (
-        <p className="form-error" role="alert">
-          {problem}
-        </p>
-      )}
+      {problem && <Notice kind="error">{problem}</Notice>}
       <Saved text={saved} />
     </section>
   )
@@ -234,7 +234,9 @@ function ProfileCard({ user, onUserChange }) {
       </h2>
       <form className="auth__form" onSubmit={submit} noValidate>
         <Field id="acc-displayName" label={PROFILE_COPY.displayName} error={f.errors.displayName}>
-          <input {...inputProps('acc-displayName', f.errors, 'displayName')} value={f.form.displayName} onChange={f.set('displayName')} autoComplete="name" maxLength={40} />
+          {/* kesme yok: sınır aşılınca not ve Kaydet'te hata (nameRules) */}
+          <input {...inputProps('acc-displayName', f.errors, 'displayName')} aria-describedby={f.errors.displayName ? 'acc-displayName-err' : 'acc-displayName-hint'} value={f.form.displayName} onChange={f.set('displayName')} autoComplete="name" />
+          {!f.errors.displayName && <NameHint id="acc-displayName-hint" status={nameStatus(f.form.displayName, DISPLAY_NAME_MAX)} max={DISPLAY_NAME_MAX} />}
         </Field>
         {/* kullanıcı adı değişmez: alan değil, okunan bir satır */}
         <dl className="account__facts">
@@ -243,7 +245,11 @@ function ProfileCard({ user, onUserChange }) {
             <dd>@{user.username}</dd>
           </div>
         </dl>
-        {f.errors.form && <div className="form-alert" role="alert">{f.errors.form}</div>}
+        {f.errors.form && (
+          <Notice kind="error">
+            {f.errors.form}
+          </Notice>
+        )}
         <div className="account__actions">
           <button type="submit" className="site-btn site-btn--primary" disabled={!changed} aria-describedby={!changed && !f.saved ? 'profilNoChange' : undefined}>
             Kaydet
@@ -378,9 +384,9 @@ function PasswordCard({ user }) {
             describedBy={f.errors.next2 ? 'acc-pass-next2-err' : undefined}
           />
         </Field>
-        <p className="form-note form-note--inline" role="status" hidden={!pending}>
+        <Notice kind="info" hidden={!pending}>
           {pending && LOGIN_COPY.pending}
-        </p>
+        </Notice>
         <div className="account__actions">
           <button type="submit" className="site-btn site-btn--primary" disabled={!filled}>
             {LOGIN_COPY.submit}

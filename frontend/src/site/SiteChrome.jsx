@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import RoomShot from './RoomShot'
 import { PortraitShot } from './PersonCard'
+import NavLink from './NavLink'
 
 // Sitenin çerçevesi: marka, üst menü, açık/koyu mod düğmesi ve alt bilgi.
 
@@ -80,6 +81,7 @@ export function ModeToggle({ pref, onChange }) {
 const USER_COPY = {
   label: (name) => `Hesap menüsü: ${name}`,
   profile: 'Profilim',
+  avatar: 'Avatarım',
   settings: 'Ayarlar',
   help: 'Yardım / Geri bildirim',
   logout: 'Çıkış yap',
@@ -92,6 +94,7 @@ const MenuIcon = ({ d }) => (
   </svg>
 )
 const ICON_PROFILE = 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'
+const ICON_AVATAR = 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0'
 const ICON_SETTINGS =
   'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'
 const ICON_HELP = 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01'
@@ -175,18 +178,22 @@ function UserMenu({ user, avatar, page, onGo, onLogout }) {
             <span>@{user.username}</span>
           </span>
         </div>
-        <button type="button" className="user-menu__item" aria-current={page === 'hesap' ? 'page' : undefined} onClick={() => go('hesap')}>
+        <NavLink to="hesap" onGo={go} className="user-menu__item" aria-current={page === 'hesap' ? 'page' : undefined}>
           <MenuIcon d={ICON_PROFILE} />
           {USER_COPY.profile}
-        </button>
-        <button type="button" className="user-menu__item" aria-current={page === 'ayarlar' ? 'page' : undefined} onClick={() => go('ayarlar')}>
+        </NavLink>
+        <NavLink to="avatar" onGo={go} className="user-menu__item" aria-current={page === 'avatar' ? 'page' : undefined}>
+          <MenuIcon d={ICON_AVATAR} />
+          {USER_COPY.avatar}
+        </NavLink>
+        <NavLink to="ayarlar" onGo={go} className="user-menu__item" aria-current={page === 'ayarlar' ? 'page' : undefined}>
           <MenuIcon d={ICON_SETTINGS} />
           {USER_COPY.settings}
-        </button>
-        <button type="button" className="user-menu__item" aria-current={page === 'yardim' ? 'page' : undefined} onClick={() => go('yardim')}>
+        </NavLink>
+        <NavLink to="yardim" onGo={go} className="user-menu__item" aria-current={page === 'yardim' ? 'page' : undefined}>
           <MenuIcon d={ICON_HELP} />
           {USER_COPY.help}
-        </button>
+        </NavLink>
         <hr className="user-menu__sep" />
         <button
           type="button"
@@ -237,10 +244,17 @@ function useHeaderHeight() {
 
 // Tek yapı: marka · (oturumluysa) sayfa menüsü · araçlar [mod, sonra hesap ya da giriş/kayıt].
 // Hangi sayfada olunursa olunsun aynı öğeler aynı yerde durur.
-const QUIET_CTA = new Set(['anasayfa', 'giris', 'kayit', 'sifremi-unuttum'])
+// 404 (bulunamadi) da: sayfanın kendi "Ana sayfaya dön"ü dolgulu (One Ember)
+const QUIET_CTA = new Set(['anasayfa', 'giris', 'kayit', 'sifremi-unuttum', 'bulunamadi'])
 // Telefonda alt sekme çubuğu bu sayfalarda yok: odada sayaç çubuğu, oda kurmada "Odayı oluştur" çubuğu
-// ekranın altını zaten kaplıyor. Sayfadan çıkış header'daki marka (Sayfam) ve odanın kendi düğmeleriyle.
+// ekranın altını zaten kaplıyor. Sayfadan çıkış header'daki geri düğmesi (başlığın yerinde) ve odanın
+// kendi düğmeleriyle.
 const NO_TABBAR = new Set(['oda', 'odam', 'olustur'])
+// Bu sayfalarda telefondaki başlık geri düğmesidir: ortak oda ve oda kurma Lobi'nin alt sayfası, Odam'dan
+// Sayfam'a dönülür. Odadan çıkarmaz (sayaç ve oturum sürer).
+const BACK_TO = { oda: 'lobi', olustur: 'lobi', odam: 'sayfam' }
+// geri düğmesinin ekran okuyucu adı (ek uyumu sayfaya göre; çeviride tam cümle)
+const BACK_COPY = { lobi: 'Lobi’ye dön', sayfam: 'Sayfam’a dön' }
 
 // wide: oda sayfalarında sahne tam genişlik; header da sayfa kabına değil sahnenin kenarına hizalanır.
 // Sekme simgeleri (yazının rengini alır): Sayfam ev, Odam masa lambası, Avatarım kişi, Lobi kapı.
@@ -293,7 +307,8 @@ function HeaderTimer({ timer, onOpen }) {
             {!(timer.fresh && !timer.running) && <span className="hdr-timer__state">{state}</span>}
             <span className="hdr-timer__clock">{timer.clock}</span>
           </span>
-          {timer.progress !== null && (
+          {/* odada (ghost) görünmez: çizilmez */}
+          {timer.progress !== null && !timer.ghost && (
             <span className="hdr-timer__bar">
               <span style={{ transform: `scaleX(${timer.progress})` }} />
             </span>
@@ -313,6 +328,7 @@ function HeaderTimer({ timer, onOpen }) {
 export function SiteHeader({ user, avatar = null, pages, page, navPage = page, onGo, onLogout, modePref, onModeChange, wide = false, timer = null, onTimerOpen }) {
   const ref = useHeaderHeight()
   const current = pages.find((p) => p.id === navPage)
+  const back = pages.find((p) => p.id === BACK_TO[page]) ?? null
   const tabIndex = pages.findIndex((p) => p.id === navPage)
   // sekmeler sığmayınca (yatay telefon, tablet) kayar: seçili sekme görünür alana getirilir
   const dockRef = useRef(null)
@@ -328,24 +344,34 @@ export function SiteHeader({ user, avatar = null, pages, page, navPage = page, o
   return (
     <>
       <header className={`site-header${wide ? ' site-header--wide' : ''}${user ? ' site-header--app' : ''}`} ref={ref}>
-        <button type="button" className="site-brand" onClick={() => onGo(user ? 'sayfam' : 'anasayfa')}>
+        <NavLink to={user ? 'sayfam' : 'anasayfa'} onGo={onGo} className="site-brand">
           <BrandMark />
           <span className="site-brand__text">SameDesk</span>
-        </button>
+        </NavLink>
 
-        {user && current && (
-          <span className="site-header__title" aria-hidden="true">
-            {current.label}
-          </span>
+        {user && back ? (
+          <NavLink to={back.id} onGo={onGo} className="site-header__title site-header__back" aria-label={BACK_COPY[back.id]}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+            {back.label}
+          </NavLink>
+        ) : (
+          user &&
+          current && (
+            <span className="site-header__title" aria-hidden="true">
+              {current.label}
+            </span>
+          )
         )}
 
         {user && (
           <nav className="site-nav site-nav--dock" aria-label="Ana menü" ref={dockRef}>
             {pages.map((p) => (
-              <button key={p.id} type="button" aria-current={navPage === p.id ? 'page' : undefined} onClick={() => onGo(p.id)}>
+              <NavLink key={p.id} to={p.id} onGo={onGo} aria-current={navPage === p.id ? 'page' : undefined}>
                 <NavIcon id={p.id} />
                 {p.label}
-              </button>
+              </NavLink>
             ))}
           </nav>
         )}
@@ -358,13 +384,13 @@ export function SiteHeader({ user, avatar = null, pages, page, navPage = page, o
             <UserMenu user={user} avatar={avatar} page={page} onGo={onGo} onLogout={onLogout} />
           ) : (
             <>
-              <button type="button" className="header-link" aria-current={page === 'giris' || page === 'sifremi-unuttum' ? 'page' : undefined} onClick={() => onGo('giris')}>
+              <NavLink to="giris" onGo={onGo} className="header-link" aria-current={page === 'giris' || page === 'sifremi-unuttum' ? 'page' : undefined}>
                 Giriş yap
-              </button>
+              </NavLink>
               {/* tanıtım ve giriş/kayıt sayfalarında birincil eylem sayfanın kendisinde: üstteki düğme sakin kalır */}
-              <button type="button" className={`site-btn header-cta${QUIET_CTA.has(page) ? '' : ' site-btn--primary'}`} aria-current={page === 'kayit' ? 'page' : undefined} onClick={() => onGo('kayit')}>
+              <NavLink to="kayit" onGo={onGo} className={`site-btn header-cta${QUIET_CTA.has(page) ? '' : ' site-btn--primary'}`} aria-current={page === 'kayit' ? 'page' : undefined}>
                 Kayıt ol
-              </button>
+              </NavLink>
             </>
           )}
         </div>
@@ -375,12 +401,12 @@ export function SiteHeader({ user, avatar = null, pages, page, navPage = page, o
         <nav className="site-tabbar" aria-label="Ana menü" style={{ '--tab-n': pages.length, '--tab-i': tabIndex }}>
           {tabIndex >= 0 && <span className="site-tabbar__slide" aria-hidden="true" />}
           {pages.map((p) => (
-            <button key={p.id} type="button" aria-current={navPage === p.id ? 'page' : undefined} onClick={() => onGo(p.id)}>
+            <NavLink key={p.id} to={p.id} onGo={onGo} aria-current={navPage === p.id ? 'page' : undefined}>
               <span className="site-tabbar__pill">
                 <NavIcon id={p.id} size={20} />
               </span>
               {p.label}
-            </button>
+            </NavLink>
           ))}
         </nav>
       )}
@@ -402,12 +428,12 @@ export function SiteFooter({ onGo }) {
           <span>Kamerasız, sessiz, birlikte.</span>
         </div>
         <nav className="site-footer__nav" aria-label="Yasal">
-          <button type="button" onClick={() => onGo('kosullar')}>
+          <NavLink to="kosullar" onGo={onGo}>
             Kullanım koşulları
-          </button>
-          <button type="button" onClick={() => onGo('gizlilik')}>
+          </NavLink>
+          <NavLink to="gizlilik" onGo={onGo}>
             Gizlilik politikası
-          </button>
+          </NavLink>
         </nav>
         <span className="site-footer__copy">© 2026 SameDesk</span>
       </div>

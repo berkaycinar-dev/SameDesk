@@ -1,8 +1,12 @@
 import { useState } from 'react'
-import { EMAIL_RE, PASSWORD_RULES, lastLoginId, login, register, validateRegistration } from './auth'
+import { DISPLAY_NAME_MAX, EMAIL_RE, PASSWORD_RULES, USERNAME_COPY, lastLoginId, login, register, validateRegistration } from './auth'
+import NameHint from './NameHint'
+import { nameStatus } from './nameRules'
 import Icon from './AvatarIcons'
 import { LegalDialog } from './LegalPages'
 import RoomShot from './RoomShot'
+import Notice from './Notice'
+import NavLink from './NavLink'
 
 // Marka paneli: madde listesi yerine odanın kendisi. Görsel süstür. Uzun formda (kayıt) panel de
 // uzar; boş kalmasın diye ikinci bir oda eklenir. Telefonda panel formun üstünde ince bir satırdır.
@@ -136,9 +140,9 @@ export function LoginPage({ onDone, onGo }) {
       </div>
       <form className="auth__form" onSubmit={submit} noValidate>
         {error && (
-          <div id="loginErr" className="form-alert" role="alert">
+          <Notice id="loginErr" kind="error">
             {error}
-          </div>
+          </Notice>
         )}
         <Field id="loginId" label="E-posta">
           <span className="iconed">
@@ -161,9 +165,9 @@ export function LoginPage({ onDone, onGo }) {
         <div className="auth-field">
           <span className="auth-field__label-row">
             <label htmlFor="loginPass">Şifre</label>
-            <button type="button" className="link-btn" onClick={() => onGo('sifremi-unuttum')}>
+            <NavLink to="sifremi-unuttum" onGo={onGo} className="link-btn">
               {LOGIN_COPY.forgot}
-            </button>
+            </NavLink>
           </span>
           <PasswordInput
             id="loginPass"
@@ -188,9 +192,9 @@ export function LoginPage({ onDone, onGo }) {
       </form>
       <p className="auth__switch">
         SameDesk’te yeni misin?{' '}
-        <button type="button" className="link-btn link-btn--strong" onClick={() => onGo('kayit')}>
+        <NavLink to="kayit" onGo={onGo} className="link-btn link-btn--strong">
           Hesap oluştur
-        </button>
+        </NavLink>
       </p>
     </AuthShell>
   )
@@ -253,25 +257,18 @@ export function ForgotPasswordPage({ onGo }) {
             />
           </span>
         </Field>
-        <p className="form-note form-note--inline" role="status" hidden={!sent}>
-          {sent && (
-            <>
-              <span className="form-note__icon" aria-hidden="true">
-                <Icon name="mail" size={22} />
-              </span>
-              {FORGOT_COPY.pending(sent)}
-            </>
-          )}
-        </p>
+        <Notice kind="info" hidden={!sent}>
+          {sent && FORGOT_COPY.pending(sent)}
+        </Notice>
         <button type="submit" className="site-btn site-btn--primary site-btn--wide">
           {FORGOT_COPY.submit}
         </button>
       </form>
       <p className="auth__switch">
         {FORGOT_COPY.remembered}{' '}
-        <button type="button" className="link-btn link-btn--strong" onClick={() => onGo('giris')}>
+        <NavLink to="giris" onGo={onGo} className="link-btn link-btn--strong">
           {FORGOT_COPY.login}
-        </button>
+        </NavLink>
       </p>
     </AuthShell>
   )
@@ -340,8 +337,12 @@ export function RegisterPage({ onDone, onGo }) {
     setBusy(true)
     const res = await register(form)
     setBusy(false)
-    if (res.error) setErrors(res.error)
-    else onDone(res.user)
+    if (res.error) {
+      setErrors(res.error)
+      // sunucu hatası (EMAIL_TAKEN, USERNAME_TAKEN...): istemci doğrulamasındaki gibi ilk hatalı alana odak
+      const first = REG_ORDER.find((key) => res.error[key])
+      if (first) document.getElementById(`reg-${first}`)?.focus()
+    } else onDone(res.user)
   }
 
   // ilk gönderimden sonra canlı: alan doldukça azalır, hepsi dolunca kaybolur
@@ -375,9 +376,10 @@ export function RegisterPage({ onDone, onGo }) {
       <form className="auth__form" onSubmit={submit} noValidate>
         <div className="auth__row auth__row--names">
           <Field id="reg-displayName" label="Görünen ad" error={errors.displayName}>
-            {input('displayName', { autoComplete: 'name', placeholder: REG_COPY.namePlaceholder, maxLength: 40 })}
+            {input('displayName', { autoComplete: 'name', placeholder: REG_COPY.namePlaceholder, 'aria-describedby': errors.displayName ? 'reg-displayName-err' : 'reg-displayName-hint' })}
+            {!errors.displayName && <NameHint id="reg-displayName-hint" status={nameStatus(form.displayName, DISPLAY_NAME_MAX)} max={DISPLAY_NAME_MAX} />}
           </Field>
-          <Field id="reg-username" label="Kullanıcı adı" error={errors.username}>
+          <Field id="reg-username" label="Kullanıcı adı" error={errors.username} hint={USERNAME_COPY.hint}>
             {/* @ yalnızca görsel; değere eklenmez */}
             <span className="prefixed">
               <span aria-hidden="true">@</span>
@@ -450,20 +452,22 @@ export function RegisterPage({ onDone, onGo }) {
           {emptyLeft > 1 ? REG_COPY.remaining(emptyLeft) : ''}
         </p>
         {errors.form && (
-          <div className="form-alert" role="alert">
+          <Notice kind="error">
             {errors.form}
-          </div>
+          </Notice>
         )}
-        <button type="submit" className="site-btn site-btn--primary site-btn--wide" disabled={busy}>
+        {/* fareyle basınca odak alandan çıkmaz: blur'da çıkan hata satırı düğmeyi basılıyken kaydırıp tıklamayı
+            boşa düşürmesin (V-F4). Gönderim bütün alanları zaten denetler; klavye etkilenmez. */}
+        <button type="submit" className="site-btn site-btn--primary site-btn--wide" disabled={busy} onMouseDown={(e) => e.preventDefault()}>
           {busy ? 'Hesap oluşturuluyor…' : 'Kayıt ol'}
         </button>
       </form>
       <LegalDialog kind={legal} onClose={() => setLegal(null)} onAccept={acceptTerms} />
       <p className="auth__switch">
         Zaten hesabın var mı?{' '}
-        <button type="button" className="link-btn link-btn--strong" onClick={() => onGo('giris')}>
+        <NavLink to="giris" onGo={onGo} className="link-btn link-btn--strong">
           Giriş yap
-        </button>
+        </NavLink>
       </p>
     </AuthShell>
   )

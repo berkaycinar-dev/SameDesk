@@ -1,9 +1,14 @@
 import { useSyncExternalStore } from 'react'
+import { timeModeOf } from './timeOfDay'
 
 // Oda görüntü tercihleri, cihaza göre (kullanıcıya değil) bu tarayıcıda tutulur:
 // - quality: 'high' iken ışık parlaması (bloom); 'low' iken yok. Seçilmemişse dokunmatik ya da 4
 //   çekirdek ve altı cihazda 'low' başlar.
 // - shafts: pencereden giren güneş huzmesi ve tozu; varsayılan kapalı, yalnızca yüksek kalitede çizilir.
+// - timeOfDay: sahnedeki gün zamanı düğmesinin seçimi ('auto' | 'day' | 'evening' | 'night'); bütün oda
+//   sahneleri paylaşır, tema ya da kapasite değişip sahne yeniden kurulunca da korunur.
+// - roomMotion: Ayarlar > Oda animasyonları; kapalıyken odalar işletim sistemindeki "hareketi azalt" açıkmış gibi
+//   davranır (aynı zincir: sahnelerin reducedMotion varsayılanı roomMotionReduced'dan gelir). Varsayılan açık.
 export const QUALITY_LEVELS = ['high', 'low']
 
 function read(key) {
@@ -32,6 +37,8 @@ function initialQuality() {
 
 let quality = initialQuality()
 let shafts = read('samedesk.sunShafts') === 'on'
+let timeMode = timeModeOf(read('samedesk.timeOfDay'))
+let roomMotion = read('samedesk.roomMotion') !== 'off'
 const listeners = new Set()
 const notify = () => listeners.forEach((l) => l())
 const subscribe = (l) => {
@@ -53,6 +60,40 @@ export function setShafts(on) {
   notify()
 }
 
+export function setTimeMode(next) {
+  const mode = timeModeOf(next)
+  if (mode === timeMode) return
+  timeMode = mode
+  write('samedesk.timeOfDay', mode)
+  notify()
+}
+
+export function setRoomMotion(on) {
+  if (on === roomMotion) return
+  roomMotion = on
+  write('samedesk.roomMotion', on ? 'on' : 'off')
+  notify()
+}
+
+const REDUCE_QUERY = '(prefers-reduced-motion: reduce)'
+/** Odada hareket azaltılmış mı: işletim sistemi tercihi ya da Ayarlar'da oda animasyonları kapalı. */
+export const roomMotionReduced = () =>
+  !roomMotion || (typeof window !== 'undefined' && (window.matchMedia?.(REDUCE_QUERY).matches ?? false))
+/** roomMotionReduced'ın değişimini dinler: Ayarlar'daki anahtar ve sistem ayarı. useSyncExternalStore için. */
+export function subscribeRoomMotion(cb) {
+  const m = typeof window !== 'undefined' ? window.matchMedia?.(REDUCE_QUERY) : null
+  m?.addEventListener('change', cb)
+  const off = subscribe(cb)
+  return () => {
+    m?.removeEventListener('change', cb)
+    off()
+  }
+}
+/** Kullanıcının oda animasyonu tercihi (Ayarlar için; sistem ayarından bağımsız). */
+export const useRoomMotionPref = () => useSyncExternalStore(subscribe, () => roomMotion)
+
+/** Sahnelerin ortak gün zamanı seçimi; değişince yeniden çizer. */
+export const useTimeMode = () => useSyncExternalStore(subscribe, () => timeMode)
 /** Geçerli kalite ('high' | 'low'); değişince yeniden çizer. */
 export const useQuality = () => useSyncExternalStore(subscribe, () => quality)
 /** Güneş huzmesi açık mı (kullanıcı açtıysa ve kalite yüksekse). */

@@ -62,6 +62,13 @@
   --text-title-s: 20px; /* kart ve bölüm başlığı (h3) */
   --text-title: 24px; /* sayfa içi başlık (h2) */
   --text-title-l: 28px; /* tek başına duran başlık (giriş sayfası marka bloğu) */
+  /* sayı göstergesi (sayaç, istatistik): okunan tek değer, yazı ölçeğinin üstünde. Küçük sayaçlar (header,
+     telefon sayaç çubuğu) --text-title / --text-title-l kullanır. */
+  --num-s: 32px; /* istatistik değeri (Sayfam) */
+  --num-m: 36px; /* sahne panelindeki sayaç (dar ekran) */
+  --num-l: 42px; /* odadaki sayaç */
+  --num-xl: 50px; /* sayaç halkası */
+  --num-2xl: 58px; /* odak modunda sayaç */
   /* hareket: süre mesafeyi ve sonucu söyler; çıkış girişten hızlıdır. Bütün geçişler bu token'lardan
      gelir (site.css, pages.css, CharacterMenu.css). Döngüler (iskelet ışıltısı, canlı nokta) ayrı. */
   --dur-press: 120ms; /* basış ve çıkış: anında geri bildirim */

@@ -11,6 +11,16 @@ export const TIME_LABELS = {
   night: 'Gece',
 }
 
+// Otomatik seçiliyken düğme saatin seçtiğini de söyler: "Otomatik · Akşam". Sıra çeviride değişebilir.
+export const TIME_COPY = {
+  resolved: (auto, now) => `${auto} · ${now}`,
+  button: (label) => `Gün zamanı: ${label}`,
+  menu: 'Gün zamanı',
+}
+
+/** Cihazda saklanan gün zamanı seçimini okur; tanınmayan ya da boş değer 'auto'. */
+export const timeModeOf = (saved) => (TIME_MODES.includes(saved) ? saved : 'auto')
+
 export const TIME_PRESETS = {
   day: {
     background: '#e9e2d6',

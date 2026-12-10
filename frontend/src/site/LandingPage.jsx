@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import AvatarCrowd from '../avatars/AvatarCrowd'
 import useRoomPeople from '../avatars/useRoomPeople'
 import { LISTED_THEMES, THEMES } from '../rooms/themes'
+import { useQuality } from '../rooms/core/quality'
 import { QUOTES, quoteForVisit } from './quotes'
 import RoomShot from './RoomShot'
 import { useDocumentDark } from './roomThumbs'
@@ -11,6 +12,7 @@ import Dotted from './Dotted'
 import ThemeLabel from './ThemeLabel'
 import { membersLabel } from './access'
 import LandingDemo from './LandingDemo'
+import NavLink from './NavLink'
 
 const HERO_THEME = 'library'
 // hero'daki canlı oda: görseldekiyle aynı kapasite ve kişiler (scripts/render-room-thumbs.mjs THUMB_CAPACITY)
@@ -42,25 +44,27 @@ function FirstFrame({ onReady }) {
 
 // Hero odası: canlı oda (avatarlar çalışır, kamera yavaşça salınır) hemen kurulur; görsel yalnızca
 // sahnenin ilk karesi çizilene dek yer tutar, sonra kısa bir geçişle söner. Hero ekrandan çıkınca canlı sahne kaldırılır, görsel kalır:
-// aşağıdaki tanıtım odasıyla aynı anda iki 3D sahne çalışmaz. "Hareketi azalt"ta yalnızca görsel.
+// aşağıdaki tanıtım odasıyla aynı anda iki 3D sahne çalışmaz. "Hareketi azalt"ta ve düşük kalitede
+// (zayıf cihaz; salınım temanın 10-15 fps'iyle kesik görünürdü) yalnızca görsel.
 function HeroRoom({ dark }) {
   const ref = useRef(null)
   const [live, setLive] = useState(false)
   const [ready, setReady] = useState(false)
+  const still = useQuality() === 'low'
   useEffect(() => {
     const el = ref.current
-    if (!el || reducedMotion() || typeof IntersectionObserver === 'undefined') return undefined
+    if (!el || still || reducedMotion() || typeof IntersectionObserver === 'undefined') return undefined
     const io = new IntersectionObserver(([e]) => {
       setLive(e.isIntersecting)
       if (!e.isIntersecting) setReady(false)
     })
     io.observe(el)
     return () => io.disconnect()
-  }, [])
+  }, [still])
   return (
-    <div ref={ref} className="lp-hero__scene" data-ready={(live && ready) || undefined}>
+    <div ref={ref} className="lp-hero__scene" data-ready={(live && !still && ready) || undefined}>
       <RoomShot theme={HERO_THEME} className="lp-hero__img" eager people />
-      {live && (
+      {live && !still && (
         <div className="lp-hero__live">
           <HeroLive key={dark ? 'evening' : 'day'} dark={dark} onReady={() => setReady(true)} />
         </div>
@@ -148,9 +152,9 @@ export default function LandingPage({ user, avatar, rooms = [], onGo, onEnter })
               <h2 id="acikBaslik" className="lp-h2">
                 Lobide açık odalar
               </h2>
-              <button type="button" className="site-btn" onClick={() => onGo('lobi')}>
+              <NavLink to="lobi" onGo={onGo} className="site-btn">
                 Tüm aktif odaları gör
-              </button>
+              </NavLink>
             </div>
             <ul className="lp-cards lp-cards--rooms">
               {openRooms.map((room) => (
@@ -189,23 +193,23 @@ export default function LandingPage({ user, avatar, rooms = [], onGo, onEnter })
                 {COPY.corridorTitle}
               </h2>
             </div>
-            <button type="button" className="site-btn" onClick={() => onGo(user ? 'olustur' : 'kayit')}>
+            <NavLink to={user ? 'olustur' : 'kayit'} onGo={onGo} className="site-btn">
               <Plus />
               {COPY.build}
-            </button>
+            </NavLink>
           </div>
           <ul className="lp-cards lp-cards--themes" aria-label={COPY.doorsLabel(LISTED_THEMES.length)}>
             {/* tema kartı bir kapı: misafiri kayda, oturum açmışı oda kurmaya götürür ("Kendi odanı kur" ile aynı yer) */}
             {LISTED_THEMES.map(([key, t]) => (
               <li key={key} className="lp-card">
-                <button type="button" className="lp-card__door" onClick={() => onGo(user ? 'olustur' : 'kayit', { theme: key })} aria-label={COPY.doorLabel(t.label, Boolean(user))}>
+                <NavLink to={user ? 'olustur' : 'kayit'} onGo={onGo} options={{ theme: key }} className="lp-card__door" aria-label={COPY.doorLabel(t.label, Boolean(user))}>
                   <span className="lp-card__shot">
                     <RoomShot theme={key} className="lp-card__img" />
                   </span>
                   <span className="lp-card__body">
                     <ThemeLabel theme={key} className="lp-card__theme" />
                   </span>
-                </button>
+                </NavLink>
               </li>
             ))}
           </ul>

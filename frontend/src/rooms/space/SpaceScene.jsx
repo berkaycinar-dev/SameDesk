@@ -6,6 +6,7 @@ import VoxelMeshes from '../core/VoxelMeshes'
 import { RoomContext } from '../core/roomContext'
 import { buildSpace } from './buildSpace'
 import StationEffect from './StationEffect'
+import { roomMotionReduced } from '../core/quality'
 
 // İstasyonun aydınlatma döngüsü: gündüz soğuk beyaz, akşam sıcak loş, gece mavi gece modu.
 // Pencereden giren ışık yıldızın ışığıdır. glass manzarayı renklendirir; uzay her saatte görünsün
@@ -50,7 +51,8 @@ const SPACE_PRESETS = {
 // Hologram ve uydu yavaş; saniyede 12 kare akıcı görünür. Tek zamanlayıcı tüm efekti çizer.
 const ANIMATION_FPS = 12
 
-const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+// sistemdeki "hareketi azalt" ya da Ayarlar > Oda animasyonları kapalı (quality.js)
+const prefersReducedMotion = roomMotionReduced
 
 /**
  * Uzay istasyonu temasının ortak sahnesi. SpaceRoom1..10 bunu kendi yerleşimiyle çağırır.

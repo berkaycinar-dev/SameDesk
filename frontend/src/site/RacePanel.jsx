@@ -3,6 +3,7 @@ import { RACE_COPY, listLayout, resetMinutesLeft } from './race'
 import { errorText } from './api'
 import { devPush, pushResultText } from './github'
 import { PortraitShot } from './PersonCard'
+import Notice from './Notice'
 
 /**
  * Sıralama listesi: sıra, portre, ad, puan. Uzaktaki üye soluk görünür. commits: commit bonuslu odada commit
@@ -28,11 +29,11 @@ export function RaceList({ race, failed, commits = false, avatars = {} }) {
       const dx = old.left - box.left
       const dy = old.top - box.top
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return
-      row.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' })
+      row.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 300 /* --dur-reveal */, easing: getComputedStyle(row).getPropertyValue('--ease-out').trim() || 'ease-out' })
     })
     lastPos.current = next
   }, [race])
-  if (failed && !race) return <p className="race__note">{RACE_COPY.failed}</p>
+  if (failed && !race) return <Notice kind="error">{RACE_COPY.failed}</Notice>
   if (race && entries.length === 0) return <p className="race__note">{RACE_COPY.empty}</p>
   return (
     <ol ref={listRef} className={`people__list race__list desk-list${layout.wide ? ' desk-list--wide' : ''}`} style={layout.style} aria-label={RACE_COPY.list}>

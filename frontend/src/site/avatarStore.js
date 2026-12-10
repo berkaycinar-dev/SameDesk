@@ -1,5 +1,5 @@
-import { DEFAULT_AVATAR, sanitizeAvatar } from '../avatars/options'
-import { api, readSession, writeSession } from './api'
+import { DEFAULT_AVATAR, sanitizeAvatar } from '../avatars/options.js'
+import { api, readSession, writeSession } from './api.js'
 
 // Kullanıcının avatarı bu tarayıcıda saklanır; giriş yapılmışsa sunucuya da yazılır (PUT
 // /api/v1/users/me/avatar), böylece odadaki herkes aynı avatarı görür.
@@ -68,7 +68,9 @@ export const PRESET_SLOTS = 3
 export function loadPresets() {
   try {
     const raw = JSON.parse(window.localStorage.getItem(PRESETS_KEY) ?? '[]')
-    return Array.from({ length: PRESET_SLOTS }, (_, i) => (raw?.[i] ? sanitizeAvatar(raw[i]) : null))
+    // nesne olmayan kayıt (elle bozulmuş, eski biçim) boş yuva; yoksa varsayılan avatarlı dolu yuva olurdu
+    const ok = (p) => p && typeof p === 'object' && !Array.isArray(p)
+    return Array.from({ length: PRESET_SLOTS }, (_, i) => (Array.isArray(raw) && ok(raw[i]) ? sanitizeAvatar(raw[i]) : null))
   } catch {
     return Array(PRESET_SLOTS).fill(null)
   }

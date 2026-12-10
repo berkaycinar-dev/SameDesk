@@ -16,7 +16,7 @@
 
 .room-preview__panel h2 {
   margin: 0 0 10px;
-  font-size: 15px;
+  font-size: var(--text-control, 15px);
   font-weight: 600;
 }
 
@@ -39,7 +39,7 @@
   background: transparent;
   color: #2b2622;
   font: inherit;
-  font-size: 15px;
+  font-size: var(--text-control, 15px);
   cursor: pointer;
 }
 
@@ -55,5 +55,5 @@
 .room-preview__note {
   margin: 10px 0 0;
   color: #6b5d4f;
-  font-size: 13px;
+  font-size: var(--text-meta, 13px);
 }

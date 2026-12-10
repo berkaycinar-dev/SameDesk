@@ -1,0 +1,130 @@
+/* Bildirim şeridi (Notice.jsx, DESIGN.md "Bildirim şeridi"): "Sunucu uyanıyor" hapının biçimi bütün sayfa ve
+   bölüm mesajlarında. Zemin, kenar, köşe, boşluk, simge yeri ve yazı tek; tür yalnızca simge ve vurgu rengiyle
+   (--notice-accent / --notice-soft) ayrılır. Terracotta yok (One Ember). Yazı her türde --text: soft
+   zeminlerde iki modda da AA. */
+.notice {
+  --notice-accent: var(--info);
+  --notice-soft: var(--info-soft);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 9px 18px 9px 14px;
+  border: 1px solid color-mix(in srgb, var(--notice-accent) 28%, transparent);
+  /* kart yarıçapı: tek satırda hap (yükseklik ~38 px), çok satırda yumuşak köşeli kutu */
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--notice-soft) 82%, transparent);
+  color: var(--text);
+  font-size: var(--text-label);
+  line-height: 1.4;
+  text-align: left;
+  animation: motion-drop var(--dur-state) var(--ease-out);
+}
+
+.notice[hidden] {
+  display: none;
+}
+
+.notice[data-kind='success'] {
+  --notice-accent: var(--success);
+  --notice-soft: var(--success-soft);
+}
+
+.notice[data-kind='warn'] {
+  --notice-accent: var(--badge);
+  --notice-soft: var(--badge-soft);
+}
+
+.notice[data-kind='error'] {
+  --notice-accent: var(--danger);
+  --notice-soft: var(--danger-soft);
+}
+
+/* simge ilk satırın ortasında (yazı 14 × 1.4 = 19.6 px) */
+.notice__icon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--notice-accent);
+}
+
+/* yazı ve eylem: sığmazsa eylem yazının altına iner (simge solda tek başına kalır) */
+.notice__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.notice__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-wrap: pretty;
+}
+
+.notice__text p {
+  margin: 0;
+}
+
+/* kapatma satırın ortasında; alt satıra inen eylem sağa yaslanır */
+.notice__action,
+.notice__close {
+  flex: none;
+  align-self: center;
+}
+
+/* 36 px düğme şeridin dolgusuna taşar: satır yazının boyunda kalır, simge-yazı hizası bozulmaz */
+.notice__action {
+  margin-block: -6px;
+  margin-left: auto;
+}
+
+.notice__close {
+  margin: -4px -8px -4px 0;
+}
+
+/* süren iş (uyanma, yükleme): simgenin yerinde nabız atan nokta; hareket azaltmada durur */
+.notice__pulse {
+  position: relative;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 6px 5px 0;
+  border-radius: 50%;
+  background: var(--notice-accent);
+}
+
+.notice__pulse::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--notice-accent);
+  animation: notice-pulse 1.6s ease-out infinite;
+}
+
+@keyframes notice-pulse {
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notice__pulse::after {
+    animation: none;
+  }
+}
+
+/* sayfa düzeyi (Site.jsx): içeriğin üstünde ortada; üst boşluğu .site-main verir, alt boşluk ona eşit */
+.notice--page {
+  margin: 0 auto 32px;
+  max-width: calc(100% - 2 * var(--page-gutter));
+}
+
+.site-stage-main > .notice--page,
+.site-landing-main > .notice--page {
+  margin: 16px auto;
+}

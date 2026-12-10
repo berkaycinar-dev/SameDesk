@@ -7,6 +7,7 @@ import VoxelMeshes from '../core/VoxelMeshes'
 import { RoomContext } from '../core/roomContext'
 import BlinkEffect from './BlinkEffect'
 import { buildOffice } from './buildOffice'
+import { roomMotionReduced } from '../core/quality'
 
 // Plaza ofisi: tavan armatürleri gündüz de yanık, ışık nötr beyaz; gece içerisi aydınlık,
 // dışarıda şehir ışıkları.
@@ -46,7 +47,8 @@ const OFFICE_PRESETS = {
 // İmleç ve ikaz lambaları yavaş yanıp söner, buhar yavaş yükselir; saniyede 10 kare yeter.
 const ANIMATION_FPS = 10
 
-const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+// sistemdeki "hareketi azalt" ya da Ayarlar > Oda animasyonları kapalı (quality.js)
+const prefersReducedMotion = roomMotionReduced
 
 /**
  * Yazılım ofisi temasının ortak sahnesi. OfficeRoom1..10 bunu kendi yerleşimiyle çağırır.

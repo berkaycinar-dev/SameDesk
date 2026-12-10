@@ -188,10 +188,44 @@ export function wakeServer() {
   }
 }
 
-/** Ortak hata metni: sınır aşımı ve ağ hatası için anlaşılır mesaj. */
+// Sunucunun hata kodları (contracts/openapi.yaml) → arayüz metni. Sunucunun kendi `detail` metni İngilizce,
+// arayüze çıkmaz. Sayfalar kendi bağlamındaki kodları ayrıca eşler (Site.jsx, auth.js, LobbyPage.jsx); bu tablo
+// onların tanımadığı kodlar için.
+export const ERROR_TEXT = {
+  RATE_LIMITED: 'Çok fazla deneme yaptın. Biraz bekleyip tekrar dene.',
+  VALIDATION_ERROR: 'Bazı bilgiler geçersiz. Kontrol edip tekrar dene.',
+  UNAUTHENTICATED: 'Oturumun sona erdi; yeniden giriş yap.',
+  REFRESH_TOKEN_INVALID: 'Oturumun sona erdi; yeniden giriş yap.',
+  FORBIDDEN: 'Bunu yapmaya yetkin yok.',
+  NOT_FOUND: 'Aradığın şey bulunamadı.',
+  INVALID_CREDENTIALS: 'E-posta ya da şifre hatalı.',
+  EMAIL_TAKEN: 'Bu e-posta adresiyle zaten bir hesap var.',
+  USERNAME_TAKEN: 'Bu kullanıcı adı alınmış.',
+  PASSWORD_TOO_LONG: 'Şifre çok uzun.',
+  INVALID_AVATAR: 'Avatar kaydedilemedi: görünüm bozuk. Atölyede bir değişiklik yapıp tekrar dene.',
+  ROOM_NOT_FOUND: 'Oda bulunamadı.',
+  ROOM_FULL: 'Oda dolu.',
+  ROOM_LIMIT: 'Oda sınırına geldin. Birini silip tekrar dene.',
+  JOIN_LIMIT: 'Davetli oda sınırına geldin. Birinden ayrılıp tekrar dene.',
+  ROOM_NAME_BLANK: 'Odaya bir ad ver.',
+  NOT_ROOM_OWNER: 'Bunu yalnızca odanın sahibi yapabilir.',
+  OWNER_CANNOT_LEAVE: 'Kendi odandan ayrılamazsın; istersen odayı sil.',
+  SPOT_TAKEN: 'Orası dolu. Başka bir yer seç.',
+  SESSION_NOT_FOUND: 'Odadaki oturumun kapanmış. Odaya yeniden gir.',
+  SESSION_MOVED: 'Başka bir odaya geçtin.',
+  SESSION_CONFLICT: 'Odadaki oturumun başka bir yerde değişti. Tekrar dene.',
+  STALE_VERSION: 'Sayaç başka bir yerde değişti. Tekrar dene.',
+  INVALID_TIMER_TRANSITION: 'Sayaç bu adıma geçemiyor. Tekrar dene.',
+  INVALID_PRESET: 'Bu süre ön ayarı geçersiz.',
+  GITHUB_NOT_LINKED: 'Bunun için önce GitHub hesabını bağla.',
+}
+
+/**
+ * Ortak hata metni. Ağ hatası ve uyanan sunucu kendi metniyle (Site uyanma şeridi bunlara bakar), bilinen kod
+ * tablodan; tanınmayan kodda sunucunun metni değil fallback.
+ */
 export function errorText(e, fallback = 'Bir şeyler ters gitti. Tekrar dene.') {
   if (!(e instanceof ApiError)) return fallback
-  if (e.code === 'RATE_LIMITED') return 'Çok fazla deneme yaptın. Biraz bekleyip tekrar dene.'
-  if (e.status === 0) return e.message
-  return e.message || fallback
+  if (serverWaking(e)) return e.message
+  return ERROR_TEXT[e.code] ?? fallback
 }

@@ -65,8 +65,13 @@ function useShot(avatar, size) {
   }, [avatar, shot])
   useEffect(() => {
     if (!avatar || !shot || cached) return undefined
-    const id = requestAnimationFrame(() => setDrawn({ key, url: shot.drawPortrait(avatar, { size }) }))
-    return () => cancelAnimationFrame(id)
+    let live = true
+    // çizim bir sonraki karede, PNG kodlaması eşzamansız (portraitShot)
+    const id = requestAnimationFrame(() => shot.drawPortrait(avatar, { size }).then((url) => live && setDrawn({ key, url })))
+    return () => {
+      live = false
+      cancelAnimationFrame(id)
+    }
   }, [avatar, shot, cached, key, size])
   return cached ?? (drawn.key === key ? drawn.url : null)
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import AvatarCrowd from '../avatars/AvatarCrowd'
 import useRoomPeople from '../avatars/useRoomPeople'
 import { LISTED_THEMES, THEMES } from '../rooms/themes'
+import { sceneLabel } from './access'
 import { loadMyRoom, saveMyRoom } from './myRoom'
 import { SOUNDS, playAmbient, setAmbientVolume, stopAmbient } from './ambient'
 import RoomStage, { FocusModeButton, FocusModeNote, ShortcutHelp } from './RoomStage'
@@ -286,7 +287,7 @@ export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode
       timer={stageTimer}
       arrival={arriving ? { lead: ARRIVE_LEAD, name: label } : null}
       renderRoom={(canvasStyle) => (
-        <Room capacity={1} canvasStyle={canvasStyle} arrive={arriving} lampBoost={focusing} hint={hints ? undefined : false}>
+        <Room capacity={1} canvasStyle={canvasStyle} arrive={arriving} lampBoost={focusing} hint={hints ? undefined : false} label={sceneLabel(label, 1, 1)}>
           <AvatarCrowd occupants={crowd} theme={settings.theme} />
         </Room>
       )}

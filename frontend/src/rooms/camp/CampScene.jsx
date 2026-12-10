@@ -7,6 +7,7 @@ import { RoomContext } from '../core/roomContext'
 import { buildCamp } from './buildCamp'
 import CampfireEffect from './CampfireEffect'
 import NightLifeEffect from './NightLifeEffect'
+import { roomMotionReduced } from '../core/quality'
 
 // Açık hava: gündüz gök mavisi, akşam gün batımı, gece lacivert; gece ana ışık kamp ateşi.
 // glass gölü renklendirir.
@@ -46,7 +47,8 @@ const CAMP_PRESETS = {
 // Ateş titremesi için saniyede 15 kare; ateş böcekleri ve yıldızlar aynı kareleri kullanır.
 const ANIMATION_FPS = 15
 
-const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+// sistemdeki "hareketi azalt" ya da Ayarlar > Oda animasyonları kapalı (quality.js)
+const prefersReducedMotion = roomMotionReduced
 
 /**
  * Göl kenarı kamp temasının ortak sahnesi. CampRoom1..10 bunu kendi yerleşimiyle çağırır.

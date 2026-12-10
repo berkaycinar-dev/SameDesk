@@ -149,6 +149,14 @@
     font-size: var(--text-micro);
   }
 
+  /* ad tek satır: "Saç ve yüz" iki satıra kırılıp çubuğu yükseltiyordu; sığmazsa (320 px) üç noktayla kısalır */
+  .cmenu__jumps button span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .cmenu__mark {
     padding-inline: 3px;
   }
@@ -157,6 +165,21 @@
 @media (max-width: 900px) {
   .cmenu__jumps {
     margin-inline: -13px;
+  }
+}
+
+/* bölüm çubuğunda kısa ad yalnızca çok dar menüde (erişilebilir ad hep uzun ad, kısa ad onun başı) */
+.cmenu__short {
+  display: none;
+}
+
+@container cmenu (max-width: 330px) {
+  .cmenu__jumps .cmenu__long {
+    display: none;
+  }
+
+  .cmenu__jumps .cmenu__short {
+    display: inline;
   }
 }
 
@@ -190,7 +213,7 @@
   margin: 10px 0 2px;
   color: var(--muted);
   font-family: var(--font-body);
-  font-size: var(--type-caption, 14px);
+  font-size: var(--type-caption, var(--text-label));
   font-weight: 500;
   line-height: 1.3;
   letter-spacing: 0;
@@ -232,7 +255,7 @@
 
 .cmenu__name {
   color: var(--text);
-  font-size: var(--type-label, 14px);
+  font-size: var(--type-label, var(--text-label));
   font-weight: 600;
   line-height: 1.25;
 }
@@ -244,14 +267,14 @@
 /* görsel ve renk şeritlerinde seçili seçeneğin adı */
 .cmenu__current {
   color: var(--text-2);
-  font-size: var(--type-label, 14px);
+  font-size: var(--type-label, var(--text-label));
   line-height: 1.25;
 }
 
 .cmenu__note {
   flex-basis: 100%;
   color: var(--muted);
-  font-size: var(--type-caption, 14px);
+  font-size: var(--type-caption, var(--text-label));
   line-height: 1.35;
 }
 

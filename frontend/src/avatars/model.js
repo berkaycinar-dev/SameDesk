@@ -87,7 +87,8 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
   const hatColor = colorOf(CLOTH_COLORS, config.hatColor)
   const metal = colorOf(METALS, config.metal)
   const want = (p) => !props || props.has(p)
-  const pickBy = (list, salt) => list[Math.abs(Math.floor(seed * 7919 + salt)) % list.length]
+  // seed sayı değilse (NaN) dizin NaN olur, parçalar renksiz kalırdı
+  const pickBy = (list, salt) => list[Math.abs(Math.floor((Number.isFinite(seed) ? seed : 0) * 7919 + salt)) % list.length]
   const parts = []
   // kıyafet deseni (look.js): o bölgede kumaşın ana rengindeki kutular deseni alır (yaka, manşet, şerit gibi
   // tonlu parçalar almaz). fabric: renk → desen; bölgeye göre değişir.
@@ -182,7 +183,7 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
           box('torso', sx(s, h - 0.01, h + 0.008), [y0, y1], [-0.02, 0.02], down)
         }
       }
-      for (const y of rows) for (const s of [-1, 1]) for (const z of [-1, 1]) box('torso', sx(s, 0.078, 0.122), [y - 0.025, y + 0.025], z > 0 ? [0.114, 0.122] : [-0.122, -0.114], cross)
+      for (const y of rows) for (const s of [-1, 1]) for (const z of [-1, 1]) box('torso', sx(s, 0.084, 0.116), [y - 0.025, y + 0.025], z > 0 ? [0.114, 0.122] : [-0.122, -0.114], cross)
     }
   } else if (topStyle === 'fleece') {
     // polar: dik yaka, yarım fermuar, omuzlarda açık renk parça, göğüs cebi
@@ -243,7 +244,7 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
       box('torso', sx(s, 0.072, 0.108), [0.27, 0.42], [0.108, 0.139], denim)
       box('torso', sx(s, 0.072, 0.108), [0.2, 0.42], [-0.139, -0.108], denim)
       box('torso', sx(s, 0.072, 0.108), [0.4, 0.428], [-0.14, 0.14], denim)
-      box('torso', sx(s, 0.075, 0.105), [0.25, 0.28], [0.136, 0.142], '#c9ced6')
+      box('torso', sx(s, 0.075, 0.105), [0.25, 0.28], [0.136, 0.143], '#c9ced6')
     }
     box('torso', [-0.055, 0.055], [0.145, 0.225], [0.136, 0.14], darker(denim, 0.15))
     fabric = new Map([[top, topLook]])
@@ -305,7 +306,7 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
       add(fore, [0, -0.1875, 0], [0.108, 0.035, 0.108], cuff)
       if (topStyle === 'flannel') {
         box(arm, [-0.059, 0.059], [-0.13, -0.09], [-0.059, 0.059], darker(top, 0.35))
-        box(fore, [-0.052, 0.052], [-0.1, -0.06], [-0.052, 0.052], darker(top, 0.35))
+        box(fore, [-0.059, 0.059], [-0.1, -0.06], [-0.059, 0.059], darker(top, 0.35))
       }
     } else if (sleeves === 'short') {
       add(arm, [0, -0.04, 0], [0.12, 0.12, 0.12], top)
@@ -400,7 +401,7 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
   for (const s of [-1, 1]) add('head', [s * 0.18, 0.19, 0], [0.03, 0.07, 0.06], darker(skin, 0.08))
   // yüz (ön yüz z = 0.165). Erkekte kalın düz kaş; kadında ince, dışa doğru kalkan kaş ve kirpik.
   for (const s of [-1, 1]) {
-    add('head', [s * 0.075, 0.2, 0.166], [0.052, 0.062, 0.012], eye)
+    add('head', [s * 0.075, 0.2, 0.165], [0.052, 0.062, 0.01], eye)
     add('head', [s * 0.075 + 0.012, 0.215, 0.172], [0.018, 0.018, 0.004], '#ffffff')
     // göz kapağı ve alt kenarında kirpik çizgisi: yalnızca göz kırpınca ve uykuda görünür (lid; 'l' sol,
     // 'r' sağ göz: portrede tek göz kırpılır)
@@ -416,10 +417,12 @@ export function buildAvatarParts(avatar, { props, seed = 0 } = {}) {
         box('head', sx(s, 0.088, 0.118), [0.256 + dy, 0.268 + dy], [0.162, 0.174], brow, { brow: pose })
       } else box('head', sx(s, 0.038, 0.118), [0.246 + dy, 0.27 + dy], [0.162, 0.174], brow, { brow: pose })
     }
-    if (female) box('head', sx(s, 0.097, 0.11), [0.224, 0.236], [0.166, 0.175], '#241a18')
+    if (female) box('head', sx(s, 0.097, 0.11), [0.224, 0.236], [0.166, 0.176], '#241a18')
     add('head', [s * 0.125, 0.135, 0.166], [0.045, 0.025, 0.008], mix(skin, '#e8607a', female ? 0.45 : 0.35))
   }
-  const lips = female ? mix('#c4545e', skin, 0.25) : '#7a3a3a'
+  // dudak tenden türer (STYLE: sabit renk yerine ton): kadında pembe-kırmızı; erkekte tenin kızıla çalan koyusu,
+  // her tende tenden koyu (sabit '#7a3a3a' çok koyu tende tenden açık kalıyordu)
+  const lips = female ? mix('#c4545e', skin, 0.25) : darker(mix(skin, '#8a3a3a', 0.45), 0.35)
   // ağız: neutral (düz), smile (köşeleri kalkık), open (açık: esneme, uyku), o (küçük yuvarlak: şaşkın
   // portre); yalnızca biri görünür
   // (mouth). z0..z1: ağzın derinliği (yüzde ya da sakalın önünde)
@@ -1121,7 +1124,7 @@ function footParts(box, shin, style, shoe, sole, skin, acc) {
     B([-0.072, 0.072], [-0.272, -0.212], [0.095, 0.119], darker(shoe, 0.2))
   } else if (style === 'sneakers' || style === 'lightup') {
     B([-0.07, 0.07], [-0.27, -0.2], [-0.08, 0.12], shoe)
-    B([-0.073, 0.073], [-0.274, -0.258], [-0.083, 0.123], sole)
+    B([-0.074, 0.074], [-0.274, -0.258], [-0.084, 0.124], sole)
     // ışıklı ayakkabı: tabanın üstünde aksesuar renginde parlayan şerit (look.js)
     if (style === 'lightup') B([-0.075, 0.075], [-0.258, -0.236], [-0.085, 0.125], acc, { glow: true })
   } else {

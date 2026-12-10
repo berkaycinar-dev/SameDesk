@@ -2,7 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { BoxGeometry, Color, Euler, Matrix4, Quaternion, Sphere, Vector3 } from 'three'
 import { FLAT_PLANE, getGlowTexture } from '../rooms/core/glow'
-import { useQuality } from '../rooms/core/quality'
+import { roomMotionReduced, subscribeRoomMotion, useQuality } from '../rooms/core/quality'
 import { useRoom } from '../rooms/core/roomContext'
 import { roomProps, seatBehavior, spotActivity, styleOf } from './activities'
 import { CONFETTI_MAX, RING_COLORS, RING_GEOMETRY, RING_MAX, createBursts, ringFade, spawnConfetti, spawnRing, writeBursts } from './bursts'
@@ -70,14 +70,10 @@ const CLICK_SLOP = 4
 // idle: yalnızca etikette (shown); sayaç durmuşken "Masada". Poz status'tan gelir.
 const STATUS_LABELS = { idle: 'Masada', focus: 'Odakta', break: 'Molada', away: 'Uzakta' }
 
-// Sistem ayarı oturum sırasında değişirse (odadan çıkmadan) kalabalık hemen yürümeyi bırakır ya da sürdürür.
-const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
-const subscribeReducedMotion = (cb) => {
-  const m = window.matchMedia?.(REDUCED_MOTION)
-  m?.addEventListener('change', cb)
-  return () => m?.removeEventListener('change', cb)
-}
-const prefersReducedMotion = () => window.matchMedia?.(REDUCED_MOTION).matches ?? false
+// Sistem ayarı ya da Ayarlar > Oda animasyonları oturum sırasında değişirse (odadan çıkmadan) kalabalık hemen
+// yürümeyi bırakır ya da sürdürür (quality.js).
+const subscribeReducedMotion = subscribeRoomMotion
+const prefersReducedMotion = roomMotionReduced
 const angleTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
 const lerp = (a, b, k) => a + (b - a) * k
 const frac = (v) => v - Math.floor(v)

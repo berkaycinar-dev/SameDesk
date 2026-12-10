@@ -10,6 +10,7 @@ import RoomShot from './RoomShot'
 import Dotted from './Dotted'
 import { membersLabel } from './access'
 import Icon from './AvatarIcons'
+import NavLink from './NavLink'
 
 const COPY = {
   quote: 'Günün sözü',
@@ -144,10 +145,10 @@ export default function HomePage({ user, avatar, timer, goals = GOAL_DEFAULTS, r
                 {greeting()}, <span className="accent">{firstName}</span>
               </h1>
             </div>
-            <button type="button" className="site-btn site-btn--primary site-btn--lg site-btn--wide home__enter" onClick={() => onGo('odam')}>
+            <NavLink to="odam" onGo={onGo} className="site-btn site-btn--primary site-btn--lg site-btn--wide home__enter">
               <Icon name="door" size={20} />
               {COPY.enter}
-            </button>
+            </NavLink>
             <span className="home__timer" role="status">
               {roomLabel} · {timerText}
             </span>
@@ -226,10 +227,10 @@ export default function HomePage({ user, avatar, timer, goals = GOAL_DEFAULTS, r
                 <RoomShot theme={myTheme} className="home__chart-empty-img home__chart-empty-img--lit" />
               </span>
               <p>{COPY.emptyWeek}</p>
-              <button type="button" className="site-btn home__enter" onClick={() => onGo('odam')}>
+              <NavLink to="odam" onGo={onGo} className="site-btn home__enter">
                 <Icon name="door" size={18} />
                 {COPY.enter}
-              </button>
+              </NavLink>
             </div>
           )}
           <ol className="home__bars" data-empty={week.total === 0 || undefined}>
@@ -269,10 +270,10 @@ export default function HomePage({ user, avatar, timer, goals = GOAL_DEFAULTS, r
       <section className="site-card home__rooms" aria-labelledby="sayfamOdalar">
         <div className="section-head section-head--row">
           <h2 id="sayfamOdalar">{firstRoom ? ROOMS_COPY.first : recent.length ? ROOMS_COPY.recent : ROOMS_COPY.open}</h2>
-          <button type="button" className="quiet-btn home__lobby" onClick={() => onGo('lobi')}>
+          <NavLink to="lobi" onGo={onGo} className="quiet-btn home__lobby">
             {ROOMS_COPY.lobby}
             <Arrow />
-          </button>
+          </NavLink>
         </div>
         {firstRoom && (
           <p className="home__first">
@@ -294,7 +295,8 @@ export default function HomePage({ user, avatar, timer, goals = GOAL_DEFAULTS, r
                       <Dotted parts={[ROOMS_COPY.capacity(room.capacity), membersLabel(room)].filter(Boolean)} keep />
                     </span>
                   </span>
-                  <button type="button" className="site-btn site-btn--primary home__room-enter" onClick={() => onEnter(room)} aria-label={ROOMS_COPY.enterLabel(room.name)}>
+                  {/* ikincil: sayfanın tek dolgulu eylemi "Odama gir" (One Ember) */}
+                  <button type="button" className="site-btn home__room-enter" onClick={() => onEnter(room)} aria-label={ROOMS_COPY.enterLabel(room.name)}>
                     {ROOMS_COPY.enter}
                     <Arrow />
                   </button>
