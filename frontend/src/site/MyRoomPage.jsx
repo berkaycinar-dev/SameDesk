@@ -216,6 +216,9 @@ const SPOT_COPY = {
   chosen: (name) => `Mola yeri: ${name}`,
 }
 
+// oda bilgisinin sağındaki ⋯ menüsü: seyrek eylemler (bağlantı, silme) masada yer kaplamaz
+const ROOM_MENU = 'Oda seçenekleri'
+
 const SCENE_HINT = 'Halkaya tıkla: mola yerini seç · Sürükle: döndür'
 const LEAVE = 'Odadan çık'
 const DELETE_ROOM = 'Odayı sil'
@@ -439,6 +442,76 @@ function SpotPicker({ spots, value, onPick, note }) {
       </span>
       {note && <p className="spot-picker__note">{note}</p>}
     </div>
+  )
+}
+
+// Oda bilgisinin sağındaki ⋯ düğmesi ve küçük açılır kutu: Bağlantıyı kopyala (genel oda) ve en altta
+// ayırıcıyla Odayı sil (sahibi). StatusMenu gibi: dışarı tıklayınca ya da Esc ile kapanır, Esc odağı
+// düğmeye verir. Silme onay penceresini açmadan önce odak düğmeye döner (pencere kapanınca oraya döner).
+function RoomMenu({ onCopyLink, copied, onDelete }) {
+  const [open, setOpen] = useState(false)
+  const wrapRef = useRef(null)
+  const btnRef = useRef(null)
+  const popId = useId()
+  useEffect(() => {
+    if (!open) return undefined
+    const onDown = (e) => {
+      if (!wrapRef.current?.contains(e.target)) setOpen(false)
+    }
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      setOpen(false)
+      btnRef.current?.focus()
+    }
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+  return (
+    <span className="room-menu" ref={wrapRef}>
+      <button
+        ref={btnRef}
+        type="button"
+        className="site-btn site-btn--small room-menu__btn"
+        aria-label={ROOM_MENU}
+        aria-expanded={open}
+        aria-controls={popId}
+        title={ROOM_MENU}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="5" cy="12" r="2" />
+          <circle cx="12" cy="12" r="2" />
+          <circle cx="19" cy="12" r="2" />
+        </svg>
+      </button>
+      <div id={popId} className="room-menu__pop" role="group" aria-label={ROOM_MENU} hidden={!open}>
+        {onCopyLink && (
+          <button type="button" className="room-menu__item" onClick={onCopyLink} data-done={copied || undefined}>
+            <Icon name={copied ? 'check' : 'copy'} size={16} />
+            {copied ? LINK_COPY.done : LINK_COPY.copy}
+          </button>
+        )}
+        {onDelete && (
+          <button
+            type="button"
+            className="room-menu__item room-menu__item--danger"
+            onClick={() => {
+              setOpen(false)
+              btnRef.current?.focus()
+              onDelete()
+            }}
+          >
+            <Icon name="trash" size={16} />
+            {DELETE_ROOM}
+          </button>
+        )}
+      </div>
+    </span>
   )
 }
 
@@ -731,9 +804,10 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
   // Seçili yer; seçilmediyse "en yakın boş yer".
   const spotValue = spot?.id ?? 'nearest'
   const spotName = useMemo(() => (spot ? spotOptions(spots).find((o) => o.id === spot.id)?.label : null), [spot, spots])
-  // Masanın sekmesi: Sayaç, Odadakiler, Puan yarışı. Listeden açılmış kişi kartı sekme değişince kapanır.
+  // Masanın alt sekmeleri: Odadakiler ve (oda yarışla kurulduysa) Puan yarışı. Listeden açılmış kişi kartı
+  // sekme değişince kapanır.
   const tabsId = useId()
-  const [tab, setTab] = useState('timer')
+  const [tab, setTab] = useState('people')
   const pickTab = (next) => {
     setTab(next)
     if (next !== 'people') setCard((c) => (c?.from === 'list' ? null : c))
@@ -746,10 +820,63 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
 
   const timerCard = <TimerArea mode={timerMode} timer={timer} stopwatch={stopwatch} compact={focusMode} hints={hints} />
 
-  // Panel tek sütunda, 1440×900'de kaydırmadan sığar. Üstte tek bir masa: oda adı ince ceviz levhada,
-  // altında oda bilgisi, durum çipi (Uzaktayım ve mola yeri çipin kutusunda), sayaç ve tam genişlik
-  // Başlat, en altta odak modu ve Odadan çık. Sayaç, şu an buradakiler ve puan yarışı masanın içinde üç
-  // sekme; liste uzarsa panelde kendi içinde kayar.
+  const peopleIcon = (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+    </svg>
+  )
+  const peopleCount = (
+    <span className="fold__count" key={arrivals.n} data-pop={arrivals.n ? '' : undefined}>
+      {loaded ? occupants.length : '…'}
+    </span>
+  )
+  const peopleList = (
+    <ul className={`people__list desk-list${peopleLayout.wide ? ' desk-list--wide' : ''}`} style={peopleLayout.style} aria-label={PEOPLE_COPY.list} aria-busy={!loaded || undefined}>
+      {people.map((p) => (
+        <li key={p.id} className="people__item">
+          <button
+            type="button"
+            data-person-row=""
+            className={`people__row roster__item--${p.status}${p.me ? ' people__row--me' : ''}`}
+            aria-describedby={cardPerson && card.id === p.id ? cardId : undefined}
+            onPointerEnter={(e) => {
+              setPicked(p.id)
+              if (e.pointerType === 'mouse') setCard(rowCard(p, 'hover', e.currentTarget))
+            }}
+            onPointerLeave={(e) => {
+              setPicked(null)
+              if (e.pointerType === 'mouse') setCard((c) => (c?.via === 'hover' && c.id === p.id ? null : c))
+            }}
+            onFocus={(e) => {
+              const quiet = quietFocus.current
+              quietFocus.current = false
+              if (!quiet && e.currentTarget.matches(':focus-visible')) setCard(rowCard(p, 'focus', e.currentTarget))
+            }}
+            onBlur={() => setCard((c) => (c?.via === 'focus' && c.id === p.id ? null : c))}
+            onClick={(e) => {
+              const el = e.currentTarget
+              setCard((c) => (c?.id === p.id && c.via === 'tap' ? null : rowCard(p, 'tap', el)))
+            }}
+          >
+            <AvatarChip avatar={p.avatar} />
+            <span className="people__name">{p.name}</span>
+            <StatusText person={p} now={now} compact={peopleLayout.wide} />
+          </button>
+        </li>
+      ))}
+      {Array.from({ length: emptySeats }, (_, i) => (
+        <li key={`empty-${i}`} className="people__item" aria-hidden="true">
+          {loaded ? <span className="people__row people__row--empty">{PEOPLE_COPY.emptySeat}</span> : <span className="people__row people__row--skeleton" />}
+        </li>
+      ))}
+    </ul>
+  )
+
+  // Panel tek sütunda dört bölge, yukarıdan aşağıya: oda (levha, bilgi, ⋯ menüsü), sayaç (tür seçimi,
+  // halka, Başlat), sen (durum çipi ve üzerinde çalıştığın), odadakiler (Kişiler / Yarış sekmeleri) ve
+  // en altta odak modu, kısayollar ve Odadan çık. Masaüstünde liste kalan yeri alır, uzarsa kendi içinde kayar.
+  const canCopyLink = room.access === 'public'
+  const canDelete = room.myRole === 'OWNER' && !!onDelete
   const panel = (
     <>
       <div className="stage-card desk">
@@ -757,9 +884,14 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
           <RoomTitle name={room.name} />
         </div>
         <div className="desk__info">
-          <p className="site-muted">
-            <Dotted parts={[<ThemeLabel key="t" theme={room.theme} />, `${room.capacity} kişilik`, accessLabel(room.access)]} keep />
-          </p>
+          <div className="desk__meta">
+            <p className="site-muted">
+              <Dotted parts={[<ThemeLabel key="t" theme={room.theme} />, `${room.capacity} kişilik`, accessLabel(room.access)]} keep />
+            </p>
+            {(canCopyLink || canDelete) && (
+              <RoomMenu onCopyLink={canCopyLink ? copyLink : null} copied={copy === 'ok'} onDelete={canDelete ? onDelete : null} />
+            )}
+          </div>
           {room.code && (
             <p className="invite-code">
               Davet kodu{' '}
@@ -778,84 +910,53 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
               </span>
             </p>
           )}
-          {/* genel odanın adresi herkeste açılır; özel odanın adresi üye olmayana açılmaz (davet bağlantısı F-Q1) */}
-          {room.access === 'public' && (
-            <p className="invite-code">
-              <button type="button" className="link-btn" onClick={copyLink} data-done={copy === 'ok' || undefined}>
-                <Icon name={copy === 'ok' ? 'check' : 'copy'} size={16} />
-                {copy === 'ok' ? LINK_COPY.done : LINK_COPY.copy}
-              </button>
-              <span className={copy === 'failed' ? 'invite-code__msg' : 'sr-only'} role="status">
-                {copy === 'ok' && LINK_COPY.copied}
-                {copy === 'failed' && LINK_COPY.failed}
-              </span>
-            </p>
+          {/* genel odanın bağlantısı ⋯ menüsünden kopyalanır; sonucu burada duyurulur (menü kapansa da) */}
+          {canCopyLink && (
+            <span className={copy === 'failed' ? 'invite-code__msg' : 'sr-only'} role="status">
+              {copy === 'ok' && LINK_COPY.copied}
+              {copy === 'failed' && LINK_COPY.failed}
+            </span>
           )}
+        </div>
+        <div className="desk__timer">
+          <TimerModePicker mode={timerMode} onPick={onTimerModeChange} plain />
+          {timerCard}
         </div>
         <StatusMenu
           status={shownStatus}
           away={away}
           onAway={() => setAway((v) => !v)}
           spotName={spotName}
-          aside={
-            <span className="desk__quick">
-              <ShortcutHelp away />
-              <FocusModeButton compact onClick={() => onFocusModeChange(true)} />
-              <button type="button" className="site-btn site-btn--small desk__leave" onClick={leave}>
-                {LEAVE}
-              </button>
-            </span>
-          }
+          aside={<WorkingOnField username={username} className="desk__working" />}
         >
           <SpotPicker spots={spots} value={spotValue} onPick={pickSpot} note={myStatus !== 'break' && spot ? STATUS_COPY.nextBreak : null} />
         </StatusMenu>
-        <WorkingOnField username={username} className="desk__working" />
         {/* kişi listesi okunamıyor: her sekmede görünür (oda sessizce boş sanılmasın) */}
         <Notice kind="warn" hidden={!stale}>
           {stale && PEOPLE_COPY.stale}
         </Notice>
         {/* odak modunun açıklaması: yalnızca ekran okuyucuya (görünür kopyası düğmenin title'ında) */}
         <FocusModeNote />
-        {/* masanın alt yarısı üç sekme: Sayaç (pomodoro / kronometre), Odadakiler ve (oda yarışla kurulduysa)
-            Puan yarışı. Sekmeler ortada; yarışın kuralları sağdaki (i) düğmesinin kutusunda. */}
+        {/* odadakiler: yarışsız odada tek başlık, yarışlı odada Kişiler / Yarış sekmeleri. Yarışın kuralları
+            sağdaki (i) düğmesinin kutusunda. */}
         <div className="desk-tabs">
-          <div className="desk-tabs__head">
-            <div className="desk-tabs__list" role="tablist" aria-label={PEOPLE_COPY.tabs}>
-              <button
-                type="button"
-                role="tab"
-                id={`${tabsId}-timer`}
-                className="desk-tabs__tab"
-                aria-selected={tab === 'timer'}
-                aria-controls={`${tabsId}-panel-timer`}
-                title={PEOPLE_COPY.timer}
-                onClick={() => pickTab('timer')}
-              >
-                {/* kum saati: sekme hem pomodoroyu hem kronometreyi taşır; içindeki Kronometre kutusunun simgesinden ayrı */}
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M5 2h14M5 22h14M17 2v4.2a2 2 0 0 1-.6 1.4L12 12l4.4 4.4a2 2 0 0 1 .6 1.4V22M7 2v4.2a2 2 0 0 0 .6 1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22" />
-                </svg>
-                <span className="desk-tabs__label">{PEOPLE_COPY.timer}</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                id={`${tabsId}-people`}
-                className="desk-tabs__tab"
-                aria-selected={tab === 'people'}
-                aria-controls={`${tabsId}-panel-people`}
-                title={PEOPLE_COPY.title}
-                onClick={() => pickTab('people')}
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-                </svg>
-                <span className="desk-tabs__label">{PEOPLE_COPY.tab}</span>
-                <span className="fold__count" key={arrivals.n} data-pop={arrivals.n ? '' : undefined}>
-                  {loaded ? occupants.length : '…'}
-                </span>
-              </button>
-              {room.race && (
+          {room.race ? (
+            <div className="desk-tabs__head">
+              <div className="desk-tabs__list" role="tablist" aria-label={PEOPLE_COPY.tabs}>
+                <button
+                  type="button"
+                  role="tab"
+                  id={`${tabsId}-people`}
+                  className="desk-tabs__tab"
+                  aria-selected={tab === 'people'}
+                  aria-controls={`${tabsId}-panel-people`}
+                  title={PEOPLE_COPY.title}
+                  onClick={() => pickTab('people')}
+                >
+                  {peopleIcon}
+                  <span className="desk-tabs__label">{PEOPLE_COPY.tab}</span>
+                  {peopleCount}
+                </button>
                 <button
                   type="button"
                   role="tab"
@@ -867,7 +968,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
                   onClick={() => pickTab('race')}
                 >
                   <TrophyIcon />
-                  {/* sıradaysan kupanın yanında "2. sıra" (yer dar: üç sekme ve (i) 390 px'te tek satır), yoksa "Yarış" */}
+                  {/* sıradaysan kupanın yanında "2. sıra", yoksa "Yarış" */}
                   {myRace ? (
                     <span className="desk-tabs__label">
                       <span className="sr-only">{RACE_COPY.title}, </span>
@@ -877,89 +978,47 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
                     <span className="desk-tabs__label">{RACE_COPY.tab}</span>
                   )}
                 </button>
-              )}
+              </div>
+              {/* (i) yalnızca yarış sekmesinde görünür ama yeri her sekmede ayrılır: sekmeler kaymaz */}
+              <span className="desk-tabs__tools" data-hide={tab !== 'race' || undefined}>
+                <RaceInfo period={race?.period} commitBonus={!!room.commitBonus} />
+              </span>
             </div>
-            {/* (i) yalnızca yarış sekmesinde görünür ama yeri her sekmede ayrılır: sekmeler kaymaz */}
-            <span className="desk-tabs__tools" data-hide={(room.race && tab !== 'race') || undefined}>
-              {room.race && <RaceInfo period={race?.period} commitBonus={!!room.commitBonus} />}
-            </span>
-          </div>
-          {/* sayaç sekmesindeyken liste panelleri gizli; liste sekmesinde sayaç alanı yer tutmaz, masa
-              listenin boyuna kısalır (pages.css .desk-tabs__body:has) */}
+          ) : (
+            <h2 className="desk-tabs__title" id={`${tabsId}-people`}>
+              {peopleIcon}
+              <span className="desk-tabs__label">{PEOPLE_COPY.title}</span>
+              {peopleCount}
+            </h2>
+          )}
           <div className="desk-tabs__body">
-            <div
-              id={`${tabsId}-panel-timer`}
-              className="desk-tabs__panel desk-tabs__panel--timer"
-              role="tabpanel"
-              aria-labelledby={`${tabsId}-timer`}
-              data-shown={tab === 'timer' || undefined}
-              inert={tab !== 'timer'}
-              aria-hidden={tab !== 'timer' || undefined}
-            >
-              <TimerModePicker mode={timerMode} onPick={onTimerModeChange} />
-              {timerCard}
-            </div>
             {room.race && (
-              <div id={`${tabsId}-panel-race`} className="desk-tabs__panel desk-tabs__panel--list" role="tabpanel" aria-labelledby={`${tabsId}-race`} hidden={tab !== 'race'}>
+              <div id={`${tabsId}-panel-race`} className="desk-tabs__panel" role="tabpanel" aria-labelledby={`${tabsId}-race`} hidden={tab !== 'race'}>
                 <RaceList race={race} failed={raceFailed} commits={!!room.commitBonus} avatars={raceAvatars} />
                 {/* geliştirme modu: GitHub App olmadan commit bonusunu denemek için; sayılıp sayılmadığına sunucu karar verir */}
                 {room.commitBonus && githubDevMode && <DevPushButton onDone={() => setRaceTick((n) => n + 1)} />}
                 {race && <RaceSummary race={race} />}
               </div>
             )}
-            <div id={`${tabsId}-panel-people`} className="desk-tabs__panel desk-tabs__panel--list" role="tabpanel" aria-labelledby={`${tabsId}-people`} hidden={tab !== 'people'}>
-          <ul className={`people__list desk-list${peopleLayout.wide ? ' desk-list--wide' : ''}`} style={peopleLayout.style} aria-label={PEOPLE_COPY.list} aria-busy={!loaded || undefined}>
-            {people.map((p) => (
-              <li key={p.id} className="people__item">
-                <button
-                  type="button"
-                  data-person-row=""
-                  className={`people__row roster__item--${p.status}${p.me ? ' people__row--me' : ''}`}
-                  aria-describedby={cardPerson && card.id === p.id ? cardId : undefined}
-                  onPointerEnter={(e) => {
-                    setPicked(p.id)
-                    if (e.pointerType === 'mouse') setCard(rowCard(p, 'hover', e.currentTarget))
-                  }}
-                  onPointerLeave={(e) => {
-                    setPicked(null)
-                    if (e.pointerType === 'mouse') setCard((c) => (c?.via === 'hover' && c.id === p.id ? null : c))
-                  }}
-                  onFocus={(e) => {
-                    const quiet = quietFocus.current
-                    quietFocus.current = false
-                    if (!quiet && e.currentTarget.matches(':focus-visible')) setCard(rowCard(p, 'focus', e.currentTarget))
-                  }}
-                  onBlur={() => setCard((c) => (c?.via === 'focus' && c.id === p.id ? null : c))}
-                  onClick={(e) => {
-                    const el = e.currentTarget
-                    setCard((c) => (c?.id === p.id && c.via === 'tap' ? null : rowCard(p, 'tap', el)))
-                  }}
-                >
-                  <AvatarChip avatar={p.avatar} />
-                  <span className="people__name">{p.name}</span>
-                  <StatusText person={p} now={now} compact={peopleLayout.wide} />
-                </button>
-              </li>
-            ))}
-            {Array.from({ length: emptySeats }, (_, i) => (
-              <li key={`empty-${i}`} className="people__item" aria-hidden="true">
-                {loaded ? <span className="people__row people__row--empty">{PEOPLE_COPY.emptySeat}</span> : <span className="people__row people__row--skeleton" />}
-              </li>
-            ))}
-          </ul>
-            </div>
+            {room.race ? (
+              <div id={`${tabsId}-panel-people`} className="desk-tabs__panel" role="tabpanel" aria-labelledby={`${tabsId}-people`} hidden={tab !== 'people'}>
+                {peopleList}
+              </div>
+            ) : (
+              <div className="desk-tabs__panel">{peopleList}</div>
+            )}
           </div>
         </div>
-        {/* yalnızca odanın sahibi odayı kapatabilir (onaylı). Odadan çık'tan uzakta, masanın en altında
-            sessiz bir uyarı bağlantısı: yanlışlıkla basılmasın */}
-        {room.myRole === 'OWNER' && onDelete && (
-          <p className="desk__danger">
-            <button type="button" className="link-btn desk__delete" onClick={onDelete}>
-              <Icon name="trash" size={14} />
-              {DELETE_ROOM}
-            </button>
-          </p>
-        )}
+        {/* alt satır: odak modu ve kısayollar solda, Odadan çık sağda */}
+        <div className="desk__foot-row">
+          <span className="desk__quick">
+            <FocusModeButton onClick={() => onFocusModeChange(true)} />
+            <ShortcutHelp away />
+          </span>
+          <button type="button" className="site-btn desk__leave" onClick={leave}>
+            {LEAVE}
+          </button>
+        </div>
       </div>
       {cardPerson &&<PersonCard id={cardId} person={cardPerson} anchor={card.anchor} prefer={card.prefer} />}
     </>
