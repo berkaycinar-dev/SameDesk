@@ -231,6 +231,9 @@ const PEOPLE_COPY = {
   tabs: 'Masa',
   timer: 'Sayaç',
   emptySeat: 'Boş koltuk',
+  // satır sonundaki bağlantı: profil yeni sekmede açılır, oda ve sayaç bu sekmede sürer
+  profile: (name) => `${name} profilini yeni sekmede aç`,
+  myProfile: 'Profilimi yeni sekmede aç',
   // liste sunucudan art arda okunamadı: gösterilen kişiler eski olabilir
   stale: 'Odadakiler şu an güncellenemiyor.',
   // liste henüz hiç gelmedi: boş koltuk yerine yükleniyor satırları
@@ -282,8 +285,8 @@ function RoomTitle({ name }) {
 
 // Listedeki küçük avatar: kişinin seçtiği portre (çerçevesiz); çizilene kadar düz voxel büst. Kişi listede
 // de odadaki haliyle tanınır.
-const AvatarChip = ({ avatar }) => (
-  <span className="person-chip">
+const AvatarChip = ({ avatar, ...rest }) => (
+  <span className="person-chip" {...rest}>
     <PortraitShot avatar={avatar} size={64} framed={false} className="person-card__shot portrait-mini" />
   </span>
 )
@@ -979,14 +982,8 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
                   data-person-row=""
                   className={`people__row roster__item--${p.status}${p.me ? ' people__row--me' : ''}`}
                   aria-describedby={cardPerson && card.id === p.id ? cardId : undefined}
-                  onPointerEnter={(e) => {
-                    setPicked(p.id)
-                    if (e.pointerType === 'mouse') setCard(rowCard(p, 'hover', e.currentTarget))
-                  }}
-                  onPointerLeave={(e) => {
-                    setPicked(null)
-                    if (e.pointerType === 'mouse') setCard((c) => (c?.via === 'hover' && c.id === p.id ? null : c))
-                  }}
+                  onPointerEnter={() => setPicked(p.id)}
+                  onPointerLeave={() => setPicked(null)}
                   onFocus={(e) => {
                     const quiet = quietFocus.current
                     quietFocus.current = false
@@ -994,14 +991,35 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
                   }}
                   onBlur={() => setCard((c) => (c?.via === 'focus' && c.id === p.id ? null : c))}
                   onClick={(e) => {
+                    // fareyle kart avatarın üstünde zaten açık; tıklama dokunma ve klavye (Enter) içindir
+                    if (e.nativeEvent.pointerType === 'mouse') return
                     const el = e.currentTarget
                     setCard((c) => (c?.id === p.id && c.via === 'tap' ? null : rowCard(p, 'tap', el)))
                   }}
                 >
-                  <AvatarChip avatar={p.avatar} />
+                  {/* fareyle kart yalnızca avatarın üstünde açılır (satırın tamamında değil); dokunmada satıra tıklama açar */}
+                  <AvatarChip
+                    avatar={p.avatar}
+                    onPointerEnter={(e) => {
+                      if (e.pointerType === 'mouse') setCard(rowCard(p, 'hover', e.currentTarget.closest('[data-person-row]')))
+                    }}
+                    onPointerLeave={(e) => {
+                      if (e.pointerType === 'mouse') setCard((c) => (c?.via === 'hover' && c.id === p.id ? null : c))
+                    }}
+                  />
                   <span className="people__name">{p.name}</span>
                   <StatusText person={p} now={now} compact={peopleLayout.wide} />
                 </button>
+                <a
+                  className="icon-btn people__profile"
+                  href={p.me ? '/profil' : `/profil/${encodeURIComponent(p.name)}`}
+                  target="_blank"
+                  rel="noopener"
+                  aria-label={p.me ? PEOPLE_COPY.myProfile : PEOPLE_COPY.profile(p.name)}
+                  title={p.me ? PEOPLE_COPY.myProfile : PEOPLE_COPY.profile(p.name)}
+                >
+                  <Icon name="external" size={16} />
+                </a>
               </li>
             ))}
             {Array.from({ length: emptySeats }, (_, i) => (

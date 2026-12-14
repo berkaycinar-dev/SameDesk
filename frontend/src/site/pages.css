@@ -6069,8 +6069,60 @@ p.account__nochange {
 
 /* ---------- kişi listesi satırı: düğme (kişi kartını açar); görünüm satırla aynı ---------- */
 
+/* satır düğmesi ve yanındaki profil bağlantısı yan yana */
 .people__item {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.people__item > .people__row {
+  flex: 1;
+  min-width: 0;
+}
+
+/* profil bağlantısı (yeni sekme): dar satırı uzatmasın diye icon-btn'den küçük */
+.people__profile {
+  width: 32px;
+  height: 32px;
+}
+
+/* fareyle: bağlantı yer kaplamaz (ad kısalmaz); satırın üstüne gelince ya da klavyeyle odaklanınca durum
+   noktasının üstüne biner. Zemin satırın hover zeminiyle aynı ve opak, nokta altından görünmesin.
+   Dokunmatikte hover yok: bağlantı satırın yanında hep görünür (yukarıdaki düzen). */
+@media (hover: hover) {
+  .people__item {
+    position: relative;
+  }
+
+  .people__profile {
+    position: absolute;
+    right: 4px;
+    top: 50%;
+    translate: 0 -50%;
+    opacity: 0;
+    background: var(--surface-2);
+    transition: opacity var(--dur-fast) var(--ease-standard);
+  }
+
+  .people__profile:hover {
+    background: var(--surface-2);
+  }
+
+  .people__row--me + .people__profile {
+    background: var(--primary-soft);
+  }
+
+  .people__item:hover > .people__profile,
+  .people__profile:focus-visible {
+    opacity: 1;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: reduce) {
+  .people__profile {
+    transition: none;
+  }
 }
 
 button.people__row {
