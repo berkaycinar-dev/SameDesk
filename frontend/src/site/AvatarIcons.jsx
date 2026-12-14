@@ -74,6 +74,8 @@ const PATHS = {
   // karakter menüsü (deneme): önceki / sonraki öğe ve "Hepsi" ızgarası
   chevronLeft: <path d="m15 18-6-6 6-6" />,
   chevronRight: <path d="m9 18 6-6-6-6" />,
+  // odadaki kişi listesinde "profili yeni sekmede aç"
+  external: <path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />,
   grid: (
     <>
       <rect x="3" y="3" width="7" height="7" rx="1.5" />
