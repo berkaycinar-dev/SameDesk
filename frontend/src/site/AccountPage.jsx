@@ -8,34 +8,10 @@ import { errorText } from './api'
 import { GITHUB_COPY, githubAvailable, githubErrorText, githubInstallMissing, githubLateOnly, startGithubInstall, startGithubLink, unlinkGithub } from './github'
 import Notice from './Notice'
 
-// Hesap: header'daki hesap menüsünden (Profilim) açılır. Okuma sırasıyla: kim olduğun (ad, kullanıcı adı),
-// giriş bilgileri (e-posta), GitHub; geniş ekranda yanındaki sütunda şifre ve oturum. Görünüm ve dil Ayarlar sayfasında.
-// Şifre değiştirme formu hazırdır ama sunucuda ucu henüz yok (gönderince durum söylenir). E-posta
-// değiştirme ucu da yok: form gösterilmez, durum sessiz bir notla yerinde söylenir.
-const ACCOUNT_COPY = {
-  title: 'Hesap ayarları',
-}
-
-export default function AccountPage({ user, onUserChange, onLogout, github = null, onGithubChange }) {
-  return (
-    <div className="account account--profile">
-      <div className="page-head">
-        <h1>{ACCOUNT_COPY.title}</h1>
-      </div>
-      <div className="account__stack">
-        <div className="account__col">
-          <ProfileCard user={user} onUserChange={onUserChange} />
-          <LoginCard user={user} />
-          <GithubCard github={github} onChange={onGithubChange} />
-        </div>
-        <div className="account__col">
-          <PasswordCard user={user} />
-          <SessionCard onLogout={onLogout} />
-        </div>
-      </div>
-    </div>
-  )
-}
+// Hesap kartları: Ayarlar sayfasının Hesap grubu (SettingsPage.jsx). Ayrı hesap sayfası yok; /hesap adresi
+// Ayarlar'ı Hesap grubunda açar. İki kart: kim olduğun (ad, kullanıcı adı) ve giriş ve bağlantılar (e-posta,
+// şifre, GitHub, oturum). Şifre değiştirme formu hazırdır ama sunucuda ucu henüz yok (gönderince durum söylenir).
+// E-posta değiştirme ucu da yok: form gösterilmez, durum sessiz bir notla yerinde söylenir.
 
 const GITHUB_CARD_COPY = {
   title: 'GitHub',
@@ -52,7 +28,8 @@ const GITHUB_CARD_COPY = {
 
 // GitHub düğmeleri ikincil (One Ember): sayfanın dolgulu tek eylemi değişiklik olan formun Kaydet'i (pasifken nötr).
 // GitHub bağlantısı: commit bonuslu odalar için. Bağlama tarayıcıyı GitHub'a götürür, dönüşte bu sayfaya gelinir.
-function GithubCard({ github, onChange }) {
+// Satırlar Giriş ve bağlantılar kartının içinde çizilir (AccountCard).
+function GithubRows({ github, onChange }) {
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const [saved, setSaved] = useState('')
@@ -93,72 +70,114 @@ function GithubCard({ github, onChange }) {
     setBusy(false)
   }
   return (
-    <section className="site-card account__card" aria-labelledby="githubBaslik">
-      <h2 id="githubBaslik">
-        <Icon name="github" size={20} />
-        {GITHUB_CARD_COPY.title}
-      </h2>
-      <div className="account__rows">
-        <div className="account__row">
-          <div className="account__row-text">
-            <span className="account__row-label">
-              {github == null ? GITHUB_CARD_COPY.unknown : github.linked ? GITHUB_CARD_COPY.on(github.login) : GITHUB_CARD_COPY.off}
-            </span>
-          </div>
-          {github?.linked ? (
-            <button type="button" className="site-btn" onClick={unlink} disabled={busy}>
-              {GITHUB_CARD_COPY.unlink}
-            </button>
-          ) : (
-            <button type="button" className="site-btn" onClick={link} disabled={busy || !githubAvailable(github)}>
-              {GITHUB_CARD_COPY.link}
-            </button>
-          )}
+    <>
+      <div className="account__row">
+        <div className="account__row-text">
+          <span className="account__row-label account__row-label--icon">
+            <Icon name="github" size={18} />
+            {GITHUB_CARD_COPY.title}
+          </span>
+          <span className="site-muted">{github == null ? GITHUB_CARD_COPY.unknown : github.linked ? GITHUB_CARD_COPY.on(github.login) : GITHUB_CARD_COPY.off}</span>
         </div>
-        {github?.linked && github.installUrl && (
-          <div className={`account__row${missing ? ' account__row--warn' : ''}`}>
-            <div className="account__row-text">
-              <span className="account__row-label">
-                {missing
-                  ? GITHUB_COPY.installMissing
-                  : github.installed === true
-                    ? GITHUB_COPY.installed
-                    : githubLateOnly(github)
-                      ? GITHUB_COPY.lateCredit
-                      : GITHUB_CARD_COPY.installNote}
-              </span>
-            </div>
-            <button type="button" className="site-btn" onClick={install} disabled={busy}>
-              {github.installed === true ? GITHUB_CARD_COPY.manage : GITHUB_COPY.install}
-            </button>
-          </div>
+        {github?.linked ? (
+          <button type="button" className="site-btn" onClick={unlink} disabled={busy}>
+            {GITHUB_CARD_COPY.unlink}
+          </button>
+        ) : (
+          <button type="button" className="site-btn" onClick={link} disabled={busy || !githubAvailable(github)}>
+            {GITHUB_CARD_COPY.link}
+          </button>
         )}
       </div>
-      {github?.devMode && <p className="account__nochange">{GITHUB_CARD_COPY.devNote}</p>}
-      {!github?.linked && !githubAvailable(github) && <p className="account__nochange">{GITHUB_COPY.notConfigured}</p>}
-      {problem && <Notice kind="error">{problem}</Notice>}
-      <Saved text={saved} />
-    </section>
+      {github?.linked && github.installUrl && (
+        <div className={`account__row${missing ? ' account__row--warn' : ''}`}>
+          <div className="account__row-text">
+            <span className="account__row-label">
+              {missing
+                ? GITHUB_COPY.installMissing
+                : github.installed === true
+                  ? GITHUB_COPY.installed
+                  : githubLateOnly(github)
+                    ? GITHUB_COPY.lateCredit
+                    : GITHUB_CARD_COPY.installNote}
+            </span>
+          </div>
+          <button type="button" className="site-btn" onClick={install} disabled={busy}>
+            {github.installed === true ? GITHUB_CARD_COPY.manage : GITHUB_COPY.install}
+          </button>
+        </div>
+      )}
+      {(github?.devMode || (!github?.linked && !githubAvailable(github)) || problem || saved) && (
+        <div className="account__row-notes">
+          {github?.devMode && <p className="account__nochange">{GITHUB_CARD_COPY.devNote}</p>}
+          {!github?.linked && !githubAvailable(github) && <p className="account__nochange">{GITHUB_COPY.notConfigured}</p>}
+          {problem && <Notice kind="error">{problem}</Notice>}
+          <Saved text={saved} />
+        </div>
+      )}
+    </>
   )
 }
 
 const SESSION_COPY = {
   title: 'Oturum',
-  session: 'Bu cihazda oturumun açık',
+  session: 'Bu cihazda oturumun açık.',
   logout: 'Çıkış yap',
 }
 
-function SessionCard({ onLogout }) {
+const ACCOUNT_COPY = {
+  title: 'Giriş ve bağlantılar',
+  email: 'E-posta',
+  password: 'Şifre',
+  passwordHint: 'Değiştirmek için mevcut şifren gerekir.',
+  passwordOpen: 'Şifreyi değiştir',
+  passwordClose: 'Vazgeç',
+}
+
+// Giriş ve bağlantılar: e-posta (okunur), şifre (form düğmenin arkasında katlı), GitHub ve oturum tek kartta.
+export function AccountCard({ user, github, onGithubChange, onLogout }) {
+  const [passwordOpen, setPasswordOpen] = useState(false)
   return (
-    <section className="site-card account__card" aria-labelledby="oturumBaslik">
-      <h2 id="oturumBaslik">
-        <Icon name="logout" size={20} />
-        {SESSION_COPY.title}
-      </h2>
+    <section className="site-card account__card" aria-labelledby="girisBaslik">
+      <h3 id="girisBaslik">
+        <Icon name="door" size={20} />
+        {ACCOUNT_COPY.title}
+      </h3>
       <div className="account__rows">
         <div className="account__row">
           <div className="account__row-text">
-            <span className="account__row-label">{SESSION_COPY.session}</span>
+            <span className="account__row-label account__row-label--icon">
+              <Icon name="mail" size={18} />
+              {ACCOUNT_COPY.email}
+            </span>
+            <span className="account__row-value">{user.email}</span>
+          </div>
+        </div>
+        <div className="account__row">
+          <div className="account__row-text">
+            <span className="account__row-label account__row-label--icon">
+              <Icon name="lock" size={18} />
+              {ACCOUNT_COPY.password}
+            </span>
+            <span className="site-muted">{ACCOUNT_COPY.passwordHint}</span>
+          </div>
+          <button type="button" className="site-btn" aria-expanded={passwordOpen} aria-controls="sifreFormu" onClick={() => setPasswordOpen((o) => !o)}>
+            {passwordOpen ? ACCOUNT_COPY.passwordClose : ACCOUNT_COPY.passwordOpen}
+          </button>
+        </div>
+        {passwordOpen && (
+          <div className="account__row-notes" id="sifreFormu">
+            <PasswordForm user={user} />
+          </div>
+        )}
+        <GithubRows github={github} onChange={onGithubChange} />
+        <div className="account__row">
+          <div className="account__row-text">
+            <span className="account__row-label account__row-label--icon">
+              <Icon name="logout" size={18} />
+              {SESSION_COPY.title}
+            </span>
+            <span className="site-muted">{SESSION_COPY.session}</span>
           </div>
           <button type="button" className="site-btn" onClick={onLogout}>
             {SESSION_COPY.logout}
@@ -211,7 +230,7 @@ const PROFILE_COPY = {
   saved: 'Görünen adın kaydedildi.',
 }
 
-function ProfileCard({ user, onUserChange }) {
+export function ProfileCard({ user, onUserChange }) {
   const f = useForm({ displayName: user.displayName })
   const changed = f.form.displayName.trim() !== user.displayName
 
@@ -228,10 +247,10 @@ function ProfileCard({ user, onUserChange }) {
 
   return (
     <section className="site-card account__card" aria-labelledby="profilBaslik">
-      <h2 id="profilBaslik">
+      <h3 id="profilBaslik">
         <Icon name="body" size={20} />
         {PROFILE_COPY.title}
-      </h2>
+      </h3>
       <form className="auth__form" onSubmit={submit} noValidate>
         <Field id="acc-displayName" label={PROFILE_COPY.displayName} error={f.errors.displayName}>
           {/* kesme yok: sınır aşılınca not ve Kaydet'te hata (nameRules) */}
@@ -273,8 +292,6 @@ function ProfileCard({ user, onUserChange }) {
 // Şifre değiştirme ucu sunucuda henüz yok (contracts/openapi.yaml): form doğrular, gönderince durumu
 // söyler ve şifre alanlarını temizler (yazılan şifre ekranda kalmaz). Uç gelince submit içinde istek atılır.
 const LOGIN_COPY = {
-  title: 'Giriş bilgileri',
-  email: 'E-posta',
   passwordTitle: 'Şifreyi değiştir',
   current: 'Mevcut şifre',
   next: 'Yeni şifre',
@@ -299,25 +316,8 @@ function validatePasswords({ current, next, next2 }) {
   return errors
 }
 
-// Giriş bilgileri: e-posta okunur; değiştirme ucu yok, durum altında kısa bir notla söylenir.
-function LoginCard({ user }) {
-  return (
-    <section className="site-card account__card" aria-labelledby="girisBaslik">
-      <h2 id="girisBaslik">
-        <Icon name="mail" size={20} />
-        {LOGIN_COPY.title}
-      </h2>
-      <dl className="account__facts">
-        <div>
-          <dt>{LOGIN_COPY.email}</dt>
-          <dd>{user.email}</dd>
-        </div>
-      </dl>
-    </section>
-  )
-}
-
-function PasswordCard({ user }) {
+// Şifre formu: Giriş ve bağlantılar kartında "Şifreyi değiştir" düğmesinin arkasında katlı durur.
+function PasswordForm({ user }) {
   const f = useForm(EMPTY_PASSWORDS)
   const [pending, setPending] = useState(false)
   const filled = f.form.current && f.form.next && f.form.next2
@@ -344,55 +344,49 @@ function PasswordCard({ user }) {
   }
 
   return (
-    <section className="site-card account__card" aria-labelledby="sifreBaslik">
-      <h2 id="sifreBaslik">
-        <Icon name="lock" size={20} />
-        {LOGIN_COPY.passwordTitle}
-      </h2>
-      <form className="auth__form" onSubmit={submit} noValidate aria-labelledby="sifreBaslik">
-        {/* parola yöneticisi hangi hesabın şifresi olduğunu bilsin */}
-        <input type="text" name="username" autoComplete="username" value={user.email} readOnly hidden />
-        <Field id="acc-pass-current" label={LOGIN_COPY.current} error={f.errors.current}>
-          <PasswordInput
-            id="acc-pass-current"
-            value={f.form.current}
-            onChange={set('current')}
-            autoComplete="current-password"
-            invalid={!!f.errors.current}
-            describedBy={f.errors.current ? 'acc-pass-current-err' : undefined}
-          />
-        </Field>
-        <Field id="acc-pass-next" label={LOGIN_COPY.next} error={f.errors.next}>
-          <PasswordInput
-            id="acc-pass-next"
-            value={f.form.next}
-            onChange={set('next')}
-            autoComplete="new-password"
-            placeholder="En az 8 karakter"
-            invalid={!!f.errors.next}
-            describedBy={f.errors.next ? 'acc-pass-next-err' : undefined}
-          />
-          <PasswordStrength value={f.form.next} />
-        </Field>
-        <Field id="acc-pass-next2" label={LOGIN_COPY.next2} error={f.errors.next2}>
-          <PasswordInput
-            id="acc-pass-next2"
-            value={f.form.next2}
-            onChange={set('next2')}
-            autoComplete="new-password"
-            invalid={!!f.errors.next2}
-            describedBy={f.errors.next2 ? 'acc-pass-next2-err' : undefined}
-          />
-        </Field>
-        <Notice kind="info" hidden={!pending}>
-          {pending && LOGIN_COPY.pending}
-        </Notice>
-        <div className="account__actions">
-          <button type="submit" className="site-btn site-btn--primary" disabled={!filled}>
-            {LOGIN_COPY.submit}
-          </button>
-        </div>
-      </form>
-    </section>
+    <form className="auth__form" onSubmit={submit} noValidate aria-label={LOGIN_COPY.passwordTitle}>
+      {/* parola yöneticisi hangi hesabın şifresi olduğunu bilsin */}
+      <input type="text" name="username" autoComplete="username" value={user.email} readOnly hidden />
+      <Field id="acc-pass-current" label={LOGIN_COPY.current} error={f.errors.current}>
+        <PasswordInput
+          id="acc-pass-current"
+          value={f.form.current}
+          onChange={set('current')}
+          autoComplete="current-password"
+          invalid={!!f.errors.current}
+          describedBy={f.errors.current ? 'acc-pass-current-err' : undefined}
+        />
+      </Field>
+      <Field id="acc-pass-next" label={LOGIN_COPY.next} error={f.errors.next}>
+        <PasswordInput
+          id="acc-pass-next"
+          value={f.form.next}
+          onChange={set('next')}
+          autoComplete="new-password"
+          placeholder="En az 8 karakter"
+          invalid={!!f.errors.next}
+          describedBy={f.errors.next ? 'acc-pass-next-err' : undefined}
+        />
+        <PasswordStrength value={f.form.next} />
+      </Field>
+      <Field id="acc-pass-next2" label={LOGIN_COPY.next2} error={f.errors.next2}>
+        <PasswordInput
+          id="acc-pass-next2"
+          value={f.form.next2}
+          onChange={set('next2')}
+          autoComplete="new-password"
+          invalid={!!f.errors.next2}
+          describedBy={f.errors.next2 ? 'acc-pass-next2-err' : undefined}
+        />
+      </Field>
+      <Notice kind="info" hidden={!pending}>
+        {pending && LOGIN_COPY.pending}
+      </Notice>
+      <div className="account__actions">
+        <button type="submit" className="site-btn site-btn--primary" disabled={!filled}>
+          {LOGIN_COPY.submit}
+        </button>
+      </div>
+    </form>
   )
 }

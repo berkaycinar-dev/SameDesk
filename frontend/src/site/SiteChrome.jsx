@@ -161,7 +161,7 @@ function UserMenu({ user, avatar, page, onGo, onLogout }) {
         aria-label={USER_COPY.label(user.displayName)}
         aria-expanded={open}
         aria-controls={popId}
-        aria-current={page === 'hesap' ? 'page' : undefined}
+        aria-current={page === 'profil' ? 'page' : undefined}
         onClick={() => setOpen((v) => !v)}
       >
         <ChipFace user={user} avatar={avatar} />
@@ -178,7 +178,7 @@ function UserMenu({ user, avatar, page, onGo, onLogout }) {
             <span>@{user.username}</span>
           </span>
         </div>
-        <NavLink to="hesap" onGo={go} className="user-menu__item" aria-current={page === 'hesap' ? 'page' : undefined}>
+        <NavLink to="profil" onGo={go} className="user-menu__item" aria-current={page === 'profil' ? 'page' : undefined}>
           <MenuIcon d={ICON_PROFILE} />
           {USER_COPY.profile}
         </NavLink>

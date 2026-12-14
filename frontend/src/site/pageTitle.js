@@ -11,6 +11,7 @@ export const PAGE_TITLE_COPY = {
     lobi: 'Lobi',
     olustur: 'Oda oluştur',
     oda: 'Oda',
+    profil: 'Profil',
     hesap: 'Hesap ayarları',
     ayarlar: 'Ayarlar',
     yardim: 'Yardım',

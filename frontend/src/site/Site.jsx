@@ -1,7 +1,6 @@
 import { Suspense, lazy, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { SIGNED_OUT_EVENT, WAKING_TEXTS, errorText, readSession, serverWaking, wakeServer } from './api'
 import { currentUser, logout } from './auth'
-import AccountPage from './AccountPage'
 import SettingsPage from './SettingsPage'
 import HelpPage from './HelpPage'
 import { ForgotPasswordPage, LoginPage, RegisterPage } from './AuthPages'
@@ -60,6 +59,7 @@ const HomePage = lazy(() => import('./HomePage'))
 const LandingPage = lazy(() => import('./LandingPage'))
 const MyRoomPage = lazy(() => import('./MyRoomPage'))
 const SoloRoomPage = lazy(() => import('./SoloRoomPage'))
+const ProfilePage = lazy(() => import('./ProfilePage'))
 
 const DELETED_KEY = 'samedesk.account-deleted'
 const DELETED_COPY = { note: 'Hesabın ve bu tarayıcıdaki kayıtların silindi.' }
@@ -80,7 +80,7 @@ const PAGES = [
 ]
 // Oturum isteyen sayfalar: menüdekiler, Lobi'nin alt sayfaları (oda oluştur, girilen oda) ve hesap.
 // GitHub bağlantısının ve App kurulumunun dönüş sayfaları (GITHUB_PAGE, GITHUB_INSTALLED_PAGE) da oturum ister.
-const APP_PAGES = new Set([...PAGES.map((p) => p.id), 'olustur', 'oda', 'hesap', 'ayarlar', 'yardim', GITHUB_PAGE, GITHUB_INSTALLED_PAGE])
+const APP_PAGES = new Set([...PAGES.map((p) => p.id), 'olustur', 'oda', 'profil', 'hesap', 'ayarlar', 'yardim', GITHUB_PAGE, GITHUB_INSTALLED_PAGE])
 // Commit bonuslu odalar GitHub bağlı olmadan girilmez / kurulmaz (sunucu: GITHUB_NOT_LINKED).
 const GITHUB_NOT_LINKED = 'GITHUB_NOT_LINKED'
 // Bağlı ama SameDesk GitHub App'i repolara kurulu değil: push gelmez, commit'ler sayılmaz.
@@ -184,12 +184,12 @@ function loadCurrentId() {
 
 // İstenen sayfa oturuma göre düzeltilir: oturum yoksa uygulama sayfaları girişe, oturum varken
 // giriş / kayıt sayfası Sayfam'a döner. Boş adres varsayılan sayfaya, bilinmeyen adres "bulunamadı"
-// sayfasına gider (sessizce yönlendirilmez; adres çubuğunda yazılan kalır). Parametre yalnızca odada var
-// (/oda/<id>); başka sayfada parametre "bulunamadı".
+// sayfasına gider (sessizce yönlendirilmez; adres çubuğunda yazılan kalır). Parametre yalnızca odada
+// (/oda/<id>) ve profilde (/profil/<kullanıcı adı>) var; başka sayfada parametre "bulunamadı".
 const NOT_FOUND = 'bulunamadi'
 function resolvePage({ page: requestedId, param }, user) {
   const id = MOVED[requestedId] ?? requestedId
-  if (param && id !== 'oda') return NOT_FOUND
+  if (param && id !== 'oda' && id !== 'profil') return NOT_FOUND
   if (APP_PAGES.has(id)) return user ? id : 'giris'
   if (PUBLIC_PAGES.has(id)) return id
   if (GUEST_PAGES.has(id)) return user ? 'sayfam' : id
@@ -479,9 +479,9 @@ export default function Site() {
     if (page === NOT_FOUND) return
     const asked = parsePath(urlPage()).page
     if (page === 'giris' && APP_PAGES.has(MOVED[asked] ?? asked)) keepReturn(urlPage())
-    const want = page !== 'oda' ? page : roomParam ? `oda/${urlRoomId ?? roomParam}` : currentId ? `oda/${currentId}` : page
+    const want = page === 'profil' && route.param ? `profil/${route.param}` : page !== 'oda' ? page : roomParam ? `oda/${urlRoomId ?? roomParam}` : currentId ? `oda/${currentId}` : page
     if (!atUrl(want)) window.history.replaceState(null, '', urlOf(want))
-  }, [page, roomParam, urlRoomId, currentId])
+  }, [page, roomParam, urlRoomId, currentId, route.param])
 
   // Sekme başlığı sayfanın adı (pageTitle.js); ortak odada odanın adı, oda listesi sonradan gelirse yenilenir.
   // Canlı bölge aynı adı yalnızca bir gezinmeden sonra söyler (yenilemede değil).
@@ -1101,6 +1101,7 @@ export default function Site() {
         {page === GITHUB_INSTALLED_PAGE && <GithubInstalledPage onDone={githubInstalled} onGo={go} />}
         <LoadGuard>
           <Suspense fallback={null}>
+            {page === 'profil' && <ProfilePage key={route.param ?? ''} user={user} username={route.param} avatar={headerAvatar} timer={timer} goals={goals} github={github} onGo={go} />}
             {page === 'olustur' && <CreateRoomPage initialTheme={createTheme} onCreate={create} onBack={() => go('lobi')} isDark={isDark} githubConfigured={githubAvailable(github)} />}
             {page === 'avatar' && <AvatarPage avatar={myAvatar} onChange={changeAvatar} cloud={avatarCloudState} onEnterRoom={() => go('odam')} />}
           </Suspense>
@@ -1113,8 +1114,10 @@ export default function Site() {
           onDiscard={leaveDiscarding}
           onSave={leaveAfterSave}
         />
-        {page === 'hesap' && (
-          <AccountPage
+        {(page === 'hesap' || page === 'ayarlar') && (
+          <SettingsPage
+            key={page}
+            start={page === 'hesap' ? 'hesap' : null}
             user={user}
             github={github}
             onGithubChange={setGithub}
@@ -1133,10 +1136,6 @@ export default function Site() {
               setUser(u)
               setJoined(loadJoined(u))
             }}
-          />
-        )}
-        {page === 'ayarlar' && (
-          <SettingsPage
             modePref={modePref}
             onModeChange={setModePref}
             timer={timer}

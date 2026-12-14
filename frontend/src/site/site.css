@@ -374,6 +374,59 @@ html:has(dialog:modal) {
   border-top: 1px solid var(--line);
 }
 
+/* Ayarlar ve hesap kartları: iki sütunlu ızgara. Metin solda, denetim hep sağda (uzun ipucunda alta kaymaz);
+   --stack satırında denetim etiketin altında tam genişlikte. Dar ekranda hepsi alt alta. */
+.account__card .account__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.account__card .account__row > :not(.account__row-text) {
+  justify-self: end;
+}
+
+.account__card .account__row--stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.account__card .account__row--stack > :not(.account__row-text) {
+  justify-self: start;
+}
+
+@media (max-width: 560px) {
+  .account__card .account__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .account__card .account__row > :not(.account__row-text) {
+    justify-self: start;
+  }
+}
+
+.account__row-label--icon {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.account__row-label--icon .icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.account__row-value {
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+/* satır arası ek: katlı şifre formu, GitHub notları */
+.account__row-notes {
+  display: grid;
+  gap: 12px;
+  padding-bottom: 16px;
+}
+
 .account__row:last-child {
   padding-bottom: 0;
 }
@@ -420,6 +473,15 @@ html:has(dialog:modal) {
   .account__row .mode-choice,
   .account__row .site-btn {
     flex: 1 1 100%;
+  }
+
+  .account__card .account__row > .mode-choice {
+    justify-self: stretch;
+  }
+
+  /* çok seçenekli sıra (ortam sesi, gün zamanı) satıra sığmaz: üçerli sarar */
+  .settings .account__row .settings__wrap button {
+    flex: 1 1 88px;
   }
 
   .account__row .mode-choice button {
@@ -1909,6 +1971,28 @@ html:has(dialog:modal) {
 
 .site-footer__nav :is(button, a):hover {
   color: var(--header-text);
+}
+
+/* telefon: logo üstte, sekmeler altta zaten var. Alt bilgi yasal bağlantılardan ibaret tek ince satır
+   (bağlantılar her sayfadan erişilebilir kalmalı); marka, cümle ve telif gizli. */
+@media (max-width: 640px) {
+  .site-footer .site-footer__inner {
+    flex-wrap: nowrap;
+    justify-content: center;
+    padding-block: 4px;
+  }
+
+  .site-footer .site-footer__about,
+  .site-footer .site-footer__copy {
+    display: none;
+  }
+
+  .site-footer .site-footer__nav {
+    flex-wrap: nowrap;
+    gap: 24px;
+    margin: 0;
+    font-size: var(--text-meta);
+  }
 }
 
 @media (max-width: 900px) {
