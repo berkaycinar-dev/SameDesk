@@ -7,13 +7,14 @@ import { LegalDialog } from './LegalPages'
 import RoomShot from './RoomShot'
 import Notice from './Notice'
 import NavLink from './NavLink'
+import { t, tJsx, tk } from '../i18n/index.js'
 
 // Marka paneli: madde listesi yerine odanın kendisi. Görsel süstür. Uzun formda (kayıt) panel de
 // uzar; boş kalmasın diye ikinci bir oda eklenir. Telefonda panel formun üstünde ince bir satırdır.
 function AuthShell({ rooms = ['cabin'], children }) {
   return (
     <div className="auth">
-      <section className="auth__brand" aria-label="SameDesk hakkında">
+      <section className="auth__brand" aria-label={t('SameDesk hakkında')}>
         <div className={`auth__rooms${rooms.length > 1 ? ' auth__rooms--pair' : ''}`}>
           {rooms.map((theme, i) => (
             <RoomShot key={theme} theme={theme} className="auth__room" eager={i === 0} />
@@ -21,7 +22,7 @@ function AuthShell({ rooms = ['cabin'], children }) {
         </div>
         <div className="auth__brand-top">
           {/* başlık değil: sayfanın ilk başlığı formdaki h1 */}
-          <p className="auth__tagline">Kamerasız, sessiz, birlikte.</p>
+          <p className="auth__tagline">{t('Kamerasız, sessiz, birlikte.')}</p>
         </div>
       </section>
       <section className="auth__card">{children}</section>
@@ -47,7 +48,7 @@ export function Field({ id, label, error, hint, children }) {
 
 // Şifre gücü: 4 parçalı çubuk ve tek satır açıklama. Seviye sağlanan koşul sayısından gelir;
 // kayıt yalnızca "Güçlü" (bütün koşullar) olunca geçer.
-const STRENGTH_WORDS = ['', 'Zayıf', 'Orta', 'İyi', 'Güçlü']
+const STRENGTH_WORDS = ['', tk('Zayıf'), tk('Orta'), tk('İyi'), tk('Güçlü')]
 
 function strengthOf(password) {
   if (!password) return 0
@@ -65,7 +66,7 @@ export function PasswordStrength({ value }) {
         ))}
       </span>
       <span className="strength__text" aria-live="polite">
-        {value ? `Şifre gücü: ${STRENGTH_WORDS[level]}` : 'Harf, rakam ve sembol karışımı daha güçlüdür.'}
+        {value ? t('Şifre gücü: {{v}}', { v: t(STRENGTH_WORDS[level]) }) : t('Harf, rakam ve sembol karışımı daha güçlüdür.')}
       </span>
     </span>
   )
@@ -87,7 +88,7 @@ export function PasswordInput({ id, value, onChange, onBlur, autoComplete, inval
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy ?? (invalid ? `${id}-err` : undefined)}
       />
-      <button type="button" className="pass__toggle" onClick={() => setShow((v) => !v)} aria-label={show ? 'Şifreyi gizle' : 'Şifreyi göster'}>
+      <button type="button" className="pass__toggle" onClick={() => setShow((v) => !v)} aria-label={show ? t('Şifreyi gizle') : t('Şifreyi göster')}>
         <Icon name={show ? 'eyeOff' : 'eye'} size={20} />
       </button>
     </span>
@@ -95,8 +96,8 @@ export function PasswordInput({ id, value, onChange, onBlur, autoComplete, inval
 }
 
 const LOGIN_COPY = {
-  empty: 'E-posta adresini ve şifreni yaz.',
-  forgot: 'Şifremi unuttum',
+  get empty() { return t('E-posta adresini ve şifreni yaz.') },
+  get forgot() { return t('Şifremi unuttum') },
 }
 
 export function LoginPage({ onDone, onGo }) {
@@ -136,7 +137,7 @@ export function LoginPage({ onDone, onGo }) {
   return (
     <AuthShell>
       <div className="auth__head">
-        <h1>Tekrar hoş geldin</h1>
+        <h1>{t('Tekrar hoş geldin')}</h1>
       </div>
       <form className="auth__form" onSubmit={submit} noValidate>
         {error && (
@@ -144,7 +145,7 @@ export function LoginPage({ onDone, onGo }) {
             {error}
           </Notice>
         )}
-        <Field id="loginId" label="E-posta">
+        <Field id="loginId" label={t('E-posta')}>
           <span className="iconed">
             <Icon name="mail" />
             <input
@@ -156,7 +157,7 @@ export function LoginPage({ onDone, onGo }) {
             }}
             autoComplete="username"
             type="email"
-            placeholder="ornek@posta.com"
+            placeholder={t('ornek@posta.com')}
             aria-invalid={bad.id || undefined}
             aria-describedby={bad.id && error ? 'loginErr' : undefined}
             />
@@ -164,7 +165,7 @@ export function LoginPage({ onDone, onGo }) {
         </Field>
         <div className="auth-field">
           <span className="auth-field__label-row">
-            <label htmlFor="loginPass">Şifre</label>
+            <label htmlFor="loginPass">{t('Şifre')}</label>
             <NavLink to="sifremi-unuttum" onGo={onGo} className="link-btn">
               {LOGIN_COPY.forgot}
             </NavLink>
@@ -177,23 +178,23 @@ export function LoginPage({ onDone, onGo }) {
               clear('pass')
             }}
             autoComplete="current-password"
-            placeholder="Şifren"
+            placeholder={t('Şifren')}
             invalid={!!bad.pass}
             describedBy={error && (bad.pass || !bad.id) ? 'loginErr' : undefined}
           />
         </div>
         <label className="auth-check">
           <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-          <span>Beni hatırla</span>
+          <span>{t('Beni hatırla')}</span>
         </label>
         <button type="submit" className="site-btn site-btn--primary site-btn--wide" disabled={busy}>
-          {busy ? 'Giriş yapılıyor…' : 'Giriş yap'}
+          {busy ? t('Giriş yapılıyor…') : t('Giriş yap')}
         </button>
       </form>
       <p className="auth__switch">
-        SameDesk’te yeni misin?{' '}
+        {t('SameDesk’te yeni misin?')}{' '}
         <NavLink to="kayit" onGo={onGo} className="link-btn link-btn--strong">
-          Hesap oluştur
+          {t('Hesap oluştur')}
         </NavLink>
       </p>
     </AuthShell>
@@ -204,13 +205,13 @@ export function LoginPage({ onDone, onGo }) {
 // uç nokta yok), bu yüzden "bağlantı gönderdik" denmez: gönderince durum açıkça söylenir. Uç nokta gelince
 // submit içinde istek atılır ve not, hesap varlığını sızdırmayan "bağlantı gönderildi" metnine döner.
 const FORGOT_COPY = {
-  title: 'Şifreni mi unuttun?',
-  empty: 'E-posta adresini yaz.',
-  invalid: 'Geçerli bir e-posta adresi yaz.',
-  submit: 'Sıfırlama bağlantısı gönder',
-  pending: (email) => `Şifre sıfırlama e-postaları henüz gönderilemiyor. Bu özellik açılınca bağlantı ${email} adresine gidecek.`,
-  remembered: 'Şifreni hatırladın mı?',
-  login: 'Giriş yap',
+  get title() { return t('Şifreni mi unuttun?') },
+  get empty() { return t('E-posta adresini yaz.') },
+  get invalid() { return t('Geçerli bir e-posta adresi yaz.') },
+  get submit() { return t('Sıfırlama bağlantısı gönder') },
+  pending: (email) => t('Şifre sıfırlama e-postaları henüz gönderilemiyor. Bu özellik açılınca bağlantı {{email}} adresine gidecek.', { email }),
+  get remembered() { return t('Şifreni hatırladın mı?') },
+  get login() { return t('Giriş yap') },
 }
 
 export function ForgotPasswordPage({ onGo }) {
@@ -238,7 +239,7 @@ export function ForgotPasswordPage({ onGo }) {
         <h1>{FORGOT_COPY.title}</h1>
       </div>
       <form className="auth__form" onSubmit={submit} noValidate>
-        <Field id="forgotEmail" label="E-posta" error={error}>
+        <Field id="forgotEmail" label={t('E-posta')} error={error}>
           <span className="iconed">
             <Icon name="mail" />
             <input
@@ -251,7 +252,7 @@ export function ForgotPasswordPage({ onGo }) {
             }}
             autoComplete="email"
             type="email"
-            placeholder="ornek@posta.com"
+            placeholder={t('ornek@posta.com')}
             aria-invalid={!!error || undefined}
             aria-describedby={error ? 'forgotEmail-err' : undefined}
             />
@@ -281,10 +282,11 @@ const REG_ORDER = ['displayName', 'username', 'email', 'password', 'password2', 
 
 // Kayıt formunun metinleri. Sayı ayrı değişken; çeviride sıra değişebilir.
 const REG_COPY = {
-  namePlaceholder: 'Adın Soyadın',
-  userPlaceholder: 'adin_soyadin',
+  get namePlaceholder() { return t('Adın Soyadın') },
+  // kullanıcı adı kuralı: yalnızca a-z, rakam ve alt çizgi; her dilde örnek de bu kurala uyar
+  get userPlaceholder() { return t('adin_soyadin') },
   // gönderimden sonra boş alanlardan yalnızca ilki hata gösterir; kaç alanın boş kaldığını bu satır söyler
-  remaining: (n) => `${n} alan boş kaldı.`,
+  remaining: (n) => t('{{count}} alan boş kaldı.', { count: n }),
 }
 
 export function RegisterPage({ onDone, onGo }) {
@@ -371,38 +373,38 @@ export function RegisterPage({ onDone, onGo }) {
   return (
     <AuthShell rooms={['cabin', 'library']}>
       <div className="auth__head">
-        <h1>Hesap oluştur</h1>
+        <h1>{t('Hesap oluştur')}</h1>
       </div>
       <form className="auth__form" onSubmit={submit} noValidate>
         <div className="auth__row auth__row--names">
-          <Field id="reg-displayName" label="Görünen ad" error={errors.displayName}>
+          <Field id="reg-displayName" label={t('Görünen ad')} error={errors.displayName}>
             {input('displayName', { autoComplete: 'name', placeholder: REG_COPY.namePlaceholder, 'aria-describedby': errors.displayName ? 'reg-displayName-err' : 'reg-displayName-hint' })}
             {!errors.displayName && <NameHint id="reg-displayName-hint" status={nameStatus(form.displayName, DISPLAY_NAME_MAX)} max={DISPLAY_NAME_MAX} />}
           </Field>
-          <Field id="reg-username" label="Kullanıcı adı" error={errors.username} hint={USERNAME_COPY.hint}>
+          <Field id="reg-username" label={t('Kullanıcı adı')} error={errors.username} hint={USERNAME_COPY.hint}>
             {/* @ yalnızca görsel; değere eklenmez */}
             <span className="prefixed">
               <span aria-hidden="true">@</span>
               {input('username', { autoComplete: 'username', placeholder: REG_COPY.userPlaceholder, maxLength: 20, spellCheck: false })}
               {userOk && (
-                <span className="field-ok" role="img" aria-label="Kullanıcı adı uygun">
+                <span className="field-ok" role="img" aria-label={t('Kullanıcı adı uygun')}>
                   <Icon name="check" />
                 </span>
               )}
             </span>
           </Field>
         </div>
-        <Field id="reg-email" label="E-posta" error={errors.email}>
+        <Field id="reg-email" label={t('E-posta')} error={errors.email}>
           <span className="iconed">
             <Icon name="mail" />
-            {input('email', { type: 'email', autoComplete: 'email', placeholder: 'ornek@posta.com' })}
+            {input('email', { type: 'email', autoComplete: 'email', placeholder: t('ornek@posta.com') })}
           </span>
         </Field>
-        <Field id="reg-password" label="Şifre" error={errors.password}>
-          <PasswordInput id="reg-password" value={form.password} onChange={set('password')} onBlur={check('password')} autoComplete="new-password" placeholder="En az 8 karakter" invalid={!!errors.password} />
+        <Field id="reg-password" label={t('Şifre')} error={errors.password}>
+          <PasswordInput id="reg-password" value={form.password} onChange={set('password')} onBlur={check('password')} autoComplete="new-password" placeholder={t('En az 8 karakter')} invalid={!!errors.password} />
           <PasswordStrength value={form.password} />
         </Field>
-        <Field id="reg-password2" label="Şifre tekrar" error={errors.password2}>
+        <Field id="reg-password2" label={t('Şifre tekrar')} error={errors.password2}>
           <span className="iconed">
             <Icon name="lock" />
             <input
@@ -412,7 +414,7 @@ export function RegisterPage({ onDone, onGo }) {
               onChange={set('password2')}
               onBlur={check('password2')}
               autoComplete="new-password"
-              placeholder="Şifreni tekrar yaz"
+              placeholder={t('Şifreni tekrar yaz')}
               aria-invalid={errors.password2 ? true : undefined}
               aria-describedby={errors.password2 ? 'reg-password2-err' : undefined}
             />
@@ -432,14 +434,18 @@ export function RegisterPage({ onDone, onGo }) {
               aria-describedby={errors.terms ? 'reg-terms-err' : undefined}
             />
             <span>
-              <button type="button" className="inline-link" onClick={openLegal('kosullar')}>
-                Kullanım koşullarını
-              </button>{' '}
-              ve{' '}
-              <button type="button" className="inline-link" onClick={openLegal('gizlilik')}>
-                gizlilik politikasını
-              </button>{' '}
-              okudum, kabul ediyorum.
+              {tJsx('{{terms}} ve {{privacy}} okudum, kabul ediyorum.', {
+                terms: (
+                  <button type="button" className="inline-link" onClick={openLegal('kosullar')}>
+                    {t('Kullanım koşullarını')}
+                  </button>
+                ),
+                privacy: (
+                  <button type="button" className="inline-link" onClick={openLegal('gizlilik')}>
+                    {t('gizlilik politikasını')}
+                  </button>
+                ),
+              })}
             </span>
           </label>
           {errors.terms && (
@@ -459,14 +465,14 @@ export function RegisterPage({ onDone, onGo }) {
         {/* fareyle basınca odak alandan çıkmaz: blur'da çıkan hata satırı düğmeyi basılıyken kaydırıp tıklamayı
             boşa düşürmesin (V-F4). Gönderim bütün alanları zaten denetler; klavye etkilenmez. */}
         <button type="submit" className="site-btn site-btn--primary site-btn--wide" disabled={busy} onMouseDown={(e) => e.preventDefault()}>
-          {busy ? 'Hesap oluşturuluyor…' : 'Kayıt ol'}
+          {busy ? t('Hesap oluşturuluyor…') : t('Kayıt ol')}
         </button>
       </form>
       <LegalDialog kind={legal} onClose={() => setLegal(null)} onAccept={acceptTerms} />
       <p className="auth__switch">
-        Zaten hesabın var mı?{' '}
+        {t('Zaten hesabın var mı?')}{' '}
         <NavLink to="giris" onGo={onGo} className="link-btn link-btn--strong">
-          Giriş yap
+          {t('Giriş yap')}
         </NavLink>
       </p>
     </AuthShell>

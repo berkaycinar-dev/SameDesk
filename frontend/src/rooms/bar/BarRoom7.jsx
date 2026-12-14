@@ -1,4 +1,5 @@
 import BarScene from './BarScene'
+import { t } from '../../i18n/index.js'
 
 // 7 kişi · 9.5x7.5 · 3 tabureli bar tezgâhı, 1 sedir, yuvarlak masa; arka bar, müzik kutusu, dart, saksı, ayakta masa.
 const LAYOUT = {
@@ -21,7 +22,7 @@ const LAYOUT = {
     { type: 'hightable', x: 6.9, z: 5.3, facing: '-z' },
   ],
   spots: [
-    { id: 'window', label: 'Pencere kenarı', x: 0.85, z: 6.65 },
+    { id: 'window', get label() { return t('Pencere kenarı') }, x: 0.85, z: 6.65 },
   ],
 }
 

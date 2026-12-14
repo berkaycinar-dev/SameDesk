@@ -1,3 +1,4 @@
+import { t } from '../../i18n/index.js'
 // Gün zamanı ön ayarları. Işık sayısı her ayarda aynıdır, yalnızca renk ve şiddet değişir;
 // böylece geçişte shader yeniden derlenmez, takılma olmaz.
 // sun.azimuth: +z ekseninden saat yönünün tersine derece, -90 = sol duvar (pencereler) tarafı.
@@ -5,17 +6,17 @@
 export const TIME_MODES = ['auto', 'day', 'evening', 'night']
 
 export const TIME_LABELS = {
-  auto: 'Otomatik',
-  day: 'Gündüz',
-  evening: 'Akşam',
-  night: 'Gece',
+  get auto() { return t('Otomatik') },
+  get day() { return t('Gündüz') },
+  get evening() { return t('Akşam') },
+  get night() { return t('Gece') },
 }
 
 // Otomatik seçiliyken düğme saatin seçtiğini de söyler: "Otomatik · Akşam". Sıra çeviride değişebilir.
 export const TIME_COPY = {
   resolved: (auto, now) => `${auto} · ${now}`,
-  button: (label) => `Gün zamanı: ${label}`,
-  menu: 'Gün zamanı',
+  button: (label) => t('Gün zamanı: {{label}}', { label }),
+  get menu() { return t('Gün zamanı') },
 }
 
 /** Cihazda saklanan gün zamanı seçimini okur; tanınmayan ya da boş değer 'auto'. */

@@ -6,6 +6,7 @@ import { ApiError, api, clearSession, errorText, readSession, writeSession } fro
 import { displayNameProblem, usernameProblem } from './nameRules'
 
 export { DISPLAY_NAME_MAX, USERNAME_COPY } from './nameRules'
+import { lower, t } from '../i18n/index.js'
 
 // Backend kuralı: harf, rakam, alt çizgi (nokta yok). Site küçük harf ister. Hata metni nameRules.usernameProblem.
 export const USERNAME_RE = /^[a-z0-9_]{3,20}$/
@@ -14,18 +15,18 @@ export const MIN_PASSWORD = 8
 
 // Şifre koşulları: kayıt ve şifre değiştirmede aynı kurallar. Türkçe harfler de sayılır (Ş, ğ...).
 export const PASSWORD_RULES = [
-  { id: 'length', label: `En az ${MIN_PASSWORD} karakter`, test: (p) => [...p].length >= MIN_PASSWORD },
-  { id: 'upper', label: 'Büyük harf', test: (p) => /\p{Lu}/u.test(p) },
-  { id: 'lower', label: 'Küçük harf', test: (p) => /\p{Ll}/u.test(p) },
-  { id: 'digit', label: 'Rakam', test: (p) => /\p{Nd}/u.test(p) },
-  { id: 'symbol', label: 'Sembol (!, ?, * gibi)', test: (p) => /[^\p{L}\p{N}\s]/u.test(p) },
+  { id: 'length', get label() { return t('En az {{MIN_PASSWORD}} karakter', { MIN_PASSWORD }) }, test: (p) => [...p].length >= MIN_PASSWORD },
+  { id: 'upper', get label() { return t('Büyük harf') }, test: (p) => /\p{Lu}/u.test(p) },
+  { id: 'lower', get label() { return t('Küçük harf') }, test: (p) => /\p{Ll}/u.test(p) },
+  { id: 'digit', get label() { return t('Rakam') }, test: (p) => /\p{Nd}/u.test(p) },
+  { id: 'symbol', get label() { return t('Sembol (!, ?, * gibi)') }, test: (p) => /[^\p{L}\p{N}\s]/u.test(p) },
 ]
 
 /** Sağlanmayan koşullar için tek satırlık hata; hepsi sağlanıyorsa null. */
 export function passwordProblem(password) {
   const missing = PASSWORD_RULES.filter((r) => !r.test(password))
   if (!missing.length) return null
-  return `Şifre şu koşulları sağlamalı: ${missing.map((r) => r.label.toLocaleLowerCase('tr')).join(', ')}.`
+  return t('Şifre şu koşulları sağlamalı: {{join}}.', { join: missing.map((r) => lower(r.label)).join(', ') })
 }
 
 // Görünen ad backend'de yok: kullanıcı kimliğine bağlı olarak bu tarayıcıda tutulur. Başka
@@ -74,19 +75,19 @@ export function validateRegistration({ displayName, username, email, password, p
   if (nameErr) errors.displayName = nameErr
   const userErr = usernameProblem(username)
   if (userErr) errors.username = userErr
-  if (!EMAIL_RE.test(email.trim())) errors.email = 'Geçerli bir e-posta adresi yaz.'
+  if (!EMAIL_RE.test(email.trim())) errors.email = t('Geçerli bir e-posta adresi yaz.')
   const weak = passwordProblem(password)
   if (weak) errors.password = weak
-  if (password2 !== password) errors.password2 = 'Şifreler aynı değil.'
-  if (!terms) errors.terms = 'Devam etmek için koşulları kabul etmelisin.'
+  if (password2 !== password) errors.password2 = t('Şifreler aynı değil.')
+  if (!terms) errors.terms = t('Devam etmek için koşulları kabul etmelisin.')
   return errors
 }
 
 // Sunucunun kayıt hatalarını form alanlarına çevirir.
 const REGISTER_CODES = {
-  EMAIL_TAKEN: { email: 'Bu e-postayla zaten bir hesap var.' },
-  USERNAME_TAKEN: { username: 'Bu kullanıcı adı alınmış.' },
-  PASSWORD_TOO_LONG: { password: 'Şifre çok uzun (en fazla 72 bayt).' },
+  EMAIL_TAKEN: { get email() { return t('Bu e-postayla zaten bir hesap var.') } },
+  USERNAME_TAKEN: { get username() { return t('Bu kullanıcı adı alınmış.') } },
+  PASSWORD_TOO_LONG: { get password() { return t('Şifre çok uzun (en fazla 72 bayt).') } },
 }
 
 export async function register({ displayName, username, email, password }) {
@@ -107,14 +108,14 @@ export async function register({ displayName, username, email, password }) {
     if (e instanceof ApiError && e.code === 'VALIDATION_ERROR' && Object.keys(e.fieldErrors).length) {
       return { error: e.fieldErrors }
     }
-    return { error: { form: errorText(e, 'Hesap oluşturulamadı. Tekrar dene.') } }
+    return { error: { form: errorText(e, t('Hesap oluşturulamadı. Tekrar dene.')) } }
   }
 }
 
 /** login: e-posta + şifre (backend e-postayla giriş yapar). remember: oturum kalıcı mı. */
 export async function login(identifier, password, remember = true) {
   const email = identifier.trim().toLowerCase()
-  if (!EMAIL_RE.test(email)) return { error: 'Giriş için e-posta adresini yaz.' }
+  if (!EMAIL_RE.test(email)) return { error: t('Giriş için e-posta adresini yaz.') }
   try {
     const auth = await api('/api/v1/auth/login', { method: 'POST', auth: false, body: { email, password } })
     writeSession(auth, remember)
@@ -127,8 +128,8 @@ export async function login(identifier, password, remember = true) {
     return { user: toUser(auth.user) }
   } catch (e) {
     // Hesap yoksa da aynı mesaj: hangi hesapların var olduğu sızmasın (sunucu da aynısını yapar).
-    if (e instanceof ApiError && e.status === 401) return { error: 'E-posta ya da şifre hatalı.' }
-    return { error: errorText(e, 'Giriş yapılamadı. Tekrar dene.') }
+    if (e instanceof ApiError && e.status === 401) return { error: t('E-posta ya da şifre hatalı.') }
+    return { error: errorText(e, t('Giriş yapılamadı. Tekrar dene.')) }
   }
 }
 
@@ -147,7 +148,7 @@ export function logout() {
 /** Görünen ad (bu tarayıcıda). Dönüş: { user } ya da { error } */
 export function updateProfile({ displayName }) {
   const session = readSession()
-  if (!session) return { error: { form: 'Oturum bulunamadı; yeniden giriş yap.' } }
+  if (!session) return { error: { form: t('Oturum bulunamadı; yeniden giriş yap.') } }
   const errors = {}
   const nameErr = displayNameProblem(displayName)
   if (nameErr) errors.displayName = nameErr

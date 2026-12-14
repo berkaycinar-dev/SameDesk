@@ -1,11 +1,12 @@
 import TimerCard from './TimerCard'
 import StopwatchCard from './StopwatchCard'
+import { t } from '../i18n/index.js'
 
 // Sayaç türü seçimi (iki kutu) ve seçili türün kartı: Odam ve çok kişili odalar aynı parçayı kullanır.
 const MODE_COPY = {
-  group: 'Sayaç türü',
-  pomodoro: 'Pomodoro',
-  stopwatch: 'Kronometre',
+  get group() { return t('Sayaç türü') },
+  get pomodoro() { return t('Pomodoro') },
+  get stopwatch() { return t('Kronometre') },
 }
 
 const PomodoroIcon = () => (
@@ -48,6 +49,6 @@ export function TimerArea({ mode, timer, stopwatch, compact = false, hints = fal
   return mode === 'stopwatch' ? (
     <StopwatchCard stopwatch={stopwatch} stats={timer.stats} compact={compact} />
   ) : (
-    <TimerCard timer={timer} title="Odak sayacı" compact={compact} hints={hints} />
+    <TimerCard timer={timer} title={t('Odak sayacı')} compact={compact} hints={hints} />
   )
 }

@@ -1,12 +1,13 @@
 import Icon from './AvatarIcons'
 import './Notice.css'
+import { t } from '../i18n/index.js'
 
 // Bildirim şeridi (DESIGN.md "Bildirim şeridi"): sayfa ya da bölüm düzeyinde durum söyleyen her mesaj. Biçim
 // "Sunucu uyanıyor" hapından; tür (info | warn | error | success) yalnız simge ve vurgu rengiyle ayrılır.
 // busy: süren bir iş (uyanma, yükleme): simge yerine nabız atan nokta. Hata role="alert", diğerleri "status".
 // Alan hataları (.form-error + aria-describedby) ve düğme yanındaki kısa notlar bu bileşeni kullanmaz.
 
-const NOTICE_COPY = { close: 'Kapat' }
+const NOTICE_COPY = { get close() { return t('Kapat') } }
 
 // türün simgesi: tür renge yaslanmasın (renk körlüğü, yüksek karşıtlık modu)
 const KIND_ICONS = {

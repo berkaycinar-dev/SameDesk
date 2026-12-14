@@ -7,6 +7,7 @@ import { Field, PasswordInput, PasswordStrength } from './AuthPages'
 import { errorText } from './api'
 import { GITHUB_COPY, githubAvailable, githubErrorText, githubInstallMissing, githubLateOnly, startGithubInstall, startGithubLink, unlinkGithub } from './github'
 import Notice from './Notice'
+import { t } from '../i18n/index.js'
 
 // Hesap kartları: Ayarlar sayfasının Hesap grubu (SettingsPage.jsx). Ayrı hesap sayfası yok; /hesap adresi
 // Ayarlar'ı Hesap grubunda açar. İki kart: kim olduğun (ad, kullanıcı adı) ve giriş ve bağlantılar (e-posta,
@@ -15,15 +16,15 @@ import Notice from './Notice'
 
 const GITHUB_CARD_COPY = {
   title: 'GitHub',
-  unknown: 'GitHub bağlantısının durumu okunamadı.',
-  off: 'Bağlı değil. Commit bonuslu odalara girmek için GitHub hesabını bağla.',
-  on: (login) => `@${login} olarak bağlı.`,
-  link: 'GitHub’ı bağla',
-  unlink: 'Bağlantıyı kaldır',
-  installNote: 'Commit’lerinin sayılması için SameDesk GitHub uygulaması, push ettiğin repolarda kurulu olmalı.',
-  manage: 'Repoları düzenle',
-  devNote: 'Geliştirme modu: gerçek GitHub yerine deneme hesabı bağlanır.',
-  unlinked: 'GitHub bağlantısı kaldırıldı.',
+  get unknown() { return t('GitHub bağlantısının durumu okunamadı.') },
+  get off() { return t('Bağlı değil. Commit bonuslu odalara girmek için GitHub hesabını bağla.') },
+  on: (login) => t('@{{login}} olarak bağlı.', { login }),
+  get link() { return t('GitHub’ı bağla') },
+  get unlink() { return t('Bağlantıyı kaldır') },
+  get installNote() { return t('Commit’lerinin sayılması için SameDesk GitHub uygulaması, push ettiğin repolarda kurulu olmalı.') },
+  get manage() { return t('Repoları düzenle') },
+  get devNote() { return t('Geliştirme modu: gerçek GitHub yerine deneme hesabı bağlanır.') },
+  get unlinked() { return t('GitHub bağlantısı kaldırıldı.') },
 }
 
 // GitHub düğmeleri ikincil (One Ember): sayfanın dolgulu tek eylemi değişiklik olan formun Kaydet'i (pasifken nötr).
@@ -40,7 +41,7 @@ function GithubRows({ github, onChange }) {
     try {
       await startGithubLink({ kind: 'account' })
     } catch (e) {
-      setProblem(githubErrorText(e) ?? errorText(e, 'GitHub bağlantısı başlatılamadı.'))
+      setProblem(githubErrorText(e) ?? errorText(e, t('GitHub bağlantısı başlatılamadı.')))
       setBusy(false)
     }
   }
@@ -53,7 +54,7 @@ function GithubRows({ github, onChange }) {
     try {
       await startGithubInstall({ kind: 'account' }, github?.installUrl)
     } catch (e) {
-      setProblem(githubErrorText(e) ?? errorText(e, 'GitHub kurulum sayfası açılamadı.'))
+      setProblem(githubErrorText(e) ?? errorText(e, t('GitHub kurulum sayfası açılamadı.')))
       setBusy(false)
     }
   }
@@ -65,7 +66,7 @@ function GithubRows({ github, onChange }) {
       onChange?.({ ...github, linked: false, login: null, linkedAt: null, installed: null, lateCredit: false })
       setSaved(GITHUB_CARD_COPY.unlinked)
     } catch (e) {
-      setProblem(errorText(e, 'Bağlantı kaldırılamadı.'))
+      setProblem(errorText(e, t('Bağlantı kaldırılamadı.')))
     }
     setBusy(false)
   }
@@ -120,18 +121,18 @@ function GithubRows({ github, onChange }) {
 }
 
 const SESSION_COPY = {
-  title: 'Oturum',
-  session: 'Bu cihazda oturumun açık.',
-  logout: 'Çıkış yap',
+  get title() { return t('Oturum') },
+  get session() { return t('Bu cihazda oturumun açık.') },
+  get logout() { return t('Çıkış yap') },
 }
 
 const ACCOUNT_COPY = {
-  title: 'Giriş ve bağlantılar',
-  email: 'E-posta',
-  password: 'Şifre',
-  passwordHint: 'Değiştirmek için mevcut şifren gerekir.',
-  passwordOpen: 'Şifreyi değiştir',
-  passwordClose: 'Vazgeç',
+  get title() { return t('Giriş ve bağlantılar') },
+  get email() { return t('E-posta') },
+  get password() { return t('Şifre') },
+  get passwordHint() { return t('Değiştirmek için mevcut şifren gerekir.') },
+  get passwordOpen() { return t('Şifreyi değiştir') },
+  get passwordClose() { return t('Vazgeç') },
 }
 
 // Giriş ve bağlantılar: e-posta (okunur), şifre (form düğmenin arkasında katlı), GitHub ve oturum tek kartta.
@@ -223,11 +224,11 @@ function inputProps(id, errors, key) {
 }
 
 const PROFILE_COPY = {
-  title: 'Profil',
-  displayName: 'Görünen ad',
-  username: 'Kullanıcı adı',
-  noChange: 'Değişiklik yok. Adı düzenleyince Kaydet açılır.',
-  saved: 'Görünen adın kaydedildi.',
+  get title() { return t('Profil') },
+  get displayName() { return t('Görünen ad') },
+  get username() { return t('Kullanıcı adı') },
+  get noChange() { return t('Değişiklik yok. Adı düzenleyince Kaydet açılır.') },
+  get saved() { return t('Görünen adın kaydedildi.') },
 }
 
 export function ProfileCard({ user, onUserChange }) {
@@ -271,7 +272,7 @@ export function ProfileCard({ user, onUserChange }) {
         )}
         <div className="account__actions">
           <button type="submit" className="site-btn site-btn--primary" disabled={!changed} aria-describedby={!changed && !f.saved ? 'profilNoChange' : undefined}>
-            Kaydet
+            {t('Kaydet')}
           </button>
           {f.saved ? (
             <Saved text={f.saved} />
@@ -292,15 +293,15 @@ export function ProfileCard({ user, onUserChange }) {
 // Şifre değiştirme ucu sunucuda henüz yok (contracts/openapi.yaml): form doğrular, gönderince durumu
 // söyler ve şifre alanlarını temizler (yazılan şifre ekranda kalmaz). Uç gelince submit içinde istek atılır.
 const LOGIN_COPY = {
-  passwordTitle: 'Şifreyi değiştir',
-  current: 'Mevcut şifre',
-  next: 'Yeni şifre',
-  next2: 'Yeni şifre tekrar',
-  currentEmpty: 'Mevcut şifreni yaz.',
-  same: 'Yeni şifre mevcut şifrenden farklı olmalı.',
-  mismatch: 'Şifreler aynı değil.',
-  submit: 'Şifreyi değiştir',
-  pending: 'Şifre değiştirme henüz açık değil; şifren değişmedi. Bu özellik açılınca buradan değiştirebileceksin.',
+  get passwordTitle() { return t('Şifreyi değiştir') },
+  get current() { return t('Mevcut şifre') },
+  get next() { return t('Yeni şifre') },
+  get next2() { return t('Yeni şifre tekrar') },
+  get currentEmpty() { return t('Mevcut şifreni yaz.') },
+  get same() { return t('Yeni şifre mevcut şifrenden farklı olmalı.') },
+  get mismatch() { return t('Şifreler aynı değil.') },
+  get submit() { return t('Şifreyi değiştir') },
+  get pending() { return t('Şifre değiştirme henüz açık değil; şifren değişmedi. Bu özellik açılınca buradan değiştirebileceksin.') },
 }
 
 const PASSWORD_ORDER = ['current', 'next', 'next2']
@@ -363,7 +364,7 @@ function PasswordForm({ user }) {
           value={f.form.next}
           onChange={set('next')}
           autoComplete="new-password"
-          placeholder="En az 8 karakter"
+          placeholder={t('En az 8 karakter')}
           invalid={!!f.errors.next}
           describedBy={f.errors.next ? 'acc-pass-next-err' : undefined}
         />

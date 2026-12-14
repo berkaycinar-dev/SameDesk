@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { t, useLang } from '../i18n/index.js'
 
 // Ayarlar yan menüsü: solda yapışkan bölüm listesi (grup adı + bölümler), sağda tek akışta kartlar.
 // Kaydırınca ekranın üst kısmındaki bölüm seçili görünür; dar ekranda menü üstte yapışkan, yatay kayan sıraya
@@ -27,6 +28,7 @@ export default function SettingsNav({ start = null, children }) {
   const menu = useRef(null)
   const [groups, setGroups] = useState([])
   const [active, setActive] = useState(null)
+  const lang = useLang()
 
   useEffect(() => {
     const list = readGroups(body.current)
@@ -36,6 +38,11 @@ export default function SettingsNav({ start = null, children }) {
     // Hesap adresinden (/hesap, GitHub dönüşü) gelindi: Hesap grubu ekranın başına gelsin
     if (start) body.current.querySelector(`[data-group="${start}"]`)?.scrollIntoView({ block: 'start' })
   }, [start])
+
+  // dil değişince kart başlıkları yeni dilde çizilir; menüdeki adlar yeniden okunur (seçili bölüm ve kaydırma kalır)
+  useEffect(() => {
+    setGroups(readGroups(body.current))
+  }, [lang])
 
   useEffect(() => {
     const io = new IntersectionObserver(
@@ -66,7 +73,7 @@ export default function SettingsNav({ start = null, children }) {
 
   return (
     <div className="settings-nav">
-      <nav className="settings-nav__menu" ref={menu} aria-label="Ayar bölümleri">
+      <nav className="settings-nav__menu" ref={menu} aria-label={t('Ayar bölümleri')}>
         {groups.map((g) => (
           <div key={g.id} className="settings-nav__group">
             <p className="settings-nav__group-label">{g.label}</p>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { chime } from './ambient'
 import { notifyPhase } from './notify'
 import { pausePomodoroAt, siteLeftAt } from './siteAlive'
+import { t, tk } from '../i18n/index.js'
 
 // Pomodoro sayacı. Bitiş zamanı (endAt) tutulur; sekme arka planda kalsa da süre kaymaz.
 // Durum localStorage'a yazılır: yenileme, sekmenin bellekten atılması ya da başka sekme sayacı silmez.
@@ -32,7 +33,7 @@ const dayOf = (ms) => localDay(new Date(ms))
 const presetOf = (id) => PRESETS.find((x) => x.id === id) ?? PRESETS[0]
 const phaseSecs = (p, phase) => (phase === 'focus' ? p.focus : p.break) * 60
 const emptyStats = () => ({ day: today(), pomodoros: 0, minutes: 0 })
-const leftOf = (t, now = Date.now()) => (t.running ? Math.max(0, Math.ceil((t.endAt - now) / 1000)) : t.remaining)
+const leftOf = (tm, now = Date.now()) => (tm.running ? Math.max(0, Math.ceil((tm.endAt - now) / 1000)) : tm.remaining)
 
 function readStats() {
   try {
@@ -89,8 +90,8 @@ function parseTimer(raw) {
     const total = phaseSecs(p, s.phase)
     if (s.running) {
       if (!Number.isFinite(s.endAt) || s.endAt <= 0 || s.endAt - Date.now() > total * 1000 + 60000) return null
-      const t = { preset: p.id, phase: s.phase, remaining: 0, running: true, endAt: s.endAt }
-      return { ...t, remaining: Math.min(total, leftOf(t)) }
+      const tm = { preset: p.id, phase: s.phase, remaining: 0, running: true, endAt: s.endAt }
+      return { ...tm, remaining: Math.min(total, leftOf(tm)) }
     }
     if (!Number.isInteger(s.remaining) || s.remaining <= 0 || s.remaining > total) return null
     return { preset: p.id, phase: s.phase, remaining: s.remaining, running: false, endAt: 0 }
@@ -109,28 +110,28 @@ function readTimer() {
 
 // Kalan süre her saniye değişir ama kaydedilmez (çalışırken endAt yeter); sekmeler arası gereksiz
 // yazma olmasın.
-const serialize = (t) =>
-  JSON.stringify({ v: TIMER_VERSION, preset: t.preset, phase: t.phase, running: t.running, endAt: t.running ? t.endAt : 0, remaining: t.running ? null : t.remaining })
+const serialize = (tm) =>
+  JSON.stringify({ v: TIMER_VERSION, preset: tm.preset, phase: tm.phase, running: tm.running, endAt: tm.running ? tm.endAt : 0, remaining: tm.running ? null : tm.remaining })
 
 const sameTimer = (a, b) => a.preset === b.preset && a.phase === b.phase && a.running === b.running && (a.running ? a.endAt === b.endAt : a.remaining === b.remaining)
 
 // Atla'dan sonra görünen not. Sayı ayrı değişken; çeviride sıra değişebilir.
 const SKIP_TEXT = {
-  toBreak: (min) => (min > 0 ? `Molaya geçildi. ${min} dk odak sayıldı.` : 'Molaya geçildi. Blok 1 dakikadan kısaydı, sayılmadı.'),
-  toFocus: 'Mola bitti, odağa dönüldü.',
+  toBreak: (min) => (min > 0 ? t('Molaya geçildi. {{min}} dk odak sayıldı.', { min }) : t('Molaya geçildi. Blok 1 dakikadan kısaydı, sayılmadı.')),
+  get toFocus() { return t('Mola bitti, odağa dönüldü.') },
 }
 
-const AWAY_TEXT = 'Siteden çıktığında sayaç duraklatıldı. Devam etmek için Başlat.'
+const AWAY_TEXT = tk('Siteden çıktığında sayaç duraklatıldı. Devam etmek için Başlat.')
 
 const PHASE_TEXT = {
-  break: (p) => `Odak bloku bitti. ${p.break} dakikalık mola başladı.`,
-  focus: (p) => `Mola bitti. ${p.focus} dakikalık odak bloku başladı.`,
+  break: (p) => t('Odak bloku bitti. {{break}} dakikalık mola başladı.', { break: p.break }),
+  focus: (p) => t('Mola bitti. {{focus}} dakikalık odak bloku başladı.', { focus: p.focus }),
 }
 
 // Sekme arka plandayken gösterilen tarayıcı bildirimi (bkz. notify.js).
 const NOTIFY_TEXT = {
-  break: { title: 'Mola zamanı', body: (p) => `Odak bloku bitti. ${p.break} dakika mola.` },
-  focus: { title: 'Odak zamanı', body: (p) => `Mola bitti. ${p.focus} dakikalık odak bloku başladı.` },
+  break: { get title() { return t('Mola zamanı') }, body: (p) => t('Odak bloku bitti. {{break}} dakika mola.', { break: p.break }) },
+  focus: { get title() { return t('Odak zamanı') }, body: (p) => t('Mola bitti. {{focus}} dakikalık odak bloku başladı.', { focus: p.focus }) },
 }
 
 /**
@@ -151,14 +152,14 @@ export default function usePomodoro({ track = true } = {}) {
     const saved = track && readTimer()
     if (!saved) return { timer: idle(PRESETS[0].id), away: false }
     const leftAt = siteLeftAt()
-    const t = leftAt === null ? saved : pausePomodoroAt(saved, leftAt, phaseSecs(presetOf(saved.preset), saved.phase))
-    return { timer: t, away: t !== saved }
+    const tm = leftAt === null ? saved : pausePomodoroAt(saved, leftAt, phaseSecs(presetOf(saved.preset), saved.phase))
+    return { timer: tm, away: tm !== saved }
   })
   const [timer, setTimer] = useState(start.timer)
   const [stats, setStats] = useState(readStats)
   const [history, setHistory] = useState(readHistory)
   const [completed, setCompleted] = useState(0)
-  const [notice, setNotice] = useState(() => (start.away ? { id: Date.now(), text: AWAY_TEXT } : null))
+  const [notice, setNotice] = useState(() => (start.away ? { id: Date.now(), text: t(AWAY_TEXT) } : null))
   const [hold, setHold] = useState(false)
   const [announcement, setAnnouncement] = useState(null)
   // Bugünkü sayıma eklenen son dakikalar: { id, minutes }. Sayaç kartında "+25 dk" olarak görünür.
@@ -194,10 +195,10 @@ export default function usePomodoro({ track = true } = {}) {
   }
 
   // Başka sekme sayacı zaten ilerlettiyse onunkini al; aynı blok iki kez sayılmasın.
-  const takenOver = (t) => {
+  const takenOver = (tm) => {
     if (!track) return false
     const stored = readTimer()
-    if (!stored || sameTimer(stored, t)) return false
+    if (!stored || sameTimer(stored, tm)) return false
     setTimer(stored)
     return true
   }
@@ -205,21 +206,21 @@ export default function usePomodoro({ track = true } = {}) {
   // Süresi dolarak biten aşama. Sıradaki aşama bitişten itibaren sayılır (sekme donduysa kaymaz).
   // Sıradaki aşama da çoktan bittiyse sayaç durur ve yeni odak blokuna hazır bekler: kullanıcı
   // yokken yeni blok başlamaz.
-  const finish = (t) => {
-    if (takenOver(t)) return
+  const finish = (tm) => {
+    if (takenOver(tm)) return
     const now = Date.now()
-    const late = now - t.endAt > LATE_MS
-    const tp = presetOf(t.preset)
-    if (t.phase === 'focus') {
-      if (dayOf(t.endAt) === today()) credit(tp.focus, 1)
+    const late = now - tm.endAt > LATE_MS
+    const tp = presetOf(tm.preset)
+    if (tm.phase === 'focus') {
+      if (dayOf(tm.endAt) === today()) credit(tp.focus, 1)
       if (!late) setCompleted((n) => n + 1)
     }
-    const phase = t.phase === 'focus' ? 'break' : 'focus'
+    const phase = tm.phase === 'focus' ? 'break' : 'focus'
     const secs = phaseSecs(tp, phase)
-    const endAt = t.endAt + secs * 1000
+    const endAt = tm.endAt + secs * 1000
     if (endAt > now) {
-      setTimer({ ...t, phase, remaining: leftOf({ running: true, endAt }, now), endAt })
-      if (late) note(t.phase === 'focus' ? 'Sen yokken odak bloku bitti; mola sürüyor.' : 'Sen yokken mola bitti; odak bloku sürüyor.')
+      setTimer({ ...tm, phase, remaining: leftOf({ running: true, endAt }, now), endAt })
+      if (late) note(tm.phase === 'focus' ? t('Sen yokken odak bloku bitti; mola sürüyor.') : t('Sen yokken mola bitti; odak bloku sürüyor.'))
       else {
         chime()
         if (track) notifyPhase(NOTIFY_TEXT[phase].title, NOTIFY_TEXT[phase].body(tp))
@@ -227,9 +228,9 @@ export default function usePomodoro({ track = true } = {}) {
       say(PHASE_TEXT[phase](tp))
       return
     }
-    setTimer(idle(t.preset))
-    note(t.phase === 'focus' ? 'Sen yokken odak bloku ve mola bitti. Yeni blok için Başlat.' : 'Sen yokken mola bitti. Yeni blok için Başlat.')
-    say('Seans bitti.')
+    setTimer(idle(tm.preset))
+    note(tm.phase === 'focus' ? t('Sen yokken odak bloku ve mola bitti. Yeni blok için Başlat.') : t('Sen yokken mola bitti. Yeni blok için Başlat.'))
+    say(t('Seans bitti.'))
   }
 
   // Kalıcılık: değişen sayaç yazılır; başka sekmenin yazdığı sayaç ve istatistik buraya alınır.
@@ -251,10 +252,10 @@ export default function usePomodoro({ track = true } = {}) {
       if (e.key === STATS_KEY) setStats(readStats())
       if (e.key === STATS_KEY || e.key === HISTORY_KEY) setHistory(readHistory())
       if (e.key !== TIMER_KEY) return
-      const t = parseTimer(e.newValue)
-      if (!t) return
+      const tm = parseTimer(e.newValue)
+      if (!tm) return
       written.current = e.newValue
-      setTimer((old) => (sameTimer(old, t) ? old : t))
+      setTimer((old) => (sameTimer(old, tm) ? old : tm))
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
@@ -268,7 +269,7 @@ export default function usePomodoro({ track = true } = {}) {
       if (done) return
       const left = leftOf(timer)
       if (left > 0) {
-        if (left !== timer.remaining) setTimer((t) => (t.endAt === timer.endAt ? { ...t, remaining: left } : t))
+        if (left !== timer.remaining) setTimer((tm) => (tm.endAt === timer.endAt ? { ...tm, remaining: left } : tm))
         return
       }
       done = true
@@ -313,8 +314,8 @@ export default function usePomodoro({ track = true } = {}) {
     document.title = fresh
       ? baseTitle.current
       : timer.running
-        ? `${formatClock(timer.remaining)} · ${timer.phase === 'focus' ? 'Odak' : 'Mola'} · ${baseTitle.current}`
-        : `⏸ ${formatClock(timer.remaining)} · Duraklatıldı · ${baseTitle.current}`
+        ? `${formatClock(timer.remaining)} · ${timer.phase === 'focus' ? t('Odak') : t('Mola')} · ${baseTitle.current}`
+        : t('⏸ {{formatClock}} · Duraklatıldı · {{current}}', { formatClock: formatClock(timer.remaining), current: baseTitle.current })
   }, [track, fresh, timer.remaining, timer.running, timer.phase])
   useEffect(() => {
     const base = baseTitle.current
@@ -326,8 +327,8 @@ export default function usePomodoro({ track = true } = {}) {
   // Not kendiliğinden kapanır; üstünde fare ya da odak varken bekler.
   useEffect(() => {
     if (!notice || hold) return undefined
-    const t = setTimeout(() => setNotice(null), notice.undo ? UNDO_MS : NOTE_MS)
-    return () => clearTimeout(t)
+    const tm = setTimeout(() => setNotice(null), notice.undo ? UNDO_MS : NOTE_MS)
+    return () => clearTimeout(tm)
   }, [notice, hold])
 
   // Bekleyen geri alma, sayaçla yapılan başka bir işlemden sonra geçersizdir.
@@ -338,8 +339,8 @@ export default function usePomodoro({ track = true } = {}) {
 
   const toggle = () =>
     act(() =>
-      setTimer((t) =>
-        t.running ? { ...t, running: false, remaining: Math.max(1, leftOf(t)) } : { ...t, running: true, endAt: Date.now() + t.remaining * 1000 },
+      setTimer((tm) =>
+        tm.running ? { ...tm, running: false, remaining: Math.max(1, leftOf(tm)) } : { ...tm, running: true, endAt: Date.now() + tm.remaining * 1000 },
       ),
     )
 
@@ -353,8 +354,8 @@ export default function usePomodoro({ track = true } = {}) {
     if (fresh && timer.phase === 'focus') return
     const snapshot = timer
     setTimer(idle(timer.preset))
-    note('Sayaç sıfırlandı.', { undo: snapshot })
-    say('Sayaç sıfırlandı.')
+    note(t('Sayaç sıfırlandı.'), { undo: snapshot })
+    say(t('Sayaç sıfırlandı.'))
   }
 
   // Geri alınan sayaç olduğu gibi döner; çalışıyorsa aradaki saniyeler de geçmiş sayılır. Atlama
@@ -364,7 +365,7 @@ export default function usePomodoro({ track = true } = {}) {
     setTimer(notice.undo)
     uncredit(notice.credited ?? 0)
     setNotice(null)
-    say(notice.kind === 'skip' ? 'Atlama geri alındı.' : 'Sıfırlama geri alındı.')
+    say(notice.kind === 'skip' ? t('Atlama geri alındı.') : t('Sıfırlama geri alındı.'))
   }
 
   // Atlanan odak blokunda yalnızca geçen dakikalar yazılır; pomodoro sayılmaz, avatar sevinmez.
@@ -380,7 +381,7 @@ export default function usePomodoro({ track = true } = {}) {
       const secs = phaseSecs(p, phase)
       setTimer({ ...timer, phase, remaining: secs, endAt: Date.now() + secs * 1000 })
       note(phase === 'break' ? SKIP_TEXT.toBreak(minutes) : SKIP_TEXT.toFocus, { undo: snapshot, credited: minutes, kind: 'skip' })
-      say(phase === 'break' ? `Molaya geçildi, ${p.break} dakika.` : `Odağa geçildi, ${p.focus} dakika.`)
+      say(phase === 'break' ? t('Molaya geçildi, {{break}} dakika.', { break: p.break }) : t('Odağa geçildi, {{focus}} dakika.', { focus: p.focus }))
     })
 
   const dismissNotice = useCallback(() => setNotice(null), [])
@@ -415,6 +416,6 @@ export const formatClock = (secs) => `${String(Math.floor(secs / 60)).padStart(2
 export function formatMinutes(min) {
   const h = Math.floor(min / 60)
   const m = min % 60
-  if (!h) return `${m} dk`
-  return m ? `${h} sa ${m} dk` : `${h} sa`
+  if (!h) return t('{{m}} dk', { m })
+  return m ? t('{{h}} sa {{m}} dk', { h, m }) : t('{{h}} sa', { h })
 }

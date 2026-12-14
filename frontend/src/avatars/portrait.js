@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js'
 // Portre ayarları (kişi kartındaki yakın plan): poz, ifade, arka plan, çerçeve ve renkleri, eldeki eşya,
 // kadraj ve açı. Hepsi avatarın tek `portrait` alanında noktayla ayrılmış paketlenir
 // ("wave.wink.grad.polaroid.4c0.phone.bt"): sunucu avatarı en çok 64 alan ve değer başına 40 karakterle
@@ -7,24 +8,24 @@
 // portraitShot.js'te, duruşlar poses.js'te (PORTRAIT_SHOTS, portraitPose).
 
 export const PORTRAIT_POSES = [
-  { id: 'stand', label: 'Ayakta' },
-  { id: 'wave', label: 'El sallama' },
-  { id: 'think', label: 'Düşünme' },
-  { id: 'chin', label: 'Çene ellerde' },
-  { id: 'music', label: 'Müzik' },
-  { id: 'thumb', label: 'Başparmak' },
-  { id: 'salute', label: 'Selam' },
-  { id: 'cheer', label: 'Sevinç' },
-  { id: 'hips', label: 'Eller belde' },
-  { id: 'cross', label: 'Kollar bağlı' },
+  { id: 'stand', get label() { return t('Ayakta') } },
+  { id: 'wave', get label() { return t('El sallama') } },
+  { id: 'think', get label() { return t('Düşünme') } },
+  { id: 'chin', get label() { return t('Çene ellerde') } },
+  { id: 'music', get label() { return t('Müzik') } },
+  { id: 'thumb', get label() { return t('Başparmak') } },
+  { id: 'salute', get label() { return t('Selam') } },
+  { id: 'cheer', get label() { return t('Sevinç') } },
+  { id: 'hips', get label() { return t('Eller belde') } },
+  { id: 'cross', get label() { return t('Kollar bağlı') } },
 ]
 
 export const PORTRAIT_FACES = [
-  { id: 'smile', label: 'Gülümseme' },
-  { id: 'calm', label: 'Nötr' },
-  { id: 'wow', label: 'Şaşkın' },
-  { id: 'wink', label: 'Göz kırpma' },
-  { id: 'firm', label: 'Kararlı' },
+  { id: 'smile', get label() { return t('Gülümseme') } },
+  { id: 'calm', get label() { return t('Nötr') } },
+  { id: 'wow', get label() { return t('Şaşkın') } },
+  { id: 'wink', get label() { return t('Göz kırpma') } },
+  { id: 'firm', get label() { return t('Kararlı') } },
 ]
 
 // Yüz parçaları (render.writeParts): mouth, brow, lid (false açık, 'r' sağ göz kapalı).
@@ -40,74 +41,74 @@ export const FACE_PARTS = {
 // Arka plan türü; renkleri kullanıcı seçer (c1, c2). two: ikinci renk kullanılır (gradyanda bitiş, desende
 // desenin rengi).
 export const PORTRAIT_BACKGROUNDS = [
-  { id: 'none', label: 'Yok' },
-  { id: 'flat', label: 'Düz' },
-  { id: 'grad', label: 'Gradyan', two: true },
-  { id: 'dots', label: 'Puantiye', two: true },
-  { id: 'grid', label: 'Izgara', two: true },
-  { id: 'stars', label: 'Yıldızlar', two: true },
+  { id: 'none', get label() { return t('Yok') } },
+  { id: 'flat', get label() { return t('Düz') } },
+  { id: 'grad', get label() { return t('Gradyan') }, two: true },
+  { id: 'dots', get label() { return t('Puantiye') }, two: true },
+  { id: 'grid', get label() { return t('Izgara') }, two: true },
+  { id: 'stars', get label() { return t('Yıldızlar') }, two: true },
 ]
 
 // Çerçeve kartta CSS ile (PersonCard.css, data-frame, --frame-color), indirilen PNG'de portraitShot.framedPortraitBlob
 // ile çizilir. color: çerçeve
 // seçilince gelen renk (sonra değiştirilebilir).
 export const PORTRAIT_FRAMES = [
-  { id: 'none', label: 'Yok' },
-  { id: 'polaroid', label: 'Polaroid', color: 'white' },
-  { id: 'voxel', label: 'Voxel', color: 'wood' },
-  { id: 'neon', label: 'Neon', color: 'cyan' },
-  { id: 'badge', label: 'Rozet', color: 'coral' },
+  { id: 'none', get label() { return t('Yok') } },
+  { id: 'polaroid', get label() { return t('Polaroid') }, color: 'white' },
+  { id: 'voxel', get label() { return t('Voxel') }, color: 'wood' },
+  { id: 'neon', get label() { return t('Neon') }, color: 'cyan' },
+  { id: 'badge', get label() { return t('Rozet') }, color: 'coral' },
 ]
 
 // Portre renkleri: açık pastellerden koyulara. Sıra kayıtta karakter olarak durur: yeni renk yalnızca sona.
 export const PORTRAIT_COLORS = [
-  { id: 'white', label: 'Beyaz', color: '#fbf8f1' },
-  { id: 'cream', label: 'Krem', color: '#efe4cf' },
-  { id: 'sand', label: 'Kum', color: '#e3c48f' },
-  { id: 'sun', label: 'Güneş', color: '#f2cf72' },
-  { id: 'peach', label: 'Şeftali', color: '#f6b26b' },
-  { id: 'coral', label: 'Mercan', color: '#e2734f' },
-  { id: 'red', label: 'Kırmızı', color: '#c8433a' },
-  { id: 'rose', label: 'Gül', color: '#eebfc4' },
-  { id: 'pink', label: 'Pembe', color: '#e2559a' },
-  { id: 'lilac', label: 'Leylak', color: '#b9a3dc' },
-  { id: 'purple', label: 'Mor', color: '#8e5aa8' },
-  { id: 'sky', label: 'Gök', color: '#a9cdea' },
-  { id: 'cyan', label: 'Camgöbeği', color: '#3be0e6' },
-  { id: 'blue', label: 'Mavi', color: '#2d5f9a' },
-  { id: 'navy', label: 'Lacivert', color: '#232a4a' },
-  { id: 'mint', label: 'Nane', color: '#b5dcc4' },
-  { id: 'teal', label: 'Petrol', color: '#2f7a63' },
-  { id: 'forest', label: 'Orman', color: '#3f7a52' },
-  { id: 'wood', label: 'Ahşap', color: '#7a4e2c' },
-  { id: 'night', label: 'Gece', color: '#12142c' },
+  { id: 'white', get label() { return t('Beyaz') }, color: '#fbf8f1' },
+  { id: 'cream', get label() { return t('Krem') }, color: '#efe4cf' },
+  { id: 'sand', get label() { return t('Kum') }, color: '#e3c48f' },
+  { id: 'sun', get label() { return t('Güneş') }, color: '#f2cf72' },
+  { id: 'peach', get label() { return t('Şeftali') }, color: '#f6b26b' },
+  { id: 'coral', get label() { return t('Mercan') }, color: '#e2734f' },
+  { id: 'red', get label() { return t('Kırmızı') }, color: '#c8433a' },
+  { id: 'rose', get label() { return t('Gül') }, color: '#eebfc4' },
+  { id: 'pink', get label() { return t('Pembe') }, color: '#e2559a' },
+  { id: 'lilac', get label() { return t('Leylak') }, color: '#b9a3dc' },
+  { id: 'purple', get label() { return t('Mor') }, color: '#8e5aa8' },
+  { id: 'sky', get label() { return t('Gök') }, color: '#a9cdea' },
+  { id: 'cyan', get label() { return t('Camgöbeği') }, color: '#3be0e6' },
+  { id: 'blue', get label() { return t('Mavi') }, color: '#2d5f9a' },
+  { id: 'navy', get label() { return t('Lacivert') }, color: '#232a4a' },
+  { id: 'mint', get label() { return t('Nane') }, color: '#b5dcc4' },
+  { id: 'teal', get label() { return t('Petrol') }, color: '#2f7a63' },
+  { id: 'forest', get label() { return t('Orman') }, color: '#3f7a52' },
+  { id: 'wood', get label() { return t('Ahşap') }, color: '#7a4e2c' },
+  { id: 'night', get label() { return t('Gece') }, color: '#12142c' },
 ]
 
 // Eldeki eşya: prop modeldeki eşya parçası (model.PROPS), hands: kaç elle tutulur. Tek elle tutulan, pozun
 // boş elinde durur (sağ el doluysa sol); iki elle tutulan yalnızca iki eli boş pozda (ayakta). Tutuş
 // duruşu eşyanın biçimine göre (poses.js PORTRAIT_HOLDS).
 export const PORTRAIT_ITEMS = [
-  { id: 'none', label: 'Yok' },
-  { id: 'mug', label: 'Kupa', prop: 'mug', hands: 1 },
-  { id: 'tea', label: 'Çay', prop: 'teaGlass', hands: 1 },
-  { id: 'cup', label: 'Karton bardak', prop: 'paperCup', hands: 1 },
-  { id: 'simit', label: 'Simit', prop: 'simit', hands: 1 },
-  { id: 'phone', label: 'Telefon', prop: 'phone', hands: 1 },
-  { id: 'book', label: 'Kitap', prop: 'book', hands: 2 },
-  { id: 'pad', label: 'Tablet', prop: 'tablet', hands: 2 },
+  { id: 'none', get label() { return t('Yok') } },
+  { id: 'mug', get label() { return t('Kupa') }, prop: 'mug', hands: 1 },
+  { id: 'tea', get label() { return t('Çay') }, prop: 'teaGlass', hands: 1 },
+  { id: 'cup', get label() { return t('Karton bardak') }, prop: 'paperCup', hands: 1 },
+  { id: 'simit', get label() { return t('Simit') }, prop: 'simit', hands: 1 },
+  { id: 'phone', get label() { return t('Telefon') }, prop: 'phone', hands: 1 },
+  { id: 'book', get label() { return t('Kitap') }, prop: 'book', hands: 2 },
+  { id: 'pad', get label() { return t('Tablet') }, prop: 'tablet', hands: 2 },
 ]
 
 // Kadraj ve açı tek karakterlik kimliklerle (kayıt kısa kalsın).
 export const PORTRAIT_CROPS = [
-  { id: 'c', label: 'Yakın' },
-  { id: 'b', label: 'Büst' },
-  { id: 'f', label: 'Boy' },
+  { id: 'c', get label() { return t('Yakın') } },
+  { id: 'b', get label() { return t('Büst') } },
+  { id: 'f', get label() { return t('Boy') } },
 ]
 export const PORTRAIT_ANGLES = [
-  { id: 'f', label: 'Önden' },
-  { id: 't', label: 'Hafif yan' },
-  { id: 's', label: 'Yandan' },
-  { id: 'h', label: 'Yukarıdan' },
+  { id: 'f', get label() { return t('Önden') } },
+  { id: 't', get label() { return t('Hafif yan') } },
+  { id: 's', get label() { return t('Yandan') } },
+  { id: 'h', get label() { return t('Yukarıdan') } },
 ]
 
 // İlk sürümde eşyalı pozlar vardı; şimdi ayakta duruş ve eşya.

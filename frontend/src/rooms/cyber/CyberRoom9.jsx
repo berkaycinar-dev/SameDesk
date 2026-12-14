@@ -1,4 +1,5 @@
 import CyberScene from './CyberScene'
+import { t } from '../../i18n/index.js'
 
 // 9 kişi · 10.5x8.5 · 3 kapsül masa, hologram adası, lounge; zırhlı kapı, sunucular, veri duvarı, drone, ramen otomatı, VR istasyonu.
 const LAYOUT = {
@@ -23,7 +24,7 @@ const LAYOUT = {
     { type: 'vr', x: 9.6, z: 3.4, facing: '-x' },
   ],
   spots: [
-    { id: 'window', label: 'Pencere kenarı', x: 0.85, z: 7.65 },
+    { id: 'window', get label() { return t('Pencere kenarı') }, x: 0.85, z: 7.65 },
   ],
 }
 

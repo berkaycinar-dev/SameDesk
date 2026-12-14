@@ -1,4 +1,5 @@
 import CampScene from './CampScene'
+import { t } from '../../i18n/index.js'
 
 // 1 kişi · 4.5x4.5 · ateş başında kamp sandalyesi, tek çadır.
 const LAYOUT = {
@@ -24,7 +25,7 @@ const LAYOUT = {
     { type: 'mushrooms', x: 2.3, z: 4.05 },
   ],
   spots: [
-    { id: 'lake', label: 'Göl kenarı', x: 0.75, z: 3.9 },
+    { id: 'lake', get label() { return t('Göl kenarı') }, x: 0.75, z: 3.9 },
   ],
 }
 

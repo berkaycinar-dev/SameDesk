@@ -1,4 +1,5 @@
 import TeaGardenScene from './TeaGardenScene'
+import { t } from '../../i18n/index.js'
 
 // 7 kişi · 9x7.5 · üç masa, mermer çeşme, denize bakan sedir köşesi, simitçi, çınar altı.
 const LAYOUT = {
@@ -26,7 +27,7 @@ const LAYOUT = {
     { type: 'menuBoard', x: 3.47, z: 0.95, facing: 20 },
   ],
   spots: [
-    { id: 'sea', label: 'Deniz kenarı', x: 1, z: 6.95 },
+    { id: 'sea', get label() { return t('Deniz kenarı') }, x: 1, z: 6.95 },
   ],
 }
 

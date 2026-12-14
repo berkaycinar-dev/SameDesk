@@ -9,6 +9,7 @@ import { formatMinutes } from './usePomodoro'
 import useWorkingOn from './workingOn'
 import { weekOf } from './weekStats'
 import './ProfilePage.css'
+import { t, tJsx, tk, dateLocale } from '../i18n/index.js'
 
 // Profil sayfası (header menüsünde Profilim). /profil kendi profilin, /profil/<kullanıcı adı> başkasınınki.
 // Kendi profilinde istatistikler bu tarayıcıdaki odak geçmişinden (son 35 gün) gelir; kapak rengi, hakkımda ve
@@ -16,58 +17,55 @@ import './ProfilePage.css'
 // profili sunucudan okunamadığı için kullanıcı adından üretilen örnek veriyle çizilir ve bunu söyler.
 // shortcut: profil ve başkasının istatistikleri sunucuda yok; profil ucu gelince loadProfile/sampleOf yerine API okunmalı
 const COPY = {
-  sample: 'Örnek profil: başkalarının profili henüz sunucudan gelmiyor; bu sayfa nasıl görüneceğini gösterir.',
-  edit: 'Profili düzenle',
-  settings: 'Ayarlar',
-  // kullanıcının yazdığı iş iki sabit parçanın arasına girer: Şu an <iş> üzerinde çalışıyor
-  workingBefore: 'Şu an',
-  workingAfter: 'üzerinde çalışıyor',
-  stats: 'İstatistikler',
-  firstSteps: 'İlk pomodoronu bitirince takvimin ve rozetlerin dolmaya başlar.',
-  week: 'Bu hafta',
-  weekGoal: (pct) => `Hedef: %${pct}`,
-  weekDays: (n) => (n ? `${n} gün çalışıldı` : 'Bu hafta henüz başlamadı'),
-  total: 'Son 5 hafta',
-  totalSub: (p, d) => `${p} pomodoro · ${d} gün`,
-  streak: 'Seri',
-  streakValue: (n) => `${n} gün`,
-  streakLongest: (n) => `En uzunu ${n} gün`,
-  streakStart: 'Bugün bir pomodoro seriyi başlatır',
-  streakNone: 'Şu an seri yok',
-  best: 'En iyi gün',
-  bestNone: 'Henüz yok',
-  calendar: 'Odak takvimi',
-  calendarSummary: (days, total) => `Son 5 haftada ${days} gün çalışıldı, toplam ${total}.`,
-  calendarDay: (d) => `${d.weekday}, ${d.label}${d.today ? ' (bugün)' : ''}: ${d.minutes ? `${formatMinutes(d.minutes)}, ${d.pomodoros} pomodoro` : 'çalışılmadı'}`,
-  calendarGroup: 'Günler. Ok tuşlarıyla gez.',
-  weekdays: ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'],
-  today: 'bugün',
-  idle: 'Çalışılmadı',
-  less: 'Az',
-  more: 'Çok',
-  badges: 'Rozetler',
+  get sample() { return t('Örnek profil: başkalarının profili henüz sunucudan gelmiyor; bu sayfa nasıl görüneceğini gösterir.') },
+  get edit() { return t('Profili düzenle') },
+  get settings() { return t('Ayarlar') },
+  get stats() { return t('İstatistikler') },
+  get firstSteps() { return t('İlk pomodoronu bitirince takvimin ve rozetlerin dolmaya başlar.') },
+  get week() { return t('Bu hafta') },
+  weekGoal: (pct) => t('Hedef: %{{pct}}', { pct }),
+  weekDays: (n) => (n ? t('{{count}} gün çalışıldı', { count: n }) : t('Bu hafta henüz başlamadı')),
+  get total() { return t('Son 5 hafta') },
+  totalSub: (p, d) => `${t('{{count}} pomodoro', { count: p })} · ${t('{{count}} gün', { count: d })}`,
+  get streak() { return t('Seri') },
+  streakValue: (n) => t('{{count}} gün', { count: n }),
+  streakLongest: (n) => t('En uzunu {{count}} gün', { count: n }),
+  get streakStart() { return t('Bugün bir pomodoro seriyi başlatır') },
+  get streakNone() { return t('Şu an seri yok') },
+  get best() { return t('En iyi gün') },
+  get bestNone() { return t('Henüz yok') },
+  get calendar() { return t('Odak takvimi') },
+  calendarSummary: (days, total) => t('Son 5 haftada {{count}} gün çalışıldı, toplam {{total}}.', { count: days, total }),
+  calendarDay: (d) => `${d.weekday}, ${d.label}${d.today ? t(' (bugün)') : ''}: ${d.minutes ? t('{{formatMinutes}}, {{count}} pomodoro', { formatMinutes: formatMinutes(d.minutes), count: d.pomodoros }) : t('çalışılmadı')}`,
+  get calendarGroup() { return t('Günler. Ok tuşlarıyla gez.') },
+  get weekdays() { return [t('Pzt'), t('Sal'), t('Çar'), t('Per'), t('Cum'), t('Cmt'), t('Paz')] },
+  get today() { return t('bugün') },
+  get idle() { return t('Çalışılmadı') },
+  get less() { return t('Az') },
+  get more() { return t('Çok') },
+  get badges() { return t('Rozetler') },
   badgeCount: (n, all) => `${n} / ${all}`,
-  earned: 'Kazanıldı',
-  locked: 'Kilitli',
-  progress: (b) => (b.need > 1 ? `${b.have} / ${b.need}${b.unit ? ` ${b.unit}` : ''}` : 'Henüz değil'),
-  emptyBio: 'Kendinden kısaca bahset',
+  get earned() { return t('Kazanıldı') },
+  get locked() { return t('Kilitli') },
+  progress: (b) => (b.need > 1 ? `${b.have} / ${b.need}${b.unit ? ` ${b.unit}` : ''}` : t('Henüz değil')),
+  get emptyBio() { return t('Kendinden kısaca bahset') },
   // düzenleme
-  editTitle: 'Profili düzenle',
-  bio: 'Hakkımda',
+  get editTitle() { return t('Profili düzenle') },
+  get bio() { return t('Hakkımda') },
   bioHint: (n, max) => `${n} / ${max}`,
-  cover: 'Kapak rengi',
-  blocks: 'Görünen bloklar',
-  blockNames: { stats: 'İstatistikler', calendar: 'Odak takvimi', badges: 'Rozetler' },
-  save: 'Kaydet',
-  cancel: 'Vazgeç',
-  localOnly: 'Değişiklikler şimdilik yalnızca bu tarayıcıda saklanır.',
+  get cover() { return t('Kapak rengi') },
+  get blocks() { return t('Görünen bloklar') },
+  blockNames: { get stats() { return t('İstatistikler') }, get calendar() { return t('Odak takvimi') }, get badges() { return t('Rozetler') } },
+  get save() { return t('Kaydet') },
+  get cancel() { return t('Vazgeç') },
+  get localOnly() { return t('Değişiklikler şimdilik yalnızca bu tarayıcıda saklanır.') },
 }
 
 // her rozetin kendi simgesi; kilitliyken aynı simge soluk çizilir
 const BADGE_ICONS = { first: 'focus', streak3: 'walk', streak7: 'trophy', hours10: 'stopwatch', goals5: 'flag', github: 'github' }
 
 const BIO_MAX = 160
-const SAMPLE_BIOS = ['Sabahları kodluyorum, akşamları kitap.', 'Tez yazıyorum; pomodoro olmadan olmuyor.', 'Frontend geliştirici. Kahve + lo-fi.', 'KPSS hazırlığı, her gün 4 saat.']
+const SAMPLE_BIOS = [tk('Sabahları kodluyorum, akşamları kitap.'), tk('Tez yazıyorum; pomodoro olmadan olmuyor.'), tk('Frontend geliştirici. Kahve + lo-fi.'), tk('KPSS hazırlığı, her gün 4 saat.')]
 const DEFAULT_PROFILE = { bio: '', cover: DEFAULT_COVER, show: { stats: true, calendar: true, badges: true } }
 const keyOf = (username) => `samedesk.profile.${username}`
 
@@ -95,7 +93,7 @@ function sampleOf(username) {
     name: username,
     avatar: randomAvatar(rnd, username),
     history: sampleHistory(rnd),
-    profile: { ...DEFAULT_PROFILE, bio: SAMPLE_BIOS[Math.floor(rnd() * SAMPLE_BIOS.length)], cover: COVERS[Math.floor(rnd() * COVERS.length)].id },
+    profile: { ...DEFAULT_PROFILE, bio: t(SAMPLE_BIOS[Math.floor(rnd() * SAMPLE_BIOS.length)]), cover: COVERS[Math.floor(rnd() * COVERS.length)].id },
     githubLinked: rnd() < 0.5,
   }
 }
@@ -149,7 +147,7 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
           <p className="profile__working">
             <Icon name="type" size={18} />
             <span>
-              {COPY.workingBefore} <strong>{view.work}</strong> {COPY.workingAfter}
+              {tJsx('Şu an {{work}} üzerinde çalışıyor', { work: <strong>{view.work}</strong> })}
             </span>
           </p>
         )}
@@ -185,24 +183,24 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
 }
 
 function StatsCard({ history, weeklyGoal, mine }) {
-  const t = totalsOf(history)
+  const tm = totalsOf(history)
   const week = weekOf(history)
   const streak = streakOf(history)
   const longest = longestStreakOf(history)
   const weekDays = week.days.filter((d) => d.minutes > 0).length
   const weekPct = weeklyGoal > 0 ? goalPercent(week.total, weeklyGoal) : null
-  const bestLabel = t.bestDay ? new Date(`${t.bestDay}T12:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) : null
+  const bestLabel = tm.bestDay ? new Date(`${tm.bestDay}T12:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long' }) : null
   const tiles = [
     { id: 'streak', icon: 'flag', label: COPY.streak, value: COPY.streakValue(streak), sub: longest > 0 ? COPY.streakLongest(longest) : mine ? COPY.streakStart : COPY.streakNone },
     { id: 'week', icon: 'stopwatch', label: COPY.week, value: formatMinutes(week.total), sub: weekPct != null ? COPY.weekGoal(weekPct) : COPY.weekDays(weekDays), pct: weekPct },
-    { id: 'total', icon: 'grid', label: COPY.total, value: formatMinutes(t.minutes), sub: COPY.totalSub(t.pomodoros, t.days) },
-    { id: 'best', icon: 'trophy', label: COPY.best, value: t.best ? formatMinutes(t.best) : '–', sub: bestLabel ?? COPY.bestNone },
+    { id: 'total', icon: 'grid', label: COPY.total, value: formatMinutes(tm.minutes), sub: COPY.totalSub(tm.pomodoros, tm.days) },
+    { id: 'best', icon: 'trophy', label: COPY.best, value: tm.best ? formatMinutes(tm.best) : '–', sub: bestLabel ?? COPY.bestNone },
   ]
   return (
     <section className="site-card profile__card" aria-labelledby="profilIstatistik">
       <div className="profile__card-head">
         <h2 id="profilIstatistik">{COPY.stats}</h2>
-        {mine && t.minutes === 0 && <p className="site-muted">{COPY.firstSteps}</p>}
+        {mine && tm.minutes === 0 && <p className="site-muted">{COPY.firstSteps}</p>}
       </div>
       <dl className="profile__stats">
         {tiles.map((s) => (
@@ -235,7 +233,7 @@ function CalendarCard({ history }) {
   const weeks = calendarOf(history)
   const days = weeks.flat()
   const past = days.filter((d) => !d.future)
-  const t = totalsOf(history)
+  const tm = totalsOf(history)
   const [selected, setSelected] = useState(() => past.at(-1)?.key)
   const grid = useRef(null)
   const sel = past.find((d) => d.key === selected) ?? past.at(-1)
@@ -258,7 +256,7 @@ function CalendarCard({ history }) {
         <h2 id="profilTakvim">{COPY.calendar}</h2>
         <p className="site-muted">{range}</p>
       </div>
-      <p className="visually-hidden">{COPY.calendarSummary(t.days, formatMinutes(t.minutes))}</p>
+      <p className="visually-hidden">{COPY.calendarSummary(tm.days, formatMinutes(tm.minutes))}</p>
       <div className="profile__cal-weekdays" aria-hidden="true">
         {COPY.weekdays.map((w) => (
           <span key={w}>{w}</span>
@@ -295,7 +293,7 @@ function CalendarCard({ history }) {
           {sel.weekday}, {sel.label}
           {sel.today && <span className="profile__cal-today">{COPY.today}</span>}
         </strong>
-        <span>{sel.minutes ? `${formatMinutes(sel.minutes)} · ${sel.pomodoros} pomodoro` : COPY.idle}</span>
+        <span>{sel.minutes ? t('{{formatMinutes}} · {{count}} pomodoro', { formatMinutes: formatMinutes(sel.minutes), count: sel.pomodoros }) : COPY.idle}</span>
       </p>
       <div className="profile__cal-legend" aria-hidden="true">
         {COPY.less}

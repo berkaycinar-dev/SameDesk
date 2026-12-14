@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import RoomShot from './RoomShot'
 import { PortraitShot } from './PersonCard'
 import NavLink from './NavLink'
+import { t } from '../i18n/index.js'
 
 // Sitenin çerçevesi: marka, üst menü, açık/koyu mod düğmesi ve alt bilgi.
 
@@ -19,13 +20,13 @@ export function BrandMark({ size = 28 }) {
 }
 
 const MODE_COPY = {
-  label: 'Tema',
+  get label() { return t('Tema') },
   options: [
-    { id: 'light', label: 'Açık' },
-    { id: 'dark', label: 'Koyu' },
+    { id: 'light', get label() { return t('Açık') } },
+    { id: 'dark', get label() { return t('Koyu') } },
   ],
   // düğme yapacağı işi söyler: açıkken "Koyu moda geç"
-  toggle: { light: 'Koyu moda geç', dark: 'Açık moda geç' },
+  toggle: { get light() { return t('Koyu moda geç') }, get dark() { return t('Açık moda geç') } },
 }
 
 function ModeIcon({ id }) {
@@ -79,11 +80,12 @@ export function ModeToggle({ pref, onChange }) {
 }
 
 const USER_COPY = {
-  label: (name) => `Hesap menüsü: ${name}`,
-  profile: 'Profilim',
-  settings: 'Ayarlar',
-  help: 'Yardım / Geri bildirim',
-  logout: 'Çıkış yap',
+  label: (name) => t('Hesap menüsü: {{name}}', { name }),
+  get profile() { return t('Profilim') },
+  get avatar() { return t('Avatarım') },
+  get settings() { return t('Ayarlar') },
+  get help() { return t('Yardım / Geri bildirim') },
+  get logout() { return t('Çıkış yap') },
 }
 
 // Menüdeki bağlantıların simgeleri (yazının rengini alır)
@@ -102,8 +104,8 @@ const ICON_LOGOUT = 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12
 
 // Hesap menüsü: üst sağdaki ad ve baş harf. Fare üstüne gelince açılır (kısa gecikmeyle kapanır, kutuya
 // geçerken kapanmasın); tıklama, dokunma ve klavye de açar. Esc kapatır ve odağı düğmeye verir, dışarı
-// tıklama kapatır. İçinde: ad ve kullanıcı adı, Profilim (hesap ayarları), Ayarlar,
-// Yardım / Geri bildirim ve Çıkış yap. Avatarım menüde yok (sekmelerde var).
+// tıklama kapatır. İçinde: ad ve kullanıcı adı, Profilim, Avatarım, Ayarlar,
+// Yardım / Geri bildirim ve Çıkış yap.
 function UserMenu({ user, avatar, page, onGo, onLogout }) {
   const [open, setOpen] = useState(false)
   const wrapRef = useRef(null)
@@ -182,6 +184,10 @@ function UserMenu({ user, avatar, page, onGo, onLogout }) {
           <MenuIcon d={ICON_PROFILE} />
           {USER_COPY.profile}
         </NavLink>
+        <NavLink to="avatar" onGo={go} className="user-menu__item" aria-current={page === 'avatar' ? 'page' : undefined}>
+          <MenuIcon d={ICON_AVATAR} />
+          {USER_COPY.avatar}
+        </NavLink>
         <NavLink to="ayarlar" onGo={go} className="user-menu__item" aria-current={page === 'ayarlar' ? 'page' : undefined}>
           <MenuIcon d={ICON_SETTINGS} />
           {USER_COPY.settings}
@@ -223,6 +229,26 @@ const initials = (name) =>
     .join('')
 
 // Header yüksekliği --header-h değişkenine yazılır; oda sahnesi kalan alanı bununla hesaplar.
+// Telefonda üstteki sayfa adı sığmazsa yazı 1 px adımlarla en çok 16 px'e kadar küçülür, gene sığmazsa üç noktayla
+// kısalır ("Meine Seite", "Моя страница" 22 px'te taşıyordu). Geniş ekranda ad gizli: ölçü 0, dokunulmaz.
+function useFitTitle(headerRef, text) {
+  useLayoutEffect(() => {
+    const header = headerRef.current
+    if (!header) return undefined
+    const fit = () => {
+      const el = header.querySelector('.site-header__title')
+      if (!el) return
+      el.style.fontSize = ''
+      let size = parseFloat(getComputedStyle(el).fontSize)
+      while (el.scrollWidth > el.clientWidth && size > 16) el.style.fontSize = `${--size}px`
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(header)
+    return () => ro.disconnect()
+  }, [headerRef, text])
+}
+
 function useHeaderHeight() {
   const ref = useRef(null)
   useEffect(() => {
@@ -250,7 +276,7 @@ const NO_TABBAR = new Set(['oda', 'odam', 'olustur'])
 // Sayfam'a dönülür. Odadan çıkarmaz (sayaç ve oturum sürer).
 const BACK_TO = { oda: 'lobi', olustur: 'lobi', odam: 'sayfam' }
 // geri düğmesinin ekran okuyucu adı (ek uyumu sayfaya göre; çeviride tam cümle)
-const BACK_COPY = { lobi: 'Lobi’ye dön', sayfam: 'Sayfam’a dön' }
+const BACK_COPY = { get lobi() { return t('Lobi’ye dön') }, get sayfam() { return t('Sayfam’a dön') } }
 
 // wide: oda sayfalarında sahne tam genişlik; header da sayfa kabına değil sahnenin kenarına hizalanır.
 // Sekme simgeleri (yazının rengini alır): Sayfam ev, Odam masa başı (masa + ekran), Avatarım kare yüz, Lobi kapı.
@@ -268,10 +294,10 @@ const NavIcon = ({ id, size = 18 }) => (
 )
 
 const TIMER_COPY = {
-  state: (t) => (t.running ? (t.phase === 'break' ? 'Molada' : 'Odakta') : t.fresh ? 'Sayaç hazır' : 'Duraklatıldı'),
-  open: (t, state) => `${t.mode}: ${state}, ${t.clock}. Odam'ı aç`,
-  pause: 'Sayacı duraklat',
-  start: 'Sayacı başlat',
+  state: (tm) => (tm.running ? (tm.phase === 'break' ? t('Molada') : t('Odakta')) : tm.fresh ? t('Sayaç hazır') : t('Duraklatıldı')),
+  open: (tm, state) => t('{{mode}}: {{state}}, {{clock}}. Odam\'ı aç', { mode: tm.mode, state, clock: tm.clock }),
+  get pause() { return t('Sayacı duraklat') },
+  get start() { return t('Sayacı başlat') },
 }
 
 const PlayIcon = ({ size = 14 }) => (
@@ -326,6 +352,7 @@ export function SiteHeader({ user, avatar = null, pages, page, navPage = page, o
   const ref = useHeaderHeight()
   const current = pages.find((p) => p.id === navPage)
   const back = pages.find((p) => p.id === BACK_TO[page]) ?? null
+  useFitTitle(ref, back?.label ?? current?.label)
   const tabIndex = pages.findIndex((p) => p.id === navPage)
   // sekmeler sığmayınca (yatay telefon, tablet) kayar: seçili sekme görünür alana getirilir
   const dockRef = useRef(null)
@@ -363,7 +390,7 @@ export function SiteHeader({ user, avatar = null, pages, page, navPage = page, o
         )}
 
         {user && (
-          <nav className="site-nav site-nav--dock" aria-label="Ana menü" ref={dockRef}>
+          <nav className="site-nav site-nav--dock" aria-label={t('Ana menü')} ref={dockRef}>
             {pages.map((p) => (
               <NavLink key={p.id} to={p.id} onGo={onGo} aria-current={navPage === p.id ? 'page' : undefined}>
                 <NavIcon id={p.id} />
@@ -382,11 +409,11 @@ export function SiteHeader({ user, avatar = null, pages, page, navPage = page, o
           ) : (
             <>
               <NavLink to="giris" onGo={onGo} className="header-link" aria-current={page === 'giris' || page === 'sifremi-unuttum' ? 'page' : undefined}>
-                Giriş yap
+                {t('Giriş yap')}
               </NavLink>
               {/* tanıtım ve giriş/kayıt sayfalarında birincil eylem sayfanın kendisinde: üstteki düğme sakin kalır */}
               <NavLink to="kayit" onGo={onGo} className={`site-btn header-cta${QUIET_CTA.has(page) ? '' : ' site-btn--primary'}`} aria-current={page === 'kayit' ? 'page' : undefined}>
-                Kayıt ol
+                {t('Kayıt ol')}
               </NavLink>
             </>
           )}
@@ -395,7 +422,7 @@ export function SiteHeader({ user, avatar = null, pages, page, navPage = page, o
 
       {/* telefon: alttaki sekme çubuğu (başparmakla ulaşılır); masaüstünde gizli */}
       {user && !NO_TABBAR.has(page) && (
-        <nav className="site-tabbar" aria-label="Ana menü" style={{ '--tab-n': pages.length, '--tab-i': tabIndex }}>
+        <nav className="site-tabbar" aria-label={t('Ana menü')} style={{ '--tab-n': pages.length, '--tab-i': tabIndex }}>
           {tabIndex >= 0 && <span className="site-tabbar__slide" aria-hidden="true" />}
           {pages.map((p) => (
             <NavLink key={p.id} to={p.id} onGo={onGo} aria-current={navPage === p.id ? 'page' : undefined}>
@@ -422,17 +449,17 @@ export function SiteFooter({ onGo }) {
             <BrandMark size={22} />
             SameDesk
           </span>
-          <span>Kamerasız, sessiz, birlikte.</span>
+          <span>{t('Kamerasız, sessiz, birlikte.')}</span>
         </div>
-        <nav className="site-footer__nav" aria-label="Yasal">
+        <nav className="site-footer__nav" aria-label={t('Yasal')}>
           <NavLink to="kosullar" onGo={onGo}>
-            Kullanım koşulları
+            {t('Kullanım koşulları')}
           </NavLink>
           <NavLink to="gizlilik" onGo={onGo}>
-            Gizlilik politikası
+            {t('Gizlilik politikası')}
           </NavLink>
         </nav>
-        <span className="site-footer__copy">© 2026 SameDesk</span>
+        <span className="site-footer__copy">{t('© 2026 SameDesk')}</span>
       </div>
     </footer>
   )

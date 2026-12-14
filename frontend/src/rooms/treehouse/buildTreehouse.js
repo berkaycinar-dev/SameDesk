@@ -26,6 +26,7 @@ import {
   windowDesk,
   windowWall,
 } from './parts'
+import { t } from '../../i18n/index.js'
 
 const MAX_LAMP_LIGHTS = 4
 
@@ -36,21 +37,21 @@ const toYaw = (facing) => (typeof facing === 'number' ? (facing * Math.PI) / 180
 // Arka duvar boyunca dizilen parçalar; at: merkez x. spot: önünde mola halkası açılır.
 const WALLS = {
   hatch: { draw: (f) => hatch(f) },
-  shelf: { draw: (f, rnd, fx) => crateShelf(f, rnd, fx), spot: { id: 'shelf', label: 'Kitaplık', distance: 0.95 } },
-  cocoa: { draw: (f, rnd, fx) => cocoaCorner(f, fx), spot: { id: 'cocoa', label: 'Kakao köşesi', distance: 1.1 } },
+  shelf: { draw: (f, rnd, fx) => crateShelf(f, rnd, fx), spot: { id: 'shelf', get label() { return t('Kitaplık') }, distance: 0.95 } },
+  cocoa: { draw: (f, rnd, fx) => cocoaCorner(f, fx), spot: { id: 'cocoa', get label() { return t('Kakao köşesi') }, distance: 1.1 } },
 }
 
 // Zemine konan eşyalar; dünya eksenine hizalı çizilir, facing yalnızca mola halkasının yönünü
 // belirler.
 const PROPS = {
   // mercek yerel -x ucunda
-  telescope: { draw: (f) => telescope(f), spot: { id: 'telescope', label: 'Teleskop', distance: 0.95, stations: [[-0.62, 0, 0.05, Math.PI / 2, 'stand']] } },
+  telescope: { draw: (f) => telescope(f), spot: { id: 'telescope', get label() { return t('Teleskop') }, distance: 0.95, stations: [[-0.62, 0, 0.05, Math.PI / 2, 'stand']] } },
   // sol duvar dibinde, oturanlar odaya (+x) bakar
   bench: {
     draw: (f, rnd, fx, item) => logBench(f, item.length),
     spot: {
       id: 'bench',
-      label: 'Kütük bank',
+      get label() { return t('Kütük bank') },
       distance: 1.05,
       stations: (item) => [-1, 1].map((s) => [0.3, LOG_BENCH_SEAT, (s * item.length) / 4, Math.PI / 2, 'sit']),
     },
@@ -117,7 +118,7 @@ export function buildTreehouse(layout) {
     const { x, length } = layout.hammock
     const frame = root.frame(x, 0, tree.z)
     const { lie, swing } = hammock(frame, length, tree.z, fx)
-    addSpot('hammock', 'Hamak', root.point(x + length / 2, 0, tree.z + 1.0), stations([lie], frame, null, { swing }), Math.PI)
+    addSpot('hammock', t('Hamak'), root.point(x + length / 2, 0, tree.z + 1.0), stations([lie], frame, null, { swing }), Math.PI)
   }
   trunk(root.frame(tree.x, 0, tree.z), rnd, fx, room, { back: tree.z, reach: Math.min(width * 0.5, 5) })
 

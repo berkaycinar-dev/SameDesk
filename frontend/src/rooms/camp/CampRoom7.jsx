@@ -1,4 +1,5 @@
 import CampScene from './CampScene'
+import { t } from '../../i18n/index.js'
 
 // 7 kişi · 9x7.5 · dört oturak, dört çadır, iskele ve kano, piknik masası, hamak.
 const LAYOUT = {
@@ -38,7 +39,7 @@ const LAYOUT = {
     { type: 'mushrooms', x: 4, z: 7.1 },
   ],
   spots: [
-    { id: 'lake', label: 'Göl kenarı', x: 0.75, z: 6.9 },
+    { id: 'lake', get label() { return t('Göl kenarı') }, x: 0.75, z: 6.9 },
   ],
 }
 

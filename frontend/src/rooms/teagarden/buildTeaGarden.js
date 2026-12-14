@@ -27,6 +27,7 @@ import {
   teaCounter,
   teaTable,
 } from './parts'
+import { t } from '../../i18n/index.js'
 
 // Her ampul zinciri bir nokta ışık ekler; toplam en fazla 4.
 const MAX_LAMP_LIGHTS = 4
@@ -40,7 +41,7 @@ const toYaw = (facing) => (typeof facing === 'number' ? (facing * Math.PI) / 180
 
 // Zemine konan eşyalar. spot: önünde mola halkası açılır (distance sayı ya da item'a göre).
 const PROPS = {
-  tree: { draw: planeTree, spot: { id: 'tree', label: 'Çınar altı', distance: 1.2, stations: [[-0.3, 0.43, 0.46], [0.3, 0.43, 0.46]] } },
+  tree: { draw: planeTree, spot: { id: 'tree', get label() { return t('Çınar altı') }, distance: 1.2, stations: [[-0.3, 0.43, 0.46], [0.3, 0.43, 0.46]] } },
   olive: { draw: oliveTree },
   geranium: { draw: geraniumTin },
   cat: { draw: cat },
@@ -49,13 +50,13 @@ const PROPS = {
     // sini sehpa varsa halka sehpanın ötesinde açılır
     spot: {
       id: 'sedir',
-      label: 'Sedir',
+      get label() { return t('Sedir') },
       distance: (item) => (item.sini ? 1.55 : 0.85),
       stations: (item) => [-1, 1].map((s) => [s * Math.min((item.length ?? 1.8) / 4, (item.length ?? 1.8) / 2 - 0.3), 0.4, 0.07]),
     },
   },
   menuBoard: { draw: (f) => menuBoard(f) },
-  simitCart: { draw: (f) => simitCart(f), spot: { id: 'simit', label: 'Simitçi', distance: 0.95 } },
+  simitCart: { draw: (f) => simitCart(f), spot: { id: 'simit', get label() { return t('Simitçi') }, distance: 0.95 } },
   planter: { draw: (f, rnd, item) => planter(f, rnd, item.length) },
   pool: { draw: pool },
 }
@@ -66,10 +67,10 @@ const DECOR = {
   window: { draw: (f, rnd) => shutteredWindow(f, rnd) },
   lantern: { draw: (f, rnd, item) => lantern(f, item.y) },
   vine: { draw: (f, rnd) => bougainvillea(f, rnd) },
-  fountain: { draw: (f) => fountain(f), spot: { id: 'fountain', label: 'Çeşme', distance: 0.9 } },
+  fountain: { draw: (f) => fountain(f), spot: { id: 'fountain', get label() { return t('Çeşme') }, distance: 0.9 } },
   counter: {
     draw: (f, rnd, item, room) => teaCounter(f, item.length, rnd, room),
-    spot: { id: 'counter', label: 'Çay ocağı', distance: 1.1, center: true },
+    spot: { id: 'counter', get label() { return t('Çay ocağı') }, distance: 1.1, center: true },
   },
 }
 

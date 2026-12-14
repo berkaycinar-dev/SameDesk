@@ -1,4 +1,5 @@
 import SpaceScene from './SpaceScene'
+import { t } from '../../i18n/index.js'
 
 // 5 kişi · 8x6.5 · 2+2+1 görev masası; koşu bandı ve bisiklet, teleskop.
 const LAYOUT = {
@@ -19,7 +20,7 @@ const LAYOUT = {
     { type: 'bike', x: 7.3, z: 5.55, facing: '-z' },
   ],
   spots: [
-    { id: 'window', label: 'Gözlem penceresi', x: 0.85, z: 5.65 },
+    { id: 'window', get label() { return t('Gözlem penceresi') }, x: 0.85, z: 5.65 },
   ],
 }
 

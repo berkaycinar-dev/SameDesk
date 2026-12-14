@@ -22,6 +22,7 @@ import {
   walls,
   windowBench,
 } from './parts'
+import { t } from '../../i18n/index.js'
 
 const WALL_HEIGHT = 3.4
 const SHELF_HEIGHT = 2.75
@@ -36,10 +37,10 @@ const PROPS = {
   bust: { draw: (f) => bust(f) },
   floorLamp: { draw: (f) => floorLamp(f) },
   sideTable: { draw: (f, rnd) => sideTable(f, rnd) },
-  tea: { draw: (f, rnd, room) => teaCorner(f, room), spot: { id: 'tea', label: 'Çay köşesi', distance: 0.95 } },
-  armchair: { draw: (f) => armchair(f), spot: { id: 'reading', label: 'Okuma koltuğu', distance: 1, stations: [[0, 0.5, 0.13]] } },
-  catalog: { draw: (f) => cardCatalog(f), spot: { id: 'catalog', label: 'Kart kataloğu', distance: 0.9 } },
-  vitrine: { draw: (f) => vitrine(f), spot: { id: 'vitrine', label: 'El yazması vitrini', distance: 0.95 } },
+  tea: { draw: (f, rnd, room) => teaCorner(f, room), spot: { id: 'tea', get label() { return t('Çay köşesi') }, distance: 0.95 } },
+  armchair: { draw: (f) => armchair(f), spot: { id: 'reading', get label() { return t('Okuma koltuğu') }, distance: 1, stations: [[0, 0.5, 0.13]] } },
+  catalog: { draw: (f) => cardCatalog(f), spot: { id: 'catalog', get label() { return t('Kart kataloğu') }, distance: 0.9 } },
+  vitrine: { draw: (f) => vitrine(f), spot: { id: 'vitrine', get label() { return t('El yazması vitrini') }, distance: 0.95 } },
 }
 
 const DECOR = { clock: (f, room) => wallClock(f, room), painting: (f) => painting(f), sign: (f) => quietSign(f) }
@@ -90,7 +91,7 @@ export function buildLibrary(layout) {
     windowBench(f, length)
     // minderde iki oturma yeri (yastık sol uçta), odaya dönük
     const seats = stations([0.25, 0.77].map((k) => [length * k, 0.53, 0.32]), f)
-    addSpot('window', 'Pencere kenarı', f.point(length / 2, 0, 1.05), seats, f.facing() + Math.PI)
+    addSpot('window', t('Pencere kenarı'), f.point(length / 2, 0, 1.05), seats, f.facing() + Math.PI)
   }
 
   for (const table of layout.tables ?? []) {

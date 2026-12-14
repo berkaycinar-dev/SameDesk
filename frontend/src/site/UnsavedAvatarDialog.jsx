@@ -1,13 +1,14 @@
 import { useEffect, useRef } from 'react'
 import Icon from './AvatarIcons'
+import { t } from '../i18n/index.js'
 
 const COPY = {
-  title: 'Avatarın kaydedilmedi',
-  body: 'Kaydetmeden çıkarsan değişiklikler kaydedilmeyecek ve avatarın son kaydettiğin hâline döner.',
-  stay: 'Vazgeç',
-  discard: 'Kaydetmeden çık',
-  save: 'Kaydet ve çık',
-  saving: 'Kaydediliyor…',
+  get title() { return t('Avatarın kaydedilmedi') },
+  get body() { return t('Kaydetmeden çıkarsan değişiklikler kaydedilmeyecek ve avatarın son kaydettiğin hâline döner.') },
+  get stay() { return t('Vazgeç') },
+  get discard() { return t('Kaydetmeden çık') },
+  get save() { return t('Kaydet ve çık') },
+  get saving() { return t('Kaydediliyor…') },
 }
 
 /**

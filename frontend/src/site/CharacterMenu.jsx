@@ -33,6 +33,7 @@ import Icon from './AvatarIcons'
 import { revealEl } from './scroll'
 import './CharacterMenu.css'
 import './PersonCard.css'
+import { lower, t, tk } from '../i18n/index.js'
 
 // Karakter menüsü: avatar atölyesinin düzenleyicisi. Her kategori bir satır; satırda o kategorinin bütün
 // seçenekleri yatay kaydırılabilen bir şeritte durur (saç, kıyafet ve aksesuarlarda voxel görsel, renklerde
@@ -42,14 +43,14 @@ import './PersonCard.css'
 // arasında gezer, Home/End ilk/son seçenek. Satıra gelince kamera o satırın bölgesine yaklaşır (zone).
 
 const ON_OFF = [
-  { id: 'on', label: 'Var' },
-  { id: 'off', label: 'Yok' },
+  { id: 'on', get label() { return t('Var') } },
+  { id: 'off', get label() { return t('Yok') } },
 ]
 const FIXED_COLOR_HATS = ['none', 'crown', 'viking', 'flowers']
 // Klavye kullanımı: menü grubuna aria-describedby ile bağlı, menüye girerken bir kez okunur (her şeritte
 // yinelenmez), ekranda yer kaplamaz (ok tuşları radiogroup'un olağan davranışı).
-const KEYS_HINT = 'Sol ve sağ ok tuşları seçeneği değiştirir, yukarı ve aşağı ok tuşları kategoriler arasında gezer; Home ve End ilk ve son seçeneğe gider.'
-const SECOND_HAIR = [{ id: 'none', label: 'Yok', color: null }, ...HAIR_COLORS]
+const KEYS_HINT = tk('Sol ve sağ ok tuşları seçeneği değiştirir, yukarı ve aşağı ok tuşları kategoriler arasında gezer; Home ve End ilk ve son seçeneğe gider.')
+const SECOND_HAIR = [{ id: 'none', get label() { return t('Yok') }, color: null }, ...HAIR_COLORS]
 
 // Portre satırı: bütün portre ayarları tek `portrait` alanında paketli (portrait.js); satır kendi parçasını okur ve yazar.
 // change: seçilen kimlikten başka parçalar da değişecekse (çerçeve seçilince kendi rengi gelir).
@@ -107,8 +108,8 @@ function PortraitThumb({ avatar, zoom = 1 }) {
 // Eldeki eşya satırı: pozda boş el yoksa kapalı; seçili eşya bu pozda tutulamıyorsa (iki elli eşya tek boş
 // elde) not düşer, eşya portrede görünmez ama seçimi kalır (poz değişince geri gelir).
 function itemNote({ pose, item }) {
-  if (!POSE_FREE_HANDS[pose]) return { disabled: true, note: 'bu pozda iki el de dolu' }
-  return itemFits(pose, item) ? {} : { note: 'iki elle tutulur: bu pozda görünmez' }
+  if (!POSE_FREE_HANDS[pose]) return { disabled: true, note: t('bu pozda iki el de dolu') }
+  return itemFits(pose, item) ? {} : { note: t('iki elle tutulur: bu pozda görünmez') }
 }
 
 // Satırlar: key satır kimliği ve avatar alanı (field verilirse alan o); color: renk satırı (nokta); thumbs:
@@ -121,93 +122,93 @@ function menuSections(a, n) {
   const bg = PORTRAIT_BACKGROUNDS.find((b) => b.id === portrait.bg)
   const pattern = bg.two && bg.id !== 'grad'
   const outfit = a.outfit
-  const hatLabel = HATS.find((h) => h.id === a.hat)?.label ?? 'Başlık'
+  const hatLabel = HATS.find((h) => h.id === a.hat)?.label ?? t('Başlık')
   return [
     {
-      title: 'Beden',
+      title: t('Beden'),
       icon: 'body',
       rows: [
-        { key: 'body', label: 'Beden', zone: 'full', options: BODIES },
-        { key: 'skin', label: 'Ten rengi', zone: 'face', options: SKIN_TONES, color: true },
-        { key: 'eyes', label: 'Göz rengi', zone: 'face', options: EYE_COLORS, color: true },
+        { key: 'body', label: t('Beden'), zone: 'full', options: BODIES },
+        { key: 'skin', label: t('Ten rengi'), zone: 'face', options: SKIN_TONES, color: true },
+        { key: 'eyes', label: t('Göz rengi'), zone: 'face', options: EYE_COLORS, color: true },
       ],
     },
     {
-      title: 'Saç ve yüz',
+      title: t('Saç ve yüz'),
       // dar çubukta (≤330 px menü, ~410 px altı telefon) kısa ad; bölümdeki her satır saç, kaş ya da sakal
-      short: 'Saç',
+      short: t('Saç'),
       icon: 'hair',
       rows: [
-        { key: 'hairStyle', label: 'Saç modeli', zone: 'face', options: HAIR_STYLES, thumbs: 'hair', hair: true },
+        { key: 'hairStyle', label: t('Saç modeli'), zone: 'face', options: HAIR_STYLES, thumbs: 'hair', hair: true },
         {
           key: 'bangs',
-          label: 'Kahkül',
+          label: t('Kahkül'),
           zone: 'face',
           options: ON_OFF,
           hair: true,
           get: (v) => (v ? 'on' : 'off'),
           put: (id) => id === 'on',
           disabled: NO_BANGS.includes(a.hairStyle),
-          note: NO_BANGS.includes(a.hairStyle) ? 'bu saç modelinde yok' : null,
+          note: NO_BANGS.includes(a.hairStyle) ? t('bu saç modelinde yok') : null,
         },
-        { key: 'hairColor', label: male ? 'Saç ve sakal rengi' : 'Saç rengi', zone: 'face', options: HAIR_COLORS, color: true, hair: true },
-        { key: 'hairColor2', label: 'İkinci saç rengi', zone: 'face', options: SECOND_HAIR, color: true, hair: true, note: n.hair2 },
-        { key: 'brows', label: 'Kaş', zone: 'face', options: BROW_MODES, hair: true, note: n.brow },
-        a.brows === 'custom' && { key: 'browColor', label: 'Kaş rengi', zone: 'face', options: HAIR_COLORS, color: true, hair: true },
-        male && { key: 'beard', label: 'Sakal', zone: 'face', options: BEARDS, thumbs: 'beard', hair: true },
-        male && { key: 'mustache', label: 'Bıyık', zone: 'face', options: MUSTACHES, thumbs: 'mustache', hair: true, note: n.mustache },
+        { key: 'hairColor', label: male ? t('Saç ve sakal rengi') : t('Saç rengi'), zone: 'face', options: HAIR_COLORS, color: true, hair: true },
+        { key: 'hairColor2', label: t('İkinci saç rengi'), zone: 'face', options: SECOND_HAIR, color: true, hair: true, note: n.hair2 },
+        { key: 'brows', label: t('Kaş'), zone: 'face', options: BROW_MODES, hair: true, note: n.brow },
+        a.brows === 'custom' && { key: 'browColor', label: t('Kaş rengi'), zone: 'face', options: HAIR_COLORS, color: true, hair: true },
+        male && { key: 'beard', label: t('Sakal'), zone: 'face', options: BEARDS, thumbs: 'beard', hair: true },
+        male && { key: 'mustache', label: t('Bıyık'), zone: 'face', options: MUSTACHES, thumbs: 'mustache', hair: true, note: n.mustache },
       ],
     },
     {
-      title: 'Kıyafet',
+      title: t('Kıyafet'),
       icon: 'clothes',
       rows: [
-        { key: 'top', label: 'Üst', zone: 'upper', options: TOPS, thumbs: 'top', note: n.topReplaced },
-        { key: 'topColor', label: outfit === 'dress' ? 'Elbise rengi' : outfit === 'onesie' ? 'Tulum rengi' : 'Üst rengi', zone: 'upper', options: CLOTH_COLORS, color: true },
-        { key: 'topPattern', label: outfit === 'dress' ? 'Elbise deseni' : outfit === 'onesie' ? 'Tulum deseni' : 'Üst deseni', zone: 'upper', options: PATTERNS },
-        a.topPattern !== 'none' && { key: 'topPatternColor', label: 'Desen rengi', zone: 'upper', options: CLOTH_COLORS, color: true, note: n.topPattern },
-        { key: 'bottom', label: 'Alt', zone: 'legs', options: BOTTOMS, thumbs: 'bottom', note: n.bottomReplaced },
-        { key: 'bottomColor', label: outfit === 'overalls' ? 'Salopet rengi' : 'Alt rengi', zone: 'legs', options: CLOTH_COLORS, color: true },
-        outfit !== 'dress' && outfit !== 'onesie' && { key: 'bottomPattern', label: outfit === 'overalls' ? 'Salopet deseni' : 'Alt deseni', zone: 'legs', options: PATTERNS },
-        outfit !== 'dress' && outfit !== 'onesie' && a.bottomPattern !== 'none' && { key: 'bottomPatternColor', label: 'Desen rengi', zone: 'legs', options: CLOTH_COLORS, color: true, note: n.bottomPattern },
-        { key: 'outfit', label: 'Tek parça', zone: 'full', options: OUTFITS, thumbs: 'outfit' },
-        { key: 'footwear', label: 'Ayakkabı', zone: 'feet', options: FOOTWEAR, thumbs: 'footwear' },
-        { key: 'shoes', label: 'Ayakkabı rengi', zone: 'feet', options: SHOE_COLORS, color: true },
+        { key: 'top', label: t('Üst'), zone: 'upper', options: TOPS, thumbs: 'top', note: n.topReplaced },
+        { key: 'topColor', label: outfit === 'dress' ? t('Elbise rengi') : outfit === 'onesie' ? t('Tulum rengi') : t('Üst rengi'), zone: 'upper', options: CLOTH_COLORS, color: true },
+        { key: 'topPattern', label: outfit === 'dress' ? t('Elbise deseni') : outfit === 'onesie' ? t('Tulum deseni') : t('Üst deseni'), zone: 'upper', options: PATTERNS },
+        a.topPattern !== 'none' && { key: 'topPatternColor', label: t('Desen rengi'), zone: 'upper', options: CLOTH_COLORS, color: true, note: n.topPattern },
+        { key: 'bottom', label: t('Alt'), zone: 'legs', options: BOTTOMS, thumbs: 'bottom', note: n.bottomReplaced },
+        { key: 'bottomColor', label: outfit === 'overalls' ? t('Salopet rengi') : t('Alt rengi'), zone: 'legs', options: CLOTH_COLORS, color: true },
+        outfit !== 'dress' && outfit !== 'onesie' && { key: 'bottomPattern', label: outfit === 'overalls' ? t('Salopet deseni') : t('Alt deseni'), zone: 'legs', options: PATTERNS },
+        outfit !== 'dress' && outfit !== 'onesie' && a.bottomPattern !== 'none' && { key: 'bottomPatternColor', label: t('Desen rengi'), zone: 'legs', options: CLOTH_COLORS, color: true, note: n.bottomPattern },
+        { key: 'outfit', label: t('Tek parça'), zone: 'full', options: OUTFITS, thumbs: 'outfit' },
+        { key: 'footwear', label: t('Ayakkabı'), zone: 'feet', options: FOOTWEAR, thumbs: 'footwear' },
+        { key: 'shoes', label: t('Ayakkabı rengi'), zone: 'feet', options: SHOE_COLORS, color: true },
       ],
     },
     // Aksesuar: takıldığı yere göre iki grup (baş / boyun ve bilek). Renk satırları yalnızca o rengi kullanan
     // bir öğe takılıyken görünür: başlık rengi başlığın, ortak renkler ise kullandığı öğelerin grubunda.
     {
-      title: 'Aksesuar',
+      title: t('Aksesuar'),
       icon: 'extras',
       rows: [
-        { key: 'hat', label: 'Başlık', zone: 'hat', options: HATS, thumbs: 'hat', group: 'Başta' },
-        !FIXED_COLOR_HATS.includes(a.hat) && { key: 'hatColor', label: `${hatLabel} rengi`, zone: 'hat', options: CLOTH_COLORS, color: true, group: 'Başta' },
-        { key: 'glasses', label: 'Gözlük', zone: 'face', options: GLASSES, thumbs: 'glasses', note: n.glasses, group: 'Başta' },
-        { key: 'headphones', label: 'Kulaklık', zone: a.headphones === 'neck' ? 'chest' : 'face', options: HEADPHONES, thumbs: 'headphones', note: n.phone, group: 'Başta' },
-        { key: 'earrings', label: 'Küpe', zone: 'face', options: EARRINGS, thumbs: 'earrings', note: n.ear, group: 'Başta' },
-        { key: 'neck', label: 'Boyun', zone: 'chest', options: NECKWEAR, thumbs: 'neck', group: 'Boyun ve bilek' },
-        { key: 'wrist', label: 'Bilek', zone: 'wrist', options: WRISTWEAR, thumbs: 'wrist', group: 'Boyun ve bilek' },
-        n.acc && { key: 'accessoryColor', label: 'Kumaş', zone: 'upper', options: CLOTH_COLORS, color: true, note: n.acc, group: 'Renkler' },
-        n.metal && { key: 'metal', label: 'Metal', zone: 'upper', options: METALS, color: true, note: n.metal, group: 'Renkler' },
+        { key: 'hat', label: t('Başlık'), zone: 'hat', options: HATS, thumbs: 'hat', group: t('Başta') },
+        !FIXED_COLOR_HATS.includes(a.hat) && { key: 'hatColor', label: t('{{hatLabel}} rengi', { hatLabel }), zone: 'hat', options: CLOTH_COLORS, color: true, group: t('Başta') },
+        { key: 'glasses', label: t('Gözlük'), zone: 'face', options: GLASSES, thumbs: 'glasses', note: n.glasses, group: t('Başta') },
+        { key: 'headphones', label: t('Kulaklık'), zone: a.headphones === 'neck' ? 'chest' : 'face', options: HEADPHONES, thumbs: 'headphones', note: n.phone, group: t('Başta') },
+        { key: 'earrings', label: t('Küpe'), zone: 'face', options: EARRINGS, thumbs: 'earrings', note: n.ear, group: t('Başta') },
+        { key: 'neck', label: t('Boyun'), zone: 'chest', options: NECKWEAR, thumbs: 'neck', group: t('Boyun ve bilek') },
+        { key: 'wrist', label: t('Bilek'), zone: 'wrist', options: WRISTWEAR, thumbs: 'wrist', group: t('Boyun ve bilek') },
+        n.acc && { key: 'accessoryColor', label: t('Kumaş'), zone: 'upper', options: CLOTH_COLORS, color: true, note: n.acc, group: t('Renkler') },
+        n.metal && { key: 'metal', label: t('Metal'), zone: 'upper', options: METALS, color: true, note: n.metal, group: t('Renkler') },
       ],
     },
     // Kişi kartındaki portre: odadakiler bunu görür
     {
-      title: 'Portre',
+      title: t('Portre'),
       icon: 'image',
       slot: 'portrait',
       rows: [
-        portraitRow(a, 'pose', 'Poz', PORTRAIT_POSES, { shot: poseShot }),
-        portraitRow(a, 'face', 'İfade', PORTRAIT_FACES, { shot: faceShot, shotZoom: 0.45 }),
-        portraitRow(a, 'item', 'Eldeki eşya', PORTRAIT_ITEMS, { thumbs: 'item', ...itemNote(portrait) }),
-        portraitRow(a, 'crop', 'Kadraj', PORTRAIT_CROPS),
-        portraitRow(a, 'angle', 'Açı', PORTRAIT_ANGLES),
-        portraitRow(a, 'bg', 'Arka plan', PORTRAIT_BACKGROUNDS),
-        bg.id !== 'none' && portraitRow(a, 'c1', bg.id === 'grad' ? 'Gradyan: 1. renk' : 'Zemin rengi', PORTRAIT_COLORS, { color: true }),
-        bg.two && portraitRow(a, 'c2', pattern ? 'Desen rengi' : 'Gradyan: 2. renk', PORTRAIT_COLORS, { color: true }),
-        portraitRow(a, 'frame', 'Çerçeve', PORTRAIT_FRAMES, { frames: true }, (id) => ({ frame: id, fc: PORTRAIT_FRAMES.find((f) => f.id === id).color ?? portrait.fc })),
-        portrait.frame !== 'none' && portraitRow(a, 'fc', 'Çerçeve rengi', PORTRAIT_COLORS, { color: true }),
+        portraitRow(a, 'pose', t('Poz'), PORTRAIT_POSES, { shot: poseShot }),
+        portraitRow(a, 'face', t('İfade'), PORTRAIT_FACES, { shot: faceShot, shotZoom: 0.45 }),
+        portraitRow(a, 'item', t('Eldeki eşya'), PORTRAIT_ITEMS, { thumbs: 'item', ...itemNote(portrait) }),
+        portraitRow(a, 'crop', t('Kadraj'), PORTRAIT_CROPS),
+        portraitRow(a, 'angle', t('Açı'), PORTRAIT_ANGLES),
+        portraitRow(a, 'bg', t('Arka plan'), PORTRAIT_BACKGROUNDS),
+        bg.id !== 'none' && portraitRow(a, 'c1', bg.id === 'grad' ? t('Gradyan: 1. renk') : t('Zemin rengi'), PORTRAIT_COLORS, { color: true }),
+        bg.two && portraitRow(a, 'c2', pattern ? t('Desen rengi') : t('Gradyan: 2. renk'), PORTRAIT_COLORS, { color: true }),
+        portraitRow(a, 'frame', t('Çerçeve'), PORTRAIT_FRAMES, { frames: true }, (id) => ({ frame: id, fc: PORTRAIT_FRAMES.find((f) => f.id === id).color ?? portrait.fc })),
+        portrait.frame !== 'none' && portraitRow(a, 'fc', t('Çerçeve rengi'), PORTRAIT_COLORS, { color: true }),
       ],
     },
   ].map((s) => ({ ...s, rows: s.rows.filter(Boolean) }))
@@ -358,7 +359,7 @@ const MenuRow = memo(function MenuRow({ r, i, on, value, arrows, groupStart, lab
         </div>
         <div className="cmenu__picker" data-arrows={arrows || undefined}>
           {arrows && (
-            <button type="button" className="cmenu__arrow" tabIndex={-1} disabled={r.disabled} aria-label={`Önceki ${r.label.toLocaleLowerCase('tr')}`} onClick={() => api.current.step(r.key, -1)}>
+            <button type="button" className="cmenu__arrow" tabIndex={-1} disabled={r.disabled} aria-label={t('Önceki {{toLocaleLowerCase}}', { toLocaleLowerCase: lower(r.label) })} onClick={() => api.current.step(r.key, -1)}>
               <Icon name="chevronLeft" size={20} />
             </button>
           )}
@@ -397,7 +398,7 @@ const MenuRow = memo(function MenuRow({ r, i, on, value, arrows, groupStart, lab
             })}
           </Strip>
           {arrows && (
-            <button type="button" className="cmenu__arrow" tabIndex={-1} disabled={r.disabled} aria-label={`Sonraki ${r.label.toLocaleLowerCase('tr')}`} onClick={() => api.current.step(r.key, 1)}>
+            <button type="button" className="cmenu__arrow" tabIndex={-1} disabled={r.disabled} aria-label={t('Sonraki {{toLocaleLowerCase}}', { toLocaleLowerCase: lower(r.label) })} onClick={() => api.current.step(r.key, 1)}>
               <Icon name="chevronRight" size={20} />
             </button>
           )}
@@ -546,6 +547,21 @@ export default function CharacterMenu({ avatar, set, notes, kit, onRow, slots = 
   const baseId = useId()
   const sectionRefs = useRef([])
   const [spy, setSpy, barRef] = useBarSpy(sectionRefs, sections.length)
+  // gösterge seçili sekmenin altına oturur. Dar menüde sekmeler adlarının uzunluğuna göre genişler ("Accessoires"
+  // "Körper"den geniş), bu yüzden konum ve genişlik ölçülür; ad (dil) ya da çubuk boyu değişince yeniden ölçülür.
+  const titles = sections.map((s) => s.title).join()
+  useLayoutEffect(() => {
+    const bar = barRef.current
+    if (!bar) return
+    const place = () => {
+      const btn = bar.querySelectorAll('button')[spy]
+      if (!btn) return
+      bar.style.setProperty('--mark-x', `${btn.offsetLeft}px`)
+      bar.style.setProperty('--mark-w', `${btn.offsetWidth}px`)
+    }
+    place()
+    return watchSize(bar, place)
+  }, [spy, titles, barRef])
   // bölüme atla: bölüm başı görünür alana gelir, odak başlığa geçer (klavye oradan devam eder). Gösterge
   // hemen hedefe kayar; kaydırma sürerken aradan geçilen bölümler onu oynatmaz.
   const jumpTo = (i) => {
@@ -642,13 +658,13 @@ export default function CharacterMenu({ avatar, set, notes, kit, onRow, slots = 
   const [setStrip] = useState(() => (key, el) => (strips.current[key] = el))
 
   return (
-    <div ref={rootRef} className="cmenu" role="group" aria-label="Karakter menüsü" aria-describedby={hintId} onBlur={(e) => e.relatedTarget && !e.currentTarget.contains(e.relatedTarget) && (focusedKey.current = null)}>
+    <div ref={rootRef} className="cmenu" role="group" aria-label={t('Karakter menüsü')} aria-describedby={hintId} onBlur={(e) => e.relatedTarget && !e.currentTarget.contains(e.relatedTarget) && (focusedKey.current = null)}>
       <p id={hintId} className="sr-only">
-        {KEYS_HINT}
+        {t(KEYS_HINT)}
       </p>
       {/* bölüm çubuğu: yapışkan; uzun menüde (telefonda ~3700 px) bölüme tek dokunuşla gidilir, kaydırırken
           görünen bölüm işaretlenir (aria-current + yükselen blok + koyu yazı) */}
-      <nav ref={barRef} className="cmenu__jumps material-sign material-sign--adaptive" aria-label="Menü bölümleri" style={{ '--count': sections.length, '--at': spy }}>
+      <nav ref={barRef} className="cmenu__jumps material-sign material-sign--adaptive" aria-label={t('Menü bölümleri')} style={{ '--count': sections.length, '--at': spy }}>
         {sections.map((s, i) => (
           <button key={s.title} type="button" onClick={() => jumpTo(i)} aria-current={spy === i ? 'true' : undefined} aria-label={s.short ? s.title : undefined}>
             <Icon name={s.icon} />

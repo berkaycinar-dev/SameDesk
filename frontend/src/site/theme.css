@@ -5,7 +5,8 @@
 /* Inter (OFL 1.1, fonts/inter/OFL.txt): kendi sunucumuzdan, değişken ağırlık yalnızca 400-700 (sitede
    kullanılan aralık). Türkçe çekirdek tek dosyada: temel Latin + Latin-1 + ğ Ğ ı İ ş Ş + tipografik
    noktalama; Türkçe metin yalnızca bu 29 KB'ı indirir. Diğer Latin genişletilmiş harfler (ā, ł, ő…)
-   ancak sayfada geçerse ikinci dosyayı indirir. Kapsam dışı yazılar (Kiril, emoji) sistem fontuna düşer. */
+   ancak sayfada geçerse ikinci dosyayı indirir. Kiril harfler (Rusça) üçüncü dosyada, yalnızca sayfada Kiril
+   yazı varken iner (19 KB). Kapsam dışı yazılar (emoji vb.) sistem fontuna düşer. */
 @font-face {
   font-family: Inter;
   font-style: normal;
@@ -26,6 +27,15 @@
   unicode-range: U+0100-011D, U+0120-012F, U+0132-0151, U+0154-015D, U+0160-02BA, U+02BD-02C5, U+02C7-02CC,
     U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
     U+20AD-20B9, U+20BB-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./fonts/inter/inter-cyrillic.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
 }
 
 /* yükleme sürerken yedek: Arial, Inter ölçülerine eşlenmiş (boyut ×1.0712, üst 0.9044 / alt 0.2252 em);

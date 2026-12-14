@@ -1,4 +1,5 @@
 import TeaGardenScene from './TeaGardenScene'
+import { t } from '../../i18n/index.js'
 
 // 2 kişi · 5x5 · karşılıklı tavla masası, köşede zeytin ağacı.
 const LAYOUT = {
@@ -21,7 +22,7 @@ const LAYOUT = {
     { type: 'cat', x: 4.05, z: 4.25, facing: 45 },
   ],
   spots: [
-    { id: 'sea', label: 'Deniz kenarı', x: 1, z: 4.45 },
+    { id: 'sea', get label() { return t('Deniz kenarı') }, x: 1, z: 4.45 },
   ],
 }
 

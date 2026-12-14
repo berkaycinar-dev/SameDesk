@@ -1,4 +1,5 @@
 import SpaceScene from './SpaceScene'
+import { t } from '../../i18n/index.js'
 
 // 1 kişi · 5x4.5 · tek kişilik görev masası; hava kilidi, kontrol paneli, hidroponik bahçe.
 const LAYOUT = {
@@ -12,7 +13,7 @@ const LAYOUT = {
     { type: 'hydro', at: 4.25, length: 1 },
   ],
   spots: [
-    { id: 'window', label: 'Gözlem penceresi', x: 0.85, z: 3.65 },
+    { id: 'window', get label() { return t('Gözlem penceresi') }, x: 0.85, z: 3.65 },
   ],
 }
 

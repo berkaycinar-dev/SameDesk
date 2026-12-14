@@ -32,6 +32,7 @@ import {
   stump,
   woodpile,
 } from './parts'
+import { t } from '../../i18n/index.js'
 
 // CampfireEffect ateşin kendi ışığını ekler; toplam nokta ışık en fazla 4 kalsın.
 const MAX_LAMP_LIGHTS = 3
@@ -53,14 +54,14 @@ const PROPS = {
   picnic: {
     draw: picnicTable,
     // masanın iki yanındaki sabit oturaklar
-    spot: { id: 'picnic', label: 'Piknik masası', distance: 1.2, stations: [[-0.3, 0.475, 0.555, Math.PI], [0.3, 0.475, -0.565, 0]] },
+    spot: { id: 'picnic', get label() { return t('Piknik masası') }, distance: 1.2, stations: [[-0.3, 0.475, 0.555, Math.PI], [0.3, 0.475, -0.565, 0]] },
   },
   woodpile: { draw: woodpile },
   cooler: { draw: (f) => cooler(f) },
   backpack: { draw: backpack },
   canoe: { draw: (f) => canoe(f) },
   // hamakta yatan: baş yastıkta (-x), ayaklar +x
-  hammock: { draw: hammock, spot: { id: 'hammock', label: 'Hamak', distance: 0.85, stations: [[0.1, 0.67, 0, Math.PI / 2, 'lie']] } },
+  hammock: { draw: hammock, spot: { id: 'hammock', get label() { return t('Hamak') }, distance: 0.85, stations: [[0.1, 0.67, 0, Math.PI / 2, 'lie']] } },
   signpost: { draw: (f) => signpost(f) },
   bush: { draw: bush },
   rock: { draw: rock },
@@ -125,14 +126,14 @@ export function buildCamp(layout) {
     TENTS[tent.type].draw(f, C.tents[tent.color])
     // uzaktakiler çadıra girip uyur: giriş, iç ve tepe noktası
     room.beds.push({ door: f.point(0, 0, TENTS[tent.type].door).toArray(), inside: f.point(0, 0, 0).toArray(), top: f.point(0, TENTS[tent.type].height, 0).toArray() })
-    if (tent.spot) addSpot('tent', 'Çadır', f.point(0, 0, TENTS[tent.type].distance), null, f.facing() + Math.PI)
+    if (tent.spot) addSpot('tent', t('Çadır'), f.point(0, 0, TENTS[tent.type].distance), null, f.facing() + Math.PI)
   }
 
   for (const { x, z, facing } of layout.lanterns ?? []) lanternPole(root.frame(x, 0, z, toYaw(facing ?? '+z')), room)
 
   if (dockZ !== undefined) {
     dock(root.frame(0, 0, dockZ), rnd)
-    addSpot('dock', 'İskele', { x: 0.85, z: dockZ })
+    addSpot('dock', t('İskele'), { x: 0.85, z: dockZ })
   }
 
   for (const item of layout.props ?? []) {

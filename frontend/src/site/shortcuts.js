@@ -1,14 +1,15 @@
+import { t } from '../i18n/index.js'
 // Odadaki kısayol listesi: odadaki "?" kutusu (RoomStage.ShortcutHelp) ve Ayarlar > Klavye kısayolları okur.
 export const KEYS_COPY = {
-  button: 'Kısayollar',
-  title: 'Kısayollar (?)',
+  get button() { return t('Kısayollar') },
+  get title() { return t('Kısayollar (?)') },
   list: [
-    { keys: ['Boşluk'], what: 'Başlat / duraklat' },
-    { keys: ['1', '2', '3'], what: 'Süre seç' },
-    { keys: ['F'], what: 'Odak modu' },
+    { get keys() { return [t('Boşluk')] }, get what() { return t('Başlat / duraklat') } },
+    { keys: ['1', '2', '3'], get what() { return t('Süre seç') } },
+    { keys: ['F'], get what() { return t('Odak modu') } },
     // yalnızca ortak odada (Odam'da Uzaktayım yok)
-    { keys: ['U'], what: 'Uzaktayım / döndüm', away: true },
-    { keys: ['Esc'], what: 'Odak modundan çık' },
-    { keys: ['?'], what: 'Bu liste' },
+    { keys: ['U'], get what() { return t('Uzaktayım / döndüm') }, away: true },
+    { get keys() { return [t('Esc')] }, get what() { return t('Odak modundan çık') } },
+    { keys: ['?'], get what() { return t('Bu liste') } },
   ],
 }

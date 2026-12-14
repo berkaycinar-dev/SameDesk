@@ -11,6 +11,7 @@ import { useQuality } from '../rooms/core/quality'
 import { GLOW_FLAT, lookGeometry, shadeLook, writeLooks } from './look'
 import { computeBones, createBoneMatrices, headTop, writeParts } from './render'
 import './AvatarPreview.css'
+import { t } from '../i18n/index.js'
 
 const BOX = new BoxGeometry()
 // atölyede bloom yok: parlayan parçalar doymuş renkte görünür
@@ -561,7 +562,7 @@ export default function AvatarPreview({ avatar, mode = 'focus', activity = 'read
       </Canvas>
       {hint && (
         <p className="avatar-preview__hint">
-          Sürükle: döndür{' '}· Tıkla: selam ver
+          {t('Sürükle: döndür')}{' '}{t('· Tıkla: selam ver')}
         </p>
       )}
     </div>

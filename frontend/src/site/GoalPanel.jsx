@@ -1,24 +1,25 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { DAILY_OPTIONS, GOAL_LIMITS, WEEKLY_OPTIONS, goalPercent } from './goals'
 import { formatMinutes } from './usePomodoro'
+import { percent, t } from '../i18n/index.js'
 
 const COPY = {
-  today: 'Bugün',
-  week: 'Bu hafta',
-  ringLabel: (what, pct) => `${what}: hedefin yüzde ${pct}'i`,
-  edit: 'Hedefleri düzenle',
-  title: 'Hedeflerin',
-  daily: 'Günlük hedef',
-  weekly: 'Haftalık hedef',
-  custom: 'Özel',
+  get today() { return t('Bugün') },
+  get week() { return t('Bu hafta') },
+  ringLabel: (what, pct) => t('{{what}}: hedefin yüzde {{pct}}\'i', { what, pct }),
+  get edit() { return t('Hedefleri düzenle') },
+  get title() { return t('Hedeflerin') },
+  get daily() { return t('Günlük hedef') },
+  get weekly() { return t('Haftalık hedef') },
+  get custom() { return t('Özel') },
   hours: 'saat',
-  customDaily: 'Özel günlük hedef, saat',
-  customWeekly: 'Özel haftalık hedef, saat',
-  range: (min, max) => `${min} ile ${max} arasında bir süre yaz.`,
-  tip: (daily, week) => `Günde ${daily}, haftada 5 gün çalışırsan ${week} eder. Hedeflerin Sayfam'da da görünür.`,
-  cancel: 'Vazgeç',
-  save: 'Kaydet',
-  close: 'Kapat',
+  get customDaily() { return t('Özel günlük hedef, saat') },
+  get customWeekly() { return t('Özel haftalık hedef, saat') },
+  range: (min, max) => t('{{min}} ile {{max}} arasında bir süre yaz.', { min, max }),
+  tip: (daily, week) => t('Günde {{daily}}, haftada 5 gün çalışırsan {{week}} eder. Hedeflerin Sayfam\'da da görünür.', { daily, week }),
+  get cancel() { return t('Vazgeç') },
+  get save() { return t('Kaydet') },
+  get close() { return t('Kapat') },
 }
 
 // "2:35" (saat:dakika) — küçük kartta dar yer
@@ -47,7 +48,7 @@ export function GoalSummary({ today, week, goals, onEdit }) {
           <MiniRing pct={dayPct} tone="day" label={COPY.ringLabel(COPY.today, dayPct)} />
           <span className="goal-mini__text">
             <span className="goal-mini__label">
-              {COPY.today} · %{dayPct}
+              {COPY.today} · {percent(dayPct)}
             </span>
             <span className="goal-mini__value">
               {clockOf(today)} / {formatMinutes(goals.daily)}
@@ -58,7 +59,7 @@ export function GoalSummary({ today, week, goals, onEdit }) {
           <MiniRing pct={weekPct} tone="week" label={COPY.ringLabel(COPY.week, weekPct)} />
           <span className="goal-mini__text">
             <span className="goal-mini__label">
-              {COPY.week} · %{weekPct}
+              {COPY.week} · {percent(weekPct)}
             </span>
             <span className="goal-mini__value">
               {clockOf(week)} / {formatMinutes(goals.weekly)}

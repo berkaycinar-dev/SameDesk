@@ -21,6 +21,7 @@ import {
   taskBoard,
   waterCooler,
 } from './parts'
+import { t } from '../../i18n/index.js'
 
 const MAX_LAMP_LIGHTS = 4
 
@@ -30,27 +31,27 @@ const toYaw = (facing) => (typeof facing === 'number' ? (facing * Math.PI) / 180
 
 // Zemine konan eşyalar. spot: önünde mola halkası açılır.
 const PROPS = {
-  sofa: { draw: sofa, spot: { id: 'lounge', label: 'Lounge', distance: 1.0, stations: [[-0.43, 0.48, 0.16], [0.43, 0.48, 0.16]] } },
+  sofa: { draw: sofa, spot: { id: 'lounge', get label() { return t('Lounge') }, distance: 1.0, stations: [[-0.43, 0.48, 0.16], [0.43, 0.48, 0.16]] } },
   coffeeTable: { draw: coffeeTable },
   beanBag: { draw: beanBag },
   pingPong: {
     draw: pingPong,
     // iki oyuncu masanın iki ucunda
-    spot: { id: 'pingpong', label: 'Masa tenisi', distance: 1.15, stations: [[-1.5, 0, 0, Math.PI / 2, 'stand'], [1.5, 0, 0, -Math.PI / 2, 'stand']] },
+    spot: { id: 'pingpong', get label() { return t('Masa tenisi') }, distance: 1.15, stations: [[-1.5, 0, 0, Math.PI / 2, 'stand'], [1.5, 0, 0, -Math.PI / 2, 'stand']] },
   },
   snakePlant: { draw: snakePlant },
   credenza: { draw: (f, rnd, item) => credenza(f, rnd, item.length) },
-  waterCooler: { draw: waterCooler, spot: { id: 'water', label: 'Su sebili', distance: 0.7 } },
+  waterCooler: { draw: waterCooler, spot: { id: 'water', get label() { return t('Su sebili') }, distance: 0.7 } },
 }
 
 // Arka duvar süsleri; at: x konumu (merkez, panel ve barda sol uç), y: yükseklik.
 const DECOR = {
-  board: { draw: (f, rnd) => taskBoard(f, rnd), spot: { id: 'board', label: 'Görev panosu', distance: 1.1 } },
+  board: { draw: (f, rnd) => taskBoard(f, rnd), spot: { id: 'board', get label() { return t('Görev panosu') }, distance: 1.1 } },
   tv: { draw: (f, rnd) => dashboardTv(f, rnd) },
   slats: { draw: (f, rnd, item) => slatPanel(f, item.length, item.height ?? WALL_HEIGHT - 0.3) },
   coffeeBar: {
     draw: (f, rnd, item, room) => coffeeBar(f, item.length, room),
-    spot: { id: 'coffee', label: 'Kahve köşesi', distance: 1.15, center: true },
+    spot: { id: 'coffee', get label() { return t('Kahve köşesi') }, distance: 1.15, center: true },
   },
 }
 

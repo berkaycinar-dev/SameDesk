@@ -1,4 +1,5 @@
 import CampScene from './CampScene'
+import { t } from '../../i18n/index.js'
 
 // 4 kişi · 6.5x6 · kütük bank, tabure ve sandalye; iki çadır, iskele, piknik masası.
 const LAYOUT = {
@@ -29,7 +30,7 @@ const LAYOUT = {
     { type: 'backpack', x: 6, z: 1.75, facing: -90 },
   ],
   spots: [
-    { id: 'lake', label: 'Göl kenarı', x: 0.75, z: 5.4 },
+    { id: 'lake', get label() { return t('Göl kenarı') }, x: 0.75, z: 5.4 },
   ],
 }
 

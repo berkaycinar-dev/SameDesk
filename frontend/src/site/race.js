@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { fetchRace } from './roomStore'
 import { GITHUB_COPY } from './github'
 import { formatMinutes } from './usePomodoro'
+import { t } from '../i18n/index.js'
 
 // Sıralama bu aralıkla sunucudan tazelenir. Sunucu odak süresini "buradayım" sinyalinde (20 sn) ve durum
 // değişince sayar; daha sık sormak yeni bir şey göstermez.
@@ -9,38 +10,38 @@ const RACE_POLL_MS = 15_000
 
 // Puan yarışının metinleri. Sayılar ayrı değişken; çeviride sıra değişebilir.
 export const RACE_COPY = {
-  title: 'Puan yarışı',
+  get title() { return t('Puan yarışı') },
   // masa sekmesinin görünür kısa adı ve kendi sıran
-  tab: 'Yarış',
-  rank: (n) => `${n}. sıra`,
-  list: 'Sıralama',
-  me: 'Sen',
-  points: (n) => `${n} p`,
-  pointsLong: (n) => `${n} puan`,
-  away: 'Uzakta',
-  empty: 'Henüz kimse yok.',
-  failed: 'Sıralama yüklenemedi; birazdan yeniden denenecek.',
-  info: 'Puan yarışı nasıl işler?',
-  rules: [
-    'Odakta geçen her dakika 1 puan.',
-    'Süresi dolan pomodoro: 25 dk +10, 50 dk +25, 90 dk +50.',
-    'Kronometrede her 30 dk +10.',
-  ],
+  get tab() { return t('Yarış') },
+  rank: (n) => t('{{n}}. sıra', { n }),
+  get list() { return t('Sıralama') },
+  get me() { return t('Sen') },
+  points: (n) => t('{{n}} p', { n }),
+  pointsLong: (count) => t('{{count}} puan', { count }),
+  get away() { return t('Uzakta') },
+  get empty() { return t('Henüz kimse yok.') },
+  get failed() { return t('Sıralama yüklenemedi; birazdan yeniden denenecek.') },
+  get info() { return t('Puan yarışı nasıl işler?') },
+  get rules() { return [
+    t('Odakta geçen her dakika 1 puan.'),
+    t('Süresi dolan pomodoro: 25 dk +10, 50 dk +25, 90 dk +50.'),
+    t('Kronometrede her 30 dk +10.'),
+  ] },
   // yalnızca commit bonuslu odada kurallara eklenir
-  commitRule: GITHUB_COPY.rule,
-  commits: (n) => `${n} commit`,
+  get commitRule() { return GITHUB_COPY.rule },
+  commits: (count) => t('{{count}} commit', { count }),
   // commit bonusu olmayan odada satırdaki ek bilgi
-  focus: (min) => `${formatMinutes(min)} odak`,
-  devPush: 'Test commit’i gönder',
-  devPushBusy: 'Gönderiliyor…',
-  devPushNote: 'Geliştirme modu: gerçek bir push gibi sayılır.',
+  focus: (min) => t('{{time}} odak', { time: formatMinutes(min) }),
+  get devPush() { return t('Test commit’i gönder') },
+  get devPushBusy() { return t('Gönderiliyor…') },
+  get devPushNote() { return t('Geliştirme modu: gerçek bir push gibi sayılır.') },
   period: {
-    DAILY: 'Günlük yarış: gece yarısı sıfırlanır. Odadan çıkınca puanın silinir.',
-    WEEKLY: 'Haftalık yarış: her Pazartesi sıfırlanır.',
+    get DAILY() { return t('Günlük yarış: gece yarısı sıfırlanır. Odadan çıkınca puanın silinir.') },
+    get WEEKLY() { return t('Haftalık yarış: her Pazartesi sıfırlanır.') },
   },
   // listenin altındaki özet: dönem ve sıfırlanmaya kalan süre
-  periodShort: { DAILY: 'Günlük yarış', WEEKLY: 'Haftalık yarış' },
-  resetsIn: (min) => `${formatMinutes(min)} sonra sıfırlanır`,
+  periodShort: { get DAILY() { return t('Günlük yarış') }, get WEEKLY() { return t('Haftalık yarış') } },
+  resetsIn: (min) => t('{{formatMinutes}} sonra sıfırlanır', { formatMinutes: formatMinutes(min) }),
 }
 
 /**

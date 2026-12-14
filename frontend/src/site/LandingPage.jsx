@@ -4,7 +4,7 @@ import AvatarCrowd from '../avatars/AvatarCrowd'
 import useRoomPeople from '../avatars/useRoomPeople'
 import { LISTED_THEMES, THEMES } from '../rooms/themes'
 import { useQuality } from '../rooms/core/quality'
-import { QUOTES, quoteForVisit } from './quotes'
+import { quoteAt, quoteForVisit } from './quotes'
 import RoomShot from './RoomShot'
 import { useDocumentDark } from './roomThumbs'
 import { scrollToId } from './scroll'
@@ -13,6 +13,7 @@ import ThemeLabel from './ThemeLabel'
 import { membersLabel } from './access'
 import LandingDemo from './LandingDemo'
 import NavLink from './NavLink'
+import { t } from '../i18n/index.js'
 
 const HERO_THEME = 'library'
 // hero'daki canlı oda: görseldekiyle aynı kapasite ve kişiler (scripts/render-room-thumbs.mjs THUMB_CAPACITY)
@@ -75,19 +76,19 @@ function HeroRoom({ dark }) {
 const OPEN_ROOMS_SHOWN = 3
 
 const COPY = {
-  title: 'Odana hoş geldin.',
-  sub: 'Lamba yanık, masan hazır.',
-  lead: 'Birlikte çalışınca odaklanmak kolaylaşır. Kamera ve mikrofon yok; bir oda seç, sayacını başlat, avatarın masanda seninle otursun.',
-  open: 'Kapıyı aç',
-  home: 'Sayfama git',
-  corridor: 'Odaları gör',
-  roomLabel: (name, dark) => `${name}, ${dark ? 'akşam ışığında' : 'gündüz'}`,
-  corridorTitle: 'Bugün hangi odada çalışırsın?',
-  build: 'Kendi odanı kur',
-  doorsLabel: (n) => `${n} oda teması`,
-  doorLabel: (theme, signedIn) => (signedIn ? `${theme} temasıyla oda kur` : `${theme} odası için kayıt ol`),
-  start: 'Hemen başla',
-  quoteNote: 'Her 25 dakikalık blok bir damla. Masan seni bekliyor.',
+  get title() { return t('Odana hoş geldin.') },
+  get sub() { return t('Lamba yanık, masan hazır.') },
+  get lead() { return t('Birlikte çalışınca odaklanmak kolaylaşır. Kamera ve mikrofon yok; bir oda seç, sayacını başlat, avatarın masanda seninle otursun.') },
+  get open() { return t('Kapıyı aç') },
+  get home() { return t('Sayfama git') },
+  get corridor() { return t('Odaları gör') },
+  roomLabel: (name, dark) => `${name}, ${dark ? t('akşam ışığında') : t('gündüz')}`,
+  get corridorTitle() { return t('Bugün hangi odada çalışırsın?') },
+  get build() { return t('Kendi odanı kur') },
+  doorsLabel: (n) => t('{{count}} oda teması', { count: n }),
+  doorLabel: (theme, signedIn) => (signedIn ? t('{{theme}} temasıyla oda kur', { theme }) : t('{{theme}} odası için kayıt ol', { theme })),
+  get start() { return t('Hemen başla') },
+  get quoteNote() { return t('Her 25 dakikalık blok bir damla. Masan seni bekliyor.') },
 }
 
 const Arrow = () => (
@@ -109,7 +110,7 @@ const Plus = () => (
 // sunucudan gelir; misafire örnek oda uydurulmaz. Kartta "şu an N kişi" yazılmaz: kapasite ve
 // sunucunun verdiği üye sayısı.
 export default function LandingPage({ user, avatar, rooms = [], onGo, onEnter }) {
-  const [quote, by] = QUOTES[quoteForVisit()]
+  const [quote, by] = quoteAt(quoteForVisit())
   const dark = useDocumentDark()
   const start = () => onGo(user ? 'sayfam' : 'kayit')
   const openRooms = rooms.filter((r) => r.access === 'public').slice(0, OPEN_ROOMS_SHOWN)
@@ -150,10 +151,10 @@ export default function LandingPage({ user, avatar, rooms = [], onGo, onEnter })
           <div className="lp-inner">
             <div className="lp-head">
               <h2 id="acikBaslik" className="lp-h2">
-                Lobide açık odalar
+                {t('Lobide açık odalar')}
               </h2>
               <NavLink to="lobi" onGo={onGo} className="site-btn">
-                Tüm aktif odaları gör
+                {t('Tüm aktif odaları gör')}
               </NavLink>
             </div>
             <ul className="lp-cards lp-cards--rooms">
@@ -171,11 +172,11 @@ export default function LandingPage({ user, avatar, rooms = [], onGo, onEnter })
                         <Dotted text={room.name} />
                       </strong>
                       <span className="lp-card__meta">
-                        <Dotted parts={[`${room.capacity} kişilik`, membersLabel(room)].filter(Boolean)} keep />
+                        <Dotted parts={[t('{{capacity}} kişilik', { capacity: room.capacity }), membersLabel(room)].filter(Boolean)} keep />
                       </span>
                     </span>
-                    <button type="button" className="site-btn" onClick={() => onEnter(room)} aria-label={`${room.name} odasına gir`}>
-                      Gir
+                    <button type="button" className="site-btn" onClick={() => onEnter(room)} aria-label={t('{{name}} odasına gir', { name: room.name })}>
+                      {t('Gir')}
                     </button>
                   </div>
                 </li>
@@ -218,7 +219,7 @@ export default function LandingPage({ user, avatar, rooms = [], onGo, onEnter })
 
       <LandingDemo avatar={avatar} />
 
-      <section className="lp-section" aria-label="Günün sözü">
+      <section className="lp-section" aria-label={t('Günün sözü')}>
         <div className="lp-inner">
           <div className="lp-quote">
             <figure className="lp-quote__text">

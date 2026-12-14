@@ -8,6 +8,7 @@
 // repolara (ekip, organizasyon) yapılan push'lar birkaç dakika sonra sayılır. O zaman kurulum zorunlu değildir.
 
 import { api } from './api.js'
+import { t } from '../i18n/index.js'
 
 const RETURN_KEY = 'samedesk.github-return'
 export const GITHUB_PAGE = 'github-baglandi'
@@ -66,23 +67,23 @@ export function takeGithubReturn() {
 
 // Metinler. Kurallar sunucudadır (app.github.commit); buradaki özet onlarla aynı.
 export const GITHUB_COPY = {
-  rule: 'Odaktayken ya da odak bittikten sonraki 10 dk içinde push ettiğin commit +5 puan (5 dk’da en fazla 1, günde en fazla 100).',
+  get rule() { return t('Odaktayken ya da odak bittikten sonraki 10 dk içinde push ettiğin commit +5 puan (5 dk’da en fazla 1, günde en fazla 100).') },
   badge: 'GitHub',
-  badgeTitle: 'Commit bonusu: commit’ler puan sayılır. Girmek için GitHub hesabın bağlı olmalı.',
-  notConfigured: 'GitHub bağlantısı henüz açık değil; şimdilik hesap bağlanamıyor ve commit bonuslu oda kurulamıyor.',
-  unavailable: 'GitHub bağlantısı henüz açık değil.',
-  alreadyLinked: 'Bu GitHub hesabı başka bir SameDesk hesabına bağlı.',
-  stateInvalid: 'Bağlantı isteğinin süresi doldu ya da geçersiz. Yeniden dene.',
-  linkFailed: 'GitHub bağlantıyı onaylamadı. Yeniden dene.',
-  cancelled: 'GitHub bağlantısı iptal edildi; hesabın bağlanmadı.',
-  installTitle: 'Son adım: SameDesk’i commit attığın repolara kur',
-  install: 'Repolarına kur',
-  installBusy: 'Yönlendiriliyor…',
-  installLater: 'Şimdi değil',
-  installMissing: 'SameDesk repolarına kurulu değil; commit’lerin sayılmıyor.',
-  installed: 'SameDesk repolarına kurulu.',
-  installStillMissing: 'Kurulum görünmüyor. SameDesk’i kendi hesabına kurduğundan emin ol.',
-  lateCredit: 'Herkese açık repolardaki commit’lerin (ekip, organizasyon) push’tan birkaç dakika sonra sayılır. Anında sayılması ve gizli repolar için SameDesk’i repolarına kur.',
+  get badgeTitle() { return t('Commit bonusu: commit’ler puan sayılır. Girmek için GitHub hesabın bağlı olmalı.') },
+  get notConfigured() { return t('GitHub bağlantısı henüz açık değil; şimdilik hesap bağlanamıyor ve commit bonuslu oda kurulamıyor.') },
+  get unavailable() { return t('GitHub bağlantısı henüz açık değil.') },
+  get alreadyLinked() { return t('Bu GitHub hesabı başka bir SameDesk hesabına bağlı.') },
+  get stateInvalid() { return t('Bağlantı isteğinin süresi doldu ya da geçersiz. Yeniden dene.') },
+  get linkFailed() { return t('GitHub bağlantıyı onaylamadı. Yeniden dene.') },
+  get cancelled() { return t('GitHub bağlantısı iptal edildi; hesabın bağlanmadı.') },
+  get installTitle() { return t('Son adım: SameDesk’i commit attığın repolara kur') },
+  get install() { return t('Repolarına kur') },
+  get installBusy() { return t('Yönlendiriliyor…') },
+  get installLater() { return t('Şimdi değil') },
+  get installMissing() { return t('SameDesk repolarına kurulu değil; commit’lerin sayılmıyor.') },
+  get installed() { return t('SameDesk repolarına kurulu.') },
+  get installStillMissing() { return t('Kurulum görünmüyor. SameDesk’i kendi hesabına kurduğundan emin ol.') },
+  get lateCredit() { return t('Herkese açık repolardaki commit’lerin (ekip, organizasyon) push’tan birkaç dakika sonra sayılır. Anında sayılması ve gizli repolar için SameDesk’i repolarına kur.') },
 }
 
 /**
@@ -129,13 +130,13 @@ export function githubErrorText(e) {
 export function pushResultText({ outcome, points }) {
   return (
     {
-      CREDITED: `Sayıldı: +${points} puan.`,
-      TOO_SOON: '5 dakika dolmadı; bu commit sayılmadı.',
-      NOT_FOCUSING: 'Odakta değilsin; commit yalnızca odaktayken ya da odak bittikten sonraki 10 dk içinde sayılır.',
-      DAILY_LIMIT: 'Günlük sınıra geldin (100 commit).',
-      NOT_LINKED: 'GitHub hesabın bağlı değil.',
-      NOT_IN_COMMIT_ROOM: 'Commit bonuslu bir odada değilsin.',
-      ALREADY_COUNTED: 'Bu commit daha önce sayıldı.',
-    }[outcome] ?? 'Bu commit sayılmadı.'
+      CREDITED: t('Sayıldı: +{{points}} puan.', { points }),
+      TOO_SOON: t('5 dakika dolmadı; bu commit sayılmadı.'),
+      NOT_FOCUSING: t('Odakta değilsin; commit yalnızca odaktayken ya da odak bittikten sonraki 10 dk içinde sayılır.'),
+      DAILY_LIMIT: t('Günlük sınıra geldin (100 commit).'),
+      NOT_LINKED: t('GitHub hesabın bağlı değil.'),
+      NOT_IN_COMMIT_ROOM: t('Commit bonuslu bir odada değilsin.'),
+      ALREADY_COUNTED: t('Bu commit daha önce sayıldı.'),
+    }[outcome] ?? t('Bu commit sayılmadı.')
   )
 }

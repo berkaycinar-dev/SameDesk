@@ -1,10 +1,11 @@
 import { Component } from 'react'
 import Notice from '../../site/Notice'
 import './LoadGuard.css'
+import { t } from '../../i18n/index.js'
 
 const LOAD_COPY = {
-  text: 'Bu bölüm yüklenemedi. Bağlantını kontrol edip sayfayı yenile.',
-  reload: 'Sayfayı yenile',
+  get text() { return t('Bu bölüm yüklenemedi. Bağlantını kontrol edip sayfayı yenile.') },
+  get reload() { return t('Sayfayı yenile') },
 }
 
 /**

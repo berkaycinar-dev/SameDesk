@@ -1,80 +1,81 @@
 // Avatar özelleştirme seçenekleri. Her seçenek { id, label } ya da renk paletleri { id, label, color }.
 // Avatar yapılandırması bu kimliklerden oluşur; model (model.js) ve atölye ekranı buradan okur.
 import { DEFAULT_PORTRAIT, packPortrait, parsePortrait } from './portrait.js'
+import { t } from '../i18n/index.js'
 
 export const SKIN_TONES = [
-  { id: 'porcelain', label: 'Açık', color: '#f6dcc4' },
-  { id: 'light', label: 'Buğday', color: '#ecc3a0' },
-  { id: 'tan', label: 'Esmer', color: '#d09a6e' },
-  { id: 'brown', label: 'Kumral', color: '#a8714a' },
-  { id: 'deep', label: 'Koyu', color: '#7a4c30' },
-  { id: 'ebony', label: 'Çok koyu', color: '#55341f' },
+  { id: 'porcelain', get label() { return t('Açık') }, color: '#f6dcc4' },
+  { id: 'light', get label() { return t('Buğday') }, color: '#ecc3a0' },
+  { id: 'tan', get label() { return t('Esmer') }, color: '#d09a6e' },
+  { id: 'brown', get label() { return t('Kumral') }, color: '#a8714a' },
+  { id: 'deep', get label() { return t('Koyu') }, color: '#7a4c30' },
+  { id: 'ebony', get label() { return t('Çok koyu') }, color: '#55341f' },
 ]
 
 // natural: doğal saç rengi. Otomatik kaş rengi doğal renklerde saçın bir ton koyusu, açık ve
 // fantastik renklerde (gri, platin, pembe, mavi, mor, yeşil) doğal koyu kahve olur.
 export const HAIR_COLORS = [
-  { id: 'black', label: 'Siyah', color: '#1e1b1a', natural: true },
-  { id: 'brown', label: 'Kahverengi', color: '#4a2e1c', natural: true },
-  { id: 'auburn', label: 'Kızıl kahve', color: '#8a3e1e', natural: true },
-  { id: 'blonde', label: 'Sarı', color: '#d8b060', natural: true },
-  { id: 'gray', label: 'Gri', color: '#b8b8b8' },
-  { id: 'ginger', label: 'Kızıl', color: '#c8602a', natural: true },
-  { id: 'copper', label: 'Bakır', color: '#d9823e', natural: true },
-  { id: 'platinum', label: 'Platin', color: '#ece4cf' },
-  { id: 'pink', label: 'Pembe', color: '#e87aa8' },
-  { id: 'blue', label: 'Mavi', color: '#4a7ad8' },
-  { id: 'purple', label: 'Mor', color: '#8a5ac8' },
-  { id: 'green', label: 'Yeşil', color: '#3a9a6a' },
+  { id: 'black', get label() { return t('Siyah') }, color: '#1e1b1a', natural: true },
+  { id: 'brown', get label() { return t('Kahverengi') }, color: '#4a2e1c', natural: true },
+  { id: 'auburn', get label() { return t('Kızıl kahve') }, color: '#8a3e1e', natural: true },
+  { id: 'blonde', get label() { return t('Sarı') }, color: '#d8b060', natural: true },
+  { id: 'gray', get label() { return t('Gri') }, color: '#b8b8b8' },
+  { id: 'ginger', get label() { return t('Kızıl') }, color: '#c8602a', natural: true },
+  { id: 'copper', get label() { return t('Bakır') }, color: '#d9823e', natural: true },
+  { id: 'platinum', get label() { return t('Platin') }, color: '#ece4cf' },
+  { id: 'pink', get label() { return t('Pembe') }, color: '#e87aa8' },
+  { id: 'blue', get label() { return t('Mavi') }, color: '#4a7ad8' },
+  { id: 'purple', get label() { return t('Mor') }, color: '#8a5ac8' },
+  { id: 'green', get label() { return t('Yeşil') }, color: '#3a9a6a' },
 ]
 
 // Kaş rengi: otomatik (yukarıya bak), saçla aynı, doğal koyu ya da ayrı seçilen renk (browColor).
 export const BROW_MODES = [
-  { id: 'auto', label: 'Otomatik' },
-  { id: 'hair', label: 'Saçla aynı' },
-  { id: 'natural', label: 'Doğal koyu' },
-  { id: 'custom', label: 'Ayrı seçim' },
+  { id: 'auto', get label() { return t('Otomatik') } },
+  { id: 'hair', get label() { return t('Saçla aynı') } },
+  { id: 'natural', get label() { return t('Doğal koyu') } },
+  { id: 'custom', get label() { return t('Ayrı seçim') } },
 ]
 export const NATURAL_BROW = '#3a2618'
 
 export const EYE_COLORS = [
-  { id: 'brown', label: 'Kahverengi', color: '#4a2a18' },
-  { id: 'hazel', label: 'Ela', color: '#7a6a2a' },
-  { id: 'green', label: 'Yeşil', color: '#3a7a4a' },
-  { id: 'blue', label: 'Mavi', color: '#3a6ab0' },
-  { id: 'gray', label: 'Gri', color: '#6a7480' },
+  { id: 'brown', get label() { return t('Kahverengi') }, color: '#4a2a18' },
+  { id: 'hazel', get label() { return t('Ela') }, color: '#7a6a2a' },
+  { id: 'green', get label() { return t('Yeşil') }, color: '#3a7a4a' },
+  { id: 'blue', get label() { return t('Mavi') }, color: '#3a6ab0' },
+  { id: 'gray', get label() { return t('Gri') }, color: '#6a7480' },
 ]
 
 // Beden tipi: model bazı ayrıntıları buna göre kurar (kadında daha ince bel, kirpik, dolgun dudak;
 // erkekte kalın kaş, sakal ve bıyık). Saç modelleri iki beden için ortak.
 export const BODIES = [
-  { id: 'male', label: 'Erkek' },
-  { id: 'female', label: 'Kadın' },
+  { id: 'male', get label() { return t('Erkek') } },
+  { id: 'female', get label() { return t('Kadın') } },
 ]
 
 // Unisex havuz: her beden tüm modelleri seçebilir. group: atölyede alt başlık (uzunluğa göre).
 export const HAIR_STYLES = [
-  { id: 'short', label: 'Kısa', group: 'Kısa kesimler' },
-  { id: 'sidepart', label: 'Yan ayrık', group: 'Kısa kesimler' },
-  { id: 'quiff', label: 'Kabarık', group: 'Kısa kesimler' },
-  { id: 'spiky', label: 'Dikenli', group: 'Kısa kesimler' },
-  { id: 'undercut', label: 'Undercut', group: 'Kısa kesimler' },
-  { id: 'mohawk', label: 'Mohikan', group: 'Kısa kesimler' },
-  { id: 'buzz', label: 'Asker', group: 'Kısa kesimler' },
-  { id: 'pixie', label: 'Pixie', group: 'Kısa kesimler' },
-  { id: 'bald', label: 'Kel', group: 'Kısa kesimler' },
-  { id: 'curly', label: 'Kıvırcık', group: 'Kıvırcık ve uzun' },
-  { id: 'afro', label: 'Afro', group: 'Kıvırcık ve uzun' },
-  { id: 'bob', label: 'Küt', group: 'Kıvırcık ve uzun' },
-  { id: 'long', label: 'Uzun düz', group: 'Kıvırcık ve uzun' },
-  { id: 'wavy', label: 'Uzun dalgalı', group: 'Kıvırcık ve uzun' },
-  { id: 'halfup', label: 'Yarım toplu', group: 'Kıvırcık ve uzun' },
-  { id: 'manbun', label: 'Erkek topuzu', group: 'Toplu ve örgülü' },
-  { id: 'ponytail', label: 'At kuyruğu', group: 'Toplu ve örgülü' },
-  { id: 'bun', label: 'Topuz', group: 'Toplu ve örgülü' },
-  { id: 'spacebuns', label: 'Çift topuz', group: 'Toplu ve örgülü' },
-  { id: 'pigtails', label: 'İki kuyruk', group: 'Toplu ve örgülü' },
-  { id: 'braid', label: 'Örgü', group: 'Toplu ve örgülü' },
+  { id: 'short', get label() { return t('Kısa') }, get group() { return t('Kısa kesimler') } },
+  { id: 'sidepart', get label() { return t('Yan ayrık') }, get group() { return t('Kısa kesimler') } },
+  { id: 'quiff', get label() { return t('Kabarık') }, get group() { return t('Kısa kesimler') } },
+  { id: 'spiky', get label() { return t('Dikenli') }, get group() { return t('Kısa kesimler') } },
+  { id: 'undercut', get label() { return t('Undercut') }, get group() { return t('Kısa kesimler') } },
+  { id: 'mohawk', get label() { return t('Mohikan') }, get group() { return t('Kısa kesimler') } },
+  { id: 'buzz', get label() { return t('Asker') }, get group() { return t('Kısa kesimler') } },
+  { id: 'pixie', get label() { return t('Pixie') }, get group() { return t('Kısa kesimler') } },
+  { id: 'bald', get label() { return t('Kel') }, get group() { return t('Kısa kesimler') } },
+  { id: 'curly', get label() { return t('Kıvırcık') }, get group() { return t('Kıvırcık ve uzun') } },
+  { id: 'afro', get label() { return t('Afro') }, get group() { return t('Kıvırcık ve uzun') } },
+  { id: 'bob', get label() { return t('Küt') }, get group() { return t('Kıvırcık ve uzun') } },
+  { id: 'long', get label() { return t('Uzun düz') }, get group() { return t('Kıvırcık ve uzun') } },
+  { id: 'wavy', get label() { return t('Uzun dalgalı') }, get group() { return t('Kıvırcık ve uzun') } },
+  { id: 'halfup', get label() { return t('Yarım toplu') }, get group() { return t('Kıvırcık ve uzun') } },
+  { id: 'manbun', get label() { return t('Erkek topuzu') }, get group() { return t('Toplu ve örgülü') } },
+  { id: 'ponytail', get label() { return t('At kuyruğu') }, get group() { return t('Toplu ve örgülü') } },
+  { id: 'bun', get label() { return t('Topuz') }, get group() { return t('Toplu ve örgülü') } },
+  { id: 'spacebuns', get label() { return t('Çift topuz') }, get group() { return t('Toplu ve örgülü') } },
+  { id: 'pigtails', get label() { return t('İki kuyruk') }, get group() { return t('Toplu ve örgülü') } },
+  { id: 'braid', get label() { return t('Örgü') }, get group() { return t('Toplu ve örgülü') } },
 ]
 
 // Kulakları örten saçlar: küpe ve kulak içi kulaklık görünmez.
@@ -84,54 +85,54 @@ export const NO_BANGS = ['bald', 'buzz', 'mohawk']
 
 // Sakal ve bıyık ayrı seçilir (erkek bedende).
 export const BEARDS = [
-  { id: 'none', label: 'Yok' },
-  { id: 'stubble', label: 'Kirli sakal' },
-  { id: 'goatee', label: 'Keçi sakal' },
-  { id: 'chinstrap', label: 'Çene hattı' },
-  { id: 'sideburns', label: 'Favori' },
-  { id: 'short', label: 'Kısa sakal' },
-  { id: 'full', label: 'Gür sakal' },
-  { id: 'long', label: 'Uzun sakal' },
+  { id: 'none', get label() { return t('Yok') } },
+  { id: 'stubble', get label() { return t('Kirli sakal') } },
+  { id: 'goatee', get label() { return t('Keçi sakal') } },
+  { id: 'chinstrap', get label() { return t('Çene hattı') } },
+  { id: 'sideburns', get label() { return t('Favori') } },
+  { id: 'short', get label() { return t('Kısa sakal') } },
+  { id: 'full', get label() { return t('Gür sakal') } },
+  { id: 'long', get label() { return t('Uzun sakal') } },
 ]
 
 export const MUSTACHES = [
-  { id: 'none', label: 'Yok' },
-  { id: 'classic', label: 'Klasik' },
-  { id: 'pencil', label: 'İnce' },
-  { id: 'chevron', label: 'Gür' },
-  { id: 'handlebar', label: 'Burma' },
-  { id: 'horseshoe', label: 'Nal' },
+  { id: 'none', get label() { return t('Yok') } },
+  { id: 'classic', get label() { return t('Klasik') } },
+  { id: 'pencil', get label() { return t('İnce') } },
+  { id: 'chevron', get label() { return t('Gür') } },
+  { id: 'handlebar', get label() { return t('Burma') } },
+  { id: 'horseshoe', get label() { return t('Nal') } },
 ]
 
 export const TOPS = [
-  { id: 'tshirt', label: 'Tişört' },
-  { id: 'hoodie', label: 'Kapüşonlu' },
-  { id: 'sweater', label: 'Kazak' },
-  { id: 'pullover', label: 'Süveter (gömlek üstü)' },
-  { id: 'cardigan', label: 'Hırka' },
-  { id: 'shirt', label: 'Gömlek' },
-  { id: 'flannel', label: 'Oduncu gömleği' },
-  { id: 'fleece', label: 'Polar' },
-  { id: 'cami', label: 'Askılı bluz' },
-  { id: 'jacket', label: 'Ceket' },
-  { id: 'robe', label: 'Bornoz / battaniye' },
+  { id: 'tshirt', get label() { return t('Tişört') } },
+  { id: 'hoodie', get label() { return t('Kapüşonlu') } },
+  { id: 'sweater', get label() { return t('Kazak') } },
+  { id: 'pullover', get label() { return t('Süveter (gömlek üstü)') } },
+  { id: 'cardigan', get label() { return t('Hırka') } },
+  { id: 'shirt', get label() { return t('Gömlek') } },
+  { id: 'flannel', get label() { return t('Oduncu gömleği') } },
+  { id: 'fleece', get label() { return t('Polar') } },
+  { id: 'cami', get label() { return t('Askılı bluz') } },
+  { id: 'jacket', get label() { return t('Ceket') } },
+  { id: 'robe', get label() { return t('Bornoz / battaniye') } },
 ]
 
 export const BOTTOMS = [
-  { id: 'pants', label: 'Pantolon' },
-  { id: 'joggers', label: 'Eşofman altı' },
-  { id: 'pajama', label: 'Pijama altı' },
-  { id: 'shorts', label: 'Şort' },
-  { id: 'skirt', label: 'Etek' },
+  { id: 'pants', get label() { return t('Pantolon') } },
+  { id: 'joggers', get label() { return t('Eşofman altı') } },
+  { id: 'pajama', get label() { return t('Pijama altı') } },
+  { id: 'shorts', get label() { return t('Şort') } },
+  { id: 'skirt', get label() { return t('Etek') } },
 ]
 
 // Tek parça: elbise ve hayvanlı tulum üstün ve altın yerine geçer (üst rengini kullanır); salopet
 // altın yerine geçer, üst içinde görünür (alt rengini kullanır).
 export const OUTFITS = [
-  { id: 'none', label: 'Yok' },
-  { id: 'dress', label: 'Elbise' },
-  { id: 'overalls', label: 'Salopet' },
-  { id: 'onesie', label: 'Hayvanlı tulum' },
+  { id: 'none', get label() { return t('Yok') } },
+  { id: 'dress', get label() { return t('Elbise') } },
+  { id: 'overalls', get label() { return t('Salopet') } },
+  { id: 'onesie', get label() { return t('Hayvanlı tulum') } },
 ]
 // Seçilen tek parçanın yerine geçtiği alanlar.
 export const OUTFIT_REPLACES = { dress: ['top', 'bottom'], onesie: ['top', 'bottom'], overalls: ['bottom'] }
@@ -139,80 +140,80 @@ export const OUTFIT_REPLACES = { dress: ['top', 'bottom'], onesie: ['top', 'bott
 // Kıyafet deseni (üst ve alt ayrı; tek parça kendi rengini aldığı alanın desenini alır). İkinci renk
 // topPatternColor / bottomPatternColor. Desen shader'da çizilir (look.js).
 export const PATTERNS = [
-  { id: 'none', label: 'Düz' },
-  { id: 'hstripe', label: 'Yatay çizgili' },
-  { id: 'vstripe', label: 'Dikey çizgili' },
-  { id: 'dots', label: 'Puantiyeli' },
-  { id: 'plaid', label: 'Ekose' },
-  { id: 'camo', label: 'Kamuflaj' },
-  { id: 'gradient', label: 'Renk geçişli' },
+  { id: 'none', get label() { return t('Düz') } },
+  { id: 'hstripe', get label() { return t('Yatay çizgili') } },
+  { id: 'vstripe', get label() { return t('Dikey çizgili') } },
+  { id: 'dots', get label() { return t('Puantiyeli') } },
+  { id: 'plaid', get label() { return t('Ekose') } },
+  { id: 'camo', get label() { return t('Kamuflaj') } },
+  { id: 'gradient', get label() { return t('Renk geçişli') } },
 ]
 
 export const FOOTWEAR = [
-  { id: 'sneakers', label: 'Spor ayakkabı' },
-  { id: 'boots', label: 'Ev botu (panduf)' },
-  { id: 'bunny', label: 'Tavşanlı terlik' },
-  { id: 'bear', label: 'Ayılı terlik' },
-  { id: 'clogs', label: 'Crocs tarzı terlik' },
-  { id: 'socks', label: 'Kalın yün çorap' },
-  { id: 'lightup', label: 'Işıklı ayakkabı' },
+  { id: 'sneakers', get label() { return t('Spor ayakkabı') } },
+  { id: 'boots', get label() { return t('Ev botu (panduf)') } },
+  { id: 'bunny', get label() { return t('Tavşanlı terlik') } },
+  { id: 'bear', get label() { return t('Ayılı terlik') } },
+  { id: 'clogs', get label() { return t('Crocs tarzı terlik') } },
+  { id: 'socks', get label() { return t('Kalın yün çorap') } },
+  { id: 'lightup', get label() { return t('Işıklı ayakkabı') } },
 ]
 
 export const CLOTH_COLORS = [
-  { id: 'orange', label: 'Turuncu', color: '#e8893a' },
-  { id: 'red', label: 'Kırmızı', color: '#d0453a' },
-  { id: 'yellow', label: 'Hardal', color: '#d8b03a' },
-  { id: 'green', label: 'Yeşil', color: '#4a9a5a' },
-  { id: 'teal', label: 'Petrol', color: '#2a7a80' },
-  { id: 'blue', label: 'Mavi', color: '#3a6ad0' },
-  { id: 'navy', label: 'Lacivert', color: '#2a3460' },
-  { id: 'purple', label: 'Mor', color: '#8a5ac8' },
-  { id: 'pink', label: 'Pembe', color: '#e07aa8' },
-  { id: 'cream', label: 'Krem', color: '#ece2cc' },
-  { id: 'gray', label: 'Gri', color: '#8a8e96' },
-  { id: 'charcoal', label: 'Antrasit', color: '#3a3d46' },
-  { id: 'brown', label: 'Kahve', color: '#7a5034' },
-  { id: 'denim', label: 'Kot', color: '#4a6a9a' },
+  { id: 'orange', get label() { return t('Turuncu') }, color: '#e8893a' },
+  { id: 'red', get label() { return t('Kırmızı') }, color: '#d0453a' },
+  { id: 'yellow', get label() { return t('Hardal') }, color: '#d8b03a' },
+  { id: 'green', get label() { return t('Yeşil') }, color: '#4a9a5a' },
+  { id: 'teal', get label() { return t('Petrol') }, color: '#2a7a80' },
+  { id: 'blue', get label() { return t('Mavi') }, color: '#3a6ad0' },
+  { id: 'navy', get label() { return t('Lacivert') }, color: '#2a3460' },
+  { id: 'purple', get label() { return t('Mor') }, color: '#8a5ac8' },
+  { id: 'pink', get label() { return t('Pembe') }, color: '#e07aa8' },
+  { id: 'cream', get label() { return t('Krem') }, color: '#ece2cc' },
+  { id: 'gray', get label() { return t('Gri') }, color: '#8a8e96' },
+  { id: 'charcoal', get label() { return t('Antrasit') }, color: '#3a3d46' },
+  { id: 'brown', get label() { return t('Kahve') }, color: '#7a5034' },
+  { id: 'denim', get label() { return t('Kot') }, color: '#4a6a9a' },
 ]
 
 export const SHOE_COLORS = [
-  { id: 'white', label: 'Beyaz', color: '#eeeeee' },
-  { id: 'black', label: 'Siyah', color: '#222226' },
-  { id: 'brown', label: 'Kahve', color: '#6a4228' },
-  { id: 'red', label: 'Kırmızı', color: '#c03a32' },
-  { id: 'blue', label: 'Mavi', color: '#3a5ab0' },
-  { id: 'cream', label: 'Krem', color: '#efe4cc' },
-  { id: 'pink', label: 'Pembe', color: '#eaa0bc' },
-  { id: 'gray', label: 'Gri', color: '#9a9ca4' },
-  { id: 'green', label: 'Yeşil', color: '#5a9a6a' },
+  { id: 'white', get label() { return t('Beyaz') }, color: '#eeeeee' },
+  { id: 'black', get label() { return t('Siyah') }, color: '#222226' },
+  { id: 'brown', get label() { return t('Kahve') }, color: '#6a4228' },
+  { id: 'red', get label() { return t('Kırmızı') }, color: '#c03a32' },
+  { id: 'blue', get label() { return t('Mavi') }, color: '#3a5ab0' },
+  { id: 'cream', get label() { return t('Krem') }, color: '#efe4cc' },
+  { id: 'pink', get label() { return t('Pembe') }, color: '#eaa0bc' },
+  { id: 'gray', get label() { return t('Gri') }, color: '#9a9ca4' },
+  { id: 'green', get label() { return t('Yeşil') }, color: '#5a9a6a' },
 ]
 
 // Takılar ve aksesuarlar bölgeye göre; her bölgeden bir tane seçilir. group: atölyede alt başlık.
 export const HATS = [
-  { id: 'none', label: 'Yok', group: 'Günlük' },
-  { id: 'beanie', label: 'Bere', group: 'Günlük' },
-  { id: 'cap', label: 'Kep', group: 'Günlük' },
-  { id: 'beret', label: 'Fransız beresi', group: 'Günlük' },
-  { id: 'fedora', label: 'Fötr', group: 'Günlük' },
-  { id: 'tophat', label: 'Silindir', group: 'Günlük' },
-  { id: 'cowboy', label: 'Kovboy şapkası', group: 'Günlük' },
-  { id: 'bandana', label: 'Bandana', group: 'Günlük' },
-  { id: 'wizard', label: 'Büyücü şapkası', group: 'Fantastik' },
-  { id: 'crown', label: 'Taç', group: 'Fantastik' },
-  { id: 'viking', label: 'Viking miğferi', group: 'Fantastik' },
-  { id: 'catears', label: 'Kedi kulakları', group: 'Fantastik' },
-  { id: 'flowers', label: 'Çiçek tacı', group: 'Fantastik' },
+  { id: 'none', get label() { return t('Yok') }, get group() { return t('Günlük') } },
+  { id: 'beanie', get label() { return t('Bere') }, get group() { return t('Günlük') } },
+  { id: 'cap', get label() { return t('Kep') }, get group() { return t('Günlük') } },
+  { id: 'beret', get label() { return t('Fransız beresi') }, get group() { return t('Günlük') } },
+  { id: 'fedora', get label() { return t('Fötr') }, get group() { return t('Günlük') } },
+  { id: 'tophat', get label() { return t('Silindir') }, get group() { return t('Günlük') } },
+  { id: 'cowboy', get label() { return t('Kovboy şapkası') }, get group() { return t('Günlük') } },
+  { id: 'bandana', get label() { return t('Bandana') }, get group() { return t('Günlük') } },
+  { id: 'wizard', get label() { return t('Büyücü şapkası') }, get group() { return t('Fantastik') } },
+  { id: 'crown', get label() { return t('Taç') }, get group() { return t('Fantastik') } },
+  { id: 'viking', get label() { return t('Viking miğferi') }, get group() { return t('Fantastik') } },
+  { id: 'catears', get label() { return t('Kedi kulakları') }, get group() { return t('Fantastik') } },
+  { id: 'flowers', get label() { return t('Çiçek tacı') }, get group() { return t('Fantastik') } },
 ]
 
 // Kulaklıklar. over: bandı başın üstünden geçer (yalnızca HEADPHONE_HATS ile); boyundaki ve kulak
 // içi her başlıkla takılır.
 export const HEADPHONES = [
-  { id: 'none', label: 'Yok' },
-  { id: 'gaming', label: 'Oyuncu (mikrofonlu)', over: true },
-  { id: 'cat', label: 'Kedi kulaklı RGB', over: true },
-  { id: 'retro', label: 'Retro süngerli', over: true },
-  { id: 'neck', label: 'Boyunda' },
-  { id: 'earbuds', label: 'Kablosuz kulak içi' },
+  { id: 'none', get label() { return t('Yok') } },
+  { id: 'gaming', get label() { return t('Oyuncu (mikrofonlu)') }, over: true },
+  { id: 'cat', get label() { return t('Kedi kulaklı RGB') }, over: true },
+  { id: 'retro', get label() { return t('Retro süngerli') }, over: true },
+  { id: 'neck', get label() { return t('Boyunda') } },
+  { id: 'earbuds', get label() { return t('Kablosuz kulak içi') } },
 ]
 export const OVER_HEAD = HEADPHONES.filter((h) => h.over).map((h) => h.id)
 
@@ -220,48 +221,48 @@ export const OVER_HEAD = HEADPHONES.filter((h) => h.over).map((h) => h.id)
 export const HEADPHONE_HATS = ['none', 'beanie', 'cap']
 
 export const GLASSES = [
-  { id: 'none', label: 'Yok' },
-  { id: 'square', label: 'Kare' },
-  { id: 'round', label: 'Yuvarlak' },
-  { id: 'rimless', label: 'Çerçevesiz' },
-  { id: 'sun', label: 'Güneş gözlüğü' },
-  { id: 'pixel', label: 'Piksel gözlük' },
-  { id: 'monocle', label: 'Monokl' },
-  { id: 'neon', label: 'Neon gözlük' },
+  { id: 'none', get label() { return t('Yok') } },
+  { id: 'square', get label() { return t('Kare') } },
+  { id: 'round', get label() { return t('Yuvarlak') } },
+  { id: 'rimless', get label() { return t('Çerçevesiz') } },
+  { id: 'sun', get label() { return t('Güneş gözlüğü') } },
+  { id: 'pixel', get label() { return t('Piksel gözlük') } },
+  { id: 'monocle', get label() { return t('Monokl') } },
+  { id: 'neon', get label() { return t('Neon gözlük') } },
 ]
 
 export const NECKWEAR = [
-  { id: 'none', label: 'Yok' },
-  { id: 'scarf', label: 'Atkı' },
-  { id: 'bowtie', label: 'Papyon' },
-  { id: 'tie', label: 'Kravat' },
-  { id: 'necklace', label: 'Kolye' },
+  { id: 'none', get label() { return t('Yok') } },
+  { id: 'scarf', get label() { return t('Atkı') } },
+  { id: 'bowtie', get label() { return t('Papyon') } },
+  { id: 'tie', get label() { return t('Kravat') } },
+  { id: 'necklace', get label() { return t('Kolye') } },
 ]
 
 export const WRISTWEAR = [
-  { id: 'none', label: 'Yok' },
-  { id: 'watch', label: 'Saat' },
-  { id: 'smartwatch', label: 'Akıllı saat' },
-  { id: 'bracelet', label: 'Bileklik' },
+  { id: 'none', get label() { return t('Yok') } },
+  { id: 'watch', get label() { return t('Saat') } },
+  { id: 'smartwatch', get label() { return t('Akıllı saat') } },
+  { id: 'bracelet', get label() { return t('Bileklik') } },
 ]
 
 export const EARRINGS = [
-  { id: 'none', label: 'Yok' },
-  { id: 'studs', label: 'Taşlı küpe' },
-  { id: 'hoops', label: 'Halka küpe' },
-  { id: 'drops', label: 'Sallantılı küpe' },
+  { id: 'none', get label() { return t('Yok') } },
+  { id: 'studs', get label() { return t('Taşlı küpe') } },
+  { id: 'hoops', get label() { return t('Halka küpe') } },
+  { id: 'drops', get label() { return t('Sallantılı küpe') } },
 ]
 
 // Taç, küpe, kolye, saat kasası ve bileklik bu renkte.
 export const METALS = [
-  { id: 'gold', label: 'Altın', color: '#e2b23c' },
-  { id: 'silver', label: 'Gümüş', color: '#c9ced6' },
-  { id: 'rose', label: 'Rose', color: '#e0a08a' },
-  { id: 'black', label: 'Siyah', color: '#2c2c30' },
+  { id: 'gold', get label() { return t('Altın') }, color: '#e2b23c' },
+  { id: 'silver', get label() { return t('Gümüş') }, color: '#c9ced6' },
+  { id: 'rose', get label() { return t('Rose') }, color: '#e0a08a' },
+  { id: 'black', get label() { return t('Siyah') }, color: '#2c2c30' },
 ]
 
 export const DEFAULT_AVATAR = {
-  name: 'Sen',
+  get name() { return t('Sen') },
   body: 'male',
   skin: 'light',
   eyes: 'brown',
@@ -456,7 +457,7 @@ export function randomAvatar(rnd, name) {
   const male = body === 'male'
   // fantastik başlıklar seyrek
   const r = rnd()
-  const hat = r < 0.2 ? pickId(HATS.filter((h) => h.group === 'Günlük' && h.id !== 'none')) : r < 0.26 ? pickId(HATS.filter((h) => h.group === 'Fantastik')) : 'none'
+  const hat = r < 0.2 ? pickId(HATS.filter((h) => h.group === t('Günlük') && h.id !== 'none')) : r < 0.26 ? pickId(HATS.filter((h) => h.group === t('Fantastik'))) : 'none'
   const o = rnd()
   // saç çoğunlukla bedende yaygın modellerden; tek parça ve ev terlikleri seyrek
   const hairPool = male ? MALE_COMMON_HAIR : FEMALE_COMMON_HAIR

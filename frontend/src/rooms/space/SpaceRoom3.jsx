@@ -1,4 +1,5 @@
 import SpaceScene from './SpaceScene'
+import { t } from '../../i18n/index.js'
 
 // 3 kişi · 7x6 · 2+1 görev masası; ikmal otomatı, koşu bandı.
 const LAYOUT = {
@@ -17,7 +18,7 @@ const LAYOUT = {
     { type: 'treadmill', x: 6.3, z: 2.6 },
   ],
   spots: [
-    { id: 'window', label: 'Gözlem penceresi', x: 0.85, z: 5.15 },
+    { id: 'window', get label() { return t('Gözlem penceresi') }, x: 0.85, z: 5.15 },
   ],
 }
 

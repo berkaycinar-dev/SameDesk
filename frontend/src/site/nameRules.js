@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js'
 // Ad alanları (oda adı, görünen ad) için uzunluk, emoji ve boş ad durumu: alanın altında tek satır not ve
 // karakter sayacı. Ad hiçbir zaman sessizce kesilmez; sınır yaklaşınca sayaç uyarır, aşılınca hata verir ve
 // kayıt engellenir. Uzunluk, kullanıcının gördüğü harf sayısıdır (emoji ve birleşik karakterler tek sayılır).
@@ -15,9 +16,9 @@ const nearAt = (max) => max - Math.max(4, Math.round(max / 6))
 /** Adın durumu: tone 'ok' | 'near' | 'warn' | 'over'; message görünür not (yoksa null). */
 export function nameStatus(value, max, emptyNote) {
   const n = textLength(value)
-  if (n > max) return { n, tone: 'over', message: `${n - max} karakter fazla. En çok ${max} karakter olabilir.` }
-  if (hasEmoji(value)) return { n, tone: 'warn', message: 'Emoji her cihazda aynı görünmeyebilir.' }
-  if (n >= nearAt(max)) return { n, tone: 'near', message: n === max ? 'Sınıra ulaştın.' : `Sınıra ${max - n} karakter kaldı.` }
+  if (n > max) return { n, tone: 'over', message: t('{{count}} karakter fazla. En çok {{max}} karakter olabilir.', { count: n - max, max }) }
+  if (hasEmoji(value)) return { n, tone: 'warn', message: t('Emoji her cihazda aynı görünmeyebilir.') }
+  if (n >= nearAt(max)) return { n, tone: 'near', message: n === max ? t('Sınıra ulaştın.') : t('Sınıra {{count}} karakter kaldı.', { count: max - n }) }
   if (!value.trim()) return { n, tone: 'ok', message: emptyNote }
   return { n, tone: 'ok', message: null }
 }
@@ -28,22 +29,22 @@ export const DISPLAY_NAME_MAX = 40
 
 // Kullanıcı adı ve görünen ad hataları: kural yerine nedeni söyler (hangi harf, kaç karakter).
 export const USERNAME_COPY = {
-  hint: 'İngilizce küçük harf (a-z), rakam ve alt çizgi.',
-  upper: 'Büyük harf olmaz; küçük harfle yaz.',
-  turkish: (found, plain) => `Türkçe harf olmaz (${found}); yerine ${plain} yaz.`,
-  other: (found) => `${found} kullanılamaz; yalnız a-z, rakam ve alt çizgi.`,
-  length: (n) => (n < 3 ? `En az 3 karakter olmalı (şu an ${n}).` : `En fazla 20 karakter olabilir (şu an ${n}).`),
+  get hint() { return t('İngilizce küçük harf (a-z), rakam ve alt çizgi.') },
+  get upper() { return t('Büyük harf olmaz; küçük harfle yaz.') },
+  turkish: (found, plain) => t('Türkçe harf olmaz ({{found}}); yerine {{plain}} yaz.', { found, plain }),
+  other: (found) => t('{{found}} kullanılamaz; yalnız a-z, rakam ve alt çizgi.', { found }),
+  length: (n) => (n < 3 ? t('En az 3 karakter olmalı (şu an {{n}}).', { n }) : t('En fazla 20 karakter olabilir (şu an {{n}}).', { n })),
 }
 const NAME_COPY = {
-  empty: 'Görünen adını yaz.',
-  long: (n) => `${n - DISPLAY_NAME_MAX} karakter fazla. En çok ${DISPLAY_NAME_MAX} karakter olabilir.`,
+  get empty() { return t('Görünen adını yaz.') },
+  long: (n) => t('{{count}} karakter fazla. En çok {{DISPLAY_NAME_MAX}} karakter olabilir.', { count: n - DISPLAY_NAME_MAX, DISPLAY_NAME_MAX }),
 }
 
 // Türkçe harf ve İngilizce karşılığı. "İ" küçültülünce i + birleşen nokta (U+0307) olur, o da İ sayılır.
 const TR_PLAIN = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i', û: 'u', 'i\u0307': 'i' }
 const TR_RE = /i\u0307|[çğıöşüâîûİ]/giu
 // adla söylenen, görünmeyen ya da karışan karakterler
-const CHAR_NAMES = { ' ': 'boşluk', '.': 'nokta', '-': 'tire', '@': '@' }
+const CHAR_NAMES = { get ' '() { return t('boşluk') }, '.': 'nokta', '-': 'tire', '@': '@' }
 const charName = (c) => CHAR_NAMES[c] ?? `“${c}”`
 const listOf = (items) => [...new Set(items)].join(', ')
 

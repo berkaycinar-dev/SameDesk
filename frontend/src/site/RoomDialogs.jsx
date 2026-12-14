@@ -4,6 +4,7 @@ import Icon from './AvatarIcons'
 import RoomShot from './RoomShot'
 import { MAX_JOINED_ROOMS, MAX_OWNED_ROOMS } from './roomStore'
 import { GITHUB_COPY } from './github'
+import { t } from '../i18n/index.js'
 
 // Davet kodu penceresinin kabuğunu (code-dialog) kullanan pencereler: oda silme / ayrılma onayı, oda
 // sınırına gelince hangi odanın silineceğini ya da hangisinden ayrılınacağını seçtiren pencere ve commit
@@ -37,25 +38,25 @@ function useModal(open) {
 
 const CONFIRM_COPY = {
   delete: {
-    title: 'Oda silinsin mi?',
-    body: (ask) => `“${ask.room.name}” kalıcı olarak silinir. İçeride olanlar Lobi’ye döner. Bu geri alınamaz.`,
-    yes: 'Odayı sil',
+    get title() { return t('Oda silinsin mi?') },
+    body: (ask) => t('“{{name}}” kalıcı olarak silinir. İçeride olanlar Lobi’ye döner. Bu geri alınamaz.', { name: ask.room.name }),
+    get yes() { return t('Odayı sil') },
     icon: 'trash',
   },
   leave: {
-    title: 'Odadan ayrılınsın mı?',
-    body: (ask) => `“${ask.room.name}” odasının üyeliğinden çıkarsın. Yeniden girmek için davet kodu gerekir.`,
-    yes: 'Ayrıl',
+    get title() { return t('Odadan ayrılınsın mı?') },
+    body: (ask) => t('“{{name}}” odasının üyeliğinden çıkarsın. Yeniden girmek için davet kodu gerekir.', { name: ask.room.name }),
+    get yes() { return t('Ayrıl') },
     icon: 'logout',
   },
   signout: {
-    title: 'Çıkış yapılsın mı?',
-    body: () => 'Sayaç çalışıyor; çıkış yaparsan bu seans yarıda kalır.',
-    yes: 'Çıkış yap',
+    get title() { return t('Çıkış yapılsın mı?') },
+    body: () => t('Sayaç çalışıyor; çıkış yaparsan bu seans yarıda kalır.'),
+    get yes() { return t('Çıkış yap') },
     icon: 'logout',
   },
-  cancel: 'Vazgeç',
-  busy: 'Bekle…',
+  get cancel() { return t('Vazgeç') },
+  get busy() { return t('Bekle…') },
 }
 
 /**
@@ -117,18 +118,18 @@ export function RoomConfirmDialog({ ask, onClose, onConfirm }) {
 }
 
 const LIMIT_COPY = {
-  ownedTitle: 'Oda sınırına geldin',
-  ownedBody: `En fazla ${MAX_OWNED_ROOMS} oda kurabilirsin. Yeni oda için kurduğun odalardan birini sil.`,
-  joinedTitle: 'Davetli oda sınırına geldin',
-  joinedBody: `Başkalarının en fazla ${MAX_JOINED_ROOMS} davetli odasında olabilirsin. Yenisine katılmak için birinden ayrıl.`,
-  delete: 'Sil',
-  leave: 'Ayrıl',
-  sure: 'Emin misin?',
-  cancel: 'Vazgeç',
-  invite: 'Davetli',
-  open: 'Herkese açık',
-  close: 'Kapat',
-  done: 'Yer açıldı. Şimdi tekrar deneyebilirsin.',
+  get ownedTitle() { return t('Oda sınırına geldin') },
+  get ownedBody() { return t('En fazla {{MAX_OWNED_ROOMS}} oda kurabilirsin. Yeni oda için kurduğun odalardan birini sil.', { MAX_OWNED_ROOMS }) },
+  get joinedTitle() { return t('Davetli oda sınırına geldin') },
+  get joinedBody() { return t('Başkalarının en fazla {{MAX_JOINED_ROOMS}} davetli odasında olabilirsin. Yenisine katılmak için birinden ayrıl.', { MAX_JOINED_ROOMS }) },
+  get delete() { return t('Sil') },
+  get leave() { return t('Ayrıl') },
+  get sure() { return t('Emin misin?') },
+  get cancel() { return t('Vazgeç') },
+  get invite() { return t('Davetli') },
+  get open() { return t('Herkese açık') },
+  get close() { return t('Kapat') },
+  get done() { return t('Yer açıldı. Şimdi tekrar deneyebilirsin.') },
 }
 
 /**
@@ -254,17 +255,17 @@ export const GithubIcon = ({ size = 14 }) => (
 )
 
 const GITHUB_DIALOG_COPY = {
-  title: 'GitHub hesabını bağla',
-  installTitle: 'SameDesk’i repolarına kur',
-  installEnter: 'Commit’lerinin sayılması için SameDesk’i commit attığın repolara kur.',
-  installAfter: 'Kurulum bitince bu odaya dönersin.',
-  enter: 'Bu odada commit’ler puan sayılıyor. Girmek için önce GitHub hesabını bağla.',
-  create: 'Commit bonuslu oda kurmak için önce GitHub hesabını bağla.',
-  after: 'Bağlama bitince buraya dönersin; kaldığın yerden devam edilir.',
-  link: 'GitHub’ı bağla',
-  cancel: 'Vazgeç',
-  busy: 'Yönlendiriliyor…',
-  ok: 'Tamam',
+  get title() { return t('GitHub hesabını bağla') },
+  get installTitle() { return t('SameDesk’i repolarına kur') },
+  get installEnter() { return t('Commit’lerinin sayılması için SameDesk’i commit attığın repolara kur.') },
+  get installAfter() { return t('Kurulum bitince bu odaya dönersin.') },
+  get enter() { return t('Bu odada commit’ler puan sayılıyor. Girmek için önce GitHub hesabını bağla.') },
+  get create() { return t('Commit bonuslu oda kurmak için önce GitHub hesabını bağla.') },
+  get after() { return t('Bağlama bitince buraya dönersin; kaldığın yerden devam edilir.') },
+  get link() { return t('GitHub’ı bağla') },
+  get cancel() { return t('Vazgeç') },
+  get busy() { return t('Yönlendiriliyor…') },
+  get ok() { return t('Tamam') },
 }
 
 /**

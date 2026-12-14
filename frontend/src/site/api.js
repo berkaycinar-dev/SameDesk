@@ -1,3 +1,4 @@
+import { t, tk } from '../i18n/index.js'
 // Backend ile konuşan tek yer: adres, token saklama, yenileme ve hata biçimi.
 // Sözleşme: contracts/openapi.yaml. Adres VITE_API_URL ile değişir (yerelde .env.local:
 // VITE_API_URL=http://localhost:8080); verilmezse canlı backend kullanılır.
@@ -79,10 +80,10 @@ function parseJson(text) {
 }
 
 const GATEWAY_STATUSES = [502, 503, 504]
-const SERVER_WAKING_TEXT = 'Sunucu uyanıyor; bu 1-2 dakika sürebilir. Birazdan tekrar dene.'
-const NETWORK_TEXT = 'Sunucuya ulaşılamadı. İnternetini kontrol et; sunucu uyuyorsa uyanması 1-2 dakika sürebilir.'
+const SERVER_WAKING_TEXT = tk('Sunucu uyanıyor; bu 1-2 dakika sürebilir. Birazdan tekrar dene.')
+const NETWORK_TEXT = tk('Sunucuya ulaşılamadı. İnternetini kontrol et; sunucu uyuyorsa uyanması 1-2 dakika sürebilir.')
 // Site, uyanma şeridi görünürken bu metinlerle açılmış uyarıyı gizler (aynı şeyi iki kez söylemesin).
-export const WAKING_TEXTS = [NETWORK_TEXT, SERVER_WAKING_TEXT]
+export const isWakingText = (text) => [NETWORK_TEXT, SERVER_WAKING_TEXT].some((k) => text === t(k) || text === k)
 
 async function send(path,{ method = 'GET', body, token } = {}) {
   let res
@@ -97,13 +98,13 @@ async function send(path,{ method = 'GET', body, token } = {}) {
       body: body !== undefined ? JSON.stringify(body) : undefined,
     })
   } catch {
-    throw new ApiError(0, 'NETWORK', NETWORK_TEXT)
+    throw new ApiError(0, 'NETWORK', t(NETWORK_TEXT))
   }
   if (res.status === 204) return null
   const data = parseJson(await res.text())
   if (!res.ok) {
     // 502/503/504 barındırma servisinden gelir: sunucu uyuyor ya da uyanıyor (bkz. serverWaking).
-    const detail = GATEWAY_STATUSES.includes(res.status) ? SERVER_WAKING_TEXT : data?.detail ?? `İstek başarısız (${res.status}).`
+    const detail = GATEWAY_STATUSES.includes(res.status) ? t(SERVER_WAKING_TEXT) : data?.detail ?? t('İstek başarısız ({{status}}).', { status: res.status })
     throw new ApiError(res.status, data?.code ?? `HTTP_${res.status}`, detail, data?.fieldErrors ?? {}, data?.roomId ?? null)
   }
   return data
@@ -192,39 +193,39 @@ export function wakeServer() {
 // arayüze çıkmaz. Sayfalar kendi bağlamındaki kodları ayrıca eşler (Site.jsx, auth.js, LobbyPage.jsx); bu tablo
 // onların tanımadığı kodlar için.
 export const ERROR_TEXT = {
-  RATE_LIMITED: 'Çok fazla deneme yaptın. Biraz bekleyip tekrar dene.',
-  VALIDATION_ERROR: 'Bazı bilgiler geçersiz. Kontrol edip tekrar dene.',
-  UNAUTHENTICATED: 'Oturumun sona erdi; yeniden giriş yap.',
-  REFRESH_TOKEN_INVALID: 'Oturumun sona erdi; yeniden giriş yap.',
-  FORBIDDEN: 'Bunu yapmaya yetkin yok.',
-  NOT_FOUND: 'Aradığın şey bulunamadı.',
-  INVALID_CREDENTIALS: 'E-posta ya da şifre hatalı.',
-  EMAIL_TAKEN: 'Bu e-posta adresiyle zaten bir hesap var.',
-  USERNAME_TAKEN: 'Bu kullanıcı adı alınmış.',
-  PASSWORD_TOO_LONG: 'Şifre çok uzun.',
-  INVALID_AVATAR: 'Avatar kaydedilemedi: görünüm bozuk. Atölyede bir değişiklik yapıp tekrar dene.',
-  ROOM_NOT_FOUND: 'Oda bulunamadı.',
-  ROOM_FULL: 'Oda dolu.',
-  ROOM_LIMIT: 'Oda sınırına geldin. Birini silip tekrar dene.',
-  JOIN_LIMIT: 'Davetli oda sınırına geldin. Birinden ayrılıp tekrar dene.',
-  ROOM_NAME_BLANK: 'Odaya bir ad ver.',
-  NOT_ROOM_OWNER: 'Bunu yalnızca odanın sahibi yapabilir.',
-  OWNER_CANNOT_LEAVE: 'Kendi odandan ayrılamazsın; istersen odayı sil.',
-  SPOT_TAKEN: 'Orası dolu. Başka bir yer seç.',
-  SESSION_NOT_FOUND: 'Odadaki oturumun kapanmış. Odaya yeniden gir.',
-  SESSION_MOVED: 'Başka bir odaya geçtin.',
-  SESSION_CONFLICT: 'Odadaki oturumun başka bir yerde değişti. Tekrar dene.',
-  STALE_VERSION: 'Sayaç başka bir yerde değişti. Tekrar dene.',
-  INVALID_TIMER_TRANSITION: 'Sayaç bu adıma geçemiyor. Tekrar dene.',
-  INVALID_PRESET: 'Bu süre ön ayarı geçersiz.',
-  GITHUB_NOT_LINKED: 'Bunun için önce GitHub hesabını bağla.',
+  get RATE_LIMITED() { return t('Çok fazla deneme yaptın. Biraz bekleyip tekrar dene.') },
+  get VALIDATION_ERROR() { return t('Bazı bilgiler geçersiz. Kontrol edip tekrar dene.') },
+  get UNAUTHENTICATED() { return t('Oturumun sona erdi; yeniden giriş yap.') },
+  get REFRESH_TOKEN_INVALID() { return t('Oturumun sona erdi; yeniden giriş yap.') },
+  get FORBIDDEN() { return t('Bunu yapmaya yetkin yok.') },
+  get NOT_FOUND() { return t('Aradığın şey bulunamadı.') },
+  get INVALID_CREDENTIALS() { return t('E-posta ya da şifre hatalı.') },
+  get EMAIL_TAKEN() { return t('Bu e-posta adresiyle zaten bir hesap var.') },
+  get USERNAME_TAKEN() { return t('Bu kullanıcı adı alınmış.') },
+  get PASSWORD_TOO_LONG() { return t('Şifre çok uzun.') },
+  get INVALID_AVATAR() { return t('Avatar kaydedilemedi: görünüm bozuk. Atölyede bir değişiklik yapıp tekrar dene.') },
+  get ROOM_NOT_FOUND() { return t('Oda bulunamadı.') },
+  get ROOM_FULL() { return t('Oda dolu.') },
+  get ROOM_LIMIT() { return t('Oda sınırına geldin. Birini silip tekrar dene.') },
+  get JOIN_LIMIT() { return t('Davetli oda sınırına geldin. Birinden ayrılıp tekrar dene.') },
+  get ROOM_NAME_BLANK() { return t('Odaya bir ad ver.') },
+  get NOT_ROOM_OWNER() { return t('Bunu yalnızca odanın sahibi yapabilir.') },
+  get OWNER_CANNOT_LEAVE() { return t('Kendi odandan ayrılamazsın; istersen odayı sil.') },
+  get SPOT_TAKEN() { return t('Orası dolu. Başka bir yer seç.') },
+  get SESSION_NOT_FOUND() { return t('Odadaki oturumun kapanmış. Odaya yeniden gir.') },
+  get SESSION_MOVED() { return t('Başka bir odaya geçtin.') },
+  get SESSION_CONFLICT() { return t('Odadaki oturumun başka bir yerde değişti. Tekrar dene.') },
+  get STALE_VERSION() { return t('Sayaç başka bir yerde değişti. Tekrar dene.') },
+  get INVALID_TIMER_TRANSITION() { return t('Sayaç bu adıma geçemiyor. Tekrar dene.') },
+  get INVALID_PRESET() { return t('Bu süre ön ayarı geçersiz.') },
+  get GITHUB_NOT_LINKED() { return t('Bunun için önce GitHub hesabını bağla.') },
 }
 
 /**
  * Ortak hata metni. Ağ hatası ve uyanan sunucu kendi metniyle (Site uyanma şeridi bunlara bakar), bilinen kod
  * tablodan; tanınmayan kodda sunucunun metni değil fallback.
  */
-export function errorText(e, fallback = 'Bir şeyler ters gitti. Tekrar dene.') {
+export function errorText(e, fallback = t('Bir şeyler ters gitti. Tekrar dene.')) {
   if (!(e instanceof ApiError)) return fallback
   if (serverWaking(e)) return e.message
   return ERROR_TEXT[e.code] ?? fallback

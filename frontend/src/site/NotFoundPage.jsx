@@ -1,14 +1,15 @@
 import RoomShot from './RoomShot'
 import NavLink from './NavLink'
+import { t } from '../i18n/index.js'
 
 // Bilinmeyen adres (#yanlis-sayfa): boş bir sayfa ya da sessizce ana sayfaya dönmek yerine ne olduğunu
 // söyler ve iki yol sunar. Görsel: kimsenin oturmadığı boş bir kamp; ağaçların üstünden bir bulut geçer.
 const NOT_FOUND_COPY = {
-  title: 'Bu oda boş',
-  text: (path) => `“${path}” adında bir sayfa yok. Bağlantı eski ya da yanlış yazılmış olabilir.`,
-  home: 'Ana sayfaya dön',
-  homeSignedIn: 'Sayfama dön',
-  lobby: 'Lobiye git',
+  get title() { return t('Bu oda boş') },
+  text: (path) => t('“{{path}}” adında bir sayfa yok. Bağlantı eski ya da yanlış yazılmış olabilir.', { path }),
+  get home() { return t('Ana sayfaya dön') },
+  get homeSignedIn() { return t('Sayfama dön') },
+  get lobby() { return t('Lobiye git') },
 }
 
 export default function NotFoundPage({ path, user, onGo }) {
