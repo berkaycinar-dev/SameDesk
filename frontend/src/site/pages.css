@@ -6240,6 +6240,72 @@ button.people__row.people__row--me {
   font-size: var(--text-micro);
 }
 
+/* Dil kartı: bayrak düğmeleri. Seçili dil bir blok yükselir (Raised Selection); hazır olmayanın bayrağı
+   soluk, üst köşesinde "Yakında" işareti. */
+.settings__langs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 12px;
+  padding-top: 10px; /* işaret düğmenin üstüne taşar */
+}
+
+.settings__lang {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 56px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-standard), box-shadow var(--dur-fast) var(--ease-standard);
+}
+
+.settings__lang:hover:not([aria-disabled='true']) {
+  border-color: var(--line-strong);
+}
+
+.settings__lang[aria-pressed='true'] {
+  border-color: var(--sel-ring);
+  box-shadow: inset 0 0 0 1px var(--sel-ring), var(--voxel-face);
+}
+
+.settings__lang[aria-disabled='true'] {
+  background: var(--surface-2);
+  cursor: not-allowed;
+}
+
+.settings__flag {
+  display: block;
+  width: 42px;
+  height: 28px;
+  overflow: hidden;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+
+.settings__flag svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.settings__lang[aria-disabled='true'] .settings__flag {
+  opacity: 0.5;
+  filter: saturate(0.6);
+}
+
+.settings__lang .settings__soon {
+  position: absolute;
+  top: -10px;
+  right: -8px;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
 /* hedef değeri ve yanında bu günün / haftanın ilerleme çubuğu */
 .settings__goal {
   display: inline-flex;
