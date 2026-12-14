@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import Icon from './AvatarIcons'
 import { t, useLang } from '../i18n/index.js'
 
 // Ayarlar yan menüsü: solda yapışkan bölüm listesi (grup adı + bölümler), sağda tek akışta kartlar.
-// Kaydırınca ekranın üst kısmındaki bölüm seçili görünür; dar ekranda menü üstte yapışkan, yatay kayan sıraya
-// döner ve seçili bölüm sıranın görünen kısmında tutulur.
+// Kaydırınca ekranın üst kısmındaki bölüm seçili görünür. Dar ekranda (telefon) liste → ayrıntı: açılışta
+// yalnızca gruplu bölüm listesi (simge, ad, şu anki seçim, ok); dokununca yalnızca o kart açılır, üstte geri
+// düğmesi. Açılan bölüm tarayıcı geçmişine yazılır: telefonun geri tuşu listeye döner.
 // Bölümler sayfadan okunur ([data-group] içindeki section[aria-labelledby] ve başlığı): ad ve simge kartla
 // tek yerde kalsın diye. Başlıktaki simge kopyalanır (kart başlığı Icon bileşeniyle çizer).
 // Üstten bu kadar piksel "okunan" alan sayılmaz (dar ekranda yapışkan menü şeridi).
 const TOP_OFFSET = 80
+const NARROW = '(max-width: 799px)'
 
 function readGroups(root) {
   return [...root.querySelectorAll('[data-group]')].map((g) => ({
@@ -16,12 +19,24 @@ function readGroups(root) {
     sections: [...g.querySelectorAll('section[aria-labelledby]')].map((s) => {
       const id = s.getAttribute('aria-labelledby')
       const h = document.getElementById(id)
-      return { id, label: h?.textContent ?? id, icon: h?.querySelector('svg')?.outerHTML ?? '' }
+      // listede ad yanında şu anki seçim (ör. "Pomodoro · 25/5"): kartın basılı seçenekleri, ilk ikisi
+      const value = [...s.querySelectorAll('[aria-pressed="true"]')]
+        .slice(0, 2)
+        .map((b) => b.textContent.trim() || b.getAttribute('aria-label'))
+        .join(' · ')
+      return { id, label: h?.textContent ?? id, icon: h?.querySelector('svg')?.outerHTML ?? '', value }
     }),
   }))
 }
 
 const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+const watchNarrow = (cb) => {
+  const mq = window.matchMedia?.(NARROW)
+  mq?.addEventListener('change', cb)
+  return () => mq?.removeEventListener('change', cb)
+}
+const isNarrow = () => window.matchMedia?.(NARROW).matches ?? false
 
 export default function SettingsNav({ start = null, children }) {
   const body = useRef(null)
@@ -29,20 +44,42 @@ export default function SettingsNav({ start = null, children }) {
   const [groups, setGroups] = useState([])
   const [active, setActive] = useState(null)
   const lang = useLang()
+  const narrow = useSyncExternalStore(watchNarrow, isNarrow)
+  // dar ekranda açık bölüm (null: liste)
+  const [open, setOpen] = useState(null)
 
   useEffect(() => {
     const list = readGroups(body.current)
     setGroups(list)
     const first = list.find((g) => g.id === start) ?? list[0]
     setActive(first?.sections[0]?.id ?? null)
-    // Hesap adresinden (/hesap, GitHub dönüşü) gelindi: Hesap grubu ekranın başına gelsin
-    if (start) body.current.querySelector(`[data-group="${start}"]`)?.scrollIntoView({ block: 'start' })
+    if (!start) return
+    // Hesap adresinden (/hesap, GitHub dönüşü) gelindi: Hesap grubu ekranın başına gelsin; telefonda ilk kartı açık
+    if (isNarrow()) setOpen(first?.sections[0]?.id ?? null)
+    else body.current.querySelector(`[data-group="${start}"]`)?.scrollIntoView({ block: 'start' })
   }, [start])
 
-  // dil değişince kart başlıkları yeni dilde çizilir; menüdeki adlar yeniden okunur (seçili bölüm ve kaydırma kalır)
+  // dil değişince kart başlıkları yeni dilde çizilir; menüdeki adlar yeniden okunur (seçili bölüm ve kaydırma kalır).
+  // Listeye dönülünce de: açıkken değişen seçimler satırdaki özete yansısın.
   useEffect(() => {
     setGroups(readGroups(body.current))
-  }, [lang])
+  }, [lang, open])
+
+  // yalnızca açık kart görünür (data-shown; React bu özniteliğe dokunmaz)
+  useEffect(() => {
+    const id = narrow ? open : null
+    body.current.querySelectorAll('section[aria-labelledby]').forEach((s) => {
+      if (s.getAttribute('aria-labelledby') === id) s.dataset.shown = ''
+      else delete s.dataset.shown
+    })
+  }, [narrow, open])
+
+  // telefonun geri tuşu: geçmişteki kayıt hangi bölümü söylüyorsa o (yoksa liste)
+  useEffect(() => {
+    const sync = () => setOpen(window.history.state?.ayar ?? null)
+    window.addEventListener('popstate', sync)
+    return () => window.removeEventListener('popstate', sync)
+  }, [])
 
   useEffect(() => {
     const io = new IntersectionObserver(
@@ -68,25 +105,53 @@ export default function SettingsNav({ start = null, children }) {
 
   const goSection = (id) => {
     setActive(id)
+    if (narrow) {
+      window.history.pushState({ ...window.history.state, ayar: id }, '', window.location.href)
+      setOpen(id)
+      window.scrollTo(0, 0)
+      return
+    }
     document.getElementById(id)?.closest('section')?.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' })
   }
 
+  // geri: bölüm geçmişe yazıldıysa tarayıcı geri gider (popstate kapatır), yoksa (/hesap açılışı) doğrudan liste
+  const back = () => {
+    const id = open
+    if (window.history.state?.ayar) window.history.back()
+    else setOpen(null)
+    // listeye dönünce odak geldiği satıra
+    requestAnimationFrame(() => menu.current?.querySelector(`[data-section="${id}"]`)?.focus())
+  }
+
+  const listMode = narrow && !open
   return (
-    <div className="settings-nav">
-      <nav className="settings-nav__menu" ref={menu} aria-label={t('Ayar bölümleri')}>
+    <div className="settings-nav" data-narrow={narrow || undefined} data-open={(narrow && open) || undefined}>
+      <nav className="settings-nav__menu" ref={menu} aria-label={t('Ayar bölümleri')} hidden={narrow && !!open}>
         {groups.map((g) => (
           <div key={g.id} className="settings-nav__group">
             <p className="settings-nav__group-label">{g.label}</p>
             {g.sections.map((s) => (
-              <button key={s.id} type="button" aria-current={active === s.id ? 'true' : undefined} onClick={() => goSection(s.id)}>
+              <button key={s.id} type="button" data-section={s.id} aria-current={!narrow && active === s.id ? 'true' : undefined} onClick={() => goSection(s.id)}>
                 <span className="settings-nav__icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: s.icon }} />
-                {s.label}
+                <span className="settings-nav__label">{s.label}</span>
+                {listMode && s.value && <span className="settings-nav__value">{s.value}</span>}
+                {listMode && (
+                  <span className="settings-nav__chevron" aria-hidden="true">
+                    <Icon name="chevronRight" size={18} />
+                  </span>
+                )}
               </button>
             ))}
           </div>
         ))}
       </nav>
-      <div className="settings-nav__body" ref={body}>
+      {narrow && open && (
+        <button type="button" className="settings-nav__back" onClick={back}>
+          <Icon name="chevronLeft" size={18} />
+          {t('Tüm ayarlar')}
+        </button>
+      )}
+      <div className="settings-nav__body" ref={body} hidden={listMode}>
         {children}
       </div>
     </div>

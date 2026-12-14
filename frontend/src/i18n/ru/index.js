@@ -2,11 +2,12 @@
 // anahtarı yakalar. Sayılı cümlelerde dilin çoğul biçimleri (_one / _few / _many / _other).
 import avatars from './avatars.js'
 import legal from './legal.js'
+import profile from './profile.js'
 import quotes from './quotes.js'
 import rooms from './rooms.js'
 import site1 from './site1.js'
 import site2 from './site2.js'
 import site3 from './site3.js'
 
-export const PARTS = { avatars, legal, quotes, rooms, site1, site2, site3 }
+export const PARTS = { avatars, legal, profile, quotes, rooms, site1, site2, site3 }
 export default Object.assign({}, ...Object.values(PARTS))

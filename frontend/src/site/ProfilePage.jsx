@@ -1,10 +1,12 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { randomAvatar } from '../avatars/options.js'
+import { api } from './api'
+import { loadAvatar } from './avatarStore'
 import Icon from './AvatarIcons'
 import NavLink from './NavLink'
 import { PortraitShot } from './PersonCard'
-import { goalPercent } from './goals'
-import { COVERS, DEFAULT_COVER, badgesOf, calendarOf, coverOf, longestStreakOf, sampleHistory, seededRandom, streakOf, totalsOf } from './profileStats'
+import { GOAL_DEFAULTS, goalPercent } from './goals'
+import { COVERS, DEFAULT_COVER, badgesOf, calendarOf, coverOf, levelInfo, longestStreakOf, sampleHistory, seededRandom, streakOf, totalsOf } from './profileStats'
 import { formatMinutes } from './usePomodoro'
 import useWorkingOn from './workingOn'
 import { weekOf } from './weekStats'
@@ -59,6 +61,32 @@ const COPY = {
   get save() { return t('Kaydet') },
   get cancel() { return t('Vazgeç') },
   get localOnly() { return t('Değişiklikler şimdilik yalnızca bu tarayıcıda saklanır.') },
+  // kimlik şeridi
+  level: (n) => t('Seviye {{n}}', { n }),
+  levelNext: (left, n) => t('Seviye {{n}} için {{left}}', { left, n }),
+  get levelMax() { return t('En üst seviye') },
+  levelLabel: (n, name, pct) => t('Seviye {{n}}, {{name}}. Sonraki seviyenin yüzde {{pct}}’i tamam.', { n, name, pct }),
+  points: (n) => t('{{count}} puan', { count: n }),
+  joined: (when) => t('{{when}} katıldı', { when }),
+  get github() { return t('GitHub bağlı') },
+  get focusing() { return t('Şu an odakta') },
+  // ilk adımlar (hiç odak yokken istatistik yerine)
+  get startTitle() { return t('Masan hazır') },
+  get startLead() { return t('Birkaç adımda profilin dolmaya başlar: seri, takvim ve rozetler ilk pomodorondan sonra gelir.') },
+  startCount: (n, all) => t('{{n}} / {{all}} tamam', { n, all }),
+  get stepFocus() { return t('İlk pomodoronu bitir') },
+  get stepFocusHint() { return t('Odam’da 25 dakikalık bir odakla başla.') },
+  get stepFocusGo() { return t('Odam’a git') },
+  get stepAvatar() { return t('Avatarını giydir') },
+  get stepAvatarHint() { return t('Saç, kıyafet ve aksesuar seç; odada seni bu temsil eder.') },
+  get stepAvatarGo() { return t('Avatarım') },
+  get stepGoal() { return t('Günlük hedefini seç') },
+  get stepGoalHint() { return t('Ne kadar çalışmak istediğini söyle; ilerlemeni takip edelim.') },
+  get stepGoalGo() { return t('Hedef koy') },
+  get stepBio() { return t('Kendini anlat') },
+  get stepBioHint() { return t('Bir iki cümle: ne üzerinde çalışıyorsun?') },
+  get stepBioGo() { return t('Yaz') },
+  get done() { return t('Tamam') },
 }
 
 // her rozetin kendi simgesi; kilitliyken aynı simge soluk çizilir
@@ -103,12 +131,28 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
   const [profile, setProfile] = useState(() => loadProfile(user.username))
   const [editing, setEditing] = useState(false)
   const [work] = useWorkingOn(mine ? user.username : null)
+  // sunucudaki puan ve toplam odak (her cihazdan); gelmezse yerel geçmiş kullanılır
+  const [points, setPoints] = useState(null)
+  useEffect(() => {
+    if (!mine) return undefined
+    let live = true
+    api('/api/v1/points/me')
+      .then((p) => live && setPoints(p))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [mine])
 
   const sample = mine ? null : sampleOf(username)
   const view = mine
     ? { name: user.displayName, handle: user.username, avatar, history: timer.history ?? {}, profile, githubLinked: !!github?.linked, work }
     : { name: sample.name, handle: username, avatar: sample.avatar, history: sample.history, profile: sample.profile, githubLinked: sample.githubLinked, work: '' }
   const { show, cover, bio } = view.profile
+  const localMinutes = totalsOf(view.history).minutes
+  const totalMinutes = Math.max(localMinutes, points ? Math.floor(points.focusSeconds / 60) : 0)
+  const focusing = mine && timer.running && timer.phase === 'focus'
+  const fresh = mine && totalMinutes === 0
 
   return (
     <div className="profile">
@@ -132,6 +176,7 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
             </div>
           )}
         </div>
+        <IdentityChips points={mine ? points?.totalPoints : null} joined={mine ? user.createdAt : null} github={view.githubLinked} focusing={focusing} />
         {bio ? (
           <p className="profile__bio">{bio}</p>
         ) : (
@@ -151,6 +196,7 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
             </span>
           </p>
         )}
+        <LevelStrip minutes={totalMinutes} />
         {!mine && (
           <p className="profile__sample">
             <Icon name="eye" size={18} />
@@ -171,7 +217,17 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
         />
       )}
 
-      {show.stats && <StatsCard history={view.history} weeklyGoal={mine ? goals?.weekly : 0} mine={mine} />}
+      {fresh && (
+        <FirstSteps
+          steps={[
+            { id: 'focus', title: COPY.stepFocus, hint: COPY.stepFocusHint, go: COPY.stepFocusGo, done: false, act: () => onGo('odam') },
+            { id: 'avatar', title: COPY.stepAvatar, hint: COPY.stepAvatarHint, go: COPY.stepAvatarGo, done: !!loadAvatar(), act: () => onGo('avatar') },
+            { id: 'goal', title: COPY.stepGoal, hint: COPY.stepGoalHint, go: COPY.stepGoalGo, done: !!goals && (goals.daily !== GOAL_DEFAULTS.daily || goals.weekly !== GOAL_DEFAULTS.weekly), act: () => onGo('ayarlar') },
+            { id: 'bio', title: COPY.stepBio, hint: COPY.stepBioHint, go: COPY.stepBioGo, done: !!bio, act: () => setEditing(true) },
+          ]}
+        />
+      )}
+      {show.stats && !fresh && <StatsCard history={view.history} weeklyGoal={mine ? goals?.weekly : 0} mine={mine} />}
       {(show.calendar || show.badges) && (
         <div className="profile__grid">
           {show.calendar && <CalendarCard history={view.history} />}
@@ -179,6 +235,96 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
         </div>
       )}
     </div>
+  )
+}
+
+// ad altındaki küçük işaretler: puan, katılma, GitHub, şu an odakta (yalnızca bilinenler)
+function IdentityChips({ points, joined, github, focusing }) {
+  const when = joined ? new Date(joined).toLocaleDateString(dateLocale(), { month: 'long', year: 'numeric' }) : null
+  if (points == null && !when && !github && !focusing) return null
+  return (
+    <ul className="profile__chips">
+      {focusing && (
+        <li className="profile__chip profile__chip--live">
+          <span className="profile__live-dot" aria-hidden="true" />
+          {COPY.focusing}
+        </li>
+      )}
+      {points != null && (
+        <li className="profile__chip">
+          <Icon name="star" size={16} />
+          {COPY.points(points)}
+        </li>
+      )}
+      {github && (
+        <li className="profile__chip">
+          <Icon name="github" size={16} />
+          {COPY.github}
+        </li>
+      )}
+      {when && (
+        <li className="profile__chip">
+          <Icon name="calendar" size={16} />
+          {COPY.joined(when)}
+        </li>
+      )}
+    </ul>
+  )
+}
+
+// seviye: rozet kutusunda sayı, yanında ünvan ve sonraki seviyeye çubuk
+function LevelStrip({ minutes }) {
+  const lv = levelInfo(minutes)
+  return (
+    <div className="profile__level" role="img" aria-label={COPY.levelLabel(lv.level, lv.name, lv.pct)}>
+      <span className="profile__level-num" aria-hidden="true">
+        {lv.level}
+      </span>
+      <span className="profile__level-text" aria-hidden="true">
+        <span className="profile__level-name">
+          <strong>{lv.name}</strong>
+          <span className="site-muted">{COPY.level(lv.level)}</span>
+        </span>
+        <span className="profile__meter profile__level-bar">
+          <span style={{ width: `${lv.pct}%` }} />
+        </span>
+        <span className="site-muted profile__level-next">{lv.to ? COPY.levelNext(formatMinutes(lv.to - minutes), lv.level + 1) : COPY.levelMax}</span>
+      </span>
+    </div>
+  )
+}
+
+// hiç odak yokken: dört adımlık başlangıç; biten adım işaretli, kalan adımın düğmesi oraya götürür
+function FirstSteps({ steps }) {
+  const done = steps.filter((s) => s.done).length
+  return (
+    <section className="site-card profile__card profile__start" aria-labelledby="profilBasla">
+      <div className="profile__card-head">
+        <h2 id="profilBasla">{COPY.startTitle}</h2>
+        <p className="site-muted">{COPY.startCount(done, steps.length)}</p>
+      </div>
+      <p className="site-muted profile__start-lead">{COPY.startLead}</p>
+      <ol className="profile__steps">
+        {steps.map((s, i) => (
+          <li key={s.id} className="profile__step" data-done={s.done || undefined}>
+            <span className="profile__step-mark" aria-hidden="true">
+              {s.done ? <Icon name="check" size={18} /> : i + 1}
+            </span>
+            <span className="profile__step-text">
+              <strong>{s.title}</strong>
+              <span>{s.hint}</span>
+            </span>
+            {s.done ? (
+              <span className="profile__step-state">{COPY.done}</span>
+            ) : (
+              <button type="button" className={`site-btn${i === steps.findIndex((x) => !x.done) ? ' site-btn--primary' : ''}`} onClick={s.act}>
+                {s.go}
+              </button>
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
   )
 }
 

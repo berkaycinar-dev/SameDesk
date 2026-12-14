@@ -447,9 +447,15 @@ export default function Site() {
   }, [page])
   // Geri / ileri düğmeleri. Avatar sayfasında kaydedilmemiş değişiklik varsa adres avatar sayfasında
   // tutulur ve önce sorulur (UnsavedAvatarDialog).
+  // Sayfa içi geçmiş kaydı (aynı adres; ör. Ayarlar'da telefonda açılan bölüm): sayfa değişmez, odak taşınmaz
+  const shownUrl = useRef(null)
+  useEffect(() => {
+    shownUrl.current = urlPage()
+  })
   useEffect(() => {
     const sync = () => {
       const next = urlPage()
+      if (next === shownUrl.current) return
       const nextPage = parsePath(next).page
       if (leaveGuard.current && nextPage !== 'avatar') {
         window.history.pushState(null, '', urlOf('avatar'))

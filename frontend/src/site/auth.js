@@ -52,7 +52,7 @@ function saveName(userId, displayName) {
 }
 
 // Sayfaların kullandığı kullanıcı: { id, displayName, username, email }
-const toUser = (u) => ({ id: u.id, username: u.username, email: u.email, displayName: readNames()[u.id] || u.username })
+const toUser = (u) => ({ id: u.id, username: u.username, email: u.email, createdAt: u.createdAt ?? null, displayName: readNames()[u.id] || u.username })
 
 /** Son hatırlanan giriş e-postası; yoksa boş. */
 export function lastLoginId() {

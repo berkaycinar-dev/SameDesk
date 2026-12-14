@@ -91,8 +91,6 @@ const SETTINGS_COPY = {
   get autoAway() { return t('Otomatik Uzakta') },
   get autoAwayGroup() { return t('Sekme arka plandayken otomatik Uzakta') },
   autoAwayHint: (min) => t('Ortak odada sayaç dururken sekme {{min}} dakika arka planda kalırsa odadakiler seni Uzakta görür. Dönünce eski durumuna geçersin.', { min }),
-  get off() { return t('Kapalı') },
-  get on() { return t('Açık') },
   get goals() { return t('Çalışma hedefleri') },
   get daily() { return t('Günlük hedef') },
   get weekly() { return t('Haftalık hedef') },
@@ -260,10 +258,11 @@ function GroupHead({ id }) {
   )
 }
 
-// stack: seçenekler çok, denetim etiketin altında tam genişlikte durur (sağa sıkışıp kaymaz)
-function Row({ label, hint, stack = false, children }) {
+// stack: seçenekler çok, denetim etiketin altında tam genişlikte durur (sağa sıkışıp kaymaz).
+// toggle: Açık / Kapalı satırı; anahtar dar ekranda da etiketin yanında kalır.
+function Row({ label, hint, stack = false, toggle = false, children }) {
   return (
-    <div className={`account__row${stack ? ' account__row--stack' : ''}`}>
+    <div className={`account__row${stack ? ' account__row--stack' : ''}${toggle ? ' account__row--switch' : ''}`}>
       <div className="account__row-text">
         <span className="account__row-label">{label}</span>
         {hint && <span className="site-muted">{hint}</span>}
@@ -272,6 +271,14 @@ function Row({ label, hint, stack = false, children }) {
     </div>
   )
 }
+
+// Açık / Kapalı anahtarı: role="switch", adı satırın etiketi
+function Switch({ on, onChange, label, disabled = false }) {
+  return <button type="button" role="switch" className="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)} />
+}
+
+// dokunmatik cihazda klavye kısayolları kartı gösterilmez (menüden de düşer)
+const touchOnly = () => window.matchMedia?.('(hover: none) and (pointer: coarse)').matches ?? false
 
 export default function SettingsPage({ start = null, user, onUserChange, onLogout, github = null, onGithubChange, modePref, onModeChange, timer, timerMode, onTimerModeChange, goals, onGoalsChange }) {
   const [goalsOpen, setGoalsOpen] = useState(false)
@@ -323,24 +330,12 @@ export default function SettingsPage({ start = null, user, onUserChange, onLogou
                     ))}
                   </div>
                 </Row>
-                <Row label={SETTINGS_COPY.autoAway} hint={SETTINGS_COPY.autoAwayHint(AUTO_AWAY_MS / 60_000)}>
-                  <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.autoAwayGroup}>
-                    {[false, true].map((on) => (
-                      <button key={String(on)} type="button" aria-pressed={autoAway === on} onClick={() => setAutoAway(on)}>
-                        {on ? SETTINGS_COPY.on : SETTINGS_COPY.off}
-                      </button>
-                    ))}
-                  </div>
+                <Row label={SETTINGS_COPY.autoAway} hint={SETTINGS_COPY.autoAwayHint(AUTO_AWAY_MS / 60_000)} toggle>
+                  <Switch on={autoAway} onChange={setAutoAway} label={SETTINGS_COPY.autoAwayGroup} />
                 </Row>
-                <Row label={SETTINGS_COPY.notify} hint={notifyHint}>
-                  <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.notifyGroup}>
-                    <button type="button" aria-pressed={!notify.on} onClick={() => notify.setOn(false)}>
-                      {SETTINGS_COPY.off}
-                    </button>
-                    <button type="button" aria-pressed={notify.on} disabled={notifyBlocked} onClick={() => notify.setOn(true)}>
-                      {SETTINGS_COPY.on}
-                    </button>
-                  </div>
+                <Row label={SETTINGS_COPY.notify} hint={notifyHint} toggle>
+                  {/* engelliyken açılamaz; açıksa kapatılabilir */}
+                  <Switch on={notify.on} onChange={notify.setOn} label={SETTINGS_COPY.notifyGroup} disabled={notifyBlocked && !notify.on} />
                 </Row>
               </div>
             </section>
@@ -363,7 +358,7 @@ export default function SettingsPage({ start = null, user, onUserChange, onLogou
                 </button>
               </div>
             </section>
-            <KeysCard />
+            {!touchOnly() && <KeysCard />}
           </div>
           <div className="account__group" data-group="oda" data-label={SETTINGS_COPY.groups.oda}>
             <GroupHead id="oda" />
@@ -403,23 +398,11 @@ export default function SettingsPage({ start = null, user, onUserChange, onLogou
                     ))}
                   </div>
                 </Row>
-                <Row label={SETTINGS_COPY.shafts} hint={SETTINGS_COPY.shaftsHint}>
-                  <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.shaftsGroup}>
-                    {[false, true].map((on) => (
-                      <button key={String(on)} type="button" aria-pressed={shafts === on} disabled={quality !== 'high'} onClick={() => setShafts(on)}>
-                        {on ? SETTINGS_COPY.on : SETTINGS_COPY.off}
-                      </button>
-                    ))}
-                  </div>
+                <Row label={SETTINGS_COPY.shafts} hint={SETTINGS_COPY.shaftsHint} toggle>
+                  <Switch on={shafts} onChange={setShafts} label={SETTINGS_COPY.shaftsGroup} disabled={quality !== 'high'} />
                 </Row>
-                <Row label={SETTINGS_COPY.roomMotion} hint={systemReduce ? SETTINGS_COPY.roomMotionSystem : SETTINGS_COPY.roomMotionHint}>
-                  <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.roomMotionGroup}>
-                    {[false, true].map((on) => (
-                      <button key={String(on)} type="button" aria-pressed={roomMotion === on} onClick={() => setRoomMotion(on)}>
-                        {on ? SETTINGS_COPY.on : SETTINGS_COPY.off}
-                      </button>
-                    ))}
-                  </div>
+                <Row label={SETTINGS_COPY.roomMotion} hint={systemReduce ? SETTINGS_COPY.roomMotionSystem : SETTINGS_COPY.roomMotionHint} toggle>
+                  <Switch on={roomMotion} onChange={setRoomMotion} label={SETTINGS_COPY.roomMotionGroup} />
                 </Row>
               </div>
             </section>

@@ -22,6 +22,27 @@ export const COVERS = [
 export const DEFAULT_COVER = COVERS[0].id
 export const coverOf = (value) => (COVERS.some((c) => c.id === value) ? value : DEFAULT_COVER)
 
+// Seviye: toplam odak süresinden (saat eşikleri). Ad yalnızca ünvan; sayı asıl ölçü.
+const LEVELS = [
+  { hours: 0, get name() { return t('Yeni gelen') } },
+  { hours: 1, get name() { return t('Çırak') } },
+  { hours: 5, get name() { return t('Düzenli') } },
+  { hours: 15, get name() { return t('Odaklı') } },
+  { hours: 40, get name() { return t('Kalfa') } },
+  { hours: 100, get name() { return t('Usta') } },
+  { hours: 250, get name() { return t('Bilge') } },
+  { hours: 500, get name() { return t('Efsane') } },
+]
+
+/** Toplam dakikadan seviye: { level (1'den), name, from, to (dakika; son seviyede null), pct }. */
+export function levelInfo(minutes) {
+  const m = Math.max(0, minutes || 0)
+  const i = LEVELS.findLastIndex((l) => m >= l.hours * 60)
+  const from = LEVELS[i].hours * 60
+  const to = LEVELS[i + 1] ? LEVELS[i + 1].hours * 60 : null
+  return { level: i + 1, name: LEVELS[i].name, from, to, pct: to ? Math.floor(((m - from) / (to - from)) * 100) : 100 }
+}
+
 /** Toplam dakika, toplam pomodoro, en iyi gün (dakika ve tarih anahtarı) ve aktif gün sayısı. */
 export function totalsOf(history) {
   let minutes = 0

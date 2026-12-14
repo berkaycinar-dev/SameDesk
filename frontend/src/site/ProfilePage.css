@@ -523,6 +523,198 @@
   }
 }
 
+/* ---------- kimlik şeridi: ad altındaki işaretler ve seviye ---------- */
+.profile__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0 24px;
+  list-style: none;
+}
+
+.profile__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--text-meta);
+  white-space: nowrap;
+}
+
+.profile__chip .icon {
+  color: var(--muted);
+}
+
+.profile__chip--live {
+  border-color: color-mix(in srgb, var(--success) 45%, transparent);
+  background: var(--success-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.profile__live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--success);
+}
+
+/* seviye: voxel sayı bloğu + ünvan + çubuk */
+.profile__level {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 2px 24px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+}
+
+.profile__level-num {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-block);
+  background: var(--badge-soft);
+  box-shadow: var(--voxel-face), inset 0 0 0 1px color-mix(in srgb, var(--badge) 40%, transparent);
+  color: var(--text);
+  font-family: var(--font-pixel);
+  font-size: var(--pixel-l);
+  font-weight: 600;
+}
+
+.profile__level-text {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+}
+
+.profile__level-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.profile__level-name .site-muted,
+.profile__level-next {
+  font-size: var(--text-meta);
+}
+
+.profile__level-bar {
+  height: 8px;
+}
+
+.profile__level-bar > span {
+  background: var(--badge);
+}
+
+/* ---------- ilk adımlar: hiç odak yokken istatistik yerine ---------- */
+.site .profile__start-lead {
+  max-width: var(--measure-text);
+  margin: -4px 0 0;
+  font-size: var(--text-label);
+}
+
+.profile__steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile__step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+}
+
+.profile__step-mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-block);
+  background: var(--surface);
+  box-shadow: var(--voxel-face);
+  color: var(--text-2);
+  font-weight: 700;
+}
+
+.profile__step[data-done] .profile__step-mark {
+  background: var(--success);
+  color: var(--surface);
+}
+
+.profile__step-text {
+  display: grid;
+  gap: 2px;
+}
+
+.profile__step-text > span {
+  color: var(--muted);
+  font-size: var(--text-label);
+}
+
+.profile__step[data-done] .profile__step-text strong {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.profile__step-state {
+  color: var(--success);
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+
+@media (max-width: 560px) {
+  .profile__level {
+    margin-inline: 16px;
+  }
+
+  .profile__chips {
+    padding-inline: 16px;
+  }
+
+  .profile__step {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .profile__step > .site-btn,
+  .profile__step-state {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .profile__live-dot {
+    animation: profile-live 1.8s var(--ease-standard) infinite;
+  }
+}
+
+@keyframes profile-live {
+  50% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--success) 25%, transparent);
+  }
+}
+
 /* ---------- düzenleme ---------- */
 .profile__editor {
   gap: 20px;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CALENDAR_WEEKS, DEFAULT_COVER, badgesOf, calendarOf, coverOf, levelOf, longestStreakOf, sampleHistory, seededRandom, streakOf, totalsOf } from '../src/site/profileStats.js'
+import { CALENDAR_WEEKS, DEFAULT_COVER, badgesOf, calendarOf, coverOf, levelInfo, levelOf, longestStreakOf, sampleHistory, seededRandom, streakOf, totalsOf } from '../src/site/profileStats.js'
 
 // 2026-12-11 cuma
 const NOW = new Date(2026, 11, 11, 15)
@@ -66,4 +66,13 @@ test('rozetler veriden kazanılır, ilerleme hedefe kırpılır', () => {
 test('örnek veri aynı adla aynı çıkar', () => {
   assert.deepEqual(sampleHistory(seededRandom('ayse'), NOW), sampleHistory(seededRandom('ayse'), NOW))
   assert.notDeepEqual(sampleHistory(seededRandom('ayse'), NOW), sampleHistory(seededRandom('mehmet'), NOW))
+})
+
+test('seviye saat eşiklerinden, sonuncuda üst sınır yok', () => {
+  assert.deepEqual(levelInfo(0), { level: 1, name: levelInfo(0).name, from: 0, to: 60, pct: 0 })
+  assert.equal(levelInfo(59).level, 1)
+  assert.equal(levelInfo(60).level, 2)
+  assert.equal(levelInfo(180).pct, 50) // 1 sa → 5 sa arasının yarısı
+  assert.equal(levelInfo(500 * 60).to, null)
+  assert.equal(levelInfo(-5).level, 1)
 })
