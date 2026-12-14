@@ -14,6 +14,7 @@ import { revealEl } from './scroll'
 import Icon from './AvatarIcons'
 import { PortraitShot } from './PersonCard'
 import NavLink from './NavLink'
+import { t, dateLocale, getLang } from '../i18n/index.js'
 
 const LockIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -24,14 +25,14 @@ const LockIcon = () => (
 
 function sinceText(at) {
   const min = Math.floor((Date.now() - at) / 60000)
-  if (min < 1) return 'az önce'
-  if (min < 60) return `${min} dk önce`
+  if (min < 1) return t('az önce')
+  if (min < 60) return t('{{min}} dk önce', { min })
   const h = Math.floor(min / 60)
-  if (h < 24) return `${h} sa önce`
+  if (h < 24) return t('{{h}} sa önce', { h })
   const yesterday = new Date()
   yesterday.setDate(yesterday.getDate() - 1)
-  if (new Date(at).toDateString() === yesterday.toDateString()) return 'dün'
-  return new Date(at).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })
+  if (new Date(at).toDateString() === yesterday.toDateString()) return t('dün')
+  return new Date(at).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long' })
 }
 
 // Davetli oda için davet kodu penceresi.
@@ -89,9 +90,9 @@ function CodeDialog({ room, onClose, onSuccess }) {
           <h2 id="codeDialogTitle">
             <Dotted text={room.name} />
           </h2>
-          <p className="site-muted">Bu oda davetli. Girmek için oda sahibinden aldığın davet kodunu yaz.</p>
+          <p className="site-muted">{t('Bu oda davetli. Girmek için oda sahibinden aldığın davet kodunu yaz.')}</p>
           <div className="auth-field">
-            <label htmlFor="roomCode">Davet kodu</label>
+            <label htmlFor="roomCode">{t('Davet kodu')}</label>
             <input
               ref={inputRef}
               id="roomCode"
@@ -101,7 +102,7 @@ function CodeDialog({ room, onClose, onSuccess }) {
                 setCode(e.target.value)
                 setError('')
               }}
-              placeholder="Davet kodu"
+              placeholder={t('Davet kodu')}
               autoComplete="off"
               spellCheck={false}
               aria-invalid={error ? true : undefined}
@@ -115,7 +116,7 @@ function CodeDialog({ room, onClose, onSuccess }) {
           </div>
           <div className="code-dialog__foot">
             <button type="button" className="site-btn" onClick={close}>
-              Vazgeç
+              {t('Vazgeç')}
             </button>
             <button type="submit" className="site-btn site-btn--primary" disabled={!code.trim()} aria-label={LOBBY_COPY.codeLabel(room.name)}>
               {LOBBY_COPY.enterShort}
@@ -129,8 +130,8 @@ function CodeDialog({ room, onClose, onSuccess }) {
 
 // Davet kodu metinleri: hatalar kodun biçimini de söyler (sunucu 8 karakterlik kod üretir).
 const CODE_COPY = {
-  format: 'Kod 8 karakterdir (harf ve rakam). Büyük/küçük harf fark etmez.',
-  wrong: 'Kod bu odaya ait değil. Kod 8 karakterdir (harf ve rakam).',
+  get format() { return t('Kod 8 karakterdir (harf ve rakam). Büyük/küçük harf fark etmez.') },
+  get wrong() { return t('Kod bu odaya ait değil. Kod 8 karakterdir (harf ve rakam).') },
 }
 
 // Kodla doğrudan katılma: kod hangi davetli odaya aitse ona girer. Oda listede yoksa (başkasının gizli
@@ -162,7 +163,7 @@ function CodeJoin({ rooms, onEnter, onEnterByCode }) {
   return (
     <form className="lobby-code" onSubmit={submit} noValidate>
       <label className="sr-only" htmlFor="lobbyCode">
-        Davet kodu
+        {t('Davet kodu')}
       </label>
       <input
         id="lobbyCode"
@@ -171,14 +172,14 @@ function CodeJoin({ rooms, onEnter, onEnterByCode }) {
           setCode(e.target.value)
           setError('')
         }}
-        placeholder="Davet kodu"
+        placeholder={t('Davet kodu')}
         autoComplete="off"
         spellCheck={false}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? 'lobbyCode-err' : undefined}
       />
       <button type="submit" className="site-btn site-btn--primary" disabled={!code.trim() || busy} aria-busy={busy || undefined} aria-label={busy ? undefined : LOBBY_COPY.codeJoinLabel}>
-        {busy ? 'Giriliyor…' : LOBBY_COPY.enterShort}
+        {busy ? t('Giriliyor…') : LOBBY_COPY.enterShort}
       </button>
       {error && (
         <span id="lobbyCode-err" className="form-error lobby-code__error" role="alert">
@@ -215,45 +216,45 @@ const PlusIcon = () => (
   </svg>
 )
 
-const trLower = (t) => t.toLocaleLowerCase('tr')
+const trLower = (t) => t.toLocaleLowerCase(getLang())
 const pickRandom = (list) => list[Math.floor(Math.random() * list.length)]
 
 // Lobi araması
 const SEARCH_COPY = {
-  placeholder: 'Oda ya da tema ara',
-  key: 'Kısayol: /',
+  get placeholder() { return t('Oda ya da tema ara') },
+  get key() { return t('Kısayol: /') },
   // arama hiçbir odayla eşleşmeyince tek not; davetli odalarda eşleşme varsa yalnızca açık odalar için
-  noMatch: (q) => `“${q}” ile eşleşen oda yok.`,
-  noOpenMatch: (q) => `“${q}” ile eşleşen açık oda yok.`,
-  noHiddenMatch: (q) => `“${q}” ile eşleşen davetli oda yok.`,
-  clear: 'Aramayı temizle',
+  noMatch: (q) => t('“{{q}}” ile eşleşen oda yok.', { q }),
+  noOpenMatch: (q) => t('“{{q}}” ile eşleşen açık oda yok.', { q }),
+  noHiddenMatch: (q) => t('“{{q}}” ile eşleşen davetli oda yok.', { q }),
+  get clear() { return t('Aramayı temizle') },
 }
 
 // Hızlı katılım ve çıkış fişi metinleri. Sayılar ayrı değişken; çeviride sıra değişebilir.
 const QUICK_COPY = {
-  idle: 'Hızlı gir',
-  going: 'Seni bu odaya götürüyoruz',
-  now: 'Gir',
-  nowLabel: (name) => `${name} odasına şimdi gir`,
-  other: 'Başka oda',
-  cancel: 'Vazgeç',
-  announce: (name) => `Seni bu odaya götürüyoruz: ${name}. Vazgeçmek için Esc.`,
+  get idle() { return t('Hızlı gir') },
+  get going() { return t('Seni bu odaya götürüyoruz') },
+  get now() { return t('Gir') },
+  nowLabel: (name) => t('{{name}} odasına şimdi gir', { name }),
+  get other() { return t('Başka oda') },
+  get cancel() { return t('Vazgeç') },
+  announce: (name) => t('Seni bu odaya götürüyoruz: {{name}}. Vazgeçmek için Esc.', { name }),
 }
 const RECEIPT_COPY = {
-  title: 'Odadan çıktın',
+  get title() { return t('Odadan çıktın') },
   // fişin satırları: etiket ve değer ayrı; değerdeki sayı ayrı değişken
-  blocksLabel: 'Blok',
+  get blocksLabel() { return t('Blok') },
   blocks: (n) => `${n}`,
-  minutesLabel: 'Odak',
-  minutes: (n) => `${n} dk`,
-  stayLabel: 'Odada',
-  stay: (n) => (n < 1 ? '1 dk’dan az' : `${n} dk`),
+  get minutesLabel() { return t('Odak') },
+  minutes: (n) => t('{{n}} dk', { n }),
+  get stayLabel() { return t('Odada') },
+  stay: (n) => (n < 1 ? t('1 dk’dan az') : `${n} dk`),
   // hiç blok ya da odak dakikası yoksa sıfırlar yerine tek satır
-  quiet: (n) => (n < 1 ? 'Kısa bir uğrayıştı; masan seni bekliyor.' : `Odada ${n} dk kaldın; masan seni bekliyor.`),
-  again: 'Tekrar gir',
-  close: 'Kapat',
+  quiet: (n) => (n < 1 ? t('Kısa bir uğrayıştı; masan seni bekliyor.') : t('Odada {{n}} dk kaldın; masan seni bekliyor.', { n })),
+  get again() { return t('Tekrar gir') },
+  get close() { return t('Kapat') },
   // çalışılmış oturumun sonunda yarına sessiz bir davet (bildirim, seri yok)
-  tomorrow: 'Yarın aynı masa seni bekliyor.',
+  get tomorrow() { return t('Yarın aynı masa seni bekliyor.') },
 }
 // Hızlı katılımda odaya geçmeden önce oda adının görünür kaldığı süre (Gir ile kısalır).
 const QUICK_MS = 1600
@@ -291,7 +292,7 @@ function QuickJoin({ rooms, onEnter }) {
             <span className="quick-join__lead">{QUICK_COPY.going}</span>
             <strong className="quick-join__name">{room.name}</strong>
             <span className="quick-join__meta">
-              <Dotted parts={[<ThemeLabel key="t" theme={room.theme} />, `${room.capacity} kişilik`]} keep />
+              <Dotted parts={[<ThemeLabel key="t" theme={room.theme} />, t('{{capacity}} kişilik', { capacity: room.capacity })]} keep />
             </span>
             <span className="quick-join__fuse" style={{ '--fuse-ms': `${QUICK_MS}ms` }} aria-hidden="true" />
             <span className="quick-join__actions">
@@ -359,46 +360,46 @@ function LeaveReceipt({ receipt, onEnter, onClose }) {
 }
 
 const LOBBY_COPY = {
-  title: 'Kimin yanına oturacaksın?',
-  busy: 'Herkese açık odalar',
-  key: 'Anahtarın var mı?',
-  recent: 'Son girdiğin odalar',
-  working: 'Sen bugün ne üzerinde çalışacaksın?',
-  invite: 'Davetli',
+  get title() { return t('Kimin yanına oturacaksın?') },
+  get busy() { return t('Herkese açık odalar') },
+  get key() { return t('Anahtarın var mı?') },
+  get recent() { return t('Son girdiğin odalar') },
+  get working() { return t('Sen bugün ne üzerinde çalışacaksın?') },
+  get invite() { return t('Davetli') },
   // odaya giriş eyleminin görünen adı her yerde "Gir"; hangi odaya girildiği erişilebilir adda
-  enter: (name) => `${name} odasına gir`,
-  enterShort: 'Gir',
-  codeJoinLabel: 'Davet koduyla odaya gir',
-  enterCode: 'Kodla gir',
-  codeLabel: (name) => `${name} odasına davet koduyla gir`,
+  enter: (name) => t('{{name}} odasına gir', { name }),
+  get enterShort() { return t('Gir') },
+  get codeJoinLabel() { return t('Davet koduyla odaya gir') },
+  get enterCode() { return t('Kodla gir') },
+  codeLabel: (name) => t('{{name}} odasına davet koduyla gir', { name }),
   // herkese açık odada üyelik yok: doluluk içeride olanlarla; davetli odada üye sayısı da yazılır
   fill: (room) =>
     room.access === 'invite'
-      ? `${room.memberCount ?? 0} üye · ${countOf(room)} içeride`
-      : `${countOf(room)} kişi içeride · ${room.capacity} kişilik`,
-  invites: 'Davetli odalar',
-  jump: 'Oda bölümleri',
-  remove: (room) => (room.myRole === 'OWNER' ? 'Sil' : 'Ayrıl'),
-  removeLabel: (room) => (room.myRole === 'OWNER' ? `${room.name} odasını sil` : `${room.name} odasından ayrıl`),
-  full: 'Dolu',
-  inside: 'Şu an içeride',
-  nobody: 'Şu an içeride kimse yok.',
-  onlyYou: 'Yalnızca sen varsın.',
-  since: (min) => (min < 1 ? 'az önce geldi' : min < 60 ? `${min} dk’dır burada` : `${Math.floor(min / 60)} sa’tir burada`),
-  more: (n) => `+${n} kişi`,
-  noRooms: 'Şu an açık oda yok.',
-  firstLamp: 'İlk lambayı sen yak',
-  pagerPublic: 'Herkese açık oda sayfaları',
-  pagerInvite: 'Davetli oda sayfaları',
-  prev: 'Önceki',
-  next: 'Sonraki',
-  pageLabel: (n) => `${n}. sayfa`,
-  range: (from, to, total) => `${total} odadan ${from}–${to} arası`,
-  create: 'Yeni oda oluştur',
-  own: 'Kendi odanı kur',
-  ownHint: 'Temasını, kaç kişilik olacağını ve kimlerin gireceğini sen seç.',
-  stillIn: 'Odadan çıkmadın; odadakiler seni Uzakta görüyor.',
-  resume: 'Odana dön',
+      ? t('{{count}} üye · {{countOf}} içeride', { count: room.memberCount ?? 0, countOf: countOf(room) })
+      : t('{{count}} kişi içeride · {{capacity}} kişilik', { count: countOf(room), capacity: room.capacity }),
+  get invites() { return t('Davetli odalar') },
+  get jump() { return t('Oda bölümleri') },
+  remove: (room) => (room.myRole === 'OWNER' ? t('Sil') : t('Ayrıl')),
+  removeLabel: (room) => (room.myRole === 'OWNER' ? t('{{name}} odasını sil', { name: room.name }) : t('{{name}} odasından ayrıl', { name: room.name })),
+  get full() { return t('Dolu') },
+  get inside() { return t('Şu an içeride') },
+  get nobody() { return t('Şu an içeride kimse yok.') },
+  get onlyYou() { return t('Yalnızca sen varsın.') },
+  since: (min) => (min < 1 ? t('az önce geldi') : min < 60 ? t('{{min}} dk’dır burada', { min }) : t('{{floor}} sa’tir burada', { floor: Math.floor(min / 60) })),
+  more: (n) => t('+{{count}} kişi', { count: n }),
+  get noRooms() { return t('Şu an açık oda yok.') },
+  get firstLamp() { return t('İlk lambayı sen yak') },
+  get pagerPublic() { return t('Herkese açık oda sayfaları') },
+  get pagerInvite() { return t('Davetli oda sayfaları') },
+  get prev() { return t('Önceki') },
+  get next() { return t('Sonraki') },
+  pageLabel: (n) => t('{{n}}. sayfa', { n }),
+  range: (from, to, total) => t('{{total}} odadan {{from}}–{{to}} arası', { total, from, to }),
+  get create() { return t('Yeni oda oluştur') },
+  get own() { return t('Kendi odanı kur') },
+  get ownHint() { return t('Temasını, kaç kişilik olacağını ve kimlerin gireceğini sen seç.') },
+  get stillIn() { return t('Odadan çıkmadın; odadakiler seni Uzakta görüyor.') },
+  get resume() { return t('Odana dön') },
 }
 
 const isLocked = (room) => room.access === 'invite' && !room.myRole
@@ -698,7 +699,7 @@ export default function LobbyPage({ rooms, joined, username, waking = false, cur
               <path d="M20 20l-4-4" />
             </svg>
             <label className="sr-only" htmlFor="lobbySearch">
-              Oda ara
+              {t('Oda ara')}
             </label>
             <input
               ref={searchRef}
@@ -718,7 +719,7 @@ export default function LobbyPage({ rooms, joined, username, waking = false, cur
           <QuickJoin rooms={open} onEnter={onEnter} />
           <button type="button" className="site-btn site-btn--lg" onClick={onCreate}>
             <PlusIcon />
-            Oda oluştur
+            {t('Oda oluştur')}
           </button>
         </div>
       </header>
@@ -845,7 +846,7 @@ export default function LobbyPage({ rooms, joined, username, waking = false, cur
                     <NavLink to={`oda/${room.id}`} onGo={() => onEnter(room)} className="site-btn site-btn--primary lobby-recent__go" aria-label={LOBBY_COPY.enter(room.name)}>
                       {LOBBY_COPY.enterShort}
                     </NavLink>
-                    <button type="button" className="lobby-recent__remove" aria-label={`${room.name} odasını listeden kaldır`} title="Listeden kaldır" onClick={() => onForget(room.id)}>
+                    <button type="button" className="lobby-recent__remove" aria-label={t('{{name}} odasını listeden kaldır', { name: room.name })} title={t('Listeden kaldır')} onClick={() => onForget(room.id)}>
                       ×
                     </button>
                   </li>

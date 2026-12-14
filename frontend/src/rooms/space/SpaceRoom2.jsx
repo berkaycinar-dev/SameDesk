@@ -1,4 +1,5 @@
 import SpaceScene from './SpaceScene'
+import { t } from '../../i18n/index.js'
 
 // 2 kişi · 6x5.5 · karşılıklı iki koltuk; duvarda uzay giysisi.
 const LAYOUT = {
@@ -13,7 +14,7 @@ const LAYOUT = {
     { type: 'hydro', at: 5.25, length: 1 },
   ],
   spots: [
-    { id: 'window', label: 'Gözlem penceresi', x: 0.85, z: 4.65 },
+    { id: 'window', get label() { return t('Gözlem penceresi') }, x: 0.85, z: 4.65 },
   ],
 }
 

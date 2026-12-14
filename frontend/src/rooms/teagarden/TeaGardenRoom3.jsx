@@ -1,4 +1,5 @@
 import TeaGardenScene from './TeaGardenScene'
+import { t } from '../../i18n/index.js'
 
 // 3 kişi · 6x5.5 · tavlalı ikili masa ve tekli masa, menü panosu, begonvil.
 const LAYOUT = {
@@ -23,7 +24,7 @@ const LAYOUT = {
     { type: 'menuBoard', x: 3.07, z: 0.95, facing: 20 },
   ],
   spots: [
-    { id: 'sea', label: 'Deniz kenarı', x: 1, z: 4.95 },
+    { id: 'sea', get label() { return t('Deniz kenarı') }, x: 1, z: 4.95 },
   ],
 }
 

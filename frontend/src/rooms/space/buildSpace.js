@@ -20,6 +20,7 @@ import {
   treadmill,
   windowBench,
 } from './parts'
+import { t } from '../../i18n/index.js'
 
 const MAX_LAMP_LIGHTS = 4
 
@@ -33,32 +34,32 @@ const WALLS = {
   suit: { draw: (f) => evaSuit(f) },
   console: {
     draw: (f, rnd, item, fx) => controlConsole(f, item.length, rnd, fx),
-    spot: { id: 'console', label: 'Kontrol paneli', distance: 1.15 },
+    spot: { id: 'console', get label() { return t('Kontrol paneli') }, distance: 1.15 },
   },
-  dispenser: { draw: (f, rnd, item, fx) => dispenser(f, fx), spot: { id: 'galley', label: 'İkmal köşesi', distance: 1.1 } },
+  dispenser: { draw: (f, rnd, item, fx) => dispenser(f, fx), spot: { id: 'galley', get label() { return t('İkmal köşesi') }, distance: 1.1 } },
   cargo: { draw: (f, rnd, item) => cargoRack(f, item.length) },
   hydro: {
     draw: (f, rnd, item) => hydroponics(f, item.length, rnd),
-    spot: { id: 'garden', label: 'Hidroponik bahçe', distance: 1.0 },
+    spot: { id: 'garden', get label() { return t('Hidroponik bahçe') }, distance: 1.0 },
   },
 }
 
 // Zemine konan eşyalar.
 const PROPS = {
   // koşan bandın üstünde, konsola (-z) dönük
-  treadmill: { draw: (f) => treadmill(f), spot: { id: 'treadmill', label: 'Koşu bandı', distance: 1.5, stations: [[0, 0.18, 0.1, Math.PI, 'mount']] } },
+  treadmill: { draw: (f) => treadmill(f), spot: { id: 'treadmill', get label() { return t('Koşu bandı') }, distance: 1.5, stations: [[0, 0.18, 0.1, Math.PI, 'mount']] } },
   bench: {
     draw: (f, rnd, item, room) => windowBench(f, item.length, room),
     spot: {
       id: 'bench',
-      label: 'Dinlenme bankı',
+      get label() { return t('Dinlenme bankı') },
       distance: 0.95,
       stations: (item) => [-1, 1].map((s) => [s * Math.min(Math.max(0.3, item.length / 4), item.length / 2 - 0.25), 0.46, 0.06]),
     },
   },
   bike: { draw: (f) => exerciseBike(f) },
   telescope: { draw: (f) => telescope(f) },
-  cupola: { draw: (f, rnd) => floorWindow(f, rnd), spot: { id: 'cupola', label: 'Zemin penceresi', distance: 0 } },
+  cupola: { draw: (f, rnd) => floorWindow(f, rnd), spot: { id: 'cupola', get label() { return t('Zemin penceresi') }, distance: 0 } },
 }
 
 /**

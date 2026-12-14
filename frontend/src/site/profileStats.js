@@ -1,3 +1,4 @@
+import { t, dateLocale } from '../i18n/index.js'
 // Profil sayfasının saf hesapları (ProfilePage.jsx). Kaynak usePomodoro'nun gün gün geçmişi:
 // { 'YYYY-MM-DD': { minutes, pomodoros } }, son 35 gün. Başkasının profili için örnek veri de buradan
 // (sunucu başkasının istatistiklerini vermiyor).
@@ -12,11 +13,11 @@ const dayAt = (now, back) => new Date(now.getFullYear(), now.getMonth(), now.get
 // Profil kapağı: DESIGN.md paletinden düz renkler (ProfilePage.css'te token'a bağlı, açık ve koyu temada
 // kendi karşılığı var). Eski kayıtlarda kapak bir oda teması adıydı; bilinmeyen değer varsayılana düşer.
 export const COVERS = [
-  { id: 'ahsap', label: 'Ahşap' },
-  { id: 'kiremit', label: 'Kiremit' },
-  { id: 'yaprak', label: 'Yaprak' },
-  { id: 'bal', label: 'Bal' },
-  { id: 'gece', label: 'Gece' },
+  { id: 'ahsap', get label() { return t('Ahşap') } },
+  { id: 'kiremit', get label() { return t('Kiremit') } },
+  { id: 'yaprak', get label() { return t('Yaprak') } },
+  { id: 'bal', get label() { return t('Bal') } },
+  { id: 'gece', get label() { return t('Gece') } },
 ]
 export const DEFAULT_COVER = COVERS[0].id
 export const coverOf = (value) => (COVERS.some((c) => c.id === value) ? value : DEFAULT_COVER)
@@ -50,10 +51,10 @@ export function longestStreakOf(history) {
   let prev = null
   for (const k of days) {
     const [y, m, d] = k.split('-').map(Number)
-    const t = new Date(y, m - 1, d)
+    const tm = new Date(y, m - 1, d)
     run = prev && localDay(new Date(prev.getFullYear(), prev.getMonth(), prev.getDate() + 1)) === k ? run + 1 : 1
     best = Math.max(best, run)
-    prev = t
+    prev = tm
   }
   return best
 }
@@ -93,8 +94,8 @@ export function calendarOf(history, now = new Date()) {
         future: day > now,
         today: key === localDay(now),
         date: day.getDate(),
-        label: day.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }),
-        weekday: day.toLocaleDateString('tr-TR', { weekday: 'long' }),
+        label: day.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long' }),
+        weekday: day.toLocaleDateString(dateLocale(), { weekday: 'long' }),
       }
     }),
   )
@@ -105,17 +106,17 @@ export function calendarOf(history, now = new Date()) {
  * unit ilerleme yazısının birimi ('gün', 'saat' ya da boş).
  */
 export function badgesOf({ history, dailyGoal = 0, githubLinked = false, now = new Date() }) {
-  const t = totalsOf(history)
+  const tm = totalsOf(history)
   const streak = streakOf(history, now)
   const goalDays = dailyGoal > 0 ? Object.values(history).filter((d) => d.minutes >= dailyGoal).length : 0
   const badge = (id, label, hint, have, need, unit = '') => ({ id, label, hint, have: Math.min(have, need), need, unit, earned: have >= need })
   return [
-    badge('first', 'İlk adım', 'İlk pomodoroyu bitir', t.pomodoros, 1),
-    badge('streak3', '3 günlük seri', '3 gün üst üste çalış', streak, 3, 'gün'),
-    badge('streak7', 'Haftayı devirdi', '7 gün üst üste çalış', streak, 7, 'gün'),
-    badge('hours10', '10 saat', 'Son 5 haftada 10 saat odaklan', Math.floor(t.minutes / 60), 10, 'saat'),
-    badge('goals5', 'Hedef avcısı', '5 gün günlük hedefe ulaş', goalDays, 5, 'gün'),
-    badge('github', 'Commit ustası', 'GitHub hesabını bağla', githubLinked ? 1 : 0, 1),
+    badge('first', t('İlk adım'), t('İlk pomodoroyu bitir'), tm.pomodoros, 1),
+    badge('streak3', t('3 günlük seri'), t('3 gün üst üste çalış'), streak, 3, t('gün')),
+    badge('streak7', t('Haftayı devirdi'), t('7 gün üst üste çalış'), streak, 7, t('gün')),
+    badge('hours10', t('10 saat'), t('Son 5 haftada 10 saat odaklan'), Math.floor(tm.minutes / 60), 10, t('saat')),
+    badge('goals5', t('Hedef avcısı'), t('5 gün günlük hedefe ulaş'), goalDays, 5, t('gün')),
+    badge('github', t('Commit ustası'), t('GitHub hesabını bağla'), githubLinked ? 1 : 0, 1),
   ]
 }
 
@@ -126,9 +127,9 @@ export function seededRandom(text) {
   let a = h >>> 0
   return () => {
     a = (a + 0x6d2b79f5) | 0
-    let t = Math.imul(a ^ (a >>> 15), 1 | a)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    let tm = Math.imul(a ^ (a >>> 15), 1 | a)
+    tm = (tm + Math.imul(tm ^ (tm >>> 7), 61 | tm)) ^ tm
+    return ((tm ^ (tm >>> 14)) >>> 0) / 4294967296
   }
 }
 

@@ -1,4 +1,5 @@
 import OfficeScene from './OfficeScene'
+import { t } from '../../i18n/index.js'
 
 // 3 kişi · 7x6 · üçlü bench masa, dashboard ekranı, iki armut koltuk.
 const LAYOUT = {
@@ -19,7 +20,7 @@ const LAYOUT = {
     { type: 'beanBag', x: 0.95, z: 4.05, facing: '+x' },
   ],
   spots: [
-    { id: 'window', label: 'Cam kenarı', x: 1, z: 3 },
+    { id: 'window', get label() { return t('Cam kenarı') }, x: 1, z: 3 },
   ],
 }
 

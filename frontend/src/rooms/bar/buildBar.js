@@ -19,6 +19,7 @@ import {
   roundTable,
   windowWall,
 } from './parts'
+import { t } from '../../i18n/index.js'
 
 const MAX_LAMP_LIGHTS = 4
 
@@ -29,8 +30,8 @@ const toYaw = (facing) => (typeof facing === 'number' ? (facing * Math.PI) / 180
 // Arka duvar boyunca dizilen parçalar; at: merkez x. spot: önünde mola halkası açılır.
 const WALLS = {
   door: { draw: (f) => entryDoor(f) },
-  darts: { draw: (f) => dartboard(f), spot: { id: 'darts', label: 'Dart', distance: 2.1 } },
-  jukebox: { draw: (f, rnd, fx) => jukebox(f, fx), spot: { id: 'jukebox', label: 'Müzik kutusu', distance: 1.05 } },
+  darts: { draw: (f) => dartboard(f), spot: { id: 'darts', get label() { return t('Dart') }, distance: 2.1 } },
+  jukebox: { draw: (f, rnd, fx) => jukebox(f, fx), spot: { id: 'jukebox', get label() { return t('Müzik kutusu') }, distance: 1.05 } },
 }
 
 // Zemine konan eşyalar; dünya eksenine hizalı çizilir, facing yalnızca mola halkasının yönünü
@@ -41,7 +42,7 @@ const PROPS = {
     draw: (f) => poolTable(f),
     spot: {
       id: 'pool',
-      label: 'Bilardo masası',
+      get label() { return t('Bilardo masası') },
       distance: 1.15,
       stations: [
         [0, 0, 1.45, Math.PI, 'stand'],
@@ -56,7 +57,7 @@ const PROPS = {
   // iki kişi masanın iki yanında, masaya dönük
   hightable: {
     draw: (f) => highTable(f),
-    spot: { id: 'hightable', label: 'Ayakta masa', distance: 0.95, stations: [[-0.5, 0, 0, Math.PI / 2, 'stand'], [0.5, 0, 0, -Math.PI / 2, 'stand']] },
+    spot: { id: 'hightable', get label() { return t('Ayakta masa') }, distance: 0.95, stations: [[-0.5, 0, 0, Math.PI / 2, 'stand'], [0.5, 0, 0, -Math.PI / 2, 'stand']] },
   },
 }
 

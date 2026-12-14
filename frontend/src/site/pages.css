@@ -1052,7 +1052,6 @@ p.auth__switch {
 .home__date {
   display: block;
   font-size: var(--text-meta);
-  text-transform: capitalize;
 }
 
 .site .home__me h1 {
@@ -1970,6 +1969,19 @@ p.auth__switch {
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* telefonda iki kart yan yana ~150 px: halka yanında "0:00 / 15 sa" sığmıyordu; halka üste, yazı altına geçer */
+@media (max-width: 440px) {
+  .goal-mini {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .goal-mini__text {
+    max-width: 100%;
+  }
 }
 
 .goal-summary__edit {
@@ -6283,22 +6295,11 @@ button.people__row.people__row--me {
   opacity: 1;
 }
 
-/* hazır olmayan seçeneğin "Yakında" etiketi (dil) */
-.settings__soon {
-  padding: 1px 6px;
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--muted);
-  font-size: var(--text-micro);
-}
-
-/* Dil kartı: bayrak düğmeleri. Seçili dil bir blok yükselir (Raised Selection); hazır olmayanın bayrağı
-   soluk, üst köşesinde "Yakında" işareti. */
+/* Dil kartı: bayrak düğmeleri. Seçili dil bir blok yükselir (Raised Selection). */
 .settings__langs {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px 12px;
-  padding-top: 10px; /* işaret düğmenin üstüne taşar */
+  gap: 12px;
 }
 
 .settings__lang {
@@ -6315,18 +6316,13 @@ button.people__row.people__row--me {
   transition: border-color var(--dur-fast) var(--ease-standard), box-shadow var(--dur-fast) var(--ease-standard);
 }
 
-.settings__lang:hover:not([aria-disabled='true']) {
+.settings__lang:hover {
   border-color: var(--line-strong);
 }
 
 .settings__lang[aria-pressed='true'] {
   border-color: var(--sel-ring);
   box-shadow: inset 0 0 0 1px var(--sel-ring), var(--voxel-face);
-}
-
-.settings__lang[aria-disabled='true'] {
-  background: var(--surface-2);
-  cursor: not-allowed;
 }
 
 .settings__flag {
@@ -6342,20 +6338,6 @@ button.people__row.people__row--me {
   display: block;
   width: 100%;
   height: 100%;
-}
-
-.settings__lang[aria-disabled='true'] .settings__flag {
-  opacity: 0.5;
-  filter: saturate(0.6);
-}
-
-.settings__lang .settings__soon {
-  position: absolute;
-  top: -10px;
-  right: -8px;
-  box-shadow: inset 0 0 0 1px var(--line-strong);
-  font-weight: 600;
-  line-height: 1.4;
 }
 
 /* hedef değeri ve yanında bu günün / haftanın ilerleme çubuğu */
@@ -6445,9 +6427,16 @@ button.people__row.people__row--me {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  /* fieldset varsayılanı min-content: uzun adlar (Rusça "Предложение") dar ekranda sayfayı yana taşırıyordu */
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+/* tür düğmeleri sığmazsa alt satıra geçer */
+.help__kinds .mode-choice {
+  flex-wrap: wrap;
 }
 
 .help__kinds legend {

@@ -1,4 +1,5 @@
 import TeaGardenScene from './TeaGardenScene'
+import { t } from '../../i18n/index.js'
 
 // 1 kişi · 4.5x4.5 · denize bakan tek masa, küçük çay ocağı.
 const LAYOUT = {
@@ -20,7 +21,7 @@ const LAYOUT = {
     { type: 'cat', x: 3.55, z: 3.75, facing: 45 },
   ],
   spots: [
-    { id: 'sea', label: 'Deniz kenarı', x: 1, z: 3.95 },
+    { id: 'sea', get label() { return t('Deniz kenarı') }, x: 1, z: 3.95 },
   ],
 }
 

@@ -15,99 +15,100 @@ import { KEYS_COPY } from './shortcuts'
 import { ModeChoice } from './SiteChrome'
 import { PRESETS, formatMinutes } from './usePomodoro'
 import { weekOf } from './weekStats'
+import { setLang, t, useLang } from '../i18n/index.js'
 
 // Ayarlar: header'daki hesap menüsünden ve Profil sayfasından açılır; /hesap adresi Hesap grubunda açar. Üç grup,
 // sık kullanılan önce: Odak (sayaç, hedefler, kısayollar), Oda (görünüm ve dil, oda sahnesi, ses),
 // Hesap (profil; giriş ve bağlantılar: e-posta, şifre, GitHub, oturum; gizlilik ve veri).
-// Dil: site şimdilik yalnızca Türkçe; English görünür ama pasif (aria-disabled: odaklanır, notu okunur).
+// Dil: Türkçe ve English hazır (seçim bu tarayıcıda saklanır, site hemen yeni dile geçer); diğerleri pasif
+// (aria-disabled: odaklanır, notu okunur).
 const SETTINGS_COPY = {
-  title: 'Ayarlar',
-  groups: { hesap: 'Hesap', odak: 'Odak', oda: 'Oda' },
+  get title() { return t('Ayarlar') },
+  groups: { get hesap() { return t('Hesap') }, get odak() { return t('Odak') }, get oda() { return t('Oda') } },
   groupLeads: {
-    odak: 'Sayaç, hedefler ve kısayollar.',
-    oda: 'Görünüm, dil, oda sahnesi ve ses.',
-    hesap: 'Profil, giriş, bağlantılar ve verilerin.',
+    get odak() { return t('Sayaç, hedefler ve kısayollar.') },
+    get oda() { return t('Görünüm, dil, oda sahnesi ve ses.') },
+    get hesap() { return t('Profil, giriş, bağlantılar ve verilerin.') },
   },
-  look: 'Görünüm',
-  language: 'Dil',
-  languageGroup: 'Site dili',
-  languageHint: 'Site şimdilik yalnızca Türkçe. Diğer diller hazırlanıyor; işaretliler yakında gelecek.',
-  soon: 'Yakında',
-  theme: 'Tema',
-  quality: 'Oda görüntüsü',
-  qualityGroup: 'Oda görüntü kalitesi',
-  qualityHint: 'Yüksekte lamba, ateş ve neon ışıkları parlar. Yavaş cihazda Düşük seç.',
-  shafts: 'Güneş huzmesi',
-  shaftsGroup: 'Pencereden giren güneş huzmesi',
-  shaftsHint: 'Pencereden giren ışık ve havada süzülen toz. Yalnızca yüksek kalitede görünür.',
-  roomMotion: 'Oda animasyonları',
-  roomMotionGroup: 'Oda animasyonları',
-  roomMotionHint: 'Ateş, buhar, kuşlar ve yürüyen kişiler. Kapalıyken oda durgun çizilir; pil ve dikkat için.',
-  roomMotionSystem: 'Cihazında “hareketi azalt” açık: oda animasyonları zaten kapalı.',
-  scene: 'Oda sahnesi',
-  timeOfDay: 'Gün zamanı',
-  timeOfDayGroup: 'Odaların gün zamanı',
-  timeOfDayHint: 'Otomatik saate göre değişir. Odadaki gün zamanı düğmesiyle aynı seçim.',
-  sound: 'Ses',
-  ambient: 'Odam ortam sesi',
-  ambientGroup: 'Odam’da çalan ortam sesi',
-  ambientHint: 'Odam’a girince çalar. Ortak odalarda ortam sesi yok.',
-  ambientOff: 'Kapalı',
-  volume: 'Ses düzeyi',
-  listen: 'Dinle',
-  stop: 'Durdur',
-  keys: 'Klavye kısayolları',
-  keysList: 'Odada bu listeyi aç',
-  keysShared: (what) => `${what} (ortak oda)`,
-  keysHint: 'Odadayken çalışır; yazı yazarken kapalıdır.',
-  privacy: 'Gizlilik ve veri',
-  visibility: 'Profilimi kimler görebilir',
-  visibilityGroup: 'Profil görünürlüğü',
-  visibilityHint: 'Seçim şimdilik bu tarayıcıda saklanır. Profiller başkalarına açıldığında geçerli olacak.',
-  visibilityOptions: { everyone: 'Herkes', rooms: 'Oda arkadaşlarım', me: 'Yalnızca ben' },
-  hints: 'İpuçları',
-  hintsHint: 'Sayfalardaki ilk ziyaret ipuçlarını yeniden göster.',
-  hintsReset: 'Yeniden göster',
-  hintsDone: 'İpuçları bir sonraki ziyarette yeniden görünür.',
-  download: 'Verilerimi indir',
-  downloadHint: 'Bu tarayıcıdaki odak geçmişin, hedeflerin, avatarın, profilin ve Odam ayarların tek bir JSON dosyasında.',
-  downloadBtn: 'İndir',
-  chime: 'Aşama sesi',
-  chimeGroup: 'Odak ya da mola bitince çalan zil',
-  chimeHint: 'Odak ya da mola bitince kısa zil. Seçince bir kez çalar.',
-  chimeLevels: { off: 'Kapalı', low: 'Kısık', normal: 'Normal' },
-  timer: 'Sayaç',
-  mode: 'Sayaç türü',
-  modeGroup: 'Sayaç türü',
-  preset: 'Pomodoro süresi',
-  presetLocked: 'Sayaç başladı; süreyi değiştirmek için önce sayacı sıfırla.',
-  presetGroup: 'Pomodoro süresi',
-  notify: 'Bildirimler',
-  notifyGroup: 'Aşama bitince bildirim',
-  notifyHint: 'Başka sekmedeyken odak ya da mola bitince haber verir.',
-  notifyDenied: 'Tarayıcı bildirim iznini engelledi. Açmak için adres çubuğundaki site ayarlarından izin ver.',
-  notifyUnsupported: 'Bu tarayıcı bildirim göstermiyor.',
-  autoAway: 'Otomatik Uzakta',
-  autoAwayGroup: 'Sekme arka plandayken otomatik Uzakta',
-  autoAwayHint: (min) => `Ortak odada sayaç dururken sekme ${min} dakika arka planda kalırsa odadakiler seni Uzakta görür. Dönünce eski durumuna geçersin.`,
-  off: 'Kapalı',
-  on: 'Açık',
-  goals: 'Çalışma hedefleri',
-  daily: 'Günlük hedef',
-  weekly: 'Haftalık hedef',
-  edit: 'Hedefleri değiştir',
-  progress: (label, pct) => `${label}: hedefin yüzde ${pct}’i tamam`,
+  get look() { return t('Görünüm') },
+  get language() { return t('Dil') },
+  get languageGroup() { return t('Site dili') },
+  get languageHint() { return t('Seçtiğin dil bu tarayıcıda saklanır.') },
+  get theme() { return t('Tema') },
+  get quality() { return t('Oda görüntüsü') },
+  get qualityGroup() { return t('Oda görüntü kalitesi') },
+  get qualityHint() { return t('Yüksekte lamba, ateş ve neon ışıkları parlar. Yavaş cihazda Düşük seç.') },
+  get shafts() { return t('Güneş huzmesi') },
+  get shaftsGroup() { return t('Pencereden giren güneş huzmesi') },
+  get shaftsHint() { return t('Pencereden giren ışık ve havada süzülen toz. Yalnızca yüksek kalitede görünür.') },
+  get roomMotion() { return t('Oda animasyonları') },
+  get roomMotionGroup() { return t('Oda animasyonları') },
+  get roomMotionHint() { return t('Ateş, buhar, kuşlar ve yürüyen kişiler. Kapalıyken oda durgun çizilir; pil ve dikkat için.') },
+  get roomMotionSystem() { return t('Cihazında “hareketi azalt” açık: oda animasyonları zaten kapalı.') },
+  get scene() { return t('Oda sahnesi') },
+  get timeOfDay() { return t('Gün zamanı') },
+  get timeOfDayGroup() { return t('Odaların gün zamanı') },
+  get timeOfDayHint() { return t('Otomatik saate göre değişir. Odadaki gün zamanı düğmesiyle aynı seçim.') },
+  get sound() { return t('Ses') },
+  get ambient() { return t('Odam ortam sesi') },
+  get ambientGroup() { return t('Odam’da çalan ortam sesi') },
+  get ambientHint() { return t('Odam’a girince çalar. Ortak odalarda ortam sesi yok.') },
+  get ambientOff() { return t('Kapalı') },
+  get volume() { return t('Ses düzeyi') },
+  get listen() { return t('Dinle') },
+  get stop() { return t('Durdur') },
+  get keys() { return t('Klavye kısayolları') },
+  get keysList() { return t('Odada bu listeyi aç') },
+  keysShared: (what) => t('{{what}} (ortak oda)', { what }),
+  get keysHint() { return t('Odadayken çalışır; yazı yazarken kapalıdır.') },
+  get privacy() { return t('Gizlilik ve veri') },
+  get visibility() { return t('Profilimi kimler görebilir') },
+  get visibilityGroup() { return t('Profil görünürlüğü') },
+  get visibilityHint() { return t('Seçim şimdilik bu tarayıcıda saklanır. Profiller başkalarına açıldığında geçerli olacak.') },
+  visibilityOptions: { get everyone() { return t('Herkes') }, get rooms() { return t('Oda arkadaşlarım') }, get me() { return t('Yalnızca ben') } },
+  get hints() { return t('İpuçları') },
+  get hintsHint() { return t('Sayfalardaki ilk ziyaret ipuçlarını yeniden göster.') },
+  get hintsReset() { return t('Yeniden göster') },
+  get hintsDone() { return t('İpuçları bir sonraki ziyarette yeniden görünür.') },
+  get download() { return t('Verilerimi indir') },
+  get downloadHint() { return t('Bu tarayıcıdaki odak geçmişin, hedeflerin, avatarın, profilin ve Odam ayarların tek bir JSON dosyasında.') },
+  get downloadBtn() { return t('İndir') },
+  get chime() { return t('Aşama sesi') },
+  get chimeGroup() { return t('Odak ya da mola bitince çalan zil') },
+  get chimeHint() { return t('Odak ya da mola bitince kısa zil. Seçince bir kez çalar.') },
+  chimeLevels: { get off() { return t('Kapalı') }, get low() { return t('Kısık') }, get normal() { return t('Normal') } },
+  get timer() { return t('Sayaç') },
+  get mode() { return t('Sayaç türü') },
+  get modeGroup() { return t('Sayaç türü') },
+  get preset() { return t('Pomodoro süresi') },
+  get presetLocked() { return t('Sayaç başladı; süreyi değiştirmek için önce sayacı sıfırla.') },
+  get presetGroup() { return t('Pomodoro süresi') },
+  get notify() { return t('Bildirimler') },
+  get notifyGroup() { return t('Aşama bitince bildirim') },
+  get notifyHint() { return t('Başka sekmedeyken odak ya da mola bitince haber verir.') },
+  get notifyDenied() { return t('Tarayıcı bildirim iznini engelledi. Açmak için adres çubuğundaki site ayarlarından izin ver.') },
+  get notifyUnsupported() { return t('Bu tarayıcı bildirim göstermiyor.') },
+  get autoAway() { return t('Otomatik Uzakta') },
+  get autoAwayGroup() { return t('Sekme arka plandayken otomatik Uzakta') },
+  autoAwayHint: (min) => t('Ortak odada sayaç dururken sekme {{min}} dakika arka planda kalırsa odadakiler seni Uzakta görür. Dönünce eski durumuna geçersin.', { min }),
+  get off() { return t('Kapalı') },
+  get on() { return t('Açık') },
+  get goals() { return t('Çalışma hedefleri') },
+  get daily() { return t('Günlük hedef') },
+  get weekly() { return t('Haftalık hedef') },
+  get edit() { return t('Hedefleri değiştir') },
+  progress: (label, pct) => t('{{label}}: hedefin yüzde {{pct}}’i tamam', { label, pct }),
 }
 
-// Dil seçimi bayrakla (ad yalnızca ekran okuyucuda ve ipucunda). Hazır olmayan diller odaklanır ama seçilmez;
-// üstlerinde "Yakında" işareti durur. Bayraklar SVG: Windows bayrak emojisini harf çifti olarak çizer.
+// Dil seçimi bayrakla (ad yalnızca ekran okuyucuda ve ipucunda; her dil kendi adıyla). Bayraklar SVG: Windows
+// bayrak emojisini harf çifti olarak çizer. Sıra i18n/index.js LANGS ile aynı.
 const LANGUAGES = [
-  { id: 'tr', label: 'Türkçe', ready: true },
-  { id: 'en', label: 'English', ready: false },
-  { id: 'de', label: 'Deutsch', ready: false },
-  { id: 'fr', label: 'Français', ready: false },
-  { id: 'es', label: 'Español', ready: false },
-  { id: 'ru', label: 'Русский', ready: false },
+  { id: 'tr', label: 'Türkçe' },
+  { id: 'en', label: 'English' },
+  { id: 'de', label: 'Deutsch' },
+  { id: 'fr', label: 'Français' },
+  { id: 'es', label: 'Español' },
+  { id: 'ru', label: 'Русский' },
 ]
 
 // 3:2 bayraklar (İngilizce için Birleşik Krallık; 2:1 bayrak ortadan kırpılır)
@@ -194,6 +195,7 @@ const FLAGS = {
 }
 
 function LanguageCard() {
+  const lang = useLang()
   return (
     <section className="site-card account__card" aria-labelledby="ayarDil">
       <h3 id="ayarDil">
@@ -210,20 +212,14 @@ function LanguageCard() {
             type="button"
             className="settings__lang"
             lang={l.id}
-            title={l.ready ? l.label : `${l.label}: ${SETTINGS_COPY.soon}`}
+            title={l.label}
             aria-label={l.label}
-            aria-pressed={l.ready}
-            aria-disabled={l.ready ? undefined : 'true'}
-            aria-describedby={l.ready ? undefined : 'ayarDilNot'}
+            aria-pressed={lang === l.id}
+            onClick={() => setLang(l.id)}
           >
             <span className="settings__flag" aria-hidden="true">
               {FLAGS[l.id]}
             </span>
-            {!l.ready && (
-              <span className="settings__soon" lang="tr" aria-hidden="true">
-                {SETTINGS_COPY.soon}
-              </span>
-            )}
           </button>
         ))}
       </div>
@@ -245,13 +241,13 @@ function GoalValue({ label, minutes, goal }) {
 }
 
 const QUALITY_OPTIONS = [
-  { id: 'high', label: 'Yüksek' },
-  { id: 'low', label: 'Düşük' },
+  { id: 'high', get label() { return t('Yüksek') } },
+  { id: 'low', get label() { return t('Düşük') } },
 ]
 
 const TIMER_MODES = [
-  { id: 'pomodoro', label: 'Pomodoro' },
-  { id: 'stopwatch', label: 'Kronometre' },
+  { id: 'pomodoro', get label() { return t('Pomodoro') } },
+  { id: 'stopwatch', get label() { return t('Kronometre') } },
 ]
 
 // grup başlığı ve tek satırlık özeti: kartların üstünde, yan menüdeki grup adıyla aynı

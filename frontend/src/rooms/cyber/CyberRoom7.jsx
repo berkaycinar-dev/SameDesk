@@ -1,4 +1,5 @@
 import CyberScene from './CyberScene'
+import { t } from '../../i18n/index.js'
 
 // 7 kişi · 9.5x7.5 · 3 kapsül masa, hologram adası; zırhlı kapı, sunucular, veri duvarı, drone, ramen otomatı, VR istasyonu.
 const LAYOUT = {
@@ -21,7 +22,7 @@ const LAYOUT = {
     { type: 'terrarium', x: 8.9, z: 4.75 },
   ],
   spots: [
-    { id: 'window', label: 'Pencere kenarı', x: 0.85, z: 6.65 },
+    { id: 'window', get label() { return t('Pencere kenarı') }, x: 0.85, z: 6.65 },
   ],
 }
 

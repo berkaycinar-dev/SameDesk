@@ -3,15 +3,16 @@ import { createPortal } from 'react-dom'
 import { parsePortrait, portraitColor } from '../avatars/portrait'
 import AvatarPortrait from './AvatarPortrait'
 import './PersonCard.css'
+import { t } from '../i18n/index.js'
 
 // Kart metinleri: sayılar ayrı değişken, çeviride sıra değişebilir.
 const CARD_COPY = {
-  status: { idle: 'Masada', focus: 'Odakta', break: 'Molada', away: 'Uzakta' },
+  status: { get idle() { return t('Masada') }, get focus() { return t('Odakta') }, get break() { return t('Molada') }, get away() { return t('Uzakta') } },
   // süre: 60 dakikadan sonra saat ve dakika ("1 sa 5 dk")
-  duration: (h, m) => (h ? `${h} sa${m ? ` ${m} dk` : ''}` : `${m} dk`),
-  workingOn: 'Üzerinde çalıştığı:',
-  inRoom: (time) => `Odada ${time}`,
-  justArrived: 'Odaya az önce geldi',
+  duration: (h, m) => (h ? (m ? t('{{h}} sa {{m}} dk', { h, m }) : t('{{h}} sa', { h })) : t('{{m}} dk', { m })),
+  get workingOn() { return t('Üzerinde çalıştığı:') },
+  inRoom: (time) => t('Odada {{time}}', { time }),
+  get justArrived() { return t('Odaya az önce geldi') },
 }
 
 // ekran kenarından en az bu kadar içeride; tetikleyiciden bu kadar uzakta

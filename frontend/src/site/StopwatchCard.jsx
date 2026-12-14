@@ -1,29 +1,30 @@
 import { formatMinutes } from './usePomodoro'
 import { formatElapsed } from './useStopwatch'
 import useSpaceToggle from './useSpaceToggle'
+import { t, tJsx } from '../i18n/index.js'
 
 const R = 104
 const CIRC = 2 * Math.PI * R
 
 const COPY = {
-  ring: 'Süre',
-  breakRing: 'Mola',
-  takeBreak: 'Molaya çık',
-  endBreak: 'Moladan dön',
-  onBreak: 'Moladasın; süre duruyor',
-  start: 'Başlat',
-  pause: 'Duraklat',
-  resume: 'Devam et',
-  reset: 'Sıfırla',
-  running: 'Kronometre çalışıyor',
-  idle: 'Süre sınırı yok',
-  paused: 'Duraklatıldı',
-  note: 'Her tam dakika bugünkü odağına eklenir.',
+  get ring() { return t('Süre') },
+  get breakRing() { return t('Mola') },
+  get takeBreak() { return t('Molaya çık') },
+  get endBreak() { return t('Moladan dön') },
+  get onBreak() { return t('Moladasın; süre duruyor') },
+  get start() { return t('Başlat') },
+  get pause() { return t('Duraklat') },
+  get resume() { return t('Devam et') },
+  get reset() { return t('Sıfırla') },
+  get running() { return t('Kronometre çalışıyor') },
+  get idle() { return t('Süre sınırı yok') },
+  get paused() { return t('Duraklatıldı') },
+  get note() { return t('Her tam dakika bugünkü odağına eklenir.') },
 }
 
 // Kronometre kartı: sayaç kartıyla (TimerCard) aynı halka ve aynı tek birincil eylem. Halka her dakika
 // dolar, ortada geçen süre yazar. compact: odak modunda yalnızca halka ve tek eylem kalır.
-export default function StopwatchCard({ stopwatch, stats, title = 'Kronometre', compact = false }) {
+export default function StopwatchCard({ stopwatch, stats, title = t('Kronometre'), compact = false }) {
   useSpaceToggle(stopwatch.toggle)
   const secs = stopwatch.elapsed
   const offset = CIRC * (1 - (secs % 60) / 60)
@@ -89,7 +90,7 @@ export default function StopwatchCard({ stopwatch, stats, title = 'Kronometre', 
 
       {!compact && (
         <p className="timer-card__stats">
-          Bugün <strong>{formatMinutes(stats.minutes)}</strong> odak
+          {tJsx('Bugün {{time}} odak', { time: <strong>{formatMinutes(stats.minutes)}</strong> })}
         </p>
       )}
     </div>

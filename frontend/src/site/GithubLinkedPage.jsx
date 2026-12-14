@@ -3,19 +3,20 @@ import { errorText } from './api'
 import RoomShot from './RoomShot'
 import { GITHUB_COPY, fetchGithub, githubErrorText, githubInstallMissing, linkGithub, startGithubInstall, startGithubLink, takeGithubReturn } from './github'
 import Notice from './Notice'
+import { t } from '../i18n/index.js'
 
 const PAGE_COPY = {
-  title: 'GitHub bağlantısı',
-  working: 'GitHub hesabın bağlanıyor…',
-  failed: 'GitHub hesabın bağlanamadı.',
-  relink: 'GitHub’ı yeniden bağla',
-  relinkBusy: 'Yönlendiriliyor…',
-  relinkFailed: 'GitHub bağlantısı başlatılamadı.',
-  back: 'Hesap ayarlarına dön',
-  lobby: 'Lobiye dön',
-  checking: 'Kurulum kontrol ediliyor…',
-  checkFailed: 'GitHub durumu okunamadı.',
-  retry: 'Yeniden kontrol et',
+  get title() { return t('GitHub bağlantısı') },
+  get working() { return t('GitHub hesabın bağlanıyor…') },
+  get failed() { return t('GitHub hesabın bağlanamadı.') },
+  get relink() { return t('GitHub’ı yeniden bağla') },
+  get relinkBusy() { return t('Yönlendiriliyor…') },
+  get relinkFailed() { return t('GitHub bağlantısı başlatılamadı.') },
+  get back() { return t('Hesap ayarlarına dön') },
+  get lobby() { return t('Lobiye dön') },
+  get checking() { return t('Kurulum kontrol ediliyor…') },
+  get checkFailed() { return t('GitHub durumu okunamadı.') },
+  get retry() { return t('Yeniden kontrol et') },
 }
 
 // GitHub'ın kullanıcıyı geri yolladığı sayfa (/github-baglandi?code=...&state=...). code ve state sunucuya
@@ -123,7 +124,7 @@ function InstallStep({ status, returnTo, onLater, note = '' }) {
       </div>
       <section className="site-card account__card">
         <OfficeShot />
-        {status?.login && <p className="site-muted">{`@${status.login} olarak bağlandın.`}</p>}
+        {status?.login && <p className="site-muted">{t('@{{login}} olarak bağlandın.', { login: status.login })}</p>}
         {note && <Notice kind="warn">{note}</Notice>}
         {problem && <Notice kind="error">{problem}</Notice>}
         <div className="account__actions">

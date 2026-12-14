@@ -2,13 +2,14 @@
 // rastgele olaylar). Aynı anda tek ses çalar; ses düzeyi ana kazançtan ayarlanır.
 
 import { useSyncExternalStore } from 'react'
+import { t } from '../i18n/index.js'
 
 export const SOUNDS = [
-  { id: 'rain', label: 'Yağmur' },
-  { id: 'fire', label: 'Şömine' },
-  { id: 'cafe', label: 'Kafe' },
-  { id: 'forest', label: 'Orman' },
-  { id: 'waves', label: 'Deniz' },
+  { id: 'rain', get label() { return t('Yağmur') } },
+  { id: 'fire', get label() { return t('Şömine') } },
+  { id: 'cafe', get label() { return t('Kafe') } },
+  { id: 'forest', get label() { return t('Orman') } },
+  { id: 'waves', get label() { return t('Deniz') } },
 ]
 
 let ctx = null

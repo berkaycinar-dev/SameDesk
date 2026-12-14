@@ -4,6 +4,7 @@ import { errorText } from './api'
 import { devPush, pushResultText } from './github'
 import { PortraitShot } from './PersonCard'
 import Notice from './Notice'
+import { t } from '../i18n/index.js'
 
 /**
  * Sıralama listesi: sıra, portre, ad, puan. Uzaktaki üye soluk görünür. commits: commit bonuslu odada commit
@@ -165,7 +166,7 @@ export function DevPushButton({ onDone }) {
       setResult(pushResultText(await devPush()))
       onDone?.()
     } catch (e) {
-      setResult(errorText(e, 'Gönderilemedi. Tekrar dene.'))
+      setResult(errorText(e, t('Gönderilemedi. Tekrar dene.')))
     }
     setBusy(false)
   }

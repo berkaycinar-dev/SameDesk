@@ -20,6 +20,7 @@ import {
   vrStation,
   windowWall,
 } from './parts'
+import { t } from '../../i18n/index.js'
 
 const MAX_LAMP_LIGHTS = 4
 // Panoramik pencerenin ön ve arka kenara uzaklığı (sol duvar).
@@ -33,13 +34,13 @@ const toYaw = (facing) => (typeof facing === 'number' ? (facing * Math.PI) / 180
 // Arka duvar boyunca dizilen parçalar; at: merkez x. spot: önünde mola halkası açılır.
 const WALLS = {
   door: { draw: (f, rnd, fx) => blastDoor(f, fx) },
-  racks: { draw: (f, rnd, fx) => serverRacks(f, rnd, fx), spot: { id: 'servers', label: 'Sunucular', distance: 1.05 } },
-  datawall: { draw: (f, rnd, fx) => dataWall(f, rnd, fx), spot: { id: 'datawall', label: 'Veri duvarı', distance: 1.15 } },
+  racks: { draw: (f, rnd, fx) => serverRacks(f, rnd, fx), spot: { id: 'servers', get label() { return t('Sunucular') }, distance: 1.05 } },
+  datawall: { draw: (f, rnd, fx) => dataWall(f, rnd, fx), spot: { id: 'datawall', get label() { return t('Veri duvarı') }, distance: 1.15 } },
   dock: { draw: (f, rnd, fx) => droneDock(f, fx) },
   stream: { draw: (f, rnd, fx) => dataStream(f, rnd, fx) },
   vending: {
     draw: (f, rnd, fx, room) => vendingMachine(f, rnd, fx, room),
-    spot: { id: 'vending', label: 'Ramen otomatı', distance: 1.26 },
+    spot: { id: 'vending', get label() { return t('Ramen otomatı') }, distance: 1.26 },
   },
 }
 
@@ -47,7 +48,7 @@ const WALLS = {
 // belirler.
 const PROPS = {
   // VR'a giren platformun ortasına çıkar
-  vr: { draw: (f, fx) => vrStation(f, fx), spot: { id: 'vr', label: 'VR istasyonu', distance: 1.1, stations: [[0, 0.064, 0, 0, 'mount']] } },
+  vr: { draw: (f, fx) => vrStation(f, fx), spot: { id: 'vr', get label() { return t('VR istasyonu') }, distance: 1.1, stations: [[0, 0.064, 0, 0, 'mount']] } },
   terrarium: { draw: (f) => terrarium(f) },
 }
 

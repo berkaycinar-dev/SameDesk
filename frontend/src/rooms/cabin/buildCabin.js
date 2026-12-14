@@ -22,6 +22,7 @@ import {
   wallShelf,
   windowSeat,
 } from './parts'
+import { t } from '../../i18n/index.js'
 
 // FireEffect kendi ışığını ekler; toplam nokta ışık en fazla 4 kalsın.
 const MAX_LAMP_LIGHTS = 3
@@ -37,8 +38,8 @@ const PROPS = {
   plant: { draw: firPlant },
   // seat: oturma noktası (yerel); şöminenin yakınındaysa mola yeri olarak şömineye bağlanır
   armchair: { draw: (f, rnd, item) => armchair(f, item.color), seat: [0, 0.52, 0.12] },
-  sofa: { draw: sofa, spot: { id: 'sofa', label: 'Kanepe', distance: 0.95, stations: [[-0.43, 0.52, 0.16], [0.43, 0.52, 0.16]] } },
-  cocoa: { draw: (f, rnd, item, room) => cocoaCorner(f, room), spot: { id: 'cocoa', label: 'Kakao köşesi', distance: 0.95 } },
+  sofa: { draw: sofa, spot: { id: 'sofa', get label() { return t('Kanepe') }, distance: 0.95, stations: [[-0.43, 0.52, 0.16], [0.43, 0.52, 0.16]] } },
+  cocoa: { draw: (f, rnd, item, room) => cocoaCorner(f, room), spot: { id: 'cocoa', get label() { return t('Kakao köşesi') }, distance: 0.95 } },
   skis: { draw: skis },
   guitar: { draw: guitar },
 }
@@ -93,7 +94,7 @@ export function buildCabin(layout) {
   if (layout.fireplace) {
     const f = root.frame(layout.fireplace.x, 0, 0)
     fireplace(f, rnd, room)
-    addSpot('fireplace', 'Şömine başı', f.point(0, 0, 1.55), null, f.facing() + Math.PI)
+    addSpot('fireplace', t('Şömine başı'), f.point(0, 0, 1.55), null, f.facing() + Math.PI)
   }
 
   for (const { at, length } of layout.windowSeats ?? []) {
@@ -101,7 +102,7 @@ export function buildCabin(layout) {
     windowSeat(f, length)
     // minderde iki oturma yeri, odaya dönük
     const seats = stations([0.22, 0.78].map((k) => [length * k, 0.52, 0.32]), f)
-    addSpot('window', 'Pencere kenarı', f.point(length / 2, 0, 1.05), seats, f.facing() + Math.PI)
+    addSpot('window', t('Pencere kenarı'), f.point(length / 2, 0, 1.05), seats, f.facing() + Math.PI)
   }
 
   for (const table of layout.tables ?? []) {

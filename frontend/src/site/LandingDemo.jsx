@@ -4,6 +4,7 @@ import useRoomPeople from '../avatars/useRoomPeople'
 import { THEMES } from '../rooms/themes'
 import RoomShot from './RoomShot'
 import { formatClock } from './usePomodoro'
+import { t } from '../i18n/index.js'
 
 // Tanıtım sayfasının oturum gösterimi: üç adım (oda seç, sayacı başlat, molaya kalk) ayrı kartlar
 // yerine canlı bir odada sırayla oynar. Oda gerçek oda sahnesidir; tıklanır, döner. Gösterim
@@ -20,22 +21,22 @@ const DEMO_FOCUS_MIN = 25
 const DEMO_BREAK_MIN = 5
 
 const DEMO_COPY = {
-  title: 'Bir oturum, baştan sona',
-  lead: 'Başkalarını çalışırken görmek seni de masada tutar; buna “body doubling” deniyor. Kimse seni izlemez, ama yalnız da değilsin. Bu oda bir oturumu hızlandırılmış oynatır.',
+  get title() { return t('Bir oturum, baştan sona') },
+  get lead() { return t('Başkalarını çalışırken görmek seni de masada tutar; buna “body doubling” deniyor. Kimse seni izlemez, ama yalnız da değilsin. Bu oda bir oturumu hızlandırılmış oynatır.') },
   steps: [
-    { title: 'Bir oda seç', text: 'Odaya girersin; avatarın boş bir masaya oturur.' },
-    { title: 'Sayacını başlat', text: '25, 50 ya da 90 dakikalık bloklar. Sen çalışırken masa lambaları biraz daha parlar.' },
-    { title: 'Molaya kalk', text: 'Blok bitince mola köşesine yürürsün; odak dakikaların bugüne yazılır.' },
+    { get title() { return t('Bir oda seç') }, get text() { return t('Odaya girersin; avatarın boş bir masaya oturur.') } },
+    { get title() { return t('Sayacını başlat') }, get text() { return t('25, 50 ya da 90 dakikalık bloklar. Sen çalışırken masa lambaları biraz daha parlar.') } },
+    { get title() { return t('Molaya kalk') }, get text() { return t('Blok bitince mola köşesine yürürsün; odak dakikaların bugüne yazılır.') } },
   ],
-  stepsLabel: 'Oturumun adımları',
-  play: 'Oynat',
-  pause: 'Durdur',
-  arrive: 'Odaya girdin',
-  focus: 'Odak',
-  break: 'Mola',
-  gain: (min) => `+${min} dk bugüne`,
-  sceneLabel: (name) => `${name} odası, oturum gösterimi`,
-  hint: 'Sürükle: döndür',
+  get stepsLabel() { return t('Oturumun adımları') },
+  get play() { return t('Oynat') },
+  get pause() { return t('Durdur') },
+  get arrive() { return t('Odaya girdin') },
+  get focus() { return t('Odak') },
+  get break() { return t('Mola') },
+  gain: (min) => t('+{{min}} dk bugüne', { min }),
+  sceneLabel: (name) => t('{{name}} odası, oturum gösterimi', { name }),
+  get hint() { return t('Sürükle: döndür') },
 }
 
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches

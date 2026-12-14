@@ -22,46 +22,48 @@ import PortraitStudio from './PortraitStudio'
 import { loadPresets, savePresets } from './avatarStore'
 import useImageState from './useImageState'
 import Notice from './Notice'
+import { dateLocale, lower, t } from '../i18n/index.js'
 
 // icon: AvatarIcons adı; poz ve çalışma türü önizlemenin üstündeki HUD'da simge düğmesiyle seçilir (ad ipucu balonunda)
 const MODES = [
-  { id: 'focus', label: 'Odakta', icon: 'focus' },
-  { id: 'break', label: 'Molada', icon: 'break' },
-  { id: 'away', label: 'Uzakta', icon: 'away' },
-  { id: 'walk', label: 'Yürüyüş', icon: 'walk' },
+  { id: 'focus', get label() { return t('Odakta') }, icon: 'focus' },
+  { id: 'break', get label() { return t('Molada') }, icon: 'break' },
+  { id: 'away', get label() { return t('Uzakta') }, icon: 'away' },
+  { id: 'walk', get label() { return t('Yürüyüş') }, icon: 'walk' },
 ]
 // çalışma türü yalnızca masada oturan pozlarda (Odakta, Uzakta) anlamlı
 const SEATED = ['focus', 'away']
 const ACTIVITIES = [
-  { id: 'read', label: 'Kitap', icon: 'read' },
-  { id: 'type', label: 'Bilgisayar', icon: 'type' },
+  { id: 'read', get label() { return t('Kitap') }, icon: 'read' },
+  { id: 'type', get label() { return t('Bilgisayar') }, icon: 'type' },
 ]
 // Ortak renkleri kullanan takılı öğeler (avatars/model.js ile aynı kural). Boşsa o renk alanı gizlenir.
 const ACC_PHONES = ['gaming', 'cat', 'retro', 'neck']
-const ACC_NECK = { scarf: 'atkı', bowtie: 'papyon', tie: 'kravat' }
+const ACC_NECK = { get scarf() { return t('atkı') }, bowtie: 'papyon', tie: 'kravat' }
 const accessoryColorUsers = (a) =>
-  [ACC_PHONES.includes(a.headphones) && 'kulaklık', a.glasses === 'neon' && 'neon gözlük', ACC_NECK[a.neck], a.wrist === 'watch' && 'saat kayışı', a.footwear === 'lightup' && 'ayakkabı ışığı'].filter(Boolean)
+  [ACC_PHONES.includes(a.headphones) && t('kulaklık'), a.glasses === 'neon' && t('neon gözlük'), ACC_NECK[a.neck], a.wrist === 'watch' && t('saat kayışı'), a.footwear === 'lightup' && t('ayakkabı ışığı')].filter(Boolean)
 const metalUsersOf = (a) =>
   [
-    a.hat === 'crown' && 'taç',
+    a.hat === 'crown' && t('taç'),
     a.glasses === 'monocle' && 'monokl',
-    a.earrings !== 'none' && !EAR_COVERING.includes(a.hairStyle) && !OVER_HEAD.includes(a.headphones) && 'küpe',
+    a.earrings !== 'none' && !EAR_COVERING.includes(a.hairStyle) && !OVER_HEAD.includes(a.headphones) && t('küpe'),
     a.neck === 'necklace' && 'kolye',
-    a.wrist === 'watch' && 'saat kasası',
+    a.wrist === 'watch' && t('saat kasası'),
     a.wrist === 'bracelet' && 'bileklik',
   ].filter(Boolean)
 // Menü satırı notları (yeni olanlar): odada küçük görünen seçenek, ana renkle aynı ikinci renk
 const NOTE_COPY = {
-  tiny: 'odada küçük görünür',
-  hair2: 'parlama ve uçlar',
-  sameHair: 'saç rengiyle aynı: görünmez',
-  sameTop: 'kumaş rengiyle aynı: desen görünmez',
-  sameBottom: 'kumaş rengiyle aynı: desen görünmez',
+  get tiny() { return t('odada küçük görünür') },
+  get hair2() { return t('parlama ve uçlar') },
+  get sameHair() { return t('saç rengiyle aynı: görünmez') },
+  get sameTop() { return t('kumaş rengiyle aynı: desen görünmez') },
+  get sameBottom() { return t('kumaş rengiyle aynı: desen görünmez') },
 }
 const tinyNote = (a, key) => (TINY_IN_ROOM[key].includes(a[key]) ? NOTE_COPY.tiny : null)
 
 // "kulaklık, atkı ve saat kayışı"
-const listOf = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} ve ${items.at(-1)}`)
+// "saç, yüz ve gözlük": bağlaç ve virgüller dile göre (Intl.ListFormat)
+const listOf = (items) => new Intl.ListFormat(dateLocale(), { type: 'conjunction' }).format(items)
 const HISTORY_LIMIT = 50
 // görünen ad sınırı (harf sayısı); sanitizeAvatar da aynı sınırı kullanır
 // Zar: önizleme bu aralıklarla (ms, giderek yavaşlar) rastgele görünümlerden geçer; sonuncusu kalır.
@@ -96,17 +98,17 @@ const NOTICE_MS = { saved: 2000, same: 2000, worn: 2000, overwrote: 5000, cleare
 const UNDOABLE = ['overwrote', 'cleared']
 const noticeText = ({ kind, slot }) =>
   ({
-    saved: `Kombin ${slot + 1}${SUFFIX[slot]} kaydedildi`,
-    same: `Kombin ${slot + 1} zaten bu görünüm`,
-    worn: `Kombin ${slot + 1} giyildi`,
-    overwrote: `Kombin ${slot + 1}${OF[slot]} üstüne yazıldı`,
-    cleared: `Kombin ${slot + 1} boşaltıldı`,
-    restored: `Kombin ${slot + 1} eski hâline döndü`,
-    error: 'Kaydedilemedi: tarayıcı depolaması dolu ya da kapalı. Kombin yalnızca bu oturumda duracak.',
+    saved: t('Kombin {{v}}{{v2}} kaydedildi', { v: slot + 1, v2: SUFFIX[slot] }),
+    same: t('Kombin {{v}} zaten bu görünüm', { v: slot + 1 }),
+    worn: t('Kombin {{v}} giyildi', { v: slot + 1 }),
+    overwrote: t('Kombin {{v}}{{v2}} üstüne yazıldı', { v: slot + 1, v2: OF[slot] }),
+    cleared: t('Kombin {{v}} boşaltıldı', { v: slot + 1 }),
+    restored: t('Kombin {{v}} eski hâline döndü', { v: slot + 1 }),
+    error: t('Kaydedilemedi: tarayıcı depolaması dolu ya da kapalı. Kombin yalnızca bu oturumda duracak.'),
   })[kind]
 const WARDROBE_COPY = {
-  clear: (i) => `Kombin ${i + 1}${ACC[i]} boşalt`,
-  clearTitle: 'Bu yuvayı boşalt (5 sn geri alınabilir)',
+  clear: (i) => t('Kombin {{v}}{{v2}} boşalt', { v: i + 1, v2: ACC[i] }),
+  get clearTitle() { return t('Bu yuvayı boşalt (5 sn geri alınabilir)') },
 }
 
 // Kombinler şeridi: üç slot. Portreye dokununca kayıtlı kombin giyilir (geri alınabilir); slotun kaydet ikonu
@@ -167,7 +169,7 @@ function Wardrobe({ avatar, onLoad, locked }) {
   return (
     <section ref={root} className="wardrobe" aria-labelledby="wardrobe-title" inert={locked}>
       <div className="wardrobe__head">
-        <h2 id="wardrobe-title" className="wardrobe__title">Kombinler</h2>
+        <h2 id="wardrobe-title" className="wardrobe__title">{t('Kombinler')}</h2>
         {/* canlı bölge sabit kalır; içindeki metin değişince yeniden kurulup belirir. Hata ayrı, ısrarlı
             (alert) bölgede duyurulur. */}
         <span className="wardrobe__status" role="status" data-kind={notice?.kind}>
@@ -175,7 +177,7 @@ function Wardrobe({ avatar, onLoad, locked }) {
         </span>
         {UNDOABLE.includes(notice?.kind) && (
           <button type="button" className="link-btn wardrobe__undo" onClick={restore} {...holdOn}>
-            Geri al
+            {t('Geri al')}
           </button>
         )}
       </div>
@@ -196,7 +198,7 @@ function Wardrobe({ avatar, onLoad, locked }) {
                 disabled={!p && !first}
                 aria-pressed={p ? worn : undefined}
                 onClick={() => (p ? wear(i) : save(i))}
-                title={p ? 'Bu kombini giy' : first ? 'Şu anki görünümü buraya kaydet' : undefined}
+                title={p ? t('Bu kombini giy') : first ? t('Şu anki görünümü buraya kaydet') : undefined}
               >
                 {/* kaydedilince soluk silüet yerini gerçek küçük resme bırakır (yeniden kurulup belirir) */}
                 <span key={p ? 'real' : 'ghost'} className={p ? 'wardrobe__real' : 'wardrobe__ghost'}>
@@ -211,8 +213,8 @@ function Wardrobe({ avatar, onLoad, locked }) {
                   )}
                 </span>
                 <span className="wardrobe__name">
-                  Kombin {i + 1}
-                  {(first || worn) && <small>{worn ? 'giyili' : 'Buraya kaydet'}</small>}
+                  {t('Kombin')} {i + 1}
+                  {(first || worn) && <small>{worn ? t('giyili') : t('Buraya kaydet')}</small>}
                 </span>
               </button>
               {/* ilk boş slotta gövdenin kendisi kaydeder; köşe ikonu yinelenen bir sekme durağı olurdu */}
@@ -221,8 +223,8 @@ function Wardrobe({ avatar, onLoad, locked }) {
                 className="wardrobe__save"
                 data-done={justSaved === i || undefined}
                 onClick={() => save(i)}
-                aria-label={p ? `Kombin ${i + 1}${OF[i]} üstüne yaz` : `Kombin ${i + 1}${SUFFIX[i]} kaydet`}
-                title={p ? 'Şu anki görünümü bunun üstüne yaz (5 sn geri alınabilir)' : 'Şu anki görünümü buraya kaydet'}
+                aria-label={p ? t('Kombin {{v}}{{v2}} üstüne yaz', { v: i + 1, v2: OF[i] }) : t('Kombin {{v}}{{v2}} kaydet', { v: i + 1, v2: SUFFIX[i] })}
+                title={p ? t('Şu anki görünümü bunun üstüne yaz (5 sn geri alınabilir)') : t('Şu anki görünümü buraya kaydet')}
               >
                 <Icon name={justSaved === i ? 'check' : 'save'} size={18} />
               </button>}
@@ -255,12 +257,12 @@ function PoseSheet({ open, onClose, mode, setMode, activity, setActivity, childr
     <dialog ref={ref} className="sheet" aria-labelledby="pose-sheet-title" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
       <div className="sheet__body">
       <div className="sheet__head">
-        <h2 id="pose-sheet-title" className="sheet__title">Poz ve kombinler</h2>
-        <button type="button" className="sheet__close" onClick={onClose} aria-label="Kapat">
+        <h2 id="pose-sheet-title" className="sheet__title">{t('Poz ve kombinler')}</h2>
+        <button type="button" className="sheet__close" onClick={onClose} aria-label={t('Kapat')}>
           <Icon name="close" />
         </button>
       </div>
-      <div className="segmented segmented--fill" role="group" aria-label="Poz" style={{ '--count': MODES.length }}>
+      <div className="segmented segmented--fill" role="group" aria-label={t('Poz')} style={{ '--count': MODES.length }}>
         {MODES.map((m) => (
           <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>
             <Icon name={m.icon} size={16} />
@@ -268,7 +270,7 @@ function PoseSheet({ open, onClose, mode, setMode, activity, setActivity, childr
           </button>
         ))}
       </div>
-      <div className="segmented segmented--fill sheet__sub" role="group" aria-label="Çalışma türü" style={{ '--count': ACTIVITIES.length }} data-off={!seated || undefined} inert={!seated} aria-hidden={!seated || undefined}>
+      <div className="segmented segmented--fill sheet__sub" role="group" aria-label={t('Çalışma türü')} style={{ '--count': ACTIVITIES.length }} data-off={!seated || undefined} inert={!seated} aria-hidden={!seated || undefined}>
         {ACTIVITIES.map((a) => (
           <button key={a.id} type="button" aria-pressed={activity === a.id} onClick={() => setActivity(a.id)}>
             <Icon name={a.icon} size={16} />
@@ -330,24 +332,24 @@ function useHudFade(enabled) {
 
 // Ekran okuyucu duyuruları: geri al / ileri al neyi değiştirdi, zar, varsayılan. Üçten çok satır değiştiyse sayı.
 const ACTION_COPY = {
-  undo: (what) => `Geri alındı: ${what}`,
-  redo: (what) => `İleri alındı: ${what}`,
-  some: (n) => `${n} ayar`,
-  dice: 'Rastgele görünüm',
-  diceLocked: (what) => `Rastgele görünüm; ${what} kilitli kaldı`,
-  reset: 'Varsayılan görünüm',
+  undo: (what) => t('Geri alındı: {{what}}', { what }),
+  redo: (what) => t('İleri alındı: {{what}}', { what }),
+  some: (count) => t('{{count}} ayar', { count }),
+  get dice() { return t('Rastgele görünüm') },
+  diceLocked: (what) => t('Rastgele görünüm; {{what}} kilitli kaldı', { what }),
+  get reset() { return t('Varsayılan görünüm') },
 }
 // Zar kilitleri (Q7): kilitli grup zarda değişmez. Oturum boyunca kalır (sessionStorage), sayfa yenilense de.
 const LOCK_KEY = 'samedesk.diceLocks'
 const LOCK_COPY = {
-  face: 'Yüz',
-  hair: 'Saç',
+  get face() { return t('Yüz') },
+  get hair() { return t('Saç') },
   // durumu aria-pressed söyler
-  label: (name) => `${name} kilidi`,
-  tip: (name, on) => (on ? `${name} zarda değişmez` : `${name} zarda değişsin mi? Kilitle`),
-  on: (name) => `${name} kilitlendi; zar yalnız gerisini karıştırır`,
-  off: (name) => `${name} kilidi açıldı`,
-  both: 'yüz ve saç',
+  label: (name) => t('{{name}} kilidi', { name }),
+  tip: (name, on) => (on ? t('{{name}} zarda değişmez', { name }) : t('{{name}} zarda değişsin mi? Kilitle', { name })),
+  on: (name) => t('{{name}} kilitlendi; zar yalnız gerisini karıştırır', { name }),
+  off: (name) => t('{{name}} kilidi açıldı', { name }),
+  get both() { return t('yüz ve saç') },
 }
 const LOCK_GROUPS = ['face', 'hair']
 function readLocks() {
@@ -358,7 +360,7 @@ function readLocks() {
     return []
   }
 }
-const lockedWhat = (locks) => (locks.length === 2 ? LOCK_COPY.both : LOCK_COPY[locks[0]].toLocaleLowerCase('tr'))
+const lockedWhat = (locks) => (locks.length === 2 ? LOCK_COPY.both : lower(LOCK_COPY[locks[0]]))
 
 const whatChanged = (a, b) => {
   const labels = changedLabels(a, b)
@@ -368,7 +370,7 @@ const whatChanged = (a, b) => {
 // Otomatik kayıt duyurusu (ekran okuyucu): her değişiklikte değil, değişiklikler SAVE_ANNOUNCE_MS
 // durulunca bir kez; son yazışın sonucunu söyler. Metin önce boşaltılır ki aynı cümle yeniden okunsun.
 const SAVE_ANNOUNCE_MS = 1200
-const SAVE_TEXT = { ok: 'Kaydedildi', failed: 'Kaydedilemedi: tarayıcı depolaması dolu ya da kapalı. Avatar yalnızca bu oturumda duracak.' }
+const SAVE_TEXT = { get ok() { return t('Kaydedildi') }, get failed() { return t('Kaydedilemedi: tarayıcı depolaması dolu ya da kapalı. Avatar yalnızca bu oturumda duracak.') } }
 function useSaveAnnouncer() {
   const [message, setMessage] = useState('')
   // Görünür damga: her kayıtta yeniden oynar (id), kendiliğinden söner.
@@ -387,12 +389,12 @@ function useSaveAnnouncer() {
 // Sunucuya kaydet düğmesi (yalnızca giriş yapılmışken). Değişiklik varken birincil "Kaydet"; kaydederken
 // dönen halka; kayıtlıyken yeşil "Kaydedildi" (basılamaz); hata olursa nedeni ve "Tekrar dene".
 const CLOUD_TEXT = {
-  dirty: 'Kaydedilmemiş değişiklik var',
-  save: 'Kaydet',
-  saving: 'Kaydediliyor…',
-  saved: 'Kaydedildi',
-  retry: 'Tekrar dene',
-  savedLive: 'Avatar kaydedildi. Odadakiler bu görünümü görecek.',
+  get dirty() { return t('Kaydedilmemiş değişiklik var') },
+  get save() { return t('Kaydet') },
+  get saving() { return t('Kaydediliyor…') },
+  get saved() { return t('Kaydedildi') },
+  get retry() { return t('Tekrar dene') },
+  get savedLive() { return t('Avatar kaydedildi. Odadakiler bu görünümü görecek.') },
 }
 function CloudSave({ cloud }) {
   const { loading, dirty, saving, error, onSave } = cloud
@@ -433,7 +435,7 @@ function CloudSave({ cloud }) {
         disabled={!canSave}
         aria-busy={saving || undefined}
         aria-keyshortcuts="Control+S"
-        title={canSave ? 'Kaydet (Ctrl+S)' : undefined}
+        title={canSave ? t('Kaydet (Ctrl+S)') : undefined}
       >
         {state === 'saving' ? (
           <span className="cloud-save__spinner" aria-hidden="true" />
@@ -576,14 +578,14 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
   const seated = SEATED.includes(mode)
   const earsCovered = EAR_COVERING.includes(avatar.hairStyle)
   const overHead = OVER_HEAD.includes(avatar.headphones)
-  const earNote = avatar.earrings === 'none' ? null : earsCovered ? 'saç kulakları örtüyor' : overHead ? 'kulaklık örtüyor' : tinyNote(avatar, 'earrings')
+  const earNote = avatar.earrings === 'none' ? null : earsCovered ? t('saç kulakları örtüyor') : overHead ? t('kulaklık örtüyor') : tinyNote(avatar, 'earrings')
   const same = sameSecondColors(avatar)
-  const phoneNote = avatar.headphones === 'earbuds' && earsCovered ? 'saç kulakları örtüyor' : HEADPHONE_HATS.includes(avatar.hat) ? null : 'kafa üstü modeller seçilirse başlık çıkar'
+  const phoneNote = avatar.headphones === 'earbuds' && earsCovered ? t('saç kulakları örtüyor') : HEADPHONE_HATS.includes(avatar.hat) ? null : t('kafa üstü modeller seçilirse başlık çıkar')
   const hair = HAIR_COLORS.find((h) => h.id === avatar.hairColor)
   // Otomatik kaş: doğal saç renginde saçla aynı, diğerlerinde doğal koyu. Not kuralı ve şu anki sonucu söyler.
-  const browNote = avatar.brows === 'auto' ? (hair?.natural ? 'Otomatik: doğal saç renginde kaş saçla aynı olur' : 'Otomatik: bu saç renginde kaş doğal koyu olur') : null
+  const browNote = avatar.brows === 'auto' ? (hair?.natural ? t('Otomatik: doğal saç renginde kaş saçla aynı olur') : t('Otomatik: bu saç renginde kaş doğal koyu olur')) : null
   const outfit = avatar.outfit
-  const replacedNote = 'tek parça seçili; seçilirse tek parça çıkar'
+  const replacedNote = t('tek parça seçili; seçilirse tek parça çıkar')
   const replaced = outfit === 'dress' || outfit === 'onesie' ? replacedNote : null
   // ortak renkler: yalnızca o rengi kullanan bir öğe takılıysa görünür; not hangilerinin boyandığını söyler
   const accUsers = accessoryColorUsers(avatar)
@@ -594,7 +596,7 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
     <div className="avatar-workshop">
       <div className="avatar-workshop__head">
         <div>
-          <h1>Avatar atölyesi</h1>
+          <h1>{t('Avatar atölyesi')}</h1>
           <p className="site-muted">
             {saveStamp && (
               <span key={saveStamp.id} className="save-stamp" data-ok={saveStamp.ok ? '' : undefined} aria-hidden="true">
@@ -614,20 +616,20 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
           {cloud && <CloudSave cloud={cloud} />}
           {onEnterRoom && (
             <button type="button" className="site-btn avatar-workshop__enter" onClick={onEnterRoom}>
-              Bu hâliyle odama gir
+              {t('Bu hâliyle odama gir')}
             </button>
           )}
         </div>
       </div>
       <div className="create avatar-page">
-        <section className="create-preview" aria-label="Önizleme" ref={previewRef}>
+        <section className="create-preview" aria-label={t('Önizleme')} ref={previewRef}>
           <div className="room-frame avatar-page__preview" data-scrolling={hudFaded || undefined} onPointerDown={onPreviewTouch}>
             <AvatarPreview avatar={roll?.look ?? avatar} shuffle={roll?.shuffle ?? null} mode={mode} activity={activity} focus={zone} hideHeadwear={hideHeadwear} hint={false} resetKey={resetKey} />
             {/* yüzen kontrol barları. Sol üst: poz ve altında çalışma türü (oturmayan pozda yeri korunur,
                 gizlenir). Sağ üst: geri al / ileri al ve saç satırında başlık gizle. Alt: görünümü sıfırla. */}
             {!compact && (
             <div className="hud-stack hud-stack--start">
-              <div className="hud" role="group" aria-label="Poz">
+              <div className="hud" role="group" aria-label={t('Poz')}>
                 {MODES.map((m) => (
                   <button key={m.id} type="button" className="hud__icon hud__opt" aria-pressed={mode === m.id} aria-label={m.label} onClick={() => setMode(m.id)}>
                     <Icon name={m.icon} />
@@ -637,7 +639,7 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
                   </button>
                 ))}
               </div>
-              <div className="hud hud--sub" role="group" aria-label="Çalışma türü" data-off={!seated || undefined} inert={!seated} aria-hidden={!seated || undefined}>
+              <div className="hud hud--sub" role="group" aria-label={t('Çalışma türü')} data-off={!seated || undefined} inert={!seated} aria-hidden={!seated || undefined}>
                 {ACTIVITIES.map((a) => (
                   <button key={a.id} type="button" className="hud__icon hud__opt" aria-pressed={activity === a.id} aria-label={a.label} onClick={() => setActivity(a.id)}>
                     <Icon name={a.icon} />
@@ -650,27 +652,27 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
             </div>
             )}
             <div className="hud-stack hud-stack--end">
-              <div className="hud" role="toolbar" aria-label="Geçmiş">
+              <div className="hud" role="toolbar" aria-label={t('Geçmiş')}>
                 {/* simge düğmeleri: fareyle üstüne gelince ya da klavye odağında ipucu balonu, dokunmatikte
                     (hover: none) etiket simgenin altında hep görünür. Kısayol yalnızca balonda. */}
-                <button type="button" className="hud__icon" onClick={undo} aria-disabled={!history.past.length || !!roll || undefined} aria-label="Geri al" aria-keyshortcuts="Control+Z">
+                <button type="button" className="hud__icon" onClick={undo} aria-disabled={!history.past.length || !!roll || undefined} aria-label={t('Geri al')} aria-keyshortcuts="Control+Z">
                   <Icon name="undo" />
                   <span className="hud__label" aria-hidden="true">
-                    Geri al<kbd className="hud__key">Ctrl+Z</kbd>
+                    {t('Geri al')}<kbd className="hud__key">Ctrl+Z</kbd>
                   </span>
                 </button>
-                <button type="button" className="hud__icon" onClick={redo} aria-disabled={!history.future.length || !!roll || undefined} aria-label="İleri al" aria-keyshortcuts="Control+Y">
+                <button type="button" className="hud__icon" onClick={redo} aria-disabled={!history.future.length || !!roll || undefined} aria-label={t('İleri al')} aria-keyshortcuts="Control+Y">
                   <Icon name="redo" />
                   <span className="hud__label" aria-hidden="true">
-                    İleri al<kbd className="hud__key">Ctrl+Y</kbd>
+                    {t('İleri al')}<kbd className="hud__key">Ctrl+Y</kbd>
                   </span>
                 </button>
               </div>
               <div className="hud">
                 {compact && (
-                  <button type="button" className="hud__text hud__pose" onClick={openSheet} aria-haspopup="dialog" title="Poz ve kombinler">
+                  <button type="button" className="hud__text hud__pose" onClick={openSheet} aria-haspopup="dialog" title={t('Poz ve kombinler')}>
                     <Icon name={MODES.find((m) => m.id === mode)?.icon ?? 'focus'} size={16} />
-                    Poz
+                    {t('Poz')}
                   </button>
                 )}
                 {LOCK_GROUPS.map((g) => {
@@ -682,10 +684,10 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
                     </button>
                   )
                 })}
-                <button type="button" className="hud__icon hud__dice" onClick={rollDice} data-rolling={roll ? '' : undefined} aria-label="Rastgele avatar">
+                <button type="button" className="hud__icon hud__dice" onClick={rollDice} data-rolling={roll ? '' : undefined} aria-label={t('Rastgele avatar')}>
                   <Icon name="dice" />
                   <span className="hud__label" aria-hidden="true">
-                    Rastgele
+                    {t('Rastgele')}
                   </span>
                 </button>
               </div>
@@ -695,22 +697,22 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
                     type="button"
                     className="hud__icon"
                     aria-pressed={hideHeadwear}
-                    aria-label="Başlığı ve kulaklığı gizle"
+                    aria-label={t('Başlığı ve kulaklığı gizle')}
                     onClick={() => setHatShown(!hatShown)}
                   >
                     <Icon name={hideHeadwear ? 'hatOff' : 'hat'} />
                     <span className="hud__label" aria-hidden="true">
-                      {hideHeadwear ? 'Başlık gizli' : 'Başlığı gizle'}
+                      {hideHeadwear ? t('Başlık gizli') : t('Başlığı gizle')}
                     </span>
                   </button>
                 </div>
               )}
             </div>
             <div className="hud hud--bottom">
-              <button type="button" className="hud__icon" onClick={() => setResetKey((k) => k + 1)} aria-label="Görünümü sıfırla">
+              <button type="button" className="hud__icon" onClick={() => setResetKey((k) => k + 1)} aria-label={t('Görünümü sıfırla')}>
                 <Icon name="reset" />
                 <span className="hud__label" aria-hidden="true">
-                  Görünümü sıfırla<kbd className="hud__key">Çift tık</kbd>
+                  {t('Görünümü sıfırla')}<kbd className="hud__key">{t('Çift tık')}</kbd>
                 </span>
               </button>
             </div>
@@ -762,7 +764,7 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
                 say(ACTION_COPY.reset)
               }}
             >
-              Varsayılana dön
+              {t('Varsayılana dön')}
             </button>
           </div>
         </div>

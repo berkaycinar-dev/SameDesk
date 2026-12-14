@@ -23,6 +23,7 @@ import { useAutoAway } from './autoAway'
 import useShortcut from './useShortcut'
 import Notice from './Notice'
 import { roomUrl } from './links'
+import { t, tk } from '../i18n/index.js'
 
 // Odadaki gerçek kişiler (ve molaya kalkan, uzağa geçen) bu aralıkla sunucudan tazelenir. Kendi durumun
 // değişince hemen de tazelenir. (Canlı bağlantı siteye bağlanınca aynı veri 2 sn'de bir kendiliğinden gelir.)
@@ -175,72 +176,72 @@ function useReportStatus(roomId, report, { onSpotTaken, onSaved, onPlaced }, vis
 }
 
 // idle: odadasın ama sayaç çalışmıyor (başlamadı ya da duraklatıldı); avatar masada oturur.
-const STATUS_LABELS = { idle: 'Masada', focus: 'Odakta', break: 'Molada', away: 'Uzakta' }
+const STATUS_LABELS = { get idle() { return t('Masada') }, get focus() { return t('Odakta') }, get break() { return t('Molada') }, get away() { return t('Uzakta') } }
 
 // Durum sayaçtan gelir (sayaç durmuşken: Masada, odak bloku: Odakta, mola: Molada); elle yalnızca
 // Uzakta seçilir.
 // Genel odanın adresini kopyalama (/oda/<id>).
 const LINK_COPY = {
-  copy: 'Bağlantıyı kopyala',
-  done: 'Kopyalandı',
-  copied: 'Oda bağlantısı kopyalandı.',
-  failed: 'Kopyalanamadı. Adres çubuğundaki bağlantıyı elle kopyalayabilirsin.',
+  get copy() { return t('Bağlantıyı kopyala') },
+  get done() { return t('Kopyalandı') },
+  get copied() { return t('Oda bağlantısı kopyalandı.') },
+  get failed() { return t('Kopyalanamadı. Adres çubuğundaki bağlantıyı elle kopyalayabilirsin.') },
 }
 
 const STATUS_COPY = {
-  label: 'Durumun',
+  get label() { return t('Durumun') },
   // çipin ekran okuyucu adı: "Durumun: Odakta"
   chip: (status) => `Durumun: ${status}`,
-  fromTimer: 'Durumun sayaçla değişir.',
+  get fromTimer() { return t('Durumun sayaçla değişir.') },
   // sayaç durmuşken (Masada) popover notu
-  idleNote: 'Sayaç çalışınca Odakta olursun.',
-  away: 'Uzaktayım',
-  awayNote: 'Döndüğünde tekrar bas.',
+  get idleNote() { return t('Sayaç çalışınca Odakta olursun.') },
+  get away() { return t('Uzaktayım') },
+  get awayNote() { return t('Döndüğünde tekrar bas.') },
   // molada değilken seçilen mola yeri: sıradaki molada oraya gidilir
-  nextBreak: 'Mola başlayınca buraya geçersin.',
+  get nextBreak() { return t('Mola başlayınca buraya geçersin.') },
 }
 
 // Odaya varış ve odadan çıkış metinleri. Sayılar ayrı değişken; çeviride sıra değişebilir.
 const ROOM_MOTION_COPY = {
-  arriveLead: 'Odaya girdin',
+  get arriveLead() { return t('Odaya girdin') },
 }
 
 // Mola yeri seçicisinin metinleri. Çeviride sıra değişebilsin diye sayı ve ad ayrı değişkendir.
 const SPOT_COPY = {
-  label: 'Mola yeri',
-  choose: 'Bir mola yeri seç',
-  nearest: 'En yakın boş yer',
+  get label() { return t('Mola yeri') },
+  get choose() { return t('Bir mola yeri seç') },
+  get nearest() { return t('En yakın boş yer') },
   // aynı addan birden çok yer varsa: "Okuma koltuğu 2"
   numbered: (name, n) => `${name} ${n}`,
   // çipin yanında, seçilen mola yeri (ekran okuyucu: "Mola yeri: Okuma koltuğu")
-  chosen: (name) => `Mola yeri: ${name}`,
+  chosen: (name) => t('Mola yeri: {{name}}', { name }),
 }
 
 // oda bilgisinin sağındaki ⋯ menüsü: seyrek eylemler (bağlantı, silme) masada yer kaplamaz
-const ROOM_MENU = 'Oda seçenekleri'
+const ROOM_MENU = tk('Oda seçenekleri')
 
-const SCENE_HINT = 'Halkaya tıkla: mola yerini seç · Sürükle: döndür'
-const LEAVE = 'Odadan çık'
-const DELETE_ROOM = 'Odayı sil'
+const SCENE_HINT = tk('Halkaya tıkla: mola yerini seç · Sürükle: döndür')
+const LEAVE = tk('Odadan çık')
+const DELETE_ROOM = tk('Odayı sil')
 // Kişi listesi yalnızca şu an odada olanları gösterir. Başkalarının bugünkü odak süresi sunucuda yok;
 // uydurulmaz (seninki sayaçtaki "Bugün" satırında).
 const PEOPLE_COPY = {
-  title: 'Odadakiler',
-  tab: 'Kişiler',
-  list: 'Şu an buradakiler',
-  tabs: 'Masa',
-  timer: 'Sayaç',
-  emptySeat: 'Boş koltuk',
+  get title() { return t('Odadakiler') },
+  get tab() { return t('Kişiler') },
+  get list() { return t('Şu an buradakiler') },
+  get tabs() { return t('Masa') },
+  get timer() { return t('Sayaç') },
+  get emptySeat() { return t('Boş koltuk') },
   // satır sonundaki bağlantı: profil yeni sekmede açılır, oda ve sayaç bu sekmede sürer
-  profile: (name) => `${name} profilini yeni sekmede aç`,
-  myProfile: 'Profilimi yeni sekmede aç',
+  profile: (name) => t('{{name}} profilini yeni sekmede aç', { name }),
+  get myProfile() { return t('Profilimi yeni sekmede aç') },
   // liste sunucudan art arda okunamadı: gösterilen kişiler eski olabilir
-  stale: 'Odadakiler şu an güncellenemiyor.',
+  get stale() { return t('Odadakiler şu an güncellenemiyor.') },
   // liste henüz hiç gelmedi: boş koltuk yerine yükleniyor satırları
-  loading: 'Odadakiler yükleniyor',
+  get loading() { return t('Odadakiler yükleniyor') },
   // giren / çıkan duyurusu (ekran okuyucu); her kişi ayrı cümle
-  joined: (name) => `${name} odaya girdi.`,
-  left: (name) => `${name} odadan çıktı.`,
+  joined: (name) => t('{{name}} odaya girdi.', { name }),
+  left: (name) => t('{{name}} odadan çıktı.', { name }),
 }
 
 // Şimdiki zaman; every ms'de bir yenilenir (listede uzaktaki dakikası).
@@ -305,7 +306,7 @@ function StatusDot({ status }) {
 
 // compact: dar (iki sütunlu) listede yalnızca durum noktası görünür; yazı ekran okuyucuda kalır
 function StatusText({ person, now, compact = false }) {
-  const away = person.status === 'away' && person.since && now - person.since >= 60000 ? ` · ${Math.floor((now - person.since) / 60000)} dk` : ''
+  const away = person.status === 'away' && person.since && now - person.since >= 60000 ? t(' · {{floor}} dk', { floor: Math.floor((now - person.since) / 60000) }) : ''
   return (
     <span className="people__status">
       <StatusDot status={person.status} />
@@ -321,13 +322,13 @@ function StatusText({ person, now, compact = false }) {
 // odalar sayfasına yönlendirir.
 // Odasız durumlar. Bulunamadı metni özel odada üye olmayana da aynı: oda var mı yok mu belli olmaz.
 const EMPTY_COPY = {
-  waiting: 'Odaya giriliyor…',
-  none: 'Henüz bir odaya girmedin',
-  browse: 'Odalara göz at',
-  missing: 'Oda bulunamadı',
-  missingNote: 'Bağlantı yanlış olabilir ya da oda kapanmış olabilir.',
-  failed: 'Odaya girilemedi',
-  back: 'Lobi’ye dön',
+  get waiting() { return t('Odaya giriliyor…') },
+  get none() { return t('Henüz bir odaya girmedin') },
+  get browse() { return t('Odalara göz at') },
+  get missing() { return t('Oda bulunamadı') },
+  get missingNote() { return t('Bağlantı yanlış olabilir ya da oda kapanmış olabilir.') },
+  get failed() { return t('Odaya girilemedi') },
+  get back() { return t('Lobi’ye dön') },
 }
 
 // waiting: oda biliniyor ama sunucu henüz içeri almadı (commit bonuslu oda; GitHub bağı sunucuda bakılır)
@@ -480,10 +481,10 @@ function RoomMenu({ onCopyLink, copied, onDelete }) {
         ref={btnRef}
         type="button"
         className="site-btn site-btn--small room-menu__btn"
-        aria-label={ROOM_MENU}
+        aria-label={t(ROOM_MENU)}
         aria-expanded={open}
         aria-controls={popId}
-        title={ROOM_MENU}
+        title={t(ROOM_MENU)}
         onClick={() => setOpen((v) => !v)}
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -492,7 +493,7 @@ function RoomMenu({ onCopyLink, copied, onDelete }) {
           <circle cx="19" cy="12" r="2" />
         </svg>
       </button>
-      <div id={popId} className="room-menu__pop" role="group" aria-label={ROOM_MENU} hidden={!open}>
+      <div id={popId} className="room-menu__pop" role="group" aria-label={t(ROOM_MENU)} hidden={!open}>
         {onCopyLink && (
           <button type="button" className="room-menu__item" onClick={onCopyLink} data-done={copied || undefined}>
             <Icon name={copied ? 'check' : 'copy'} size={16} />
@@ -510,7 +511,7 @@ function RoomMenu({ onCopyLink, copied, onDelete }) {
             }}
           >
             <Icon name="trash" size={16} />
-            {DELETE_ROOM}
+            {t(DELETE_ROOM)}
           </button>
         )}
       </div>
@@ -697,7 +698,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
     () =>
       occupants.map((o) => ({
         id: o.id,
-        name: o.me ? 'Sen' : o.name,
+        name: o.me ? t('Sen') : o.name,
         me: !!o.me,
         avatar: o.avatar,
         // gerçek kişilerin durumu sunucudan (Masada: shown 'idle')
@@ -835,7 +836,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
         <div className="desk__info">
           <div className="desk__meta">
             <p className="site-muted">
-              <Dotted parts={[<ThemeLabel key="t" theme={room.theme} />, `${room.capacity} kişilik`, accessLabel(room.access)]} keep />
+              <Dotted parts={[<ThemeLabel key="t" theme={room.theme} />, t('{{capacity}} kişilik', { capacity: room.capacity }), accessLabel(room.access)]} keep />
             </p>
             {(canCopyLink || canDelete) && (
               <RoomMenu onCopyLink={canCopyLink ? copyLink : null} copied={copy === 'ok'} onDelete={canDelete ? onDelete : null} />
@@ -843,19 +844,19 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
           </div>
           {room.code && (
             <p className="invite-code">
-              Davet kodu{' '}
+              {t('Davet kodu')}{' '}
               <code ref={codeRef} key={copy === 'ok' ? 'copied' : 'code'} data-copied={copy === 'ok' ? '' : undefined}>
                 {room.code}
               </code>
-              <button type="button" className="icon-btn" onClick={copyCode} aria-label="Davet kodunu kopyala" data-done={copy === 'ok' || undefined}>
+              <button type="button" className="icon-btn" onClick={copyCode} aria-label={t('Davet kodunu kopyala')} data-done={copy === 'ok' || undefined}>
                 <Icon name={copy === 'ok' ? 'check' : 'copy'} size={16} />
                 <span className="icon-btn__tip" aria-hidden="true">
-                  {copy === 'ok' ? 'Kopyalandı' : 'Kopyala'}
+                  {copy === 'ok' ? t('Kopyalandı') : t('Kopyala')}
                 </span>
               </button>
               <span className={copy === 'failed' ? 'invite-code__msg' : 'sr-only'} role="status">
-                {copy === 'ok' && 'Davet kodu kopyalandı.'}
-                {copy === 'failed' && 'Kopyalanamadı. Kod seçili; elle kopyalayabilirsin.'}
+                {copy === 'ok' && t('Davet kodu kopyalandı.')}
+                {copy === 'failed' && t('Kopyalanamadı. Kod seçili; elle kopyalayabilirsin.')}
               </span>
             </p>
           )}
@@ -1038,7 +1039,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
             <ShortcutHelp away />
           </span>
           <button type="button" className="site-btn desk__leave" onClick={leave}>
-            {LEAVE}
+            {t(LEAVE)}
           </button>
         </div>
       </div>
@@ -1059,11 +1060,11 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
           canvasStyle={canvasStyle}
           arrive={arriving}
           lampBoost={focus.focusing}
-          hint={hints ? SCENE_HINT : false}
+          hint={hints ? t(SCENE_HINT) : false}
           label={sceneLabel(THEMES[room.theme].label, room.capacity, loaded ? occupants.length : null)}
           controls={
             <button type="button" aria-pressed={names} onClick={() => setNames((v) => !v)}>
-              İsimler
+              {t('İsimler')}
             </button>
           }
           onSpotClick={goToSpot}

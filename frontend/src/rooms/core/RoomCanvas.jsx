@@ -7,6 +7,7 @@ import { TIME_COPY, TIME_LABELS, TIME_MODES, TIME_PRESETS, autoTimeOfDay } from 
 import { roomMotionReduced, setTimeMode, useQuality, useTimeMode } from './quality'
 import usePinchDpr from './usePinchDpr'
 import './RoomCanvas.css'
+import { t } from '../../i18n/index.js'
 
 // bloom kütüphanesi yalnızca yüksek kalitede indirilir
 const PostFx = lazy(() => import('./PostFx'))
@@ -406,7 +407,7 @@ export default function RoomCanvas({
   className = '',
   style,
   canvasStyle,
-  hint = 'Sürükle: döndür · Çift tık: görünümü sıfırla',
+  hint = t('Sürükle: döndür · Çift tık: görünümü sıfırla'),
   controls,
   arrive = false,
   lampBoost = false,
@@ -523,15 +524,15 @@ export default function RoomCanvas({
       {/* alt şerit: araç çubuğu sağda, ipucu solda; sığmazsa ipucu bir satır yukarı sarar */}
       {!showcase && (
       <div className="room-canvas__bar">
-        <div className="room-canvas__ui room-canvas__toolbar" role="toolbar" aria-label="Sahne kontrolleri">
+        <div className="room-canvas__ui room-canvas__toolbar" role="toolbar" aria-label={t('Sahne kontrolleri')}>
           <div className="room-canvas__group">
-            <button type="button" aria-label="Yakınlaştır" onClick={() => zoomBy(ZOOM_STEP)}>
+            <button type="button" aria-label={t('Yakınlaştır')} onClick={() => zoomBy(ZOOM_STEP)}>
               <ZoomGlyph sign="in" />
             </button>
-            <button type="button" aria-label="Uzaklaştır" onClick={() => zoomBy(1 / ZOOM_STEP)}>
+            <button type="button" aria-label={t('Uzaklaştır')} onClick={() => zoomBy(1 / ZOOM_STEP)}>
               <ZoomGlyph sign="out" />
             </button>
-            <button type="button" aria-label="Görünümü sıfırla" title="Görünümü sıfırla (çift tık)" onClick={resetView}>
+            <button type="button" aria-label={t('Görünümü sıfırla')} title={t('Görünümü sıfırla (çift tık)')} onClick={resetView}>
               <ResetGlyph />
             </button>
           </div>

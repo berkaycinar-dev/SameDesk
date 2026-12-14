@@ -11,6 +11,7 @@ import { ACCESS, ACCESS_IDS, sceneLabel } from './access'
 import { GithubIcon } from './RoomDialogs'
 import { GITHUB_COPY } from './github'
 import Notice from './Notice'
+import { t, tk } from '../i18n/index.js'
 
 // Kimler girebilir kartlarının simgeleri: kişiler / kilit (yazının rengini alır)
 function AccessIcon({ id }) {
@@ -50,15 +51,15 @@ function RaceIcon({ on }) {
 
 // Puan yarışı ayarının metinleri. Puan kuralları sunucudadır (app.race); buradaki özet onlarla aynı.
 const RACE_COPY = {
-  label: 'Puan yarışı',
-  off: 'Yarış yok',
-  on: 'Puan yarışı',
+  get label() { return t('Puan yarışı') },
+  get off() { return t('Yarış yok') },
+  get on() { return t('Puan yarışı') },
   note: (access) => [
     ...(access === 'invite'
-      ? ['Haftalık yarış; her Pazartesi sıfırlanır.']
-      : ['Günlük yarış; gece yarısı sıfırlanır.', 'Odadan çıkınca puanın silinir.']),
-    'Her odak dakikası 1 puan.',
-    'Biten pomodoro ve kronometrede her 30 dk ek puan.',
+      ? [t('Haftalık yarış; her Pazartesi sıfırlanır.')]
+      : [t('Günlük yarış; gece yarısı sıfırlanır.'), t('Odadan çıkınca puanın silinir.')]),
+    t('Her odak dakikası 1 puan.'),
+    t('Biten pomodoro ve kronometrede her 30 dk ek puan.'),
   ],
 }
 
@@ -75,10 +76,10 @@ function RuleList({ items, id }) {
 
 // Commit bonusu seçeneğinin metinleri (yalnızca yarış açıkken). Kurallar sunucudadır (app.github.commit).
 const COMMIT_COPY = {
-  label: 'Commit bonusu',
-  off: 'Commit yok',
-  on: 'Commit bonusu',
-  note: [GITHUB_COPY.rule, 'Odaya yalnızca GitHub’ı bağlı olanlar girebilir; kurmak için senin de bağlı olman gerekir.'],
+  get label() { return t('Commit bonusu') },
+  get off() { return t('Commit yok') },
+  get on() { return t('Commit bonusu') },
+  get note() { return [GITHUB_COPY.rule, t('Odaya yalnızca GitHub’ı bağlı olanlar girebilir; kurmak için senin de bağlı olman gerekir.')] },
 }
 
 // Commit bonusu seçeneğinin simgesi: GitHub (açık) / çizgi (kapalı)
@@ -99,21 +100,21 @@ const NAME_MAX = 60
 // Tabela piksel yazıyla çizilir; emoji renkli sistem emojisi olarak çıkıp levhayı bozar. Yazılan emoji
 // (birleştiriciler, ten tonu ve bayrak harfleriyle) alınmaz, altta not çıkar.
 const EMOJI_PARTS = /\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|‍|️|⃣/gu
-const EMOJI_NOTE = 'Tabelaya emoji yazılamaz; harf, rakam ve noktalama kullan.'
+const EMOJI_NOTE = tk('Tabelaya emoji yazılamaz; harf, rakam ve noktalama kullan.')
 
 // Oda oluşturulamadığında, sunucu bir neden vermediyse
-const FAILURE_TEXT = 'Oda oluşturulamadı, beklenmeyen bir hata oldu. Seçimlerin duruyor; tekrar dene.'
+const FAILURE_TEXT = tk('Oda oluşturulamadı, beklenmeyen bir hata oldu. Seçimlerin duruyor; tekrar dene.')
 
 // Kapasite adım seçici: − / + ve kişi ikonları (dolu: oda kapasitesi, soluk: temanın üst sınırına kadar).
 function CapacityStepper({ value, max, onChange }) {
   return (
     <div className="stepper" role="group" aria-labelledby="capacity-label">
-      <button type="button" className="stepper__btn" onClick={() => onChange(value - 1)} disabled={value <= MIN_MEMBERS} aria-label="Bir kişi azalt">
+      <button type="button" className="stepper__btn" onClick={() => onChange(value - 1)} disabled={value <= MIN_MEMBERS} aria-label={t('Bir kişi azalt')}>
         <Icon name="minus" size={20} />
       </button>
       <div className="stepper__value">
         <output className="stepper__count" aria-live="polite">
-          {value} <span>kişilik</span>
+          {value} <span>{t('kişilik')}</span>
         </output>
         <span className="stepper__people" aria-hidden="true">
           {Array.from({ length: max }, (_, i) => (
@@ -123,7 +124,7 @@ function CapacityStepper({ value, max, onChange }) {
           ))}
         </span>
       </div>
-      <button type="button" className="stepper__btn" onClick={() => onChange(value + 1)} disabled={value >= max} aria-label="Bir kişi artır">
+      <button type="button" className="stepper__btn" onClick={() => onChange(value + 1)} disabled={value >= max} aria-label={t('Bir kişi artır')}>
         <Icon name="plus" size={20} />
       </button>
     </div>
@@ -151,10 +152,10 @@ export default function CreateRoomPage({ initialTheme = DEFAULT_THEME, onCreate,
   // son yazışta emoji ayıklandıysa tabela altındaki not bunu söyler; emojisiz ilk yazışta kalkar
   const [emojiDropped, setEmojiDropped] = useState(false)
   const { label, Room, max } = THEMES[theme]
-  const fallbackName = `${label} odası`
+  const fallbackName = t('{{label}} odası', { label })
   const roomName = name.trim() || fallbackName
-  const baseStatus = nameStatus(name, NAME_MAX, `Boş bırakırsan adı “${fallbackName}” olur.`)
-  const status = emojiDropped && baseStatus.tone !== 'over' ? { ...baseStatus, tone: 'warn', message: EMOJI_NOTE } : baseStatus
+  const baseStatus = nameStatus(name, NAME_MAX, t('Boş bırakırsan adı “{{fallbackName}}” olur.', { fallbackName }))
+  const status = emojiDropped && baseStatus.tone !== 'over' ? { ...baseStatus, tone: 'warn', message: t(EMOJI_NOTE) } : baseStatus
   const nameRef = useRef(null)
   const plateRef = useRef(null)
   const heroRef = useRef(null)
@@ -193,7 +194,7 @@ export default function CreateRoomPage({ initialTheme = DEFAULT_THEME, onCreate,
     setBusy(true)
     const message = await onCreate({ name: roomName, theme, capacity, access, race, commitBonus: race && commitBonus })
     setBusy(false)
-    setFailure(message == null ? null : message || FAILURE_TEXT)
+    setFailure(message == null ? null : message || t(FAILURE_TEXT))
   }
   const changeCapacity = (n) => {
     setCapacity(Math.max(MIN_MEMBERS, Math.min(max, n)))
@@ -204,18 +205,18 @@ export default function CreateRoomPage({ initialTheme = DEFAULT_THEME, onCreate,
     <div className="create-room-page">
       <div className="page-head">
         <button type="button" className="link-btn back-link" onClick={onBack}>
-          ← Lobiye dön
+          {t('← Lobiye dön')}
         </button>
         {/* sayfanın tek görünen başlığı sahnedeki kapı tabelası; h1 ekran okuyucuya kalır */}
-        <h1 className="visually-hidden">Oda oluştur</h1>
+        <h1 className="visually-hidden">{t('Oda oluştur')}</h1>
       </div>
       <form id={FORM_ID} className="create-room" onSubmit={submit}>
-        <section className="create-room__hero" aria-label="Oda önizlemesi" ref={heroRef}>
+        <section className="create-room__hero" aria-label={t('Oda önizlemesi')} ref={heroRef}>
           {/* oda adı: sahnenin üstüne asılı kapı tabelası. Çok satırlı alan: uzun ad levhada alt satıra geçer;
               Enter satır açmaz, formu gönderir. Sınır sessizce kesmez; altındaki not ve sayaç uyarır. */}
           <div className="field door-sign create-room__sign">
             <label className="door-sign__label">
-              <span className="door-sign__tag">Oda adı</span>
+              <span className="door-sign__tag">{t('Oda adı')}</span>
               <span ref={plateRef} className="door-sign__plate material-sign material-sign--adaptive">
                 <textarea
                   ref={nameRef}
@@ -249,7 +250,7 @@ export default function CreateRoomPage({ initialTheme = DEFAULT_THEME, onCreate,
           <div className="room-frame create-room__stage">
             {/* tema ya da kapasite değişince yeni sahne yumuşakça belirir */}
             <div key={`${theme}-${capacity}`} className="create-preview__scene">
-              <Room capacity={capacity} onSpotClick={setSpot} hint="Halkalar mola yerleri · Sürükle: döndür" label={sceneLabel(label, capacity)} />
+              <Room capacity={capacity} onSpotClick={setSpot} hint={t('Halkalar mola yerleri · Sürükle: döndür')} label={sceneLabel(label, capacity)} />
             </div>
           </div>
         </section>
@@ -263,20 +264,20 @@ export default function CreateRoomPage({ initialTheme = DEFAULT_THEME, onCreate,
             <ThemeShot theme={theme} dark={isDark} className="create-room__theme-shot" />
             <span className="create-room__theme-text">
               <span className="create-room__theme-name">{label}</span>
-              <span className="create-room__theme-max">En çok {max} kişilik</span>
+              <span className="create-room__theme-max">{t('En çok {{max}} kişilik', { max })}</span>
             </span>
           </p>
           <div className="create-room__fields">
             <fieldset className="field">
               <legend className="field__label" id="capacity-label">
-                Kapasite
+                {t('Kapasite')}
               </legend>
               <CapacityStepper value={capacity} max={max} onChange={changeCapacity} />
             </fieldset>
 
             {/* iki seçenek kartı: simge, ad ve ne demek olduğu kartın içinde (ayrı bir not satırı yok) */}
             <fieldset className="field">
-              <legend className="field__label">Kimler girebilir</legend>
+              <legend className="field__label">{t('Kimler girebilir')}</legend>
               <div className="access-choice">
                 {ACCESS_IDS.map((id) => (
                   <button key={id} type="button" className="access-choice__opt" aria-pressed={access === id} onClick={() => setAccess(id)}>
@@ -333,7 +334,7 @@ export default function CreateRoomPage({ initialTheme = DEFAULT_THEME, onCreate,
                 {commitBonus && <RuleList items={COMMIT_COPY.note} />}
                 {!githubConfigured && (
                   <p className="create-room__race-note" id="commitBonusOff">
-                    {GITHUB_COPY.unavailable} Commit bonusu şimdilik seçilemez.
+                    {GITHUB_COPY.unavailable} {t('Commit bonusu şimdilik seçilemez.')}
                   </p>
                 )}
               </fieldset>
@@ -344,7 +345,7 @@ export default function CreateRoomPage({ initialTheme = DEFAULT_THEME, onCreate,
           {/* telefonda yapışkan tek satırlık çubuk: mini önizleme (seçili tema + kişi sayısı, seçim değişince
               yeniden belirir; dokununca canlı sahneye çıkar), tek satırlık özet ve düğme */}
           <div className="create-room__cta">
-            <button type="button" key={`${theme}-${capacity}`} className="create-room__mini" onClick={showStage} aria-label={`Canlı önizlemeye git: ${label}, ${capacity} kişilik`}>
+            <button type="button" key={`${theme}-${capacity}`} className="create-room__mini" onClick={showStage} aria-label={t('Canlı önizlemeye git: {{label}}, {{capacity}} kişilik', { label, capacity })}>
               <ThemeShot theme={theme} dark={isDark} className="create-room__mini-img" />
               <span className="create-room__mini-count" aria-hidden="true">
                 <Icon name="body" size={12} />
@@ -354,16 +355,16 @@ export default function CreateRoomPage({ initialTheme = DEFAULT_THEME, onCreate,
             <p className="create-room__summary">
               <span className="create-room__summary-name">{roomName}</span>
               <span className="create-room__summary-meta">
-                <Dotted parts={[label, `${capacity} kişilik`, ACCESS[access].label, ...(race ? [RACE_COPY.on] : []), ...(race && commitBonus ? [COMMIT_COPY.on] : [])]} keep />
+                <Dotted parts={[label, t('{{capacity}} kişilik', { capacity }), ACCESS[access].label, ...(race ? [RACE_COPY.on] : []), ...(race && commitBonus ? [COMMIT_COPY.on] : [])]} keep />
               </span>
-              {spot && <span className="create-room__spot">Seçilen mola noktası: {spot.label}</span>}
+              {spot && <span className="create-room__spot">{t('Seçilen mola noktası:')} {spot.label}</span>}
             </p>
             <Notice kind="error" className="create-room__notice" hidden={!failure}>
               {failure}
             </Notice>
             <button type="submit" className="site-btn site-btn--primary site-btn--wide" disabled={busy}>
               {!busy && <Icon name="door" size={20} />}
-              {busy ? 'Oda oluşturuluyor…' : failure ? 'Tekrar dene' : 'Odayı oluştur ve gir'}
+              {busy ? t('Oda oluşturuluyor…') : failure ? t('Tekrar dene') : t('Odayı oluştur ve gir')}
             </button>
           </div>
         </div>
@@ -371,7 +372,7 @@ export default function CreateRoomPage({ initialTheme = DEFAULT_THEME, onCreate,
         {/* temalar en sonda: okuma ve sekme sırası ad, kapasite, erişim, tema; masaüstünde ızgara alanıyla
             sahnenin altında tam genişlik, telefonda kapasite ve erişimin altında */}
         <fieldset className="field create-room__themes">
-          <legend className="field__label">Tema</legend>
+          <legend className="field__label">{t('Tema')}</legend>
           <div className="theme-grid">
             {LISTED_THEMES.map(([key, t]) => (
               <button

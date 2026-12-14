@@ -1,20 +1,21 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import Icon from './AvatarIcons'
 import useWorkingOn, { WORKING_ON_MAX } from './workingOn'
+import { t } from '../i18n/index.js'
 
 // Metinler: sayılar ayrı değişken, çeviride sıra değişebilir.
 const WORKING_COPY = {
-  add: 'Ne üzerinde çalışıyorsun?',
-  label: 'Üzerinde çalıştığın',
-  field: 'Ne üzerinde çalışıyorsun?',
-  placeholder: 'Örn. sunum taslağı',
+  get add() { return t('Ne üzerinde çalışıyorsun?') },
+  get label() { return t('Üzerinde çalıştığın') },
+  get field() { return t('Ne üzerinde çalışıyorsun?') },
+  get placeholder() { return t('Örn. sunum taslağı') },
   count: (n, max) => `${n}/${max}`,
-  save: 'Kaydet',
-  cancel: 'Vazgeç',
-  edit: 'Düzenle',
-  remove: 'Sil',
-  saved: 'Kaydedildi.',
-  removed: 'Silindi.',
+  get save() { return t('Kaydet') },
+  get cancel() { return t('Vazgeç') },
+  get edit() { return t('Düzenle') },
+  get remove() { return t('Sil') },
+  get saved() { return t('Kaydedildi.') },
+  get removed() { return t('Silindi.') },
 }
 
 /**

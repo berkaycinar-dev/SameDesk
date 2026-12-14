@@ -2,10 +2,11 @@ import { useEffect, useRef } from 'react'
 import { LEGAL_DOCS } from './legalText'
 import { revealEl } from './scroll'
 import NavLink from './NavLink'
+import { t, tk } from '../i18n/index.js'
 
 // İçindekiler (yalnızca ayrı sayfada): bağlantı değil düğme, çünkü adres çubuğundaki # sayfa yönlendirmesi
 // için kullanılıyor. Basınca bölüm görünür alana gelir, odak bölüm başlığına geçer.
-const TOC_TITLE = 'İçindekiler'
+const TOC_TITLE = tk('İçindekiler')
 const sectionId = (headingId, i) => `${headingId}-${i + 1}`
 function jump(id) {
   const el = document.getElementById(id)
@@ -22,7 +23,7 @@ function LegalBody({ doc, headingId, toc = false }) {
       </div>
       {toc && (
         <nav className="legal__toc" aria-labelledby={`${headingId}-toc`}>
-          <h2 id={`${headingId}-toc`}>{TOC_TITLE}</h2>
+          <h2 id={`${headingId}-toc`}>{t(TOC_TITLE)}</h2>
           <ol>
             {doc.sections.map((s, i) => (
               <li key={s.heading}>
@@ -96,7 +97,7 @@ export function LegalDialog({ kind, onClose, onAccept }) {
           </div>
           <div className="legal-dialog__foot">
             <button type="button" className="site-btn" onClick={onClose}>
-              Kapat
+              {t('Kapat')}
             </button>
             <button
               type="button"
@@ -106,7 +107,7 @@ export function LegalDialog({ kind, onClose, onAccept }) {
                 onClose()
               }}
             >
-              Okudum, kabul ediyorum
+              {t('Okudum, kabul ediyorum')}
             </button>
           </div>
         </div>

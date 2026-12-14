@@ -15,19 +15,20 @@ import Dotted from './Dotted'
 import useFirstVisit from './useFirstVisit'
 import { ThemeShot } from './RoomShot'
 import Icon from './AvatarIcons'
+import { t, tk } from '../i18n/index.js'
 
 // Odam: tek kişilik kişisel oda. Sağda sayaç ve oda ayarları (hedefler, tasarım, ortam sesi).
 // Varış levhasının metni (bkz. RoomStage).
-const ARRIVE_LEAD = 'Odana girdin'
+const ARRIVE_LEAD = tk('Odana girdin')
 
 const BLOCKS_COPY = {
-  title: 'Bugünün blokları',
-  count: (n, target) => `${n} / ${target} blok`,
-  first: (min) => `İlk blok günün en zoru. ${min} dk yeter.`,
-  left: (n) => `Hedefe ${n} blok kaldı.`,
-  done: 'Bugünün hedefi tamam. Bir blok daha bonus.',
-  start: 'Bloğu başlat',
-  badge: 'Hedef tamam',
+  get title() { return t('Bugünün blokları') },
+  count: (n, target) => t('{{n}} / {{target}} blok', { n, target }),
+  first: (min) => t('İlk blok günün en zoru. {{min}} dk yeter.', { min }),
+  left: (n) => t('Hedefe {{count}} blok kaldı.', { count: n }),
+  get done() { return t('Bugünün hedefi tamam. Bir blok daha bonus.') },
+  get start() { return t('Bloğu başlat') },
+  get badge() { return t('Hedef tamam') },
 }
 
 // Hedef süpürmesi gün başına bir kez oynar (sekme oturumu boyunca); değer o günün tarihi.
@@ -198,10 +199,10 @@ export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />
               </svg>
-              Oda ayarları
+              {t('Oda ayarları')}
             </span>
             <span className="fold__summary">
-              <Dotted parts={[label, playing ? playing.label : 'Sessiz']} keep />
+              <Dotted parts={[label, playing ? playing.label : t('Sessiz')]} keep />
               <svg className="fold__chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M6 9l6 6 6-6" />
               </svg>
@@ -211,12 +212,12 @@ export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode
         <div id="roomSettings" className="fold__body" hidden={!settingsOpen}>
           {/* hedefler: bugün ve bu hafta; düzenleme penceresi açılır (Sayfam aynı hedefleri okur) */}
           <div className="field">
-            <p className="field__label">Hedefler</p>
+            <p className="field__label">{t('Hedefler')}</p>
             <GoalSummary today={timer.stats.minutes} week={weekMinutes} goals={goals} onEdit={() => setGoalsOpen(true)} />
           </div>
 
           <fieldset className="field">
-            <legend className="field__label">Tasarım</legend>
+            <legend className="field__label">{t('Tasarım')}</legend>
             {/* Oluştur'daki tema kartlarıyla aynı bileşen ve seçim dili */}
             <div className="theme-grid">
               {LISTED_THEMES.map(([key, t]) => (
@@ -241,7 +242,7 @@ export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode
           </fieldset>
 
           <fieldset className="field field--last">
-            <legend className="field__label">Ortam sesi</legend>
+            <legend className="field__label">{t('Ortam sesi')}</legend>
             <div className="choice-row">
               {SOUNDS.map((s) => (
                 <button key={s.id} type="button" aria-pressed={settings.sound === s.id} onClick={() => update({ sound: s.id })}>
@@ -251,7 +252,7 @@ export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode
             </div>
             <div className="volume">
               <label className="volume__label" htmlFor="ambientVolume">
-                Ses düzeyi
+                {t('Ses düzeyi')}
               </label>
               <input
                 id="ambientVolume"
@@ -266,10 +267,10 @@ export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode
             </div>
             <div className="volume__foot">
               <span className="site-muted" role="status">
-                {playing ? `Çalıyor: ${playing.label}` : 'Ortam sesi kapalı'}
+                {playing ? t('Çalıyor: {{label}}', { label: playing.label }) : t('Ortam sesi kapalı')}
               </span>
               <button type="button" className="site-btn site-btn--small" disabled={!playing} onClick={() => update({ sound: null })}>
-                Kapat
+                {t('Kapat')}
               </button>
             </div>
           </fieldset>
@@ -285,7 +286,7 @@ export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode
       focusMode={focusMode}
       onFocusModeChange={onFocusModeChange}
       timer={stageTimer}
-      arrival={arriving ? { lead: ARRIVE_LEAD, name: label } : null}
+      arrival={arriving ? { lead: t(ARRIVE_LEAD), name: label } : null}
       renderRoom={(canvasStyle) => (
         <Room capacity={1} canvasStyle={canvasStyle} arrive={arriving} lampBoost={focusing} hint={hints ? undefined : false} label={sceneLabel(label, 1, 1)}>
           <AvatarCrowd occupants={crowd} theme={settings.theme} />

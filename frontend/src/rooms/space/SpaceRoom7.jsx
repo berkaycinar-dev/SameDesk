@@ -1,4 +1,5 @@
 import SpaceScene from './SpaceScene'
+import { t } from '../../i18n/index.js'
 
 // 7 kişi · 9.5x7.5 · 3+3+1 görev masası; koşu bandı ve bisiklet, teleskop, pencere önü bank, kargo rafı, zemin penceresi.
 const LAYOUT = {
@@ -22,7 +23,7 @@ const LAYOUT = {
     { type: 'cupola', x: 4.5, z: 6.3 },
   ],
   spots: [
-    { id: 'window', label: 'Gözlem penceresi', x: 0.85, z: 6.65 },
+    { id: 'window', get label() { return t('Gözlem penceresi') }, x: 0.85, z: 6.65 },
   ],
 }
 

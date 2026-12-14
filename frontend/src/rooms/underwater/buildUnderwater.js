@@ -19,6 +19,7 @@ import {
   specimenShelf,
   tankCage,
 } from './parts'
+import { t } from '../../i18n/index.js'
 
 const MAX_LAMP_LIGHTS = 4
 
@@ -26,7 +27,7 @@ const FACING = { '+z': 0, '+x': Math.PI / 2, '-z': Math.PI, '-x': -Math.PI / 2 }
 // facing: '+z' | '+x' | '-z' | '-x' ya da derece
 const toYaw = (facing) => (typeof facing === 'number' ? (facing * Math.PI) / 180 : FACING[facing])
 
-const PORT_SPOT = { id: 'window', label: 'Lomboz', distance: 0.9 }
+const PORT_SPOT = { id: 'window', get label() { return t('Lomboz') }, distance: 0.9 }
 
 // Duvar donanımı (arka ve sol duvar); f: duvar dibinde parçanın ortası, +z odanın içi.
 // port: lomboz (desk: altında tek kişilik masa, yoksa önünde mola halkası). spot: önünde mola
@@ -35,11 +36,11 @@ const WALLS = {
   port: { port: true },
   hatch: { draw: (f, rnd, item, fx) => pressureHatch(f, fx) },
   suit: { draw: (f) => divingSuit(f) },
-  galley: { draw: (f, rnd, item, fx) => galley(f, fx), spot: { id: 'galley', label: 'Kahve köşesi', distance: 1.15 } },
+  galley: { draw: (f, rnd, item, fx) => galley(f, fx), spot: { id: 'galley', get label() { return t('Kahve köşesi') }, distance: 1.15 } },
   specimens: { draw: (f, rnd, item) => specimenShelf(f, item.length, rnd) },
   kelp: {
     draw: (f, rnd, item) => kelpFarm(f, item.length, rnd),
-    spot: { id: 'kelp', label: 'Yosun bahçesi', distance: 1.0 },
+    spot: { id: 'kelp', get label() { return t('Yosun bahçesi') }, distance: 1.0 },
   },
   // lomboz altı kanepe: üstünde lomboz
   sofa: {
@@ -47,7 +48,7 @@ const WALLS = {
     draw: (f, rnd, item) => sofa(f, item.length),
     spot: {
       id: 'bench',
-      label: 'Lomboz kanepesi',
+      get label() { return t('Lomboz kanepesi') },
       distance: 1.25,
       stations: (item) => [-1, 1].map((s) => [s * Math.min(0.4, item.length / 4), 0.46, 0.4]),
     },
@@ -59,12 +60,12 @@ const WALLS = {
 const PROPS = {
   jellies: {
     draw: (f, rnd, fx) => jellyTank(f, fx),
-    spot: { id: 'jellies', label: 'Denizanası tankı', distance: 1.0 },
+    spot: { id: 'jellies', get label() { return t('Denizanası tankı') }, distance: 1.0 },
   },
   tanks: { draw: (f) => tankCage(f) },
   moonpool: {
     draw: (f, rnd, fx) => moonPool(f, fx, rnd),
-    spot: { id: 'moonpool', label: 'Dalış havuzu', distance: 1.5 },
+    spot: { id: 'moonpool', get label() { return t('Dalış havuzu') }, distance: 1.5 },
   },
 }
 

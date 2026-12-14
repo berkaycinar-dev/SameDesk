@@ -6,6 +6,7 @@ import { drawPortrait, framedPortraitBlob } from '../avatars/portraitShot'
 import Icon from './AvatarIcons'
 import { PortraitShot } from './PersonCard'
 import './PortraitStudio.css'
+import { t } from '../i18n/index.js'
 
 // büyütülen ve indirilen portre (piksel)
 const BIG = 512
@@ -96,7 +97,7 @@ function PortraitZoom({ avatar, thumb, onClose }) {
       role="dialog"
       aria-modal="true"
       className="portrait-zoom"
-      aria-label="Portre, yakından"
+      aria-label={t('Portre, yakından')}
       onKeyDown={onKeyDown}
       onClick={(e) => e.target === ref.current && close()}
     >
@@ -106,11 +107,11 @@ function PortraitZoom({ avatar, thumb, onClose }) {
       <div className="portrait-zoom__bar">
         <button type="button" className="site-btn portrait-zoom__btn" onClick={() => download(avatar)}>
           <Icon name="download" size={16} />
-          PNG indir
+          {t('PNG indir')}
         </button>
         <button type="button" className="site-btn portrait-zoom__btn" onClick={close}>
           <Icon name="close" size={16} />
-          Kapat
+          {t('Kapat')}
         </button>
       </div>
     </div>,
@@ -134,15 +135,15 @@ export default function PortraitStudio({ avatar }) {
       <div className="portrait-studio__main">
         <div ref={thumb} className="portrait-studio__thumb">
           <PortraitShot avatar={avatar} className="person-card__shot portrait-studio__shot" />
-          <button type="button" className="portrait-studio__zoom" onClick={open} aria-label="Portreyi büyüt" title="Yakından bak">
+          <button type="button" className="portrait-studio__zoom" onClick={open} aria-label={t('Portreyi büyüt')} title={t('Yakından bak')}>
             <Icon name="zoom" size={16} />
           </button>
         </div>
         <div className="portrait-studio__side">
-          <p className="portrait-studio__hint">Odadakiler kişi kartında bunu görür.</p>
+          <p className="portrait-studio__hint">{t('Odadakiler kişi kartında bunu görür.')}</p>
           <button type="button" className="quiet-link portrait-studio__download" onClick={() => download(avatar)}>
             <Icon name="download" size={16} />
-            PNG indir
+            {t('PNG indir')}
           </button>
         </div>
       </div>

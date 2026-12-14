@@ -1,4 +1,5 @@
 import BarScene from './BarScene'
+import { t } from '../../i18n/index.js'
 
 // 6 kişi · 8.5x7 · 2 tabureli bar tezgâhı, 1 sedir, yuvarlak masa; arka bar, müzik kutusu, dart, saksı.
 const LAYOUT = {
@@ -20,7 +21,7 @@ const LAYOUT = {
     { type: 'plant', x: 8.05, z: 3 },
   ],
   spots: [
-    { id: 'window', label: 'Pencere kenarı', x: 0.85, z: 6.15 },
+    { id: 'window', get label() { return t('Pencere kenarı') }, x: 0.85, z: 6.15 },
   ],
 }
 

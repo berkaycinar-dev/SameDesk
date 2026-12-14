@@ -2,37 +2,38 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { PRESETS, formatClock, formatMinutes } from './usePomodoro'
 import useShortcut from './useShortcut'
 import useSpaceToggle from './useSpaceToggle'
+import { t, tJsx } from '../i18n/index.js'
 
 const R = 104
 const CIRC = 2 * Math.PI * R
 
 // Sayacın metinleri. Sayılar ayrı değişken; çeviride sıra değişebilir.
 const TIMER_COPY = {
-  focus: 'Odak',
-  break: 'Mola',
-  start: 'Başlat',
-  pause: 'Duraklat',
-  resume: 'Devam et',
-  reset: 'Sıfırla',
-  skip: 'Atla',
+  get focus() { return t('Odak') },
+  get break() { return t('Mola') },
+  get start() { return t('Başlat') },
+  get pause() { return t('Duraklat') },
+  get resume() { return t('Devam et') },
+  get reset() { return t('Sıfırla') },
+  get skip() { return t('Atla') },
   // grup adı birimi de söyler; görünürde birim grubun yanında bir kez yazar ("dk")
-  presets: 'Süre, dakika: odak / mola',
-  unit: 'dk',
+  get presets() { return t('Süre, dakika: odak / mola') },
+  get unit() { return t('dk') },
   // ön ayar düğmesinin ipucu: "25 dk odak · 5 dk mola · Kısayol: 1"
-  presetKey: (focus, rest, n) => `${focus} dk odak · ${rest} dk mola · Kısayol: ${n}`,
-  ok: 'Tamam',
-  undo: 'Geri al',
+  presetKey: (focus, rest, n) => t('{{focus}} dk odak · {{rest}} dk mola · Kısayol: {{n}}', { focus, rest, n }),
+  get ok() { return t('Tamam') },
+  get undo() { return t('Geri al') },
   // seans sürerken kilitli bir süreye basınca kartın üstünde kısa not olarak çıkar
-  lock: 'Süreyi değiştirmek için önce sıfırla.',
+  get lock() { return t('Süreyi değiştirmek için önce sıfırla.') },
   // bugünkü sayıma eklenen dakikaların kısa yankısı (duyuru aşama metninden gelir)
-  gain: (min) => `+${min} dk`,
+  gain: (min) => t('+{{min}} dk', { min }),
 }
 
 // Atla'nın açıklaması: aşamaya göre ne olacağını söyler. İlk ziyarette görünür (hints), sonra yalnızca
 // ekran okuyucuya (aria-describedby) ve fareyle üstüne gelene (title) kalır.
 const SKIP_COPY = {
-  focus: 'Atla: molaya geç. Geçen dakikalar sayılır.',
-  break: 'Atla: molayı bitir, odağa dön.',
+  get focus() { return t('Atla: molaya geç. Geçen dakikalar sayılır.') },
+  get break() { return t('Atla: molayı bitir, odağa dön.') },
 }
 
 const LOCK_MS = 3200
@@ -61,7 +62,7 @@ const RunIcon = ({ running }) => (
 // Sessiz satır sayacın durumunu izler: odak hiç başlamamışken yalnızca süreler (Sıfırla ve Atla'nın
 // yapacağı iş yok), seans başlayınca süreler kilitlenir ve yerlerini Sıfırla ile Atla alır. Aynı anda
 // ikisi görünmez; 1 / 2 / 3 kısayolu seans sürerken kilit notunu gösterir.
-export default function TimerCard({ timer, title = 'Sayaç', note, compact = false, showStats = true, hints = false, children }) {
+export default function TimerCard({ timer, title = t('Sayaç'), note, compact = false, showStats = true, hints = false, children }) {
   const isFocus = timer.phase === 'focus'
   // odak bloku süresi dolarak bitti (completed arttı): halka bir kez "done" nabzı atar, animasyon
   // bitince koşmaya döner. İlk çizimde değil, yalnızca artışta.
@@ -112,7 +113,7 @@ export default function TimerCard({ timer, title = 'Sayaç', note, compact = fal
     <div className="timer-card" data-skip-target>
       <div className="timer-card__head">
         <span className="timer-card__title">{title}</span>
-        <span className="site-muted">{note ?? (timer.running ? 'Sayaç çalışıyor' : `${timer.presetInfo.focus} dk odak · ${timer.presetInfo.break} dk mola`)}</span>
+        <span className="site-muted">{note ?? (timer.running ? t('Sayaç çalışıyor') : t('{{focus}} dk odak · {{break}} dk mola', { focus: timer.presetInfo.focus, break: timer.presetInfo.break }))}</span>
       </div>
 
       {/* data-state: run (çalışıyor; başlarken bir kez nabız), done (blok bitti, kısa nabız), paused (halka söner), idle */}
@@ -206,7 +207,7 @@ export default function TimerCard({ timer, title = 'Sayaç', note, compact = fal
 
       {!compact && showStats && (
         <p className="timer-card__stats">
-          Bugün <strong>{timer.stats.pomodoros}</strong> pomodoro · <strong>{formatMinutes(timer.stats.minutes)}</strong> odak
+          {tJsx('Bugün {{count}} pomodoro · {{time}} odak', { count: <strong>{timer.stats.pomodoros}</strong>, time: <strong>{formatMinutes(timer.stats.minutes)}</strong> }, { count: timer.stats.pomodoros })}
           {timer.gain && (
             <span key={timer.gain.id} className="timer-card__gain" aria-hidden="true">
               {TIMER_COPY.gain(timer.gain.minutes)}

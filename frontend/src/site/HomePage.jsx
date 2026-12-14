@@ -5,41 +5,42 @@ import { loadMyRoom } from './myRoom'
 import { formatClock, formatMinutes } from './usePomodoro'
 import { GOAL_DEFAULTS, goalPercent } from './goals'
 import { weekOf } from './weekStats'
-import { QUOTES, quoteForDay } from './quotes'
+import { quoteAt, quoteForDay } from './quotes'
 import RoomShot from './RoomShot'
 import Dotted from './Dotted'
 import { membersLabel } from './access'
 import Icon from './AvatarIcons'
 import NavLink from './NavLink'
+import { dateLocale, percent, t, upper } from '../i18n/index.js'
 
 const COPY = {
-  quote: 'Günün sözü',
-  today: 'Bugün',
-  todayZero: 'Henüz blok yok',
-  todayMeta: (goal, n) => `Hedef ${goal} · ${n} pomodoro`,
-  goalLabel: (pct) => `Günlük hedefin yüzde ${pct}'i`,
-  week: 'Bu hafta',
-  weekGoal: (goal, pct) => `Hedef ${goal} · %${pct}`,
-  weekGoalLabel: (pct) => `Haftalık hedefin yüzde ${pct}'i`,
-  more: (d) => `Geçen haftanın aynı günlerinden ${d} fazla`,
-  less: (d) => `Geçen haftanın aynı günlerinden ${d} az`,
-  same: 'Geçen haftanın aynı günleriyle aynı',
-  chart: 'Haftalık çalışma',
-  todayBar: 'Bugün',
-  noFocus: 'çalışma yok',
-  emptyWeek: 'İlk blokla lamba yanar',
-  enter: 'Odama gir',
+  get quote() { return t('Günün sözü') },
+  get today() { return t('Bugün') },
+  get todayZero() { return t('Henüz blok yok') },
+  todayMeta: (goal, n) => t('Hedef {{goal}} · {{count}} pomodoro', { goal, count: n }),
+  goalLabel: (pct) => t('Günlük hedefin yüzde {{pct}}\'i', { pct }),
+  get week() { return t('Bu hafta') },
+  weekGoal: (goal, pct) => t('Hedef {{goal}} · %{{pct}}', { goal, pct }),
+  weekGoalLabel: (pct) => t('Haftalık hedefin yüzde {{pct}}\'i', { pct }),
+  more: (d) => t('Geçen haftanın aynı günlerinden {{d}} fazla', { d }),
+  less: (d) => t('Geçen haftanın aynı günlerinden {{d}} az', { d }),
+  get same() { return t('Geçen haftanın aynı günleriyle aynı') },
+  get chart() { return t('Haftalık çalışma') },
+  get todayBar() { return t('Bugün') },
+  get noFocus() { return t('çalışma yok') },
+  get emptyWeek() { return t('İlk blokla lamba yanar') },
+  get enter() { return t('Odama gir') },
 }
 
 // Odalar kartı. Sayı ve ad ayrı değişken; çeviride sıra değişebilir.
 const ROOMS_COPY = {
-  first: 'İlk odanı seç',
-  recent: 'Son girdiğin odalar',
-  open: 'Lobide açık odalar',
-  lobby: 'Lobiye git',
-  capacity: (n) => `${n} kişilik`,
-  enter: 'Gir',
-  enterLabel: (name) => `${name} odasına gir`,
+  get first() { return t('İlk odanı seç') },
+  get recent() { return t('Son girdiğin odalar') },
+  get open() { return t('Lobide açık odalar') },
+  get lobby() { return t('Lobiye git') },
+  capacity: (n) => t('{{n}} kişilik', { n }),
+  get enter() { return t('Gir') },
+  enterLabel: (name) => t('{{name}} odasına gir', { name }),
 }
 // Kartta gösterilen en çok oda
 const ROOMS_SHOWN = 3
@@ -51,13 +52,17 @@ const Arrow = () => (
   </svg>
 )
 
-const dateText = () => new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })
+// yalnızca ilk harf büyür: Fransızca, İspanyolca ve Rusçada gün ve ay adları küçük yazılır ("lundi 14 décembre")
+const dateText = () => {
+  const text = new Date().toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' })
+  return upper(text[0]) + text.slice(1)
+}
 
 function greeting(hour = new Date().getHours()) {
-  if (hour >= 5 && hour < 12) return 'Günaydın'
-  if (hour >= 12 && hour < 18) return 'İyi günler'
-  if (hour >= 18 && hour < 22) return 'İyi akşamlar'
-  return 'İyi geceler'
+  if (hour >= 5 && hour < 12) return t('Günaydın')
+  if (hour >= 12 && hour < 18) return t('İyi günler')
+  if (hour >= 18 && hour < 22) return t('İyi akşamlar')
+  return t('İyi geceler')
 }
 
 // Bugünün çubuğu gün içinde ilk kez dolu görününce bir kez yükselir; hangi gün yükseldiği saklanır.
@@ -99,7 +104,7 @@ function GoalRing({ minutes, goal }) {
       <circle className="home__ring-track" cx="60" cy="60" r={r} />
       {filled > 0 && <circle className="home__ring-fill" cx="60" cy="60" r={r} strokeDasharray={`${filled} ${len}`} style={{ '--ring-from': filled }} transform="rotate(-90 60 60)" />}
       <text x="60" y="67" textAnchor="middle">
-        %{pct}
+        {percent(pct)}
       </text>
     </svg>
   )
@@ -110,7 +115,7 @@ function GoalRing({ minutes, goal }) {
 // son girilen odalar (ilk gelene lobideki açık odalar), her biri kendi "Gir" düğmesiyle.
 export default function HomePage({ user, avatar, timer, goals = GOAL_DEFAULTS, rooms, joined = [], onGo, onEnter }) {
   const myTheme = loadMyRoom(user).theme
-  const roomLabel = THEMES[myTheme]?.label ?? 'Kütüphane'
+  const roomLabel = THEMES[myTheme]?.label ?? t('Kütüphane')
   const firstName = user.displayName.split(' ')[0]
   const open = rooms.filter((r) => r.access === 'public')
   // geri dönen kişiye son girdiği odalar, ilk gelene lobideki açık odalar
@@ -124,17 +129,17 @@ export default function HomePage({ user, avatar, timer, goals = GOAL_DEFAULTS, r
   const scale = Math.max(goals.daily, ...week.days.map((d) => d.minutes))
   const weekPct = goalPercent(week.total, goals.weekly)
   const diff = week.total - week.lastSpan
-  const [quote, by] = QUOTES[quoteForDay()]
+  const [quote, by] = quoteAt(quoteForDay())
   const timerText = timer.running
-    ? `${timer.phase === 'focus' ? 'Odaktasın' : 'Moladasın'} · ${formatClock(timer.remaining)}`
+    ? `${timer.phase === 'focus' ? t('Odaktasın') : t('Moladasın')} · ${formatClock(timer.remaining)}`
     : timer.fresh
-      ? `Sayaç hazır · ${formatClock(timer.remaining)}`
-      : `Duraklatıldı · ${formatClock(timer.remaining)}`
+      ? t('Sayaç hazır · {{formatClock}}', { formatClock: formatClock(timer.remaining) })
+      : t('Duraklatıldı · {{formatClock}}', { formatClock: formatClock(timer.remaining) })
 
   return (
     <div className="home">
       <aside className="home__side">
-        <section className="site-card home__me" aria-label="Avatarın">
+        <section className="site-card home__me" aria-label={t('Avatarın')}>
           <div className="home__avatar-stage">
             <AvatarPreview avatar={avatar} mode="break" focus="whole" />
           </div>
@@ -203,7 +208,7 @@ export default function HomePage({ user, avatar, timer, goals = GOAL_DEFAULTS, r
                       {diff > 0 ? COPY.more(formatMinutes(diff)) : diff < 0 ? COPY.less(formatMinutes(-diff)) : COPY.same}
                     </span>
                   ) : (
-                    <span className="site-muted">{week.pomodoros} pomodoro</span>
+                    <span className="site-muted">{t('{{count}} pomodoro', { count: week.pomodoros })}</span>
                   )}
                 </>
               ) : (
@@ -277,7 +282,7 @@ export default function HomePage({ user, avatar, timer, goals = GOAL_DEFAULTS, r
         </div>
         {firstRoom && (
           <p className="home__first">
-            Lobideki herkese açık odalardan birine otur; avatarın boş bir masaya geçer, sayacın seninle gelir. Davet kodun varsa davetli odaya da Lobi’den katılırsın.
+            {t('Lobideki herkese açık odalardan birine otur; avatarın boş bir masaya geçer, sayacın seninle gelir. Davet kodun varsa davetli odaya da Lobi’den katılırsın.')}
           </p>
         )}
         {listed.length > 0 && (

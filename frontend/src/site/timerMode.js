@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { formatElapsed } from './useStopwatch'
+import { t } from '../i18n/index.js'
 
 // Sayaç türü (Pomodoro / Kronometre): bütün odalarda ortak, bu tarayıcıda saklanır. Odam'da ve çok kişili
 // odalarda aynı seçim geçerli; bir odada değiştirince ötekinde de o tür açılır.
@@ -56,5 +57,5 @@ export function focusStateOf(mode, timer, stopwatch) {
 /** Telefondaki alt sayaç çubuğu için sayaç nesnesi: kronometrede geçen süre ve kronometrenin Başlat'ı. */
 export function stageTimerOf(mode, timer, stopwatch) {
   if (mode !== 'stopwatch') return timer
-  return { phase: stopwatch.onBreak ? 'break' : 'focus', running: stopwatch.running, fresh: stopwatch.fresh, toggle: stopwatch.toggle, label: 'Kronometre', clock: formatElapsed(stopwatch.elapsed) }
+  return { phase: stopwatch.onBreak ? 'break' : 'focus', running: stopwatch.running, fresh: stopwatch.fresh, toggle: stopwatch.toggle, label: t('Kronometre'), clock: formatElapsed(stopwatch.elapsed) }
 }

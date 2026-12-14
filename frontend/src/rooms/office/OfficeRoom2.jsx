@@ -1,4 +1,5 @@
 import OfficeScene from './OfficeScene'
+import { t } from '../../i18n/index.js'
 
 // 2 kişi · 6x5.5 · yan yana iki masa, kahve barı ve su sebili.
 const LAYOUT = {
@@ -18,7 +19,7 @@ const LAYOUT = {
     { type: 'beanBag', x: 0.95, z: 4.55, facing: '+x' },
   ],
   spots: [
-    { id: 'window', label: 'Cam kenarı', x: 1, z: 3.4 },
+    { id: 'window', get label() { return t('Cam kenarı') }, x: 1, z: 3.4 },
   ],
 }
 

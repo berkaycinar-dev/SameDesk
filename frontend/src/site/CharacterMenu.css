@@ -98,9 +98,10 @@
   inset-block: 0;
   left: 0;
   z-index: 0;
-  width: calc(100% / var(--count));
+  /* konum ve genişlik ölçülür (CharacterMenu.jsx); ölçüm gelene kadar eşit sekme varsayılır */
+  width: var(--mark-w, calc(100% / var(--count)));
   padding: 5px 4px;
-  transform: translateX(calc(var(--at) * 100%));
+  transform: translateX(var(--mark-x, calc(var(--at) * 100%)));
   transition: transform var(--dur-state) var(--ease-out);
   pointer-events: none;
 }
@@ -140,6 +141,11 @@
   .cmenu__jumps,
   .cmenu__section {
     --jump-h: 56px;
+  }
+
+  /* sekmeler eşit değil, adına göre: boş yer eşit paylaşılır, uzun ad ("Accessoires", "Аксессуары") kısalmaz */
+  .cmenu__jumps {
+    grid-template-columns: repeat(var(--count), auto);
   }
 
   .cmenu__jumps button {

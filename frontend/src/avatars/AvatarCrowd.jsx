@@ -39,6 +39,7 @@ import {
 import { GLOW_BLOOM, GLOW_FLAT, lookGeometry, shadeLook, writeLooks } from './look'
 import { computeBones, createBoneMatrices, headTop, hideParts, transformBones, writeParts } from './render'
 import './AvatarCrowd.css'
+import { t } from '../i18n/index.js'
 
 const BOX = new BoxGeometry()
 // parlayan parçalar: yüksek kalitede bloom eşiğini geçer, düşükte yalnızca doymuş renk (malzeme kaliteyle yeniden kurulur)
@@ -68,7 +69,7 @@ const ZZZ_PER_AVATAR = 3
 // bundan az kayan basış sürükleme değil tıklamadır (piksel; AvatarPreview ile aynı)
 const CLICK_SLOP = 4
 // idle: yalnızca etikette (shown); sayaç durmuşken "Masada". Poz status'tan gelir.
-const STATUS_LABELS = { idle: 'Masada', focus: 'Odakta', break: 'Molada', away: 'Uzakta' }
+const STATUS_LABELS = { get idle() { return t('Masada') }, get focus() { return t('Odakta') }, get break() { return t('Molada') }, get away() { return t('Uzakta') } }
 
 // Sistem ayarı ya da Ayarlar > Oda animasyonları oturum sırasında değişirse (odadan çıkmadan) kalabalık hemen
 // yürümeyi bırakır ya da sürdürür (quality.js).
@@ -1315,10 +1316,10 @@ function updateLabel(state, a, head, camera, size, open) {
   }
   const o = a.occ
   const minutes = o.status === 'away' && o.since ? Math.floor((Date.now() - o.since) / 60000) : 0
-  const name = o.me ? 'Sen' : o.name
-  const text = `${name}${minutes > 0 ? ` · ${minutes} dk` : ''}`
+  const name = o.me ? t('Sen') : o.name
+  const text = `${name}${minutes > 0 ? t(' · {{minutes}} dk', { minutes }) : ''}`
   const shown = o.shown ?? o.status
-  const title = `${name} · ${STATUS_LABELS[shown]}${minutes > 0 ? ` · ${minutes} dk` : ''}`
+  const title = `${name} · ${STATUS_LABELS[shown]}${minutes > 0 ? t(' · {{minutes}} dk', { minutes }) : ''}`
   const cls = `avatar-label avatar-label--${shown}${o.me ? ' avatar-label--me' : ''}${open ? ' avatar-label--open' : ''}`
   if (el.dataset.text !== text) {
     el.dataset.text = text

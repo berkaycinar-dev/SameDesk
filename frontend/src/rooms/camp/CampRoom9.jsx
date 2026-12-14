@@ -1,4 +1,5 @@
 import CampScene from './CampScene'
+import { t } from '../../i18n/index.js'
 
 // 9 kişi · 10.5x8.5 · büyük ateş çemberi, beş çadır, iskele ve kano, piknik masası, hamak, tabela.
 const LAYOUT = {
@@ -41,7 +42,7 @@ const LAYOUT = {
     { type: 'mushrooms', x: 4.6, z: 8.1 },
   ],
   spots: [
-    { id: 'lake', label: 'Göl kenarı', x: 0.75, z: 7.9 },
+    { id: 'lake', get label() { return t('Göl kenarı') }, x: 0.75, z: 7.9 },
   ],
 }
 

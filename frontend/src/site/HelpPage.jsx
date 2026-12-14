@@ -3,29 +3,30 @@ import Icon from './AvatarIcons'
 import { Field } from './AuthPages'
 import Notice from './Notice'
 import NavLink from './NavLink'
+import { t } from '../i18n/index.js'
 
 // Yardım ve geri bildirim: header'daki hesap menüsünden açılır. Solda sık sorulan sorular (açılır kapanır),
 // sağda geri bildirim formu.
 // Geri bildirim ucu sunucuda henüz yok (contracts/openapi.yaml): form doğrular, gönderince durumu dürüstçe
 // söyler; yazılan mesaj silinmez (kullanıcı kopyalayabilsin). Uç gelince submit içinde istek atılır.
 const HELP_COPY = {
-  title: 'Yardım ve geri bildirim',
-  faq: 'Sık sorulan sorular',
-  feedback: 'Geri bildirim gönder',
-  kind: 'Konu',
-  message: 'Mesajın',
-  messagePlaceholder: 'Ne oldu, ne bekliyordun? Hangi sayfadaydın?',
-  tooShort: (min) => `Biraz daha anlat: en az ${min} karakter.`,
-  submit: 'Gönder',
-  pending: 'Geri bildirim gönderme henüz açık değil; mesajın gönderilmedi. Yazdığın burada duruyor, bu özellik açılınca gönderebileceksin.',
-  legal: 'Kullanım koşulları',
-  privacy: 'Gizlilik politikası',
+  get title() { return t('Yardım ve geri bildirim') },
+  get faq() { return t('Sık sorulan sorular') },
+  get feedback() { return t('Geri bildirim gönder') },
+  get kind() { return t('Konu') },
+  get message() { return t('Mesajın') },
+  get messagePlaceholder() { return t('Ne oldu, ne bekliyordun? Hangi sayfadaydın?') },
+  tooShort: (min) => t('Biraz daha anlat: en az {{count}} karakter.', { count: min }),
+  get submit() { return t('Gönder') },
+  get pending() { return t('Geri bildirim gönderme henüz açık değil; mesajın gönderilmedi. Yazdığın burada duruyor, bu özellik açılınca gönderebileceksin.') },
+  get legal() { return t('Kullanım koşulları') },
+  get privacy() { return t('Gizlilik politikası') },
 }
 
 const KINDS = [
-  { id: 'idea', label: 'Öneri', icon: 'bulb' },
-  { id: 'bug', label: 'Hata', icon: 'bug' },
-  { id: 'other', label: 'Diğer', icon: 'message' },
+  { id: 'idea', get label() { return t('Öneri') }, icon: 'bulb' },
+  { id: 'bug', get label() { return t('Hata') }, icon: 'bug' },
+  { id: 'other', get label() { return t('Diğer') }, icon: 'message' },
 ]
 
 const MIN_LENGTH = 10
@@ -33,32 +34,32 @@ const MAX_LENGTH = 1000
 
 const FAQ = [
   {
-    q: 'Pomodoro ile Kronometre arasındaki fark ne?',
-    a: 'Pomodoro seçtiğin süre kadar odaklanıp sonra mola verdirir (ör. 25 dk odak, 5 dk mola). Kronometre ise sen durdurana kadar sayar. İkisinde de çalıştığın süre bugünkü odağına eklenir. Seçimini odadaki kutulardan ya da Ayarlar’dan değiştirebilirsin.',
+    get q() { return t('Pomodoro ile Kronometre arasındaki fark ne?') },
+    get a() { return t('Pomodoro seçtiğin süre kadar odaklanıp sonra mola verdirir (ör. 25 dk odak, 5 dk mola). Kronometre ise sen durdurana kadar sayar. İkisinde de çalıştığın süre bugünkü odağına eklenir. Seçimini odadaki kutulardan ya da Ayarlar’dan değiştirebilirsin.') },
   },
   {
-    q: 'Bir odaya nasıl katılırım?',
-    a: 'Lobi’de bir odaya bas, önizlemesi açılsın; “odasına gir” ile içeri geç. Herkese açık odalara doğrudan girilir.',
+    get q() { return t('Bir odaya nasıl katılırım?') },
+    get a() { return t('Lobi’de bir odaya bas, önizlemesi açılsın; “odasına gir” ile içeri geç. Herkese açık odalara doğrudan girilir.') },
   },
   {
-    q: 'Davet kodum var, nereye yazacağım?',
-    a: 'Lobi’deki “Anahtarın var mı?” kutusuna kodu yaz ve gir. Kilitli bir odayı seçtiğinde önizlemedeki düğmeyle de kodla girebilirsin.',
+    get q() { return t('Davet kodum var, nereye yazacağım?') },
+    get a() { return t('Lobi’deki “Anahtarın var mı?” kutusuna kodu yaz ve gir. Kilitli bir odayı seçtiğinde önizlemedeki düğmeyle de kodla girebilirsin.') },
   },
   {
-    q: 'Günlük ve haftalık hedefimi nasıl değiştiririm?',
-    a: 'Odam’daki hedef kartından ya da Ayarlar’daki “Çalışma hedefleri” bölümünden değiştirebilirsin. Sayfam ilerlemeni bu hedeflere göre gösterir.',
+    get q() { return t('Günlük ve haftalık hedefimi nasıl değiştiririm?') },
+    get a() { return t('Odam’daki hedef kartından ya da Ayarlar’daki “Çalışma hedefleri” bölümünden değiştirebilirsin. Sayfam ilerlemeni bu hedeflere göre gösterir.') },
   },
   {
-    q: 'Avatarımı nasıl değiştiririm?',
-    a: 'Sağ üstteki adına gel, menüden Avatarım’ı seç. Yaptığın değişiklik odalarda da görünür.',
+    get q() { return t('Avatarımı nasıl değiştiririm?') },
+    get a() { return t('Sağ üstteki adına gel, menüden Avatarım’ı seç. Yaptığın değişiklik odalarda da görünür.') },
   },
   {
-    q: 'Çalışma sürelerim nerede tutuluyor?',
-    a: 'Odak süren, haftalık grafiğin ve hedeflerin bu tarayıcıda saklanır. Başka bir cihazdan girersen orada sıfırdan başlar.',
+    get q() { return t('Çalışma sürelerim nerede tutuluyor?') },
+    get a() { return t('Odak süren, haftalık grafiğin ve hedeflerin bu tarayıcıda saklanır. Başka bir cihazdan girersen orada sıfırdan başlar.') },
   },
   {
-    q: 'Koyu ya da açık görünümü nasıl seçerim?',
-    a: 'Sağ üstteki adına gelip menüden Görünüm’ü seç ya da Ayarlar’daki Tema satırını kullan.',
+    get q() { return t('Koyu ya da açık görünümü nasıl seçerim?') },
+    get a() { return t('Sağ üstteki adına gelip menüden Görünüm’ü seç ya da Ayarlar’daki Tema satırını kullan.') },
   },
 ]
 

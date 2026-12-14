@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { formatClock } from './usePomodoro'
 import { KEYS_COPY } from './shortcuts'
 import useShortcut from './useShortcut'
+import { t } from '../i18n/index.js'
 
 // Odak modundaki yazı renkleri (pages.css .stage__panel[data-tone] ile aynı olmalı).
 const TEXT_ON_LIGHT = [0x1f, 0x24, 0x30]
@@ -88,12 +89,12 @@ function useRoomTone(roomRef) {
 function StageBar({ timer, away }) {
   const isFocus = timer.phase === 'focus'
   return (
-    <div className="stage-bar" data-phase={timer.phase} data-away={away ? '' : undefined} inert={away} role="group" aria-label="Sayaç özeti">
+    <div className="stage-bar" data-phase={timer.phase} data-away={away ? '' : undefined} inert={away} role="group" aria-label={t('Sayaç özeti')}>
       {/* label / clock: sayaç dışı bir süre (kronometre) kendi etiketini ve saatini verir */}
-      <span className="stage-bar__phase">{timer.label ?? (isFocus ? 'Odak' : 'Mola')}</span>
+      <span className="stage-bar__phase">{timer.label ?? (isFocus ? t('Odak') : t('Mola'))}</span>
       <span className="stage-bar__clock">{timer.clock ?? formatClock(timer.remaining)}</span>
       <button type="button" className="site-btn site-btn--primary stage-bar__toggle" onClick={timer.toggle} aria-keyshortcuts="Space">
-        {timer.running ? 'Duraklat' : timer.fresh ? 'Başlat' : 'Devam et'}
+        {timer.running ? t('Duraklat') : timer.fresh ? t('Başlat') : t('Devam et')}
       </button>
     </div>
   )
@@ -192,14 +193,14 @@ export default function RoomStage({ renderRoom, panel, focusPanel, focusMode, on
         ref={panelRef}
         className="stage__panel"
         data-tone={focusMode ? tone : undefined}
-        aria-label={focusMode ? 'Sayaç' : 'Oda paneli'}
+        aria-label={focusMode ? t('Sayaç') : t('Oda paneli')}
         onAnimationEnd={(e) => leaving && e.target === e.currentTarget && exitFocus()}
       >
         {focusMode ? (
           <>
             {focusPanel}
             <button type="button" className="site-btn stage__exit" onClick={() => setLeaving(true)}>
-              Odak modundan çık
+              {t('Odak modundan çık')}
             </button>
           </>
         ) : (
@@ -218,12 +219,12 @@ export default function RoomStage({ renderRoom, panel, focusPanel, focusMode, on
 
 // Odak modu düğmesinin metinleri: düğme adı ve kısa açıklama. Tam cümleler; çeviride birleştirilmez.
 const FOCUS_MODE_COPY = {
-  button: 'Odak modu',
-  note: 'Tam ekran: yalnızca oda ve sayaç kalır. Kısayol F; Esc ile çık.',
+  get button() { return t('Odak modu') },
+  get note() { return t('Tam ekran: yalnızca oda ve sayaç kalır. Kısayol F; Esc ile çık.') },
   // dokunmatik cihaz (fare ve klavye yok sayılır): tuş anılmaz
-  noteTouch: 'Tam ekran: yalnızca oda ve sayaç kalır. Çıkmak için “Odak modundan çık” düğmesine dokun.',
+  get noteTouch() { return t('Tam ekran: yalnızca oda ve sayaç kalır. Çıkmak için “Odak modundan çık” düğmesine dokun.') },
   // simge düğmenin ipucu: adı ve açıklaması (açıklama panelde yer kaplamaz)
-  iconTitle: 'Odak modu. Tam ekran: yalnızca oda ve sayaç kalır. Kısayol F; Esc ile çık.',
+  get iconTitle() { return t('Odak modu. Tam ekran: yalnızca oda ve sayaç kalır. Kısayol F; Esc ile çık.') },
 }
 const FOCUS_NOTE_ID = 'focusModeNote'
 
