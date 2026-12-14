@@ -12,7 +12,6 @@ export default {
   'KPSS hazırlığı, her gün 4 saat.': 'Révisions d’examen, 4 heures par jour.',
   Kafe: 'Café',
   'Kamerasız, sessiz, birlikte.': 'Sans caméra, calme, ensemble.',
-  'Kapak rengi': 'Couleur de couverture',
   Kapalı: 'Désactivé',
   Kapasite: 'Capacité',
   'Kapıyı aç': 'Ouvrir la porte',

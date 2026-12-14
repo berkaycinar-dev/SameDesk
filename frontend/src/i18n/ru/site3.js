@@ -19,16 +19,15 @@ export default {
   'Site dili': 'Язык сайта',
   'Siteden çıktığında sayaç duraklatıldı. Devam etmek için Başlat.':
     'Таймер приостановлен, когда ты ушёл с сайта. Нажми «Старт», чтобы продолжить.',
-  'Son 5 hafta': 'Последние 5 недель',
-  'Son 5 haftada 10 saat odaklan': 'Провести 10 часов в фокусе за последние 5 недель',
-  'Son 5 haftada {{count}} gün çalışıldı, toplam {{total}}._one':
-    'За последние 5 недель — {{count}} рабочий день, всего {{total}}.',
-  'Son 5 haftada {{count}} gün çalışıldı, toplam {{total}}._few':
-    'За последние 5 недель — {{count}} рабочих дня, всего {{total}}.',
-  'Son 5 haftada {{count}} gün çalışıldı, toplam {{total}}._many':
-    'За последние 5 недель — {{count}} рабочих дней, всего {{total}}.',
-  'Son 5 haftada {{count}} gün çalışıldı, toplam {{total}}._other':
-    'За последние 5 недель — {{count}} рабочих дня, всего {{total}}.',
+  'Son 6 ay': 'Последние 6 месяцев',
+  'Son 26 haftada {{count}} gün çalışıldı, toplam {{total}}._one':
+    'За последние 26 недель — {{count}} рабочий день, всего {{total}}.',
+  'Son 26 haftada {{count}} gün çalışıldı, toplam {{total}}._few':
+    'За последние 26 недель — {{count}} рабочих дня, всего {{total}}.',
+  'Son 26 haftada {{count}} gün çalışıldı, toplam {{total}}._many':
+    'За последние 26 недель — {{count}} рабочих дней, всего {{total}}.',
+  'Son 26 haftada {{count}} gün çalışıldı, toplam {{total}}._other':
+    'За последние 26 недель — {{count}} рабочих дня, всего {{total}}.',
   'Son adım: SameDesk’i commit attığın repolara kur':
     'Последний шаг: установи SameDesk в репозитории, куда ты коммитишь',
   'Son girdiğin odalar': 'Недавно посещённые комнаты',
@@ -258,14 +257,12 @@ export default {
   'çalışma yok': 'без работы',
   çalışılmadı: 'без работы',
   'Şu an {{work}} üzerinde çalışıyor': 'Сейчас работает над: {{work}}',
-  'İlk adım': 'Первый шаг',
   'İlk blok günün en zoru. {{min}} dk yeter.': 'Первый блок за день — самый трудный. Хватит {{min}} мин.',
   'İlk blokla lamba yanar': 'Лампа зажигается с первым блоком',
   'İlk lambayı sen yak': 'Зажги первую лампу',
   'İlk odanı seç': 'Выбери свою первую комнату',
   'İlk pomodoronu bitirince takvimin ve rozetlerin dolmaya başlar.':
     'Как только ты закончишь первый помидор, календарь и значки начнут заполняться.',
-  'İlk pomodoroyu bitir': 'Закончи свой первый помидор',
   İndir: 'Скачать',
   'İngilizce küçük harf (a-z), rakam ve alt çizgi.': 'Строчные английские буквы (a-z), цифры и подчёркивание.',
   İpuçları: 'Подсказки',

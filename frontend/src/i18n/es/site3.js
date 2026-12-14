@@ -21,14 +21,13 @@ export default {
   'Site dili': 'Idioma del sitio',
   'Siteden çıktığında sayaç duraklatıldı. Devam etmek için Başlat.':
     'El temporizador se pausó cuando saliste del sitio. Pulsa Empezar para continuar.',
-  'Son 5 hafta': 'Últimas 5 semanas',
-  'Son 5 haftada 10 saat odaklan': 'Concéntrate 10 horas en las últimas 5 semanas',
-  'Son 5 haftada {{count}} gün çalışıldı, toplam {{total}}._one':
-    'Trabajaste {{count}} día en las últimas 5 semanas, {{total}} en total.',
-  'Son 5 haftada {{count}} gün çalışıldı, toplam {{total}}._many':
-    'Trabajaste {{count}} días en las últimas 5 semanas, {{total}} en total.',
-  'Son 5 haftada {{count}} gün çalışıldı, toplam {{total}}._other':
-    'Trabajaste {{count}} días en las últimas 5 semanas, {{total}} en total.',
+  'Son 6 ay': 'Últimos 6 meses',
+  'Son 26 haftada {{count}} gün çalışıldı, toplam {{total}}._one':
+    'Trabajaste {{count}} día en las últimas 26 semanas, {{total}} en total.',
+  'Son 26 haftada {{count}} gün çalışıldı, toplam {{total}}._many':
+    'Trabajaste {{count}} días en las últimas 26 semanas, {{total}} en total.',
+  'Son 26 haftada {{count}} gün çalışıldı, toplam {{total}}._other':
+    'Trabajaste {{count}} días en las últimas 26 semanas, {{total}} en total.',
   'Son adım: SameDesk’i commit attığın repolara kur':
     'Último paso: instala SameDesk en los repositorios donde haces commits',
   'Son girdiğin odalar': 'Salas en las que entraste hace poco',
@@ -240,14 +239,12 @@ export default {
   'çalışma yok': 'sin trabajo',
   çalışılmadı: 'sin trabajo',
   'Şu an {{work}} üzerinde çalışıyor': 'Ahora trabajando en {{work}}',
-  'İlk adım': 'Primer paso',
   'İlk blok günün en zoru. {{min}} dk yeter.': 'El primer bloque es el más difícil del día. Bastan {{min}} min.',
   'İlk blokla lamba yanar': 'La lámpara se enciende con el primer bloque',
   'İlk lambayı sen yak': 'Enciende la primera lámpara',
   'İlk odanı seç': 'Elige tu primera sala',
   'İlk pomodoronu bitirince takvimin ve rozetlerin dolmaya başlar.':
     'En cuanto termines tu primer pomodoro, tu calendario y tus insignias empezarán a llenarse.',
-  'İlk pomodoroyu bitir': 'Termina tu primer pomodoro',
   İndir: 'Descargar',
   'İngilizce küçük harf (a-z), rakam ve alt çizgi.': 'Letras inglesas minúsculas (a-z), números y guion bajo.',
   İpuçları: 'Consejos',

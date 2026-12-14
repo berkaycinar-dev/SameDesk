@@ -1,12 +1,33 @@
-import { useEffect, useRef, useState } from 'react'
+import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { randomAvatar } from '../avatars/options.js'
 import { api } from './api'
+import { DISPLAY_NAME_MAX, updateProfile } from './auth'
 import { loadAvatar } from './avatarStore'
+import NameHint from './NameHint'
+import { nameStatus } from './nameRules'
 import Icon from './AvatarIcons'
 import NavLink from './NavLink'
 import { PortraitShot } from './PersonCard'
+import { roomMotionReduced, subscribeRoomMotion } from '../rooms/core/quality'
 import { GOAL_DEFAULTS, goalPercent } from './goals'
-import { COVERS, DEFAULT_COVER, badgesOf, calendarOf, coverOf, levelInfo, longestStreakOf, sampleHistory, seededRandom, streakOf, totalsOf } from './profileStats'
+import {
+  ACCENTS,
+  DEFAULT_COVER,
+  DEFAULT_PROFILE,
+  LIMITS,
+  BADGE_TIERS,
+  badgesOf,
+  calendarOf,
+  lastDaysOf,
+  levelInfo,
+  longestStreakOf,
+  normalizeProfile,
+  sampleHistory,
+  seededRandom,
+  streakOf,
+  totalsOf,
+  weeklyTotalsOf,
+} from './profileStats'
 import { formatMinutes } from './usePomodoro'
 import useWorkingOn from './workingOn'
 import { weekOf } from './weekStats'
@@ -14,8 +35,9 @@ import './ProfilePage.css'
 import { t, tJsx, tk, dateLocale } from '../i18n/index.js'
 
 // Profil sayfası (header menüsünde Profilim). /profil kendi profilin, /profil/<kullanıcı adı> başkasınınki.
-// Kendi profilinde istatistikler bu tarayıcıdaki odak geçmişinden (son 35 gün) gelir; kapak rengi, hakkımda ve
-// hangi blokların görüneceği yalnızca bu tarayıcıda saklanır (sunucuda karşılığı yok). Başkasının
+// Kendi profilinde istatistikler bu tarayıcıdaki odak geçmişinden (son 35 gün) gelir. Vurgu rengi, öne çıkan
+// rozetler, blok sırası ve hakkımda yalnızca bu tarayıcıda saklanır (sunucuda karşılığı yok); düzenlerken üst kart
+// taslağı canlı gösterir. Görünen ad buradan da, Ayarlar'dan da değişir. Kapak şimdilik sade (tek renk). Başkasının
 // profili sunucudan okunamadığı için kullanıcı adından üretilen örnek veriyle çizilir ve bunu söyler.
 // shortcut: profil ve başkasının istatistikleri sunucuda yok; profil ucu gelince loadProfile/sampleOf yerine API okunmalı
 const COPY = {
@@ -27,7 +49,7 @@ const COPY = {
   get week() { return t('Bu hafta') },
   weekGoal: (pct) => t('Hedef: %{{pct}}', { pct }),
   weekDays: (n) => (n ? t('{{count}} gün çalışıldı', { count: n }) : t('Bu hafta henüz başlamadı')),
-  get total() { return t('Son 5 hafta') },
+  get total() { return t('Son 6 ay') },
   totalSub: (p, d) => `${t('{{count}} pomodoro', { count: p })} · ${t('{{count}} gün', { count: d })}`,
   get streak() { return t('Seri') },
   streakValue: (n) => t('{{count}} gün', { count: n }),
@@ -37,7 +59,7 @@ const COPY = {
   get best() { return t('En iyi gün') },
   get bestNone() { return t('Henüz yok') },
   get calendar() { return t('Odak takvimi') },
-  calendarSummary: (days, total) => t('Son 5 haftada {{count}} gün çalışıldı, toplam {{total}}.', { count: days, total }),
+  calendarSummary: (days, total) => t('Son 26 haftada {{count}} gün çalışıldı, toplam {{total}}.', { count: days, total }),
   calendarDay: (d) => `${d.weekday}, ${d.label}${d.today ? t(' (bugün)') : ''}: ${d.minutes ? t('{{formatMinutes}}, {{count}} pomodoro', { formatMinutes: formatMinutes(d.minutes), count: d.pomodoros }) : t('çalışılmadı')}`,
   get calendarGroup() { return t('Günler. Ok tuşlarıyla gez.') },
   get weekdays() { return [t('Pzt'), t('Sal'), t('Çar'), t('Per'), t('Cum'), t('Cmt'), t('Paz')] },
@@ -46,17 +68,35 @@ const COPY = {
   get less() { return t('Az') },
   get more() { return t('Çok') },
   get badges() { return t('Rozetler') },
-  badgeCount: (n, all) => `${n} / ${all}`,
-  get earned() { return t('Kazanıldı') },
+  badgeCount: (n, all) => t('{{n}} / {{all}} kademe', { n, all }),
   get locked() { return t('Kilitli') },
-  progress: (b) => (b.need > 1 ? `${b.have} / ${b.need}${b.unit ? ` ${b.unit}` : ''}` : t('Henüz değil')),
+  // sonraki kademeye: "Gümüş: 4 / 7 gün"; en üstte "En üst kademe"; tek kademeli ve alınmamışsa "Henüz değil"
+  progress: (b) =>
+    b.next == null
+      ? b.steps.length > 1
+        ? t('En üst kademe')
+        : t('Kazanıldı')
+      : b.steps.length > 1
+        ? `${BADGE_TIERS[b.tier + 1].label}: ${b.have} / ${b.next}${b.unit ? ` ${b.unit}` : ''}`
+        : t('Henüz değil'),
   get emptyBio() { return t('Kendinden kısaca bahset') },
   // düzenleme
   get editTitle() { return t('Profili düzenle') },
   get bio() { return t('Hakkımda') },
   bioHint: (n, max) => `${n} / ${max}`,
-  get cover() { return t('Kapak rengi') },
-  get blocks() { return t('Görünen bloklar') },
+  get name() { return t('Görünen ad') },
+  get accent() { return t('Vurgu rengi') },
+  get featured() { return t('Öne çıkan rozetler') },
+  featuredHint: (max) => t('Adının altında görünür; en çok {{max}}.', { max }),
+  featuredCount: (n, max) => `${n} / ${max}`,
+  get featuredLocked() { return t('Kilitli') },
+  get featuredNone() { return t('Henüz kazanılmış rozet yok. İlk pomodorondan sonra burada seçebilirsin.') },
+  get blocks() { return t('Bloklar') },
+  get blocksHint() { return t('Sırası ve görünürlüğü.') },
+  blockShow: (name) => t('{{name}} görünsün', { name }),
+  moveUp: (name) => t('{{name}} yukarı', { name }),
+  moveDown: (name) => t('{{name}} aşağı', { name }),
+  get preview() { return t('Üstteki kart, kaydetmeden önce nasıl görüneceğini gösterir.') },
   blockNames: { get stats() { return t('İstatistikler') }, get calendar() { return t('Odak takvimi') }, get badges() { return t('Rozetler') } },
   get save() { return t('Kaydet') },
   get cancel() { return t('Vazgeç') },
@@ -90,17 +130,17 @@ const COPY = {
 }
 
 // her rozetin kendi simgesi; kilitliyken aynı simge soluk çizilir
-const BADGE_ICONS = { first: 'focus', streak3: 'walk', streak7: 'trophy', hours10: 'stopwatch', goals5: 'flag', github: 'github' }
+const BLOCK_ICONS = { stats: 'grid', calendar: 'calendar', badges: 'trophy' }
+const BADGE_ICONS = { streak: 'flag', hours: 'stopwatch', pomodoro: 'focus', goals: 'trophy', github: 'github' }
+// kademe adı (Bronz...); tek kademeli rozette (GitHub) ad yok
+const tierName = (b) => (b.tierId && b.tierId !== 'single' ? BADGE_TIERS[b.tier].label : '')
 
-const BIO_MAX = 160
 const SAMPLE_BIOS = [tk('Sabahları kodluyorum, akşamları kitap.'), tk('Tez yazıyorum; pomodoro olmadan olmuyor.'), tk('Frontend geliştirici. Kahve + lo-fi.'), tk('KPSS hazırlığı, her gün 4 saat.')]
-const DEFAULT_PROFILE = { bio: '', cover: DEFAULT_COVER, show: { stats: true, calendar: true, badges: true } }
 const keyOf = (username) => `samedesk.profile.${username}`
 
 function loadProfile(username) {
   try {
-    const p = JSON.parse(localStorage.getItem(keyOf(username)) ?? 'null')
-    return { ...DEFAULT_PROFILE, ...p, bio: typeof p?.bio === 'string' ? p.bio : '', show: { ...DEFAULT_PROFILE.show, ...p?.show }, cover: coverOf(p?.cover) }
+    return normalizeProfile(JSON.parse(localStorage.getItem(keyOf(username)) ?? 'null'))
   } catch {
     return DEFAULT_PROFILE
   }
@@ -114,6 +154,51 @@ function saveProfile(username, p) {
   }
 }
 
+const STAGE_PORTRAIT = 'stand.smile.none.none.190.none.ft'
+// 3B önizleme ayrı parça: profilin ilk çizimi three.js'i beklemesin
+const AvatarPreview = lazy(() => import('../avatars/AvatarPreview'))
+
+// WebGL açılamazsa ya da parça inmezse sahnenin yerinde statik portre kalır
+class StageGuard extends Component {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children
+  }
+}
+
+// Üst karttaki 3B avatar: kutusuz, şeffaf tuvalde; ayakları CSS podyumun (yere yatmış portre çerçevesi) üstünde (ProfilePage.css
+// .profile__stage, AvatarPreview focus="podium"). Düşük kalitede de 3B (önizleme orada 30 fps, dpr ≤ 1.5); WebGL yokken ve yüklenene dek tam
+// boy statik portre. Ekrandan çıkınca kare istemez. Süs: aria-hidden, odaklanabilir öğe yok (sürükleyerek
+// döndürme yalnızca işaretçiyle).
+function ProfileStage({ avatar, mode, greet }) {
+  const box = useRef(null)
+  const [visible, setVisible] = useState(true)
+  const reduced = useSyncExternalStore(subscribeRoomMotion, roomMotionReduced)
+  useEffect(() => {
+    const el = box.current
+    if (!el || typeof IntersectionObserver === 'undefined') return undefined
+    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting))
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+  // yedek ayakta durur: kullanıcının portre ayarı (büst, poz, zemin) değil, tam boy, zeminsiz, hafif yan
+  const standing = useMemo(() => ({ ...avatar, portrait: STAGE_PORTRAIT }), [avatar])
+  const still = <PortraitShot avatar={standing} size={256} framed={false} className="person-card__shot profile__stage-shot" />
+  return (
+    <div ref={box} className="profile__stage" aria-hidden="true">
+      <div className="profile__spot" />
+      <StageGuard fallback={still}>
+        <Suspense fallback={still}>
+          <AvatarPreview avatar={avatar} mode={mode} focus="podium" stage={false} hint={false} greet={greet} paused={!visible} reducedMotion={reduced} />
+        </Suspense>
+      </StageGuard>
+    </div>
+  )
+}
+
 // başkasının profili: aynı ad hep aynı örneği verir
 function sampleOf(username) {
   const rnd = seededRandom(username)
@@ -121,15 +206,22 @@ function sampleOf(username) {
     name: username,
     avatar: randomAvatar(rnd, username),
     history: sampleHistory(rnd),
-    profile: { ...DEFAULT_PROFILE, bio: t(SAMPLE_BIOS[Math.floor(rnd() * SAMPLE_BIOS.length)]), cover: COVERS[Math.floor(rnd() * COVERS.length)].id },
+    profile: {
+      ...DEFAULT_PROFILE,
+      bio: t(SAMPLE_BIOS[Math.floor(rnd() * SAMPLE_BIOS.length)]),
+      accent: ACCENTS[Math.floor(rnd() * ACCENTS.length)].id,
+    },
     githubLinked: rnd() < 0.5,
   }
 }
 
-export default function ProfilePage({ user, username, avatar, timer, goals, github, onGo }) {
+export default function ProfilePage({ user, username, avatar, timer, goals, github, onGo, onUserChange }) {
   const mine = !username || username.toLowerCase() === user.username.toLowerCase()
   const [profile, setProfile] = useState(() => loadProfile(user.username))
-  const [editing, setEditing] = useState(false)
+  // düzenlerken taslak (ad dahil) üst kartta canlı görünür; Vazgeç atar
+  const [draft, setDraft] = useState(null)
+  const editing = draft != null
+  const setEditing = (on) => setDraft(on ? { ...profile, name: user.displayName } : null)
   const [work] = useWorkingOn(mine ? user.username : null)
   // sunucudaki puan ve toplam odak (her cihazdan); gelmezse yerel geçmiş kullanılır
   const [points, setPoints] = useState(null)
@@ -145,57 +237,69 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
   }, [mine])
 
   const sample = mine ? null : sampleOf(username)
+  // aynı nesne kalsın: 3B önizleme her yeni avatar nesnesinde modeli yeniden kurar (sayaç her saniye çizdirir)
+  const sampleAvatar = useMemo(() => (mine ? null : sampleOf(username).avatar), [mine, username])
   const view = mine
-    ? { name: user.displayName, handle: user.username, avatar, history: timer.history ?? {}, profile, githubLinked: !!github?.linked, work }
-    : { name: sample.name, handle: username, avatar: sample.avatar, history: sample.history, profile: sample.profile, githubLinked: sample.githubLinked, work: '' }
-  const { show, cover, bio } = view.profile
+    ? { name: (editing && draft.name.trim()) || user.displayName, handle: user.username, avatar, history: timer.history ?? {}, profile: editing ? draft : profile, githubLinked: !!github?.linked, work }
+    : { name: sample.name, handle: username, avatar: sampleAvatar, history: sample.history, profile: sample.profile, githubLinked: sample.githubLinked, work: '' }
+  const { show, order, bio, accent, featured } = view.profile
+  const badges = badgesOf({ history: view.history, dailyGoal: mine ? goals?.daily : 0, githubLinked: view.githubLinked })
+  const shownBadges = featured.map((id) => badges.find((b) => b.id === id)).filter((b) => b?.earned)
   const localMinutes = totalsOf(view.history).minutes
   const totalMinutes = Math.max(localMinutes, points ? Math.floor(points.focusSeconds / 60) : 0)
   const focusing = mine && timer.running && timer.phase === 'focus'
+  // kendi profilinde sayaçla: odakta masada çalışır, molada mola hareketleri; yoksa ayakta bekler
+  const stageMode = mine && timer.running ? (timer.phase === 'focus' ? 'focus' : 'break') : 'stand'
   const fresh = mine && totalMinutes === 0
 
   return (
-    <div className="profile">
+    <div className="profile" data-accent={accent}>
       <header className="site-card profile__hero">
-        <div className="profile__cover" data-cover={cover} aria-hidden="true" />
-        <div className="profile__id">
-          <PortraitShot avatar={view.avatar} size={256} className="person-card__shot profile__portrait" />
-          <div className="profile__names">
-            <h1>{view.name}</h1>
-            <p>@{view.handle}</p>
-          </div>
-          {mine && !editing && (
-            <div className="profile__actions">
-              <button type="button" className="site-btn" onClick={() => setEditing(true)}>
-                <Icon name="pencil" />
-                {COPY.edit}
-              </button>
-              <NavLink to="ayarlar" onGo={onGo} className="site-btn">
-                {COPY.settings}
-              </NavLink>
+        <div className="profile__cover" data-cover={DEFAULT_COVER} aria-hidden="true" />
+        {/* geniş ekranda iki sütun: kimlik solda, avatar sağda; dar ekranda avatar ad satırının altında (CSS order) */}
+        <div className="profile__top">
+          <div className="profile__intro">
+            <div className="profile__id">
+              <PortraitShot avatar={view.avatar} size={256} className="person-card__shot profile__portrait" />
+              <div className="profile__names">
+                <h1>{view.name}</h1>
+                <p>@{view.handle}</p>
+              </div>
             </div>
-          )}
+            <IdentityChips points={mine ? points?.totalPoints : null} joined={mine ? user.createdAt : null} github={view.githubLinked} focusing={focusing} featured={shownBadges} />
+            {bio ? (
+              <p className="profile__bio">{bio}</p>
+            ) : (
+              mine &&
+              !editing && (
+                <button type="button" className="profile__bio-add" onClick={() => setEditing(true)}>
+                  <Icon name="plus" size={18} />
+                  {COPY.emptyBio}
+                </button>
+              )
+            )}
+            {view.work && (
+              <p className="profile__working">
+                <Icon name="type" size={18} />
+                <span>
+                  {tJsx('Şu an {{work}} üzerinde çalışıyor', { work: <strong>{view.work}</strong> })}
+                </span>
+              </p>
+            )}
+            {mine && !editing && (
+              <div className="profile__actions">
+                <button type="button" className="site-btn" onClick={() => setEditing(true)}>
+                  <Icon name="pencil" />
+                  {COPY.edit}
+                </button>
+                <NavLink to="ayarlar" onGo={onGo} className="site-btn">
+                  {COPY.settings}
+                </NavLink>
+              </div>
+            )}
+          </div>
+          <ProfileStage avatar={view.avatar} mode={stageMode} greet={!mine} />
         </div>
-        <IdentityChips points={mine ? points?.totalPoints : null} joined={mine ? user.createdAt : null} github={view.githubLinked} focusing={focusing} />
-        {bio ? (
-          <p className="profile__bio">{bio}</p>
-        ) : (
-          mine &&
-          !editing && (
-            <button type="button" className="profile__bio-add" onClick={() => setEditing(true)}>
-              <Icon name="plus" size={18} />
-              {COPY.emptyBio}
-            </button>
-          )
-        )}
-        {view.work && (
-          <p className="profile__working">
-            <Icon name="type" size={18} />
-            <span>
-              {tJsx('Şu an {{work}} üzerinde çalışıyor', { work: <strong>{view.work}</strong> })}
-            </span>
-          </p>
-        )}
         <LevelStrip minutes={totalMinutes} />
         {!mine && (
           <p className="profile__sample">
@@ -207,12 +311,22 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
 
       {editing && (
         <ProfileEditor
-          initial={profile}
+          draft={draft}
+          onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))}
+          badges={badges}
           onCancel={() => setEditing(false)}
-          onSave={(p) => {
-            setProfile(p)
-            saveProfile(user.username, p)
-            setEditing(false)
+          onSave={() => {
+            const name = draft.name.trim()
+            if (name !== user.displayName) {
+              const res = updateProfile({ displayName: name })
+              if (res.error) return res.error
+              onUserChange?.(res.user)
+            }
+            const next = normalizeProfile(draft) // ad taslakta; normalize yalnızca profil alanlarını alır
+            setProfile(next)
+            saveProfile(user.username, next)
+            setDraft(null)
+            return null
           }}
         />
       )}
@@ -227,23 +341,34 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
           ]}
         />
       )}
-      {show.stats && !fresh && <StatsCard history={view.history} weeklyGoal={mine ? goals?.weekly : 0} mine={mine} />}
-      {(show.calendar || show.badges) && (
-        <div className="profile__grid">
-          {show.calendar && <CalendarCard history={view.history} />}
-          {show.badges && <BadgesCard history={view.history} dailyGoal={mine ? goals?.daily : 0} githubLinked={view.githubLinked} />}
-        </div>
-      )}
+      {order
+        .filter((id) => show[id] && !(id === 'stats' && fresh))
+        .map((id) =>
+          id === 'stats' ? (
+            <StatsCard key={id} history={view.history} weeklyGoal={mine ? goals?.weekly : 0} mine={mine} />
+          ) : id === 'calendar' ? (
+            <CalendarCard key={id} history={view.history} />
+          ) : (
+            <BadgesCard key={id} badges={badges} />
+          ),
+        )}
     </div>
   )
 }
 
 // ad altındaki küçük işaretler: puan, katılma, GitHub, şu an odakta (yalnızca bilinenler)
-function IdentityChips({ points, joined, github, focusing }) {
+function IdentityChips({ points, joined, github, focusing, featured = [] }) {
   const when = joined ? new Date(joined).toLocaleDateString(dateLocale(), { month: 'long', year: 'numeric' }) : null
-  if (points == null && !when && !github && !focusing) return null
+  if (points == null && !when && !github && !focusing && !featured.length) return null
   return (
     <ul className="profile__chips">
+      {featured.map((b) => (
+        <li key={b.id} className="profile__chip profile__chip--badge" data-tier={b.tierId}>
+          <Icon name={BADGE_ICONS[b.id]} size={16} />
+          {b.label}
+          {tierName(b) && <span className="profile__chip-tier">{tierName(b)}</span>}
+        </li>
+      ))}
       {focusing && (
         <li className="profile__chip profile__chip--live">
           <span className="profile__live-dot" aria-hidden="true" />
@@ -328,6 +453,18 @@ function FirstSteps({ steps }) {
   )
 }
 
+// küçük çubuk grafik: en yükseğe göre oranlı, son çubuk (bu gün / bu hafta) vurgulu; boş değer ince çizgi
+function Bars({ values }) {
+  const max = Math.max(1, ...values)
+  return (
+    <span className="profile__bars" aria-hidden="true">
+      {values.map((v, i) => (
+        <span key={i} style={{ height: `${v ? Math.max(12, (v / max) * 100) : 6}%` }} data-now={i === values.length - 1 || undefined} data-zero={!v || undefined} />
+      ))}
+    </span>
+  )
+}
+
 function StatsCard({ history, weeklyGoal, mine }) {
   const tm = totalsOf(history)
   const week = weekOf(history)
@@ -337,9 +474,23 @@ function StatsCard({ history, weeklyGoal, mine }) {
   const weekPct = weeklyGoal > 0 ? goalPercent(week.total, weeklyGoal) : null
   const bestLabel = tm.bestDay ? new Date(`${tm.bestDay}T12:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long' }) : null
   const tiles = [
-    { id: 'streak', icon: 'flag', label: COPY.streak, value: COPY.streakValue(streak), sub: longest > 0 ? COPY.streakLongest(longest) : mine ? COPY.streakStart : COPY.streakNone },
-    { id: 'week', icon: 'stopwatch', label: COPY.week, value: formatMinutes(week.total), sub: weekPct != null ? COPY.weekGoal(weekPct) : COPY.weekDays(weekDays), pct: weekPct },
-    { id: 'total', icon: 'grid', label: COPY.total, value: formatMinutes(tm.minutes), sub: COPY.totalSub(tm.pomodoros, tm.days) },
+    {
+      id: 'streak',
+      icon: 'flag',
+      label: COPY.streak,
+      value: COPY.streakValue(streak),
+      sub: longest > 0 ? COPY.streakLongest(longest) : mine ? COPY.streakStart : COPY.streakNone,
+      // son 7 gün: çalışılan gün dolu kare
+      chart: (
+        <span className="profile__dots" aria-hidden="true">
+          {lastDaysOf(history).map((on, i) => (
+            <span key={i} data-on={on || undefined} />
+          ))}
+        </span>
+      ),
+    },
+    { id: 'week', icon: 'stopwatch', label: COPY.week, value: formatMinutes(week.total), sub: weekPct != null ? COPY.weekGoal(weekPct) : COPY.weekDays(weekDays), chart: <Bars values={week.days.map((d) => d.minutes)} /> },
+    { id: 'total', icon: 'grid', label: COPY.total, value: formatMinutes(tm.minutes), sub: COPY.totalSub(tm.pomodoros, tm.days), chart: <Bars values={weeklyTotalsOf(history, 12)} /> },
     { id: 'best', icon: 'trophy', label: COPY.best, value: tm.best ? formatMinutes(tm.best) : '–', sub: bestLabel ?? COPY.bestNone },
   ]
   return (
@@ -359,11 +510,7 @@ function StatsCard({ history, weeklyGoal, mine }) {
             </dt>
             <dd>
               <span className="profile__stat-value">{s.value}</span>
-              {s.pct != null && (
-                <span className="profile__meter" aria-hidden="true">
-                  <span style={{ width: `${Math.min(100, s.pct)}%` }} />
-                </span>
-              )}
+              {s.chart}
               <span className="profile__stat-sub">{s.sub}</span>
             </dd>
           </div>
@@ -373,8 +520,11 @@ function StatsCard({ history, weeklyGoal, mine }) {
   )
 }
 
-// Takvim: satır = hafta, sütun = gün (pazartesi başlar). Her gün bir düğme: üzerine gelince, odaklanınca ya da
-// dokununca altta ayrıntısı yazılır. Klavyede tek sekme durağı; ok tuşları gün ve hafta gezer (Home/End uçlar).
+const monthOf = (key) => new Date(`${key}T12:00`).toLocaleDateString(dateLocale(), { month: 'short' })
+
+// Takvim: GitHub tarzı ısı haritası. Sütun = hafta (CALENDAR_WEEKS, en eskisi solda), satır = gün (pazartesi üstte);
+// ayın ilk günü olan haftanın üstünde ay adı. Her gün bir düğme: üzerine gelince, odaklanınca ya da dokununca altta
+// ayrıntısı yazılır. Klavyede tek sekme durağı; ↑↓ gün, ←→ hafta (Home/End uçlar).
 function CalendarCard({ history }) {
   const weeks = calendarOf(history)
   const days = weeks.flat()
@@ -387,7 +537,7 @@ function CalendarCard({ history }) {
 
   const move = (e) => {
     const i = past.findIndex((d) => d.key === sel.key)
-    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key]
+    const step = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 }[e.key]
     let next = step != null ? i + step : e.key === 'Home' ? 0 : e.key === 'End' ? past.length - 1 : null
     if (next == null) return
     e.preventDefault()
@@ -403,36 +553,47 @@ function CalendarCard({ history }) {
         <p className="site-muted">{range}</p>
       </div>
       <p className="visually-hidden">{COPY.calendarSummary(tm.days, formatMinutes(tm.minutes))}</p>
-      <div className="profile__cal-weekdays" aria-hidden="true">
-        {COPY.weekdays.map((w) => (
-          <span key={w}>{w}</span>
-        ))}
-      </div>
-      <div className="profile__cal" ref={grid} role="group" aria-label={COPY.calendarGroup} onKeyDown={move}>
-        {days.map((d) =>
-          d.future ? (
-            <span key={d.key} className="profile__cal-day" data-future aria-hidden="true">
-              {d.date}
+      <div className="profile__heat" style={{ '--weeks': weeks.length }}>
+        {weeks.map((w, i) => {
+          const first = w.find((d) => d.date === 1)
+          return (
+            first && (
+              <span key={`m${i}`} className="profile__heat-month" style={{ gridColumn: i + 2, gridRow: 1 }} aria-hidden="true">
+                {monthOf(first.key)}
+              </span>
+            )
+          )
+        })}
+        {COPY.weekdays.map((w, i) =>
+          i % 2 === 0 && i < 6 ? (
+            <span key={w} className="profile__heat-day" style={{ gridColumn: 1, gridRow: i + 2 }} aria-hidden="true">
+              {w}
             </span>
-          ) : (
-            <button
-              key={d.key}
-              type="button"
-              data-key={d.key}
-              className="profile__cal-day"
-              data-level={d.level}
-              data-selected={d.key === sel.key || undefined}
-              aria-current={d.today ? 'date' : undefined}
-              aria-label={COPY.calendarDay(d)}
-              tabIndex={d.key === sel.key ? 0 : -1}
-              onClick={() => setSelected(d.key)}
-              onFocus={() => setSelected(d.key)}
-              onMouseEnter={() => setSelected(d.key)}
-            >
-              {d.date}
-            </button>
-          ),
+          ) : null,
         )}
+        <div className="profile__heat-cells" ref={grid} role="group" aria-label={COPY.calendarGroup} onKeyDown={move}>
+          {days.map((d, i) =>
+            d.future ? (
+              <span key={d.key} className="profile__heat-cell" data-future style={{ gridColumn: Math.floor(i / 7) + 1, gridRow: (i % 7) + 1 }} aria-hidden="true" />
+            ) : (
+              <button
+                key={d.key}
+                type="button"
+                data-key={d.key}
+                className="profile__heat-cell"
+                data-level={d.level}
+                data-selected={d.key === sel.key || undefined}
+                aria-current={d.today ? 'date' : undefined}
+                aria-label={COPY.calendarDay(d)}
+                tabIndex={d.key === sel.key ? 0 : -1}
+                style={{ gridColumn: Math.floor(i / 7) + 1, gridRow: (i % 7) + 1 }}
+                onClick={() => setSelected(d.key)}
+                onFocus={() => setSelected(d.key)}
+                onMouseEnter={() => setSelected(d.key)}
+              />
+            ),
+          )}
+        </div>
       </div>
       <p className="profile__cal-readout" aria-hidden="true">
         <strong>
@@ -452,41 +613,41 @@ function CalendarCard({ history }) {
   )
 }
 
-function BadgesCard({ history, dailyGoal, githubLinked }) {
-  const badges = badgesOf({ history, dailyGoal, githubLinked })
-  const earned = badges.filter((b) => b.earned).length
+// Rozet vitrini: kademeli madalyonlar. Rengi ulaşılan kademeden (bronz, gümüş, altın, elmas); halka sonraki
+// kademeye ilerleme, altında kademe noktaları. Hiç kademesi olmayan soluk.
+function BadgesCard({ badges }) {
+  const reached = badges.reduce((n, b) => n + b.tier + 1, 0)
+  const all = badges.reduce((n, b) => n + b.steps.length, 0)
   return (
     <section className="site-card profile__card" aria-labelledby="profilRozet">
       <div className="profile__card-head">
         <h2 id="profilRozet">{COPY.badges}</h2>
-        <p className="site-muted">{COPY.badgeCount(earned, badges.length)}</p>
+        <p className="site-muted">{COPY.badgeCount(reached, all)}</p>
       </div>
-      <ul className="profile__badges">
+      <ul className="profile__trophies">
         {badges.map((b) => (
-          <li key={b.id} className="profile__badge" data-earned={b.earned || undefined}>
-            <span className="profile__badge-icon" aria-hidden="true">
-              <Icon name={BADGE_ICONS[b.id]} size={22} />
-            </span>
-            <span className="profile__badge-text">
-              <strong>{b.label}</strong>
-              <span>{b.hint}</span>
-            </span>
-            {b.earned ? (
-              <span className="profile__badge-state">
-                <Icon name="check" size={16} />
-                {COPY.earned}
+          <li key={b.id} className="profile__trophy" data-earned={b.earned || undefined} data-tier={b.tierId ?? undefined}>
+            <span className="profile__trophy-ring" style={{ '--p': `${b.next == null ? 100 : ((b.have - b.from) / (b.next - b.from)) * 100}%` }} aria-hidden="true">
+              <span className="profile__trophy-icon">
+                <Icon name={BADGE_ICONS[b.id]} size={22} />
               </span>
-            ) : (
-              <span className="profile__badge-state">
-                <span className="visually-hidden">{COPY.locked}: </span>
-                {b.need > 1 && (
-                  <span className="profile__meter" aria-hidden="true">
-                    <span style={{ width: `${(b.have / b.need) * 100}%` }} />
-                  </span>
-                )}
-                {COPY.progress(b)}
-              </span>
-            )}
+            </span>
+            <strong>
+              {b.label}
+              {tierName(b) && <span className="profile__trophy-tier">{tierName(b)}</span>}
+            </strong>
+            <span className="profile__trophy-hint">{b.hint}</span>
+            <span className="profile__trophy-state">
+              {!b.earned && <span className="visually-hidden">{COPY.locked}: </span>}
+              {b.steps.length > 1 && (
+                <span className="profile__trophy-pips" aria-hidden="true">
+                  {b.steps.map((n, i) => (
+                    <span key={n} data-on={i <= b.tier || undefined} />
+                  ))}
+                </span>
+              )}
+              {COPY.progress(b)}
+            </span>
           </li>
         ))}
       </ul>
@@ -494,45 +655,149 @@ function BadgesCard({ history, dailyGoal, githubLinked }) {
   )
 }
 
-function ProfileEditor({ initial, onSave, onCancel }) {
-  const [draft, setDraft] = useState(initial)
-  const set = (patch) => setDraft((d) => ({ ...d, ...patch }))
+// Düzenleyici: solda kimlik ve renk (ad, hakkımda, vurgu), sağda vitrin (öne çıkan rozetler, bloklar).
+// Her değişiklik taslağa yazılır ve üstteki kartta hemen görünür; Kaydet bu tarayıcıya yazar, Vazgeç atar.
+function ProfileEditor({ draft, onChange, badges, onSave, onCancel }) {
+  const [errors, setErrors] = useState({})
+  const full = draft.featured.length >= LIMITS.featured
+  const move = (i, step) => {
+    const order = [...draft.order]
+    ;[order[i], order[i + step]] = [order[i + step], order[i]]
+    onChange({ order })
+  }
+  const toggleBadge = (id) => onChange({ featured: draft.featured.includes(id) ? draft.featured.filter((x) => x !== id) : [...draft.featured, id] })
+  const save = () => setErrors(onSave() ?? {})
+
   return (
     <section className="site-card profile__card profile__editor" aria-labelledby="profilDuzenle">
-      <h2 id="profilDuzenle">{COPY.editTitle}</h2>
-      <div className="auth-field profile__bio-field">
-        <label htmlFor="profilBio">{COPY.bio}</label>
-        <textarea id="profilBio" rows={3} maxLength={BIO_MAX} value={draft.bio} onChange={(e) => set({ bio: e.target.value })} aria-describedby="profilBioSay" />
-        <span id="profilBioSay" className="site-muted profile__count">
-          {COPY.bioHint(draft.bio.length, BIO_MAX)}
-        </span>
+      <div className="profile__card-head">
+        <h2 id="profilDuzenle">{COPY.editTitle}</h2>
+        <p className="site-muted">{COPY.preview}</p>
       </div>
-      <fieldset className="profile__edit-row">
-        <legend className="account__row-label">{COPY.cover}</legend>
-        <div className="profile__covers">
-          {COVERS.map((c) => (
-            <label key={c.id} className="profile__cover-pick">
-              <input type="radio" name="profilKapak" value={c.id} checked={draft.cover === c.id} onChange={() => set({ cover: c.id })} />
-              <span className="profile__swatch" data-cover={c.id} aria-hidden="true" />
-              {c.label}
-            </label>
-          ))}
+      <div className="profile__edit-cols">
+        <div className="profile__edit-col">
+          <div className="auth-field">
+            <label htmlFor="profilAd">{COPY.name}</label>
+            <input
+              id="profilAd"
+              value={draft.name}
+              onChange={(e) => onChange({ name: e.target.value })}
+              autoComplete="name"
+              aria-invalid={errors.displayName ? true : undefined}
+              aria-describedby={errors.displayName ? 'profilAd-err' : 'profilAd-hint'}
+            />
+            {errors.displayName ? (
+              <span id="profilAd-err" className="form-error">
+                {errors.displayName}
+              </span>
+            ) : (
+              <NameHint id="profilAd-hint" status={nameStatus(draft.name, DISPLAY_NAME_MAX)} max={DISPLAY_NAME_MAX} />
+            )}
+          </div>
+
+          <div className="auth-field profile__bio-field">
+            <label htmlFor="profilBio">{COPY.bio}</label>
+            <textarea id="profilBio" rows={3} maxLength={LIMITS.bio} value={draft.bio} onChange={(e) => onChange({ bio: e.target.value })} aria-describedby="profilBioSay" />
+            <span id="profilBioSay" className="site-muted profile__count">
+              {COPY.bioHint(draft.bio.length, LIMITS.bio)}
+            </span>
+          </div>
+
+          <fieldset className="profile__edit-row">
+            <legend className="account__row-label">{COPY.accent}</legend>
+            <div className="profile__accents">
+              {ACCENTS.map((a) => (
+                <label key={a.id} className="profile__accent-pick" data-accent={a.id}>
+                  <input type="radio" name="profilVurgu" value={a.id} checked={draft.accent === a.id} onChange={() => onChange({ accent: a.id })} />
+                  <span className="profile__accent-dot" aria-hidden="true">
+                    <Icon name="check" size={16} />
+                  </span>
+                  {a.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
         </div>
-      </fieldset>
-      <fieldset className="profile__edit-row">
-        <legend className="account__row-label">{COPY.blocks}</legend>
-        <div className="profile__checks">
-          {Object.entries(COPY.blockNames).map(([id, label]) => (
-            <label key={id}>
-              <input type="checkbox" checked={draft.show[id]} onChange={(e) => set({ show: { ...draft.show, [id]: e.target.checked } })} />
-              {label}
-            </label>
-          ))}
+
+        <div className="profile__edit-col">
+          <fieldset className="profile__edit-row">
+            <legend className="profile__legend">
+              <span className="account__row-label">{COPY.featured}</span>
+              <span className="profile__legend-count">{COPY.featuredCount(draft.featured.length, LIMITS.featured)}</span>
+            </legend>
+            <p className="site-muted profile__sub">{COPY.featuredHint(LIMITS.featured)}</p>
+            {/* madalyon ızgarası: kazanılan seçilir (sıra numarasıyla), kilitli olan soluk ve kilitli */}
+            <div className="profile__medals">
+              {badges.map((b) => {
+                const at = draft.featured.indexOf(b.id)
+                const on = at >= 0
+                return (
+                  <button
+                    key={b.id}
+                    type="button"
+                    className="profile__medal"
+                    data-tier={b.tierId ?? undefined}
+                    aria-pressed={on}
+                    disabled={!b.earned || (!on && full)}
+                    data-locked={!b.earned || undefined}
+                    title={b.earned ? b.hint : `${COPY.featuredLocked}: ${b.hint}`}
+                    onClick={() => toggleBadge(b.id)}
+                  >
+                    <span className="profile__medal-icon" aria-hidden="true">
+                      <Icon name={b.earned ? BADGE_ICONS[b.id] : 'lock'} size={22} />
+                    </span>
+                    <span className="profile__medal-name">
+                      {b.label}
+                      {tierName(b) && <span className="profile__medal-tier">{tierName(b)}</span>}
+                    </span>
+                    {on && (
+                      <span className="profile__medal-order" aria-hidden="true">
+                        {at + 1}
+                      </span>
+                    )}
+                    {!b.earned && <span className="visually-hidden">{COPY.featuredLocked}</span>}
+                  </button>
+                )
+              })}
+            </div>
+          </fieldset>
+
+          <fieldset className="profile__edit-row">
+            <legend className="account__row-label">{COPY.blocks}</legend>
+            <p className="site-muted profile__sub">{COPY.blocksHint}</p>
+            <ol className="profile__blocks">
+              {draft.order.map((id, i) => (
+                <li key={id} data-off={!draft.show[id] || undefined}>
+                  <span className="profile__block-icon" aria-hidden="true">
+                    <Icon name={BLOCK_ICONS[id]} size={18} />
+                  </span>
+                  <span className="profile__block-name">{COPY.blockNames[id]}</span>
+                  <span className="profile__block-moves">
+                    <button type="button" aria-label={COPY.moveUp(COPY.blockNames[id])} disabled={i === 0} onClick={() => move(i, -1)}>
+                      <Icon name="chevronUp" size={16} />
+                    </button>
+                    <button type="button" aria-label={COPY.moveDown(COPY.blockNames[id])} disabled={i === draft.order.length - 1} onClick={() => move(i, 1)}>
+                      <Icon name="chevronDown" size={16} />
+                    </button>
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    className="switch"
+                    aria-checked={draft.show[id]}
+                    aria-label={COPY.blockShow(COPY.blockNames[id])}
+                    onClick={() => onChange({ show: { ...draft.show, [id]: !draft.show[id] } })}
+                  />
+                </li>
+              ))}
+            </ol>
+          </fieldset>
         </div>
-      </fieldset>
+      </div>
+      {errors.form && <p className="form-error">{errors.form}</p>}
       <p className="account__nochange">{COPY.localOnly}</p>
       <div className="account__actions">
-        <button type="button" className="site-btn site-btn--primary" onClick={() => onSave({ ...draft, bio: draft.bio.trim() })}>
+        <button type="button" className="site-btn site-btn--primary" onClick={save}>
           {COPY.save}
         </button>
         <button type="button" className="site-btn" onClick={onCancel}>

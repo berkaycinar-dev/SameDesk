@@ -1,12 +1,12 @@
 import { t, dateLocale } from '../i18n/index.js'
 // Profil sayfasının saf hesapları (ProfilePage.jsx). Kaynak usePomodoro'nun gün gün geçmişi:
-// { 'YYYY-MM-DD': { minutes, pomodoros } }, son 35 gün. Başkasının profili için örnek veri de buradan
+// { 'YYYY-MM-DD': { minutes, pomodoros } }, son 182 gün (26 hafta). Başkasının profili için örnek veri de buradan
 // (sunucu başkasının istatistiklerini vermiyor).
 
 // usePomodoro.localDay ile aynı (yerel takvim günü); oradan alınmıyor ki bu dosya Node testinde React'siz yüklensin
 const localDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
-export const CALENDAR_WEEKS = 5
+export const CALENDAR_WEEKS = 26
 
 const dayAt = (now, back) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - back)
 
@@ -21,6 +21,52 @@ export const COVERS = [
 ]
 export const DEFAULT_COVER = COVERS[0].id
 export const coverOf = (value) => (COVERS.some((c) => c.id === value) ? value : DEFAULT_COVER)
+
+// Vurgu rengi: profil kartlarının çubukları, seviye, portre halkası ve öne çıkan rozetler (ProfilePage.css'te token'a bağlı)
+export const ACCENTS = [
+  { id: 'kiremit', get label() { return t('Kiremit') } },
+  { id: 'bal', get label() { return t('Bal') } },
+  { id: 'yaprak', get label() { return t('Yaprak') } },
+  { id: 'deniz', get label() { return t('Deniz') } },
+  { id: 'kursun', get label() { return t('Kurşun') } },
+]
+
+export const PROFILE_BLOCKS = ['stats', 'calendar', 'badges']
+export const BADGE_IDS = ['streak', 'hours', 'pomodoro', 'goals', 'github']
+// Eski tek seferlik rozetlerin kimlikleri (kayıtlı öne çıkanlar) yeni kademeli rozete çevrilir.
+const LEGACY_BADGES = { first: 'pomodoro', streak3: 'streak', streak7: 'streak', streak30: 'streak', hours10: 'hours', hours50: 'hours', pomo100: 'pomodoro', goals5: 'goals' }
+// Rozet kademeleri: yaptıkça bronzdan elmasa yükselir (renk ProfilePage.css data-tier).
+export const BADGE_TIERS = [
+  { id: 'bronze', get label() { return t('Bronz') } },
+  { id: 'silver', get label() { return t('Gümüş') } },
+  { id: 'gold', get label() { return t('Altın') } },
+  { id: 'diamond', get label() { return t('Elmas') } },
+]
+export const LIMITS = { bio: 160, featured: 3 }
+
+export const DEFAULT_PROFILE = {
+  bio: '',
+  accent: ACCENTS[0].id,
+  featured: [],
+  order: PROFILE_BLOCKS,
+  show: { stats: true, calendar: true, badges: true },
+}
+
+const str = (v, max) => (typeof v === 'string' ? [...v.trim()].slice(0, max).join('') : '')
+
+/** Kayıttan okunan profili doğrular; bilinmeyen ya da bozuk alan varsayılana düşer, eski alanlar (kapak) atılır. */
+export function normalizeProfile(p) {
+  if (!p || typeof p !== 'object') return DEFAULT_PROFILE
+  const featured = Array.isArray(p.featured) ? [...new Set(p.featured.map((id) => LEGACY_BADGES[id] ?? id).filter((id) => BADGE_IDS.includes(id)))].slice(0, LIMITS.featured) : []
+  const order = Array.isArray(p.order) ? [...new Set(p.order.filter((id) => PROFILE_BLOCKS.includes(id)))] : []
+  return {
+    bio: str(p.bio, LIMITS.bio),
+    accent: ACCENTS.some((a) => a.id === p.accent) ? p.accent : DEFAULT_PROFILE.accent,
+    featured,
+    order: [...order, ...PROFILE_BLOCKS.filter((id) => !order.includes(id))],
+    show: Object.fromEntries(PROFILE_BLOCKS.map((id) => [id, p.show?.[id] !== false])),
+  }
+}
 
 // Seviye: toplam odak süresinden (saat eşikleri). Ad yalnızca ünvan; sayı asıl ölçü.
 const LEVELS = [
@@ -123,23 +169,40 @@ export function calendarOf(history, now = new Date()) {
 }
 
 /**
- * Rozetler: veriden hesaplanır; kazanılmayan kilitli görünür. have / need ilerlemedir (need'e kırpılır),
- * unit ilerleme yazısının birimi ('gün', 'saat' ya da boş).
+ * Kademeli rozetler: veriden hesaplanır, geri gitmez (seri en uzun seriden). steps her kademenin eşiği
+ * (BADGE_TIERS sırasıyla); tier ulaşılan son kademenin sırası (-1: henüz yok). from / next şu anki ve sonraki
+ * kademenin eşiği (next null: en üst kademe). GitHub tek kademeli (bağlı ya da değil). unit ilerleme birimi.
  */
-export function badgesOf({ history, dailyGoal = 0, githubLinked = false, now = new Date() }) {
+export function badgesOf({ history, dailyGoal = 0, githubLinked = false }) {
   const tm = totalsOf(history)
-  const streak = streakOf(history, now)
   const goalDays = dailyGoal > 0 ? Object.values(history).filter((d) => d.minutes >= dailyGoal).length : 0
-  const badge = (id, label, hint, have, need, unit = '') => ({ id, label, hint, have: Math.min(have, need), need, unit, earned: have >= need })
+  const badge = (id, label, hint, have, steps, unit = '') => {
+    const tier = steps.filter((n) => have >= n).length - 1
+    const next = steps[tier + 1] ?? null
+    return { id, label, hint, have, steps, unit, tier, earned: tier >= 0, from: tier >= 0 ? steps[tier] : 0, next, tierId: steps.length > 1 && tier >= 0 ? BADGE_TIERS[tier].id : tier >= 0 ? 'single' : null }
+  }
   return [
-    badge('first', t('İlk adım'), t('İlk pomodoroyu bitir'), tm.pomodoros, 1),
-    badge('streak3', t('3 günlük seri'), t('3 gün üst üste çalış'), streak, 3, t('gün')),
-    badge('streak7', t('Haftayı devirdi'), t('7 gün üst üste çalış'), streak, 7, t('gün')),
-    badge('hours10', t('10 saat'), t('Son 5 haftada 10 saat odaklan'), Math.floor(tm.minutes / 60), 10, t('saat')),
-    badge('goals5', t('Hedef avcısı'), t('5 gün günlük hedefe ulaş'), goalDays, 5, t('gün')),
-    badge('github', t('Commit ustası'), t('GitHub hesabını bağla'), githubLinked ? 1 : 0, 1),
+    badge('streak', t('Seri'), t('Üst üste çalıştığın en uzun seri'), longestStreakOf(history), [3, 7, 30, 100], t('gün')),
+    badge('hours', t('Odak saati'), t('Toplam odak süren'), Math.floor(tm.minutes / 60), [10, 50, 200, 1000], t('saat')),
+    badge('pomodoro', t('Pomodoro'), t('Bitirdiğin pomodorolar'), tm.pomodoros, [10, 100, 500, 2000]),
+    badge('goals', t('Hedef avcısı'), t('Günlük hedefe ulaştığın günler'), goalDays, [5, 25, 100, 365], t('gün')),
+    badge('github', t('Commit ustası'), t('GitHub hesabını bağla'), githubLinked ? 1 : 0, [1]),
   ]
 }
+
+/** Son `weeks` haftanın (pazartesi başlar, en eskisi önce) toplam dakikası; sonuncusu bu hafta. */
+export function weeklyTotalsOf(history, weeks, now = new Date()) {
+  const monday = dayAt(now, (now.getDay() + 6) % 7)
+  return Array.from({ length: weeks }, (_, i) => {
+    const back = (weeks - 1 - i) * 7
+    let sum = 0
+    for (let d = 0; d < 7; d++) sum += history[localDay(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() - back + d))]?.minutes ?? 0
+    return sum
+  })
+}
+
+/** Son 7 gün (en eskisi önce, sonuncusu bugün) çalışıldı mı. */
+export const lastDaysOf = (history, n = 7, now = new Date()) => Array.from({ length: n }, (_, i) => (history[localDay(dayAt(now, n - 1 - i))]?.minutes ?? 0) > 0)
 
 /** Kullanıcı adından tohumlu rastgele sayı üreteci (mulberry32): aynı ad hep aynı örnek profili verir. */
 export function seededRandom(text) {
@@ -154,10 +217,10 @@ export function seededRandom(text) {
   }
 }
 
-/** Örnek geçmiş: son 35 gün, günlerin ~%60'ında 25-180 dk. */
+/** Örnek geçmiş: son 26 hafta, günlerin ~%60'ında 25-175 dk. */
 export function sampleHistory(rnd, now = new Date()) {
   const out = {}
-  for (let back = 0; back < 35; back++) {
+  for (let back = 0; back < CALENDAR_WEEKS * 7; back++) {
     if (rnd() < 0.4) continue
     const minutes = 25 * (1 + Math.floor(rnd() * 7))
     out[localDay(dayAt(now, back))] = { minutes, pomodoros: Math.round(minutes / 25) }

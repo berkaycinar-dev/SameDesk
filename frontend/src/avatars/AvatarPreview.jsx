@@ -37,8 +37,13 @@ const DEG = Math.PI / 180
 // başın kameraya kalkması (lift: 0 kalkmaz, 1 tam kalkar; uyurken baş yana yatık kalır).
 //   odakta / uzakta: masa başında; ayak ve alt odağı alçaktan, masanın altından bakar; bilek yukarıdan.
 //   molada / yürüyüş: ayakta; ayak ve alt odağı yukarıdan, bilek ve yüz göz hizasından.
+// platformsuz tam boy (Profil kartı, stage false): kare kadraj; tuval boyundan geniş ya da eşitse ayaklar
+// tuvalin %84.7'sine düşer, kartın CSS podyumu oraya hizalı (ProfilePage.css .profile__stage). Masada da
+// ayakta da aynı açı, podyum kaymasın.
+const PODIUM = { elev: 18, span: [1.7, 1.7] }
 const SEATED = {
   full: { elev: 24, span: [2.3, 1.9] },
+  podium: PODIUM,
   face: { anchor: 'head', elev: 12, span: [0.95, 0.75], lift: 1 },
   hat: { anchor: 'hat', elev: 14, span: [1, 0.8], lift: 1 },
   chest: { anchor: 'chest', elev: 14, span: [0.95, 0.75], lift: 1 },
@@ -51,6 +56,7 @@ const STANDING = {
   full: { elev: 24, span: [2.3, 1.9] },
   // kaide dahil tamamı (Sayfam kartı): full kaidenin kenarlarını keser
   whole: { elev: 24, span: [2.4, 2.4] },
+  podium: PODIUM,
   face: { anchor: 'head', elev: 10, span: [0.9, 0.72] },
   // saç seçeneği görseli (scripts/render-avatar-thumbs.mjs): kısa kesimler tepeden ayrışır
   crown: { anchor: 'head', elev: 30, span: [0.9, 0.72] },
@@ -73,6 +79,8 @@ const VIEWS = {
     upper: { anchor: 'upper', elev: 28, span: [1.35, 1.08], lift: 0.4 },
   },
   break: STANDING,
+  // ayakta bekleme (standPose)
+  stand: STANDING,
   // yürürken bacaklar salınır: alt ve ayak odağı daha geniş
   walk: { ...STANDING, legs: { anchor: 'legs', elev: 14, span: [1.15, 0.92] }, feet: { anchor: 'feet', elev: 14, span: [1.15, 0.92] } },
 }
@@ -269,7 +277,7 @@ const SHOE_CENTER = new Vector3(0, -0.2 * SCALE, 0.02 * SCALE)
 // Saç seçerken saçı örten başlık ve kafa üstü kulaklık (bant + kulak kapları) önizlemede çizilmez.
 const bareHead = (avatar) => ({ ...avatar, hat: 'none', headphones: OVER_HEAD.includes(avatar.headphones) ? 'none' : avatar.headphones })
 
-function Figure({ avatar, mode, activity, animated, view, focus, anchorsRef, apiRef, hideHeadwear, shuffle, stage }) {
+function Figure({ avatar, mode, activity, animated, view, focus, anchorsRef, apiRef, hideHeadwear, shuffle, stage, greet }) {
   // hideHeadwear: yalnızca önizlemede başlıksız ve kafa üstü kulaklıksız çizer (kayıtlı avatar değişmez,
   // tepki tetiklenmez)
   const parts = useMemo(() => buildAvatarParts(hideHeadwear ? bareHead(avatar) : avatar), [avatar, hideHeadwear])
@@ -334,6 +342,10 @@ function Figure({ avatar, mode, activity, animated, view, focus, anchorsRef, api
     else if (changed.length <= 2 && changed.includes('hat') && look.hat !== 'none') play('hat', { brim: look.hat === 'cap' })
     invalidate()
   }, [avatar, animated, invalidate]) // eslint-disable-line react-hooks/exhaustive-deps
+  // greet: açılışta bir kez el sallar (başkasının profili)
+  useEffect(() => {
+    if (greet && animated) play('wave')
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     apiRef.current = {
       // ekrandaki nokta (NDC) karakterin üstündeyse el sallar
@@ -478,15 +490,16 @@ function Figure({ avatar, mode, activity, animated, view, focus, anchorsRef, api
 /**
  * Avatar atölyesinin 3D önizlemesi: platformda karakter; sürükleyerek döndürülür.
  * mode: 'focus' (masada çalışır) | 'break' (ayakta mola hareketleri: içecek, telefon, gerinme, dans,
- * manzara) | 'away' (masada uyur, zZz) | 'walk' (yerinde yürür). activity: 'read' (masadaki açık
+ * manzara) | 'away' (masada uyur, zZz) | 'walk' (yerinde yürür) | 'stand' (ayakta bekler). activity: 'read' (masadaki açık
  * kitabı okur, not alır) | 'type' (dizüstü bilgisayar). focus: kamera odağı 'full' (tam boy) | 'face'
- * | 'hat' | 'chest' (boyun) | 'wrist' (sol bilek) | 'upper' (gövde) | 'legs' | 'feet'; açı ve yakınlık
+ * | 'hat' | 'chest' (boyun) | 'wrist' (sol bilek) | 'upper' (gövde) | 'legs' | 'feet' | 'podium' (platformsuz tam boy); açı ve yakınlık
  * poza göre (VIEWS). hideHeadwear: başlığı ve kafa üstü kulaklığı yalnızca önizlemede gizler (saç seçerken
  * saç görünsün). shuffle: { start, ms } zar karışması sürerken (avatar bu sürede hızla değişir), yoksa null.
  */
 // hint: false ise ipucu satırı çizilmez (atölye kendi kontrol barını gösterir). resetKey her değiştiğinde
-// görünüm döndürmesi sıfırlanır (çift tıkla aynı).
-export default function AvatarPreview({ avatar, mode = 'focus', activity = 'read', focus = 'full', hideHeadwear = false, hint = true, resetKey = 0, shuffle = null, reducedMotion, stage = true, className = '' }) {
+// görünüm döndürmesi sıfırlanır (çift tıkla aynı). greet: açılışta bir kez el sallar. paused: sürekli kare
+// isteği durur (önizleme ekran dışında), poz yerinde kalır; sürükleme ve geçişler yine çizer.
+export default function AvatarPreview({ avatar, mode = 'focus', activity = 'read', focus = 'full', hideHeadwear = false, hint = true, resetKey = 0, shuffle = null, reducedMotion, stage = true, greet = false, paused = false, className = '' }) {
   const animated = !(reducedMotion ?? prefersReducedMotion())
   // düşük kalitede (zayıf ya da dokunmatik cihaz) daha az piksel ve saniyede 30 kare
   const low = useQuality() === 'low'
@@ -557,8 +570,8 @@ export default function AvatarPreview({ avatar, mode = 'focus', activity = 'read
         <CameraRig view={view} mode={mode} focus={focus} anchorsRef={anchors} animated={animated} />
         <hemisphereLight color="#fff6e8" groundColor="#8a7a68" intensity={2.2} />
         <directionalLight position={[3, 6, 4]} intensity={1.6} color="#fff1d8" />
-        <Figure avatar={avatar} mode={mode} activity={activity} animated={animated} view={view} focus={focus} anchorsRef={anchors} apiRef={figure} hideHeadwear={hideHeadwear} shuffle={shuffle} stage={stage} />
-        <Ticker animated={animated} fps={low ? LOW_FPS : 0} />
+        <Figure avatar={avatar} mode={mode} activity={activity} animated={animated} view={view} focus={focus} anchorsRef={anchors} apiRef={figure} hideHeadwear={hideHeadwear} shuffle={shuffle} stage={stage} greet={greet} />
+        <Ticker animated={animated && !paused} fps={low ? LOW_FPS : 0} />
       </Canvas>
       {hint && (
         <p className="avatar-preview__hint">

@@ -12,7 +12,6 @@ export default {
   'KPSS hazırlığı, her gün 4 saat.': 'Готовлюсь к экзаменам, по 4 часа каждый день.',
   Kafe: 'Кафе',
   'Kamerasız, sessiz, birlikte.': 'Без камеры, тихо, вместе.',
-  'Kapak rengi': 'Цвет обложки',
   Kapalı: 'Выкл.',
   Kapasite: 'Вместимость',
   'Kapıyı aç': 'Открыть дверь',

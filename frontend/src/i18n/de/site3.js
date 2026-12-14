@@ -21,12 +21,11 @@ export default {
   'Site dili': 'Sprache der Website',
   'Siteden çıktığında sayaç duraklatıldı. Devam etmek için Başlat.':
     'Der Timer wurde angehalten, als du die Website verlassen hast. Drück Start, um weiterzumachen.',
-  'Son 5 hafta': 'Letzte 5 Wochen',
-  'Son 5 haftada 10 saat odaklan': 'Fokussiere 10 Stunden in den letzten 5 Wochen',
-  'Son 5 haftada {{count}} gün çalışıldı, toplam {{total}}._one':
-    'An {{count}} Tag in den letzten 5 Wochen gearbeitet, insgesamt {{total}}.',
-  'Son 5 haftada {{count}} gün çalışıldı, toplam {{total}}._other':
-    'An {{count}} Tagen in den letzten 5 Wochen gearbeitet, insgesamt {{total}}.',
+  'Son 6 ay': 'Letzte 6 Monate',
+  'Son 26 haftada {{count}} gün çalışıldı, toplam {{total}}._one':
+    'An {{count}} Tag in den letzten 26 Wochen gearbeitet, insgesamt {{total}}.',
+  'Son 26 haftada {{count}} gün çalışıldı, toplam {{total}}._other':
+    'An {{count}} Tagen in den letzten 26 Wochen gearbeitet, insgesamt {{total}}.',
   'Son adım: SameDesk’i commit attığın repolara kur':
     'Letzter Schritt: Installiere SameDesk in den Repositories, in die du committest',
   'Son girdiğin odalar': 'Zuletzt betretene Räume',
@@ -218,14 +217,12 @@ export default {
   'çalışma yok': 'keine Arbeit',
   çalışılmadı: 'nicht gearbeitet',
   'Şu an {{work}} üzerinde çalışıyor': 'Arbeitet gerade an {{work}}',
-  'İlk adım': 'Erster Schritt',
   'İlk blok günün en zoru. {{min}} dk yeter.': 'Der erste Block ist der schwerste des Tages. {{min}} Min. reichen.',
   'İlk blokla lamba yanar': 'Die Lampe geht mit dem ersten Block an',
   'İlk lambayı sen yak': 'Mach die erste Lampe an',
   'İlk odanı seç': 'Wähle deinen ersten Raum',
   'İlk pomodoronu bitirince takvimin ve rozetlerin dolmaya başlar.':
     'Sobald du deinen ersten Pomodoro beendest, füllen sich Kalender und Abzeichen.',
-  'İlk pomodoroyu bitir': 'Beende deinen ersten Pomodoro',
   İndir: 'Herunterladen',
   'İngilizce küçük harf (a-z), rakam ve alt çizgi.': 'Englische Kleinbuchstaben (a-z), Zahlen und Unterstrich.',
   İpuçları: 'Tipps',
