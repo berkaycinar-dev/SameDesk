@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CALENDAR_WEEKS, DEFAULT_COVER, badgesOf, calendarOf, coverOf, levelOf, longestStreakOf, sampleHistory, seededRandom, streakOf, totalsOf } from '../src/site/profileStats.js'
+import { CALENDAR_WEEKS, DEFAULT_COVER, DEFAULT_PROFILE, normalizeProfile, badgesOf, calendarOf, coverOf, lastDaysOf, levelInfo, levelOf, weeklyTotalsOf, longestStreakOf, sampleHistory, seededRandom, streakOf, totalsOf } from '../src/site/profileStats.js'
 
 // 2026-12-11 cuma
 const NOW = new Date(2026, 11, 11, 15)
@@ -51,19 +51,60 @@ test('takvim 5 hafta × 7 gün, pazartesi başlar, bugünden sonrası future', (
   assert.equal(last[5].future, true)
 })
 
-test('rozetler veriden kazanılır, ilerleme hedefe kırpılır', () => {
-  const earned = (b) => b.filter((x) => x.earned).map((x) => x.id)
-  assert.deepEqual(earned(badgesOf({ history: {}, now: NOW })), [])
+test('rozetler kademeli: eşiğe göre bronzdan elmasa, sonraki eşik ve başlangıç', () => {
+  const none = badgesOf({ history: {} })
+  assert.deepEqual(none.map((x) => x.tier), [-1, -1, -1, -1, -1])
   const b = badgesOf({ history: hist(0, 1, 2), dailyGoal: 50, githubLinked: true, now: NOW })
-  assert.deepEqual(earned(b), ['first', 'streak3', 'github'])
   const byId = Object.fromEntries(b.map((x) => [x.id, x]))
-  assert.deepEqual([byId.streak3.have, byId.streak3.need], [3, 3])
-  assert.deepEqual([byId.streak7.have, byId.streak7.need, byId.streak7.unit], [3, 7, 'gün'])
-  assert.deepEqual([byId.first.have, byId.first.need], [1, 1]) // 6 pomodoro, 1'e kırpılır
-  assert.deepEqual([byId.hours10.have, byId.goals5.have], [2, 3])
+  assert.deepEqual([byId.streak.tier, byId.streak.tierId, byId.streak.from, byId.streak.next], [0, 'bronze', 3, 7])
+  assert.deepEqual([byId.hours.have, byId.hours.tier, byId.hours.next], [2, -1, 10])
+  assert.deepEqual([byId.goals.have, byId.goals.earned], [3, false])
+  assert.deepEqual([byId.github.tierId, byId.github.next], ['single', null])
 })
 
 test('örnek veri aynı adla aynı çıkar', () => {
   assert.deepEqual(sampleHistory(seededRandom('ayse'), NOW), sampleHistory(seededRandom('ayse'), NOW))
   assert.notDeepEqual(sampleHistory(seededRandom('ayse'), NOW), sampleHistory(seededRandom('mehmet'), NOW))
+})
+
+test('seviye saat eşiklerinden, sonuncuda üst sınır yok', () => {
+  assert.deepEqual(levelInfo(0), { level: 1, name: levelInfo(0).name, from: 0, to: 60, pct: 0 })
+  assert.equal(levelInfo(59).level, 1)
+  assert.equal(levelInfo(60).level, 2)
+  assert.equal(levelInfo(180).pct, 50) // 1 sa → 5 sa arasının yarısı
+  assert.equal(levelInfo(500 * 60).to, null)
+  assert.equal(levelInfo(-5).level, 1)
+})
+
+test('profil kaydı doğrulanır: bozuk alan varsayılana, sınırlar kesilir, sıra tamamlanır', () => {
+  assert.deepEqual(normalizeProfile(null), DEFAULT_PROFILE)
+  const p = normalizeProfile({
+    bio: '  merhaba  ',
+    cover: 'cabin',
+    accent: 'mor',
+    featured: ['first', 'bilinmez', 'pomodoro', 'github', 'streak3', 'hours'],
+    order: ['badges', 'stats', 'yok'],
+    show: { calendar: false },
+  })
+  assert.equal(p.bio, 'merhaba')
+  assert.equal('cover' in p, false)
+  assert.equal(p.accent, DEFAULT_PROFILE.accent)
+  assert.deepEqual(p.featured, ['pomodoro', 'github', 'streak']) // eski kimlikler yeni rozete çevrilir
+  assert.deepEqual(p.order, ['badges', 'stats', 'calendar'])
+  assert.deepEqual(p.show, { stats: true, calendar: false, badges: true })
+})
+
+test('haftalık toplamlar pazartesiden, son eleman bu hafta; son günler bugünle biter', () => {
+  // NOW cuma 11 Aralık: bu hafta 7-11 Aralık (geri 0 ve 4), geçen hafta 30 Kasım-6 Aralık (geri 5 ve 11)
+  assert.deepEqual(weeklyTotalsOf(hist(0, 4, 5, 11), 3, NOW), [0, 100, 100])
+  assert.deepEqual(lastDaysOf(hist(0, 2), 4, NOW), [false, true, false, true])
+})
+
+test('kademe yükselir, en üstte sonraki eşik yok; seri en uzun seriden, geri gitmez', () => {
+  const long = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [day(i + 3), { minutes: 120, pomodoros: 4 }]))
+  const byId = Object.fromEntries(badgesOf({ history: long, now: NOW }).map((x) => [x.id, x]))
+  assert.equal(byId.streak.tierId, 'gold') // bugün çalışılmadı, en uzun seri 30
+  assert.deepEqual([byId.hours.tierId, byId.pomodoro.tierId], ['silver', 'silver']) // 60 sa, 120 pomodoro
+  const top = badgesOf({ history: { [day(0)]: { minutes: 60 * 1000, pomodoros: 2000 } } })
+  assert.deepEqual([top[1].tierId, top[1].next, top[2].tierId], ['diamond', null, 'diamond'])
 })
