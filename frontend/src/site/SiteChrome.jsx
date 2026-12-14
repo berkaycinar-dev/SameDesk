@@ -82,6 +82,7 @@ export function ModeToggle({ pref, onChange }) {
 const USER_COPY = {
   label: (name) => t('Hesap menüsü: {{name}}', { name }),
   get profile() { return t('Profilim') },
+  get avatar() { return t('Avatarım') },
   get settings() { return t('Ayarlar') },
   get help() { return t('Yardım / Geri bildirim') },
   get logout() { return t('Çıkış yap') },
@@ -103,8 +104,8 @@ const ICON_LOGOUT = 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12
 
 // Hesap menüsü: üst sağdaki ad ve baş harf. Fare üstüne gelince açılır (kısa gecikmeyle kapanır, kutuya
 // geçerken kapanmasın); tıklama, dokunma ve klavye de açar. Esc kapatır ve odağı düğmeye verir, dışarı
-// tıklama kapatır. İçinde: ad ve kullanıcı adı, Profilim (hesap ayarları), Ayarlar,
-// Yardım / Geri bildirim ve Çıkış yap. Avatarım menüde yok (sekmelerde var).
+// tıklama kapatır. İçinde: ad ve kullanıcı adı, Profilim, Avatarım, Ayarlar,
+// Yardım / Geri bildirim ve Çıkış yap.
 function UserMenu({ user, avatar, page, onGo, onLogout }) {
   const [open, setOpen] = useState(false)
   const wrapRef = useRef(null)
@@ -182,6 +183,10 @@ function UserMenu({ user, avatar, page, onGo, onLogout }) {
         <NavLink to="profil" onGo={go} className="user-menu__item" aria-current={page === 'profil' ? 'page' : undefined}>
           <MenuIcon d={ICON_PROFILE} />
           {USER_COPY.profile}
+        </NavLink>
+        <NavLink to="avatar" onGo={go} className="user-menu__item" aria-current={page === 'avatar' ? 'page' : undefined}>
+          <MenuIcon d={ICON_AVATAR} />
+          {USER_COPY.avatar}
         </NavLink>
         <NavLink to="ayarlar" onGo={go} className="user-menu__item" aria-current={page === 'ayarlar' ? 'page' : undefined}>
           <MenuIcon d={ICON_SETTINGS} />
