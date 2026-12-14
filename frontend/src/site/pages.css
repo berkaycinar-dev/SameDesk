@@ -2547,7 +2547,8 @@ p.invite-code {
   text-align: right;
 }
 
-.field .volume input[type='range'] {
+.field .volume input[type='range'],
+.settings .volume input[type='range'] {
   width: 100%;
   min-height: 0;
   height: 6px;
@@ -3676,24 +3677,6 @@ p.legal__other {
   margin: 0 auto;
 }
 
-/* Hesap ayarları: başlık diğer sayfalarla aynı sol kenarda. Dar ekranda kartlar tek sütun alt alta; geniş
-   ekranda iki sütun (Profil, Giriş bilgileri, GitHub | Şifre, Oturum), sağda boş alan kalmaz */
-.account--profile .account__stack {
-  align-items: start;
-}
-
-.account__col {
-  display: grid;
-  gap: 20px;
-  min-width: 0;
-}
-
-@media (min-width: 1000px) {
-  .account--profile .account__stack {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 .account__stack {
   display: grid;
   gap: 20px;
@@ -3736,19 +3719,19 @@ p.legal__other {
   height: auto;
 }
 
-.site .account__card h2 {
+.site .account__card :is(h2, h3) {
   margin: 0;
   font-size: var(--text-title-s);
 }
 
 /* kart başlığı simgesi: başlıkla aynı satırda, sessiz */
-.site .account__card h2:has(> .icon) {
+.site .account__card :is(h2, h3):has(> .icon) {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
-.account__card h2 > .icon {
+.account__card :is(h2, h3) > .icon {
   flex: none;
   color: var(--muted);
 }
@@ -4139,7 +4122,8 @@ p.account__saved {
   font-size: var(--text-label);
 }
 
-.keys-help kbd {
+.keys-help kbd,
+.settings__keys kbd {
   min-width: 26px;
   padding: 2px 7px;
   border-radius: var(--radius-block);
@@ -7073,5 +7057,202 @@ ul.create-room__race-note li::before {
 
   .timer-card__icon svg {
     transition: none;
+  }
+}
+
+/* Ayarlar ek bölümleri (Ses, Kısayollar, Oda sahnesi): seçenek çok olunca düğmeler alt satıra iner */
+.settings .settings__wrap {
+  flex-wrap: wrap;
+}
+
+.settings__volume {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.settings__volume .volume {
+  grid-template-columns: minmax(160px, 1fr) 32px;
+  width: 260px;
+  margin-top: 0;
+}
+
+.site .settings__lead {
+  margin: 0;
+  font-size: var(--text-label);
+}
+
+/* ---------- Ayarlar yan menüsü (SettingsNav.jsx): solda yapışkan bölüm listesi, sağda tek sütun kartlar ---------- */
+.settings-nav {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 40px;
+  align-items: start;
+}
+
+.settings-nav__body {
+  max-width: 760px;
+}
+
+.settings-nav .account__stack {
+  display: flex;
+  flex-direction: column;
+  gap: 56px;
+}
+
+.account__group {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* grup başlığı: Rubik 22 (pixel-l) ve tek satır özet; kartlardan bir nefes uzakta */
+.settings__group-head {
+  display: grid;
+  gap: 4px;
+  padding: 0 4px 4px;
+}
+
+.site .settings__group-head h2 {
+  margin: 0;
+  font-family: var(--font-pixel);
+  font-size: var(--pixel-l);
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.site .settings__group-head p {
+  margin: 0;
+  font-size: var(--text-label);
+}
+
+.settings-nav .account__card {
+  scroll-margin-top: 24px;
+}
+
+/* Menü 9 bölümle ekrana sığar; sığmayan kısa pencerede kaydırma çubuğu çizilmeden kayar (tekerlek,
+   dokunma, Sekme tuşu). Çubuk başlıkların yanında duruyordu. */
+.settings-nav__menu {
+  position: sticky;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-height: calc(100vh - 48px);
+  padding-right: 16px;
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+  scrollbar-width: none;
+}
+
+.settings-nav__menu::-webkit-scrollbar {
+  display: none;
+}
+
+.settings-nav__group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-nav__group-label {
+  margin: 0 0 4px;
+  padding: 0 14px;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  font-weight: 600;
+}
+
+/* menü öğesi: simge + ad; seçili öğe bir blok yükselir (Raised Selection), terakota yok */
+.settings-nav__menu button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control-sm);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-control);
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+}
+
+.settings-nav__menu button:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.settings-nav__menu button[aria-current='true'] {
+  border-color: var(--line-strong);
+  background: var(--surface);
+  box-shadow: var(--voxel-face);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.settings-nav__icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted);
+}
+
+.settings-nav__icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.settings-nav__menu button[aria-current='true'] .settings-nav__icon {
+  color: var(--text);
+}
+
+/* Dar ekran: menü üstte yapışkan, yatay kayan tek sıra (çubuksuz). Grup adı sıranın içinde küçük etiket;
+   sağ kenar solarak devamı olduğunu söyler. Seçili bölüm görünür kalacak şekilde kaydırılır (SettingsNav). */
+@media (max-width: 799px) {
+  .settings-nav {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .settings-nav__menu {
+    top: 0;
+    z-index: 3;
+    flex-direction: row;
+    gap: 12px;
+    max-height: none;
+    margin: 0 calc(-1 * var(--page-gutter));
+    padding: 8px var(--page-gutter);
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    background: var(--page-base);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
+  }
+
+  .settings-nav__group {
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .settings-nav__group-label {
+    margin: 0;
+    padding: 0 4px;
+    white-space: nowrap;
+  }
+
+  .settings-nav__menu button {
+    min-height: 44px;
+  }
+
+  .settings-nav .account__card,
+  .settings__group-head {
+    scroll-margin-top: 76px;
   }
 }

@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { CALENDAR_WEEKS, DEFAULT_COVER, badgesOf, calendarOf, coverOf, levelOf, longestStreakOf, sampleHistory, seededRandom, streakOf, totalsOf } from '../src/site/profileStats.js'
+
+// 2026-12-11 cuma
+const NOW = new Date(2026, 11, 11, 15)
+const day = (back) => {
+  const d = new Date(2026, 11, 11 - back)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+const hist = (...backs) => Object.fromEntries(backs.map((b) => [day(b), { minutes: 50, pomodoros: 2 }]))
+
+test('seri bugünden ya da bugün boşsa dünden geriye sayılır, boş günde kopar', () => {
+  assert.equal(streakOf(hist(0, 1, 2, 4), NOW), 3)
+  assert.equal(streakOf(hist(1, 2), NOW), 2)
+  assert.equal(streakOf(hist(2, 3), NOW), 0)
+  assert.equal(streakOf({}, NOW), 0)
+})
+
+test('en uzun seri boşlukta kopar, ay sınırını geçer', () => {
+  assert.equal(longestStreakOf(hist(0, 1, 2, 4, 5, 6, 7)), 4)
+  assert.equal(longestStreakOf({ '2026-11-30': { minutes: 25 }, '2026-12-01': { minutes: 25 }, '2026-12-03': { minutes: 0 } }), 2)
+  assert.equal(longestStreakOf({}), 0)
+})
+
+test('kapak: bilinen renk kalır, eski tema adı ve bozuk değer varsayılana düşer', () => {
+  assert.equal(coverOf('bal'), 'bal')
+  assert.equal(coverOf('library'), DEFAULT_COVER)
+  assert.equal(coverOf(undefined), DEFAULT_COVER)
+  assert.equal(coverOf({}), DEFAULT_COVER)
+})
+
+test('toplamlar ve seviye eşikleri', () => {
+  assert.deepEqual(totalsOf(hist(0, 1)), { minutes: 100, pomodoros: 4, best: 50, bestDay: day(0), days: 2 })
+  assert.deepEqual([0, 10, 30, 60, 120].map(levelOf), [0, 1, 2, 3, 4])
+})
+
+test('takvim 5 hafta × 7 gün, pazartesi başlar, bugünden sonrası future', () => {
+  const cal = calendarOf(hist(0), NOW)
+  assert.equal(cal.length, CALENDAR_WEEKS)
+  assert.ok(cal.every((w) => w.length === 7))
+  const last = cal[CALENDAR_WEEKS - 1]
+  assert.equal(last[0].key, day(4)) // pazartesi
+  assert.equal(last[4].key, day(0)) // cuma = bugün
+  assert.equal(last[4].level, 2)
+  assert.equal(last[4].future, false)
+  assert.equal(last[4].today, true)
+  assert.equal(last[4].pomodoros, 2)
+  assert.equal(last[4].date, 11)
+  assert.equal(last[3].today, false)
+  assert.equal(last[5].future, true)
+})
+
+test('rozetler veriden kazanılır, ilerleme hedefe kırpılır', () => {
+  const earned = (b) => b.filter((x) => x.earned).map((x) => x.id)
+  assert.deepEqual(earned(badgesOf({ history: {}, now: NOW })), [])
+  const b = badgesOf({ history: hist(0, 1, 2), dailyGoal: 50, githubLinked: true, now: NOW })
+  assert.deepEqual(earned(b), ['first', 'streak3', 'github'])
+  const byId = Object.fromEntries(b.map((x) => [x.id, x]))
+  assert.deepEqual([byId.streak3.have, byId.streak3.need], [3, 3])
+  assert.deepEqual([byId.streak7.have, byId.streak7.need, byId.streak7.unit], [3, 7, 'gün'])
+  assert.deepEqual([byId.first.have, byId.first.need], [1, 1]) // 6 pomodoro, 1'e kırpılır
+  assert.deepEqual([byId.hours10.have, byId.goals5.have], [2, 3])
+})
+
+test('örnek veri aynı adla aynı çıkar', () => {
+  assert.deepEqual(sampleHistory(seededRandom('ayse'), NOW), sampleHistory(seededRandom('ayse'), NOW))
+  assert.notDeepEqual(sampleHistory(seededRandom('ayse'), NOW), sampleHistory(seededRandom('mehmet'), NOW))
+})

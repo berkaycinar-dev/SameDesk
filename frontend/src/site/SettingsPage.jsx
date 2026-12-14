@@ -1,21 +1,33 @@
-import { useState } from 'react'
-import { setQuality, setRoomMotion, setShafts, useQuality, useRoomMotionPref, useShaftsPref } from '../rooms/core/quality'
-import { CHIME_LEVELS, useChimePref } from './ambient'
+import { useEffect, useState } from 'react'
+import { setQuality, setRoomMotion, setShafts, setTimeMode, useQuality, useRoomMotionPref, useShaftsPref, useTimeMode } from '../rooms/core/quality'
+import { TIME_LABELS, TIME_MODES } from '../rooms/core/timeOfDay'
+import { CHIME_LEVELS, SOUNDS, playAmbient, setAmbientVolume, stopAmbient, useChimePref } from './ambient'
 import Icon from './AvatarIcons'
+import { AccountCard, ProfileCard } from './AccountPage'
+import SettingsNav from './SettingsNav'
 import { GoalDialog } from './GoalPanel'
 import { goalPercent } from './goals'
 import useNotifyPref from './notify'
 import { useAutoAwayPref } from './autoAway'
 import { AUTO_AWAY_MS } from './roomPresence'
+import { loadMyRoom, saveMyRoom } from './myRoom'
+import { KEYS_COPY } from './shortcuts'
 import { ModeChoice } from './SiteChrome'
 import { PRESETS, formatMinutes } from './usePomodoro'
 import { weekOf } from './weekStats'
 
-// Ayarlar: header'daki hesap menüsünden açılır. Siteyle ilgili tercihler tek yerde: görünüm, dil, sayaç ve
-// çalışma hedefleri. Hesapla ilgili olanlar (ad, şifre) Hesap ayarları'nda kalır.
+// Ayarlar: header'daki hesap menüsünden ve Profil sayfasından açılır; /hesap adresi Hesap grubunda açar. Üç grup,
+// sık kullanılan önce: Odak (sayaç, hedefler, kısayollar), Oda (görünüm ve dil, oda sahnesi, ses),
+// Hesap (profil; giriş ve bağlantılar: e-posta, şifre, GitHub, oturum; gizlilik ve veri).
 // Dil: site şimdilik yalnızca Türkçe; English görünür ama pasif (aria-disabled: odaklanır, notu okunur).
 const SETTINGS_COPY = {
   title: 'Ayarlar',
+  groups: { hesap: 'Hesap', odak: 'Odak', oda: 'Oda' },
+  groupLeads: {
+    odak: 'Sayaç, hedefler ve kısayollar.',
+    oda: 'Görünüm, oda sahnesi ve ses.',
+    hesap: 'Profil, giriş, bağlantılar ve verilerin.',
+  },
   look: 'Görünüm',
   language: 'Dil',
   languageGroup: 'Site dili',
@@ -32,6 +44,34 @@ const SETTINGS_COPY = {
   roomMotionGroup: 'Oda animasyonları',
   roomMotionHint: 'Ateş, buhar, kuşlar ve yürüyen kişiler. Kapalıyken oda durgun çizilir; pil ve dikkat için.',
   roomMotionSystem: 'Cihazında “hareketi azalt” açık: oda animasyonları zaten kapalı.',
+  scene: 'Oda sahnesi',
+  timeOfDay: 'Gün zamanı',
+  timeOfDayGroup: 'Odaların gün zamanı',
+  timeOfDayHint: 'Otomatik saate göre değişir. Odadaki gün zamanı düğmesiyle aynı seçim.',
+  sound: 'Ses',
+  ambient: 'Odam ortam sesi',
+  ambientGroup: 'Odam’da çalan ortam sesi',
+  ambientHint: 'Odam’a girince çalar. Ortak odalarda ortam sesi yok.',
+  ambientOff: 'Kapalı',
+  volume: 'Ses düzeyi',
+  listen: 'Dinle',
+  stop: 'Durdur',
+  keys: 'Klavye kısayolları',
+  keysList: 'Odada bu listeyi aç',
+  keysShared: (what) => `${what} (ortak oda)`,
+  keysHint: 'Odadayken çalışır; yazı yazarken kapalıdır.',
+  privacy: 'Gizlilik ve veri',
+  visibility: 'Profilimi kimler görebilir',
+  visibilityGroup: 'Profil görünürlüğü',
+  visibilityHint: 'Seçim şimdilik bu tarayıcıda saklanır. Profiller başkalarına açıldığında geçerli olacak.',
+  visibilityOptions: { everyone: 'Herkes', rooms: 'Oda arkadaşlarım', me: 'Yalnızca ben' },
+  hints: 'İpuçları',
+  hintsHint: 'Sayfalardaki ilk ziyaret ipuçlarını yeniden göster.',
+  hintsReset: 'Yeniden göster',
+  hintsDone: 'İpuçları bir sonraki ziyarette yeniden görünür.',
+  download: 'Verilerimi indir',
+  downloadHint: 'Bu tarayıcıdaki odak geçmişin, hedeflerin, avatarın, profilin ve Odam ayarların tek bir JSON dosyasında.',
+  downloadBtn: 'İndir',
   chime: 'Aşama sesi',
   chimeGroup: 'Odak ya da mola bitince çalan zil',
   chimeHint: 'Odak ya da mola bitince kısa zil. Seçince bir kez çalar.',
@@ -87,9 +127,20 @@ const TIMER_MODES = [
   { id: 'stopwatch', label: 'Kronometre' },
 ]
 
-function Row({ label, hint, children }) {
+// grup başlığı ve tek satırlık özeti: kartların üstünde, yan menüdeki grup adıyla aynı
+function GroupHead({ id }) {
   return (
-    <div className="account__row">
+    <div className="settings__group-head">
+      <h2 id={`ayarGrup-${id}`}>{SETTINGS_COPY.groups[id]}</h2>
+      <p className="site-muted">{SETTINGS_COPY.groupLeads[id]}</p>
+    </div>
+  )
+}
+
+// stack: seçenekler çok, denetim etiketin altında tam genişlikte durur (sağa sıkışıp kaymaz)
+function Row({ label, hint, stack = false, children }) {
+  return (
+    <div className={`account__row${stack ? ' account__row--stack' : ''}`}>
       <div className="account__row-text">
         <span className="account__row-label">{label}</span>
         {hint && <span className="site-muted">{hint}</span>}
@@ -99,14 +150,14 @@ function Row({ label, hint, children }) {
   )
 }
 
-export default function SettingsPage({ modePref, onModeChange, timer, timerMode, onTimerModeChange, goals, onGoalsChange }) {
+export default function SettingsPage({ start = null, user, onUserChange, onLogout, github = null, onGithubChange, modePref, onModeChange, timer, timerMode, onTimerModeChange, goals, onGoalsChange }) {
   const [goalsOpen, setGoalsOpen] = useState(false)
   const quality = useQuality()
   const shafts = useShaftsPref()
   const roomMotion = useRoomMotionPref()
   // sistem ayarı da odaları durdurur: anahtar açık görünse de hareket yok, not bunu söyler
   const systemReduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-  const [chimeLevel, setChimeLevel] = useChimePref()
+  const timeMode = useTimeMode()
   // pomodoro süresi yalnızca sayaç baştayken değişir (usePomodoro.setPreset)
   const presetLocked = !timer.fresh
   const notify = useNotifyPref()
@@ -120,141 +171,338 @@ export default function SettingsPage({ modePref, onModeChange, timer, timerMode,
       <div className="page-head">
         <h1>{SETTINGS_COPY.title}</h1>
       </div>
-      <div className="account__grid">
-        {/* geniş ekranda solda Görünüm ve hedefler, sağda uzun Sayaç kartı: sütunlar yakın boyda biter */}
-        <div className="account__col">
-          <section className="site-card account__card" aria-labelledby="ayarGorunum">
-            <h2 id="ayarGorunum">
-              <Icon name="sunMoon" size={20} />
-              {SETTINGS_COPY.look}
-            </h2>
-            <div className="account__rows">
-              <Row label={SETTINGS_COPY.theme}>
-                <ModeChoice pref={modePref} onChange={onModeChange} />
-              </Row>
-              <Row label={SETTINGS_COPY.language} hint={<span id="ayarDilNot">{SETTINGS_COPY.languageHint}</span>}>
-                <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.languageGroup}>
-                  {LANGUAGES.map((l) =>
-                    l.ready ? (
-                      <button key={l.id} type="button" lang={l.id} aria-pressed="true">
-                        {l.label}
+      <SettingsNav start={start}>
+        {/* sık kullanılan önce: Odak, Oda, Hesap. Grup adı gövdede başlık, yan menüde etiket (data-label) */}
+        <div className="account__stack">
+          <div className="account__group" data-group="odak" data-label={SETTINGS_COPY.groups.odak}>
+            <GroupHead id="odak" />
+            <section className="site-card account__card" aria-labelledby="ayarSayac">
+              <h3 id="ayarSayac">
+                <Icon name="stopwatch" size={20} />
+                {SETTINGS_COPY.timer}
+              </h3>
+              <div className="account__rows">
+                <Row label={SETTINGS_COPY.mode}>
+                  <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.modeGroup}>
+                    {TIMER_MODES.map((m) => (
+                      <button key={m.id} type="button" aria-pressed={timerMode === m.id} onClick={() => onTimerModeChange(m.id)}>
+                        {m.label}
                       </button>
-                    ) : (
-                      <button key={l.id} type="button" lang={l.id} aria-pressed="false" aria-disabled="true" aria-describedby="ayarDilNot">
-                        {l.label}
-                        <span className="settings__soon" lang="tr">{SETTINGS_COPY.soon}</span>
+                    ))}
+                  </div>
+                </Row>
+                <Row label={SETTINGS_COPY.preset} hint={presetLocked ? SETTINGS_COPY.presetLocked : null}>
+                  <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.presetGroup}>
+                    {PRESETS.map((p) => (
+                      <button key={p.id} type="button" aria-pressed={timer.preset === p.id} disabled={presetLocked && timer.preset !== p.id} onClick={() => timer.setPreset(p.id)}>
+                        {p.label}
                       </button>
-                    ),
-                  )}
-                </div>
-              </Row>
-              <Row label={SETTINGS_COPY.quality} hint={SETTINGS_COPY.qualityHint}>
-                <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.qualityGroup}>
-                  {QUALITY_OPTIONS.map((q) => (
-                    <button key={q.id} type="button" aria-pressed={quality === q.id} onClick={() => setQuality(q.id)}>
-                      {q.label}
+                    ))}
+                  </div>
+                </Row>
+                <Row label={SETTINGS_COPY.autoAway} hint={SETTINGS_COPY.autoAwayHint(AUTO_AWAY_MS / 60_000)}>
+                  <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.autoAwayGroup}>
+                    {[false, true].map((on) => (
+                      <button key={String(on)} type="button" aria-pressed={autoAway === on} onClick={() => setAutoAway(on)}>
+                        {on ? SETTINGS_COPY.on : SETTINGS_COPY.off}
+                      </button>
+                    ))}
+                  </div>
+                </Row>
+                <Row label={SETTINGS_COPY.notify} hint={notifyHint}>
+                  <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.notifyGroup}>
+                    <button type="button" aria-pressed={!notify.on} onClick={() => notify.setOn(false)}>
+                      {SETTINGS_COPY.off}
                     </button>
-                  ))}
-                </div>
-              </Row>
-              <Row label={SETTINGS_COPY.shafts} hint={SETTINGS_COPY.shaftsHint}>
-                <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.shaftsGroup}>
-                  {[false, true].map((on) => (
-                    <button key={String(on)} type="button" aria-pressed={shafts === on} disabled={quality !== 'high'} onClick={() => setShafts(on)}>
-                      {on ? SETTINGS_COPY.on : SETTINGS_COPY.off}
+                    <button type="button" aria-pressed={notify.on} disabled={notifyBlocked} onClick={() => notify.setOn(true)}>
+                      {SETTINGS_COPY.on}
                     </button>
-                  ))}
-                </div>
-              </Row>
-              <Row label={SETTINGS_COPY.roomMotion} hint={systemReduce ? SETTINGS_COPY.roomMotionSystem : SETTINGS_COPY.roomMotionHint}>
-                <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.roomMotionGroup}>
-                  {[false, true].map((on) => (
-                    <button key={String(on)} type="button" aria-pressed={roomMotion === on} onClick={() => setRoomMotion(on)}>
-                      {on ? SETTINGS_COPY.on : SETTINGS_COPY.off}
-                    </button>
-                  ))}
-                </div>
-              </Row>
-            </div>
-          </section>
-
-          <section className="site-card account__card" aria-labelledby="ayarHedef">
-            <h2 id="ayarHedef">
-              <Icon name="flag" size={20} />
-              {SETTINGS_COPY.goals}
-            </h2>
-            <div className="account__rows">
-              <Row label={SETTINGS_COPY.daily}>
-                <GoalValue label={SETTINGS_COPY.daily} minutes={timer.stats.minutes} goal={goals.daily} />
-              </Row>
-              <Row label={SETTINGS_COPY.weekly}>
-                <GoalValue label={SETTINGS_COPY.weekly} minutes={weekOf(timer.history ?? {}).total} goal={goals.weekly} />
-              </Row>
-            </div>
-            <div className="account__actions">
-              <button type="button" className="site-btn" onClick={() => setGoalsOpen(true)}>
-                {SETTINGS_COPY.edit}
-              </button>
-            </div>
-          </section>
-        </div>
-
-        <section className="site-card account__card" aria-labelledby="ayarSayac">
-          <h2 id="ayarSayac">
-            <Icon name="stopwatch" size={20} />
-            {SETTINGS_COPY.timer}
-          </h2>
-          <div className="account__rows">
-            <Row label={SETTINGS_COPY.mode}>
-              <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.modeGroup}>
-                {TIMER_MODES.map((m) => (
-                  <button key={m.id} type="button" aria-pressed={timerMode === m.id} onClick={() => onTimerModeChange(m.id)}>
-                    {m.label}
-                  </button>
-                ))}
+                  </div>
+                </Row>
               </div>
-            </Row>
-            <Row label={SETTINGS_COPY.preset} hint={presetLocked ? SETTINGS_COPY.presetLocked : null}>
-              <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.presetGroup}>
-                {PRESETS.map((p) => (
-                  <button key={p.id} type="button" aria-pressed={timer.preset === p.id} disabled={presetLocked && timer.preset !== p.id} onClick={() => timer.setPreset(p.id)}>
-                    {p.label}
-                  </button>
-                ))}
+            </section>
+            <section className="site-card account__card" aria-labelledby="ayarHedef">
+              <h3 id="ayarHedef">
+                <Icon name="flag" size={20} />
+                {SETTINGS_COPY.goals}
+              </h3>
+              <div className="account__rows">
+                <Row label={SETTINGS_COPY.daily}>
+                  <GoalValue label={SETTINGS_COPY.daily} minutes={timer.stats.minutes} goal={goals.daily} />
+                </Row>
+                <Row label={SETTINGS_COPY.weekly}>
+                  <GoalValue label={SETTINGS_COPY.weekly} minutes={weekOf(timer.history ?? {}).total} goal={goals.weekly} />
+                </Row>
               </div>
-            </Row>
-            <Row label={SETTINGS_COPY.autoAway} hint={SETTINGS_COPY.autoAwayHint(AUTO_AWAY_MS / 60_000)}>
-              <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.autoAwayGroup}>
-                {[false, true].map((on) => (
-                  <button key={String(on)} type="button" aria-pressed={autoAway === on} onClick={() => setAutoAway(on)}>
-                    {on ? SETTINGS_COPY.on : SETTINGS_COPY.off}
-                  </button>
-                ))}
-              </div>
-            </Row>
-            <Row label={SETTINGS_COPY.chime} hint={SETTINGS_COPY.chimeHint}>
-              <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.chimeGroup}>
-                {CHIME_LEVELS.map((l) => (
-                  <button key={l} type="button" aria-pressed={chimeLevel === l} onClick={() => setChimeLevel(l)}>
-                    {SETTINGS_COPY.chimeLevels[l]}
-                  </button>
-                ))}
-              </div>
-            </Row>
-            <Row label={SETTINGS_COPY.notify} hint={notifyHint}>
-              <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.notifyGroup}>
-                <button type="button" aria-pressed={!notify.on} onClick={() => notify.setOn(false)}>
-                  {SETTINGS_COPY.off}
-                </button>
-                <button type="button" aria-pressed={notify.on} disabled={notifyBlocked} onClick={() => notify.setOn(true)}>
-                  {SETTINGS_COPY.on}
+              <div className="account__actions">
+                <button type="button" className="site-btn" onClick={() => setGoalsOpen(true)}>
+                  {SETTINGS_COPY.edit}
                 </button>
               </div>
-            </Row>
+            </section>
+            <KeysCard />
           </div>
-        </section>
-      </div>
+          <div className="account__group" data-group="oda" data-label={SETTINGS_COPY.groups.oda}>
+            <GroupHead id="oda" />
+            <section className="site-card account__card" aria-labelledby="ayarGorunum">
+              <h3 id="ayarGorunum">
+                <Icon name="sunMoon" size={20} />
+                {SETTINGS_COPY.look}
+              </h3>
+              <div className="account__rows">
+                <Row label={SETTINGS_COPY.theme}>
+                  <ModeChoice pref={modePref} onChange={onModeChange} />
+                </Row>
+                <Row label={SETTINGS_COPY.language} hint={<span id="ayarDilNot">{SETTINGS_COPY.languageHint}</span>}>
+                  <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.languageGroup}>
+                    {LANGUAGES.map((l) =>
+                      l.ready ? (
+                        <button key={l.id} type="button" lang={l.id} aria-pressed="true">
+                          {l.label}
+                        </button>
+                      ) : (
+                        <button key={l.id} type="button" lang={l.id} aria-pressed="false" aria-disabled="true" aria-describedby="ayarDilNot">
+                          {l.label}
+                          <span className="settings__soon" lang="tr">{SETTINGS_COPY.soon}</span>
+                        </button>
+                      ),
+                    )}
+                  </div>
+                </Row>
+              </div>
+            </section>
+            <section className="site-card account__card" aria-labelledby="ayarSahne">
+              <h3 id="ayarSahne">
+                <Icon name="image" size={20} />
+                {SETTINGS_COPY.scene}
+              </h3>
+              <div className="account__rows">
+                <Row label={SETTINGS_COPY.timeOfDay} hint={SETTINGS_COPY.timeOfDayHint} stack>
+                  <div className="mode-choice settings__wrap" role="group" aria-label={SETTINGS_COPY.timeOfDayGroup}>
+                    {TIME_MODES.map((m) => (
+                      <button key={m} type="button" aria-pressed={timeMode === m} onClick={() => setTimeMode(m)}>
+                        {TIME_LABELS[m]}
+                      </button>
+                    ))}
+                  </div>
+                </Row>
+                <Row label={SETTINGS_COPY.quality} hint={SETTINGS_COPY.qualityHint}>
+                  <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.qualityGroup}>
+                    {QUALITY_OPTIONS.map((q) => (
+                      <button key={q.id} type="button" aria-pressed={quality === q.id} onClick={() => setQuality(q.id)}>
+                        {q.label}
+                      </button>
+                    ))}
+                  </div>
+                </Row>
+                <Row label={SETTINGS_COPY.shafts} hint={SETTINGS_COPY.shaftsHint}>
+                  <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.shaftsGroup}>
+                    {[false, true].map((on) => (
+                      <button key={String(on)} type="button" aria-pressed={shafts === on} disabled={quality !== 'high'} onClick={() => setShafts(on)}>
+                        {on ? SETTINGS_COPY.on : SETTINGS_COPY.off}
+                      </button>
+                    ))}
+                  </div>
+                </Row>
+                <Row label={SETTINGS_COPY.roomMotion} hint={systemReduce ? SETTINGS_COPY.roomMotionSystem : SETTINGS_COPY.roomMotionHint}>
+                  <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.roomMotionGroup}>
+                    {[false, true].map((on) => (
+                      <button key={String(on)} type="button" aria-pressed={roomMotion === on} onClick={() => setRoomMotion(on)}>
+                        {on ? SETTINGS_COPY.on : SETTINGS_COPY.off}
+                      </button>
+                    ))}
+                  </div>
+                </Row>
+              </div>
+            </section>
+            <SoundCard user={user} />
+          </div>
+          <div className="account__group" data-group="hesap" data-label={SETTINGS_COPY.groups.hesap}>
+            <GroupHead id="hesap" />
+            <ProfileCard user={user} onUserChange={onUserChange} />
+            <AccountCard user={user} github={github} onGithubChange={onGithubChange} onLogout={onLogout} />
+            <PrivacyCard user={user} />
+          </div>
+        </div>
+      </SettingsNav>
       <GoalDialog open={goalsOpen} goals={goals} onSave={onGoalsChange} onClose={() => setGoalsOpen(false)} />
     </div>
+  )
+}
+
+// Ses: Odam'ın ortam sesi ve düzeyi (myRoom, kullanıcı başına bu tarayıcıda) ve aşama zili.
+// Dinle önizlemedir; sayfadan çıkınca ya da Durdur'la susar.
+function SoundCard({ user }) {
+  const [room, setRoom] = useState(() => loadMyRoom(user))
+  const [listening, setListening] = useState(false)
+  const [chimeLevel, setChimeLevel] = useChimePref()
+  const update = (patch) => {
+    const next = { ...room, ...patch }
+    setRoom(next)
+    saveMyRoom(user, next)
+    if (!listening) return
+    if ('sound' in patch) {
+      if (next.sound) playAmbient(next.sound, next.volume)
+      else {
+        stopAmbient()
+        setListening(false)
+      }
+    } else setAmbientVolume(next.volume)
+  }
+  const toggle = () => {
+    if (listening) stopAmbient()
+    else playAmbient(room.sound, room.volume)
+    setListening(!listening)
+  }
+  useEffect(() => stopAmbient, [])
+  const pct = Math.round(room.volume * 100)
+  return (
+    <section className="site-card account__card" aria-labelledby="ayarSes">
+      <h3 id="ayarSes">
+        <Icon name="volume" size={20} />
+        {SETTINGS_COPY.sound}
+      </h3>
+      <div className="account__rows">
+        <Row label={SETTINGS_COPY.ambient} hint={SETTINGS_COPY.ambientHint} stack>
+          <div className="mode-choice settings__wrap" role="group" aria-label={SETTINGS_COPY.ambientGroup}>
+            {[{ id: null, label: SETTINGS_COPY.ambientOff }, ...SOUNDS].map((o) => (
+              <button key={o.id ?? 'off'} type="button" aria-pressed={room.sound === o.id} onClick={() => update({ sound: o.id })}>
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </Row>
+        <Row label={SETTINGS_COPY.volume}>
+          <div className="settings__volume">
+            <div className="volume">
+              <input type="range" min="0" max="100" value={pct} aria-label={SETTINGS_COPY.volume} onChange={(e) => update({ volume: Number(e.target.value) / 100 })} style={{ '--fill': `${pct}%` }} />
+              <span className="volume__value">{pct}</span>
+            </div>
+            <button type="button" className="site-btn" aria-pressed={listening} disabled={!room.sound} onClick={toggle}>
+              {listening ? SETTINGS_COPY.stop : SETTINGS_COPY.listen}
+            </button>
+          </div>
+        </Row>
+        <Row label={SETTINGS_COPY.chime} hint={SETTINGS_COPY.chimeHint}>
+          <div className="mode-choice" role="group" aria-label={SETTINGS_COPY.chimeGroup}>
+            {CHIME_LEVELS.map((l) => (
+              <button key={l} type="button" aria-pressed={chimeLevel === l} onClick={() => setChimeLevel(l)}>
+                {SETTINGS_COPY.chimeLevels[l]}
+              </button>
+            ))}
+          </div>
+        </Row>
+      </div>
+    </section>
+  )
+}
+
+// Klavye kısayolları: odadaki "?" listesinin aynısı (RoomStage.KEYS_COPY), burada her zaman açık.
+function KeysCard() {
+  return (
+    <section className="site-card account__card" aria-labelledby="ayarKisayol">
+      <h3 id="ayarKisayol">
+        <Icon name="keyboard" size={20} />
+        {SETTINGS_COPY.keys}
+      </h3>
+      <p className="site-muted settings__lead">{SETTINGS_COPY.keysHint}</p>
+      <dl className="keys-help__list settings__keys">
+        {KEYS_COPY.list.map((row) => (
+          <div key={row.what} className="keys-help__row">
+            <dt>
+              {row.keys.map((k) => (
+                <kbd key={k}>{k}</kbd>
+              ))}
+            </dt>
+            <dd>{row.keys[0] === '?' ? SETTINGS_COPY.keysList : row.away ? SETTINGS_COPY.keysShared(row.what) : row.what}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}
+
+// shortcut: görünürlük yalnızca bu tarayıcıda; başkasının profili sunucudan gelince sunucuya taşınmalı
+const VISIBILITY_KEY = 'samedesk.profileVisibility'
+const HINTS_KEY = 'samedesk.seen-hints' // useFirstVisit ile aynı anahtar
+
+// İndirilen veri: yalnızca kullanıcının kendi içeriği. Oturum, jeton ve dönüş adresleri bilerek dışarıda.
+const EXPORT_PREFIXES = ['samedesk.focus-', 'samedesk.avatar', 'samedesk.myroom.', 'samedesk.goals.', 'samedesk.profile']
+
+function readStore(key, fallback) {
+  try {
+    return localStorage.getItem(key) ?? fallback
+  } catch {
+    return fallback
+  }
+}
+
+function downloadData(user) {
+  const data = {}
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i)
+    if (!EXPORT_PREFIXES.some((p) => k.startsWith(p))) continue
+    try {
+      data[k] = JSON.parse(localStorage.getItem(k))
+    } catch {
+      data[k] = localStorage.getItem(k)
+    }
+  }
+  const blob = new Blob([JSON.stringify({ user: user.username, exportedAt: new Date().toISOString(), data }, null, 2)], { type: 'application/json' })
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = `samedesk-${user.username}.json`
+  a.click()
+  URL.revokeObjectURL(a.href)
+}
+
+function PrivacyCard({ user }) {
+  const [visibility, setVisibility] = useState(() => readStore(VISIBILITY_KEY, 'everyone'))
+  const [hintsReset, setHintsReset] = useState(false)
+  const pickVisibility = (v) => {
+    setVisibility(v)
+    try {
+      localStorage.setItem(VISIBILITY_KEY, v)
+    } catch {
+      /* depolama kapalı: yalnızca bu oturumda */
+    }
+  }
+  const resetHints = () => {
+    try {
+      localStorage.removeItem(HINTS_KEY)
+    } catch {
+      /* depolama kapalı: ipuçları zaten her ziyarette görünür */
+    }
+    setHintsReset(true)
+  }
+  return (
+    <section className="site-card account__card" aria-labelledby="ayarGizlilik">
+      <h3 id="ayarGizlilik">
+        <Icon name="shield" size={20} />
+        {SETTINGS_COPY.privacy}
+      </h3>
+      <div className="account__rows">
+        <Row label={SETTINGS_COPY.visibility} hint={SETTINGS_COPY.visibilityHint} stack>
+          <div className="mode-choice settings__wrap" role="group" aria-label={SETTINGS_COPY.visibilityGroup}>
+            {Object.entries(SETTINGS_COPY.visibilityOptions).map(([id, label]) => (
+              <button key={id} type="button" aria-pressed={visibility === id} onClick={() => pickVisibility(id)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </Row>
+        <Row label={SETTINGS_COPY.hints} hint={hintsReset ? <span role="status">{SETTINGS_COPY.hintsDone}</span> : SETTINGS_COPY.hintsHint}>
+          <button type="button" className="site-btn" disabled={hintsReset} onClick={resetHints}>
+            {SETTINGS_COPY.hintsReset}
+          </button>
+        </Row>
+        <Row label={SETTINGS_COPY.download} hint={SETTINGS_COPY.downloadHint}>
+          <button type="button" className="site-btn" onClick={() => downloadData(user)}>
+            <Icon name="download" />
+            {SETTINGS_COPY.downloadBtn}
+          </button>
+        </Row>
+      </div>
+    </section>
   )
 }

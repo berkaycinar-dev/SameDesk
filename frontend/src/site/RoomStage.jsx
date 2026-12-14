@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { formatClock } from './usePomodoro'
+import { KEYS_COPY } from './shortcuts'
 import useShortcut from './useShortcut'
 
 // Odak modundaki yazı renkleri (pages.css .stage__panel[data-tone] ile aynı olmalı).
@@ -264,20 +265,6 @@ export function FocusModeButton({ onClick, compact = false }) {
 }
 
 // Kısayol listesinin metinleri. Tuş adları ve açıklamalar ayrı; çeviride tuş adı da değişebilir.
-const KEYS_COPY = {
-  button: 'Kısayollar',
-  title: 'Kısayollar (?)',
-  list: [
-    { keys: ['Boşluk'], what: 'Başlat / duraklat' },
-    { keys: ['1', '2', '3'], what: 'Süre seç' },
-    { keys: ['F'], what: 'Odak modu' },
-    // yalnızca ortak odada (Odam'da Uzaktayım yok)
-    { keys: ['U'], what: 'Uzaktayım / döndüm', away: true },
-    { keys: ['Esc'], what: 'Odak modundan çık' },
-    { keys: ['?'], what: 'Bu liste' },
-  ],
-}
-
 // İstenince açılan kısayol listesi (görünür lejant değil): klavye simgeli küçük düğme ve altında bir
 // kutu. "?" ile de açılır/kapanır; dışarı tıklayınca ya da Esc ile kapanır, Esc odağı düğmeye verir.
 // Dokunmatik ekranda (fare yok) gizlidir: orada kısayol yoktur. away: sayfada Uzaktayım kısayolu var.
