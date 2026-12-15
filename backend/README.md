@@ -206,6 +206,8 @@ Her özellik paketi aynı kalıbı izler:
 
 ## Testler
 
+`*IntegrationTest` sınıfları uygulamanın tamamını Testcontainers ile açılan geçici bir PostgreSQL 16.15 üzerinde çalıştırır (Flyway migration'ları dahil). Docker çalışmıyorsa bu sınıflar atlanır, diğer testler yine çalışır; CI'da Docker vardır, orada her zaman koşar. Testler veritabanını temizlemez, her test kendi kullanıcı ve odasını açar.
+
 Canlı ortamda hata takibi için API yanıtlarına `X-Request-ID` eklenir; prod logları JSON formatındadır. Alanlar, kapsam ve doğrulama adımları: [OPERATIONS.md](OPERATIONS.md).
 
 Uygulamanın canlı olması ve veritabanıyla istek karşılamaya hazır olması ayrı sağlık uçlarından izlenir. Yapılandırma ve geçici veritabanıyla kesinti/kurtarma denemesi: [HEALTH_CHECKS.md](HEALTH_CHECKS.md).
@@ -218,6 +220,9 @@ STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan
 
 | Test | Ne kontrol eder | Gerekenler |
 |---|---|---|
+| `SecurityMatrixIntegrationTest` | Gerçek güvenlik zinciri: her `/api` ucu tokensız ve sahte tokenla 401, yalnız listedeki uçlar açık; actuator yalnız `health` ve `info` | Docker (Testcontainers, PostgreSQL 16) |
+| `RepositoryIntegrationTest` | Native SQL ve kısıtlar: yarış upsert'i (20 eşzamanlı istek), odak aralığı uzatma, `closeStale`, kişi başına tek açık oturum (V14), silinmiş odanın gizlenmesi (V15) | Docker |
+| `RoomFlowIntegrationTest` | Uçtan uca: kayıt, özel oda, davet kodu, giriş, heartbeat, FOCUS, çıkış, silme | Docker |
 | `PingServiceTest` | İş kuralı (saf birim testi) | Hiçbir şey |
 | `PingControllerTest` | HTTP sözleşmesi (yol, durum kodu, JSON alanları) | Hiçbir şey (`@WebMvcTest`, veritabanı yok) |
 | `TokenServiceTest` | JWT alanları, refresh token döndürme ve yeniden kullanım algılama | Hiçbir şey (repository sahte) |
