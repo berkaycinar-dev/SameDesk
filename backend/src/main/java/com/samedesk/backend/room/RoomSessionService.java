@@ -299,7 +299,13 @@ public class RoomSessionService {
      */
     @Transactional
     public int closeStale(Instant cutoff) {
-        return sessions.closeStale(cutoff, SessionEndReason.TIMEOUT);
+        // Through the entity (R26): the rows leave FOCUS cleanly (no focus_mode / focus_counted_at left on a
+        // closed session) and focus up to the last heartbeat reaches the race, like timedOut() does.
+        List<RoomSession> stale = sessions.findStaleForUpdate(cutoff);
+        for (RoomSession session : stale) {
+            recordFocus(session.getRoomId(), session.getUserId(), session.timeOut(maxFocus));
+        }
+        return stale.size();
     }
 
     /**

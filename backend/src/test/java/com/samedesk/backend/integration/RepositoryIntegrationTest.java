@@ -8,7 +8,6 @@ import com.samedesk.backend.race.FocusSpanRepository;
 import com.samedesk.backend.race.RaceScoreRepository;
 import com.samedesk.backend.room.RoomRepository;
 import com.samedesk.backend.room.RoomSessionRepository;
-import com.samedesk.backend.room.SessionEndReason;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -36,6 +35,9 @@ import org.testcontainers.junit.jupiter.EnabledIfDockerAvailable;
 class RepositoryIntegrationTest extends PostgresIntegrationTest {
 
     private static final Instant T0 = Instant.parse("2026-12-01T10:00:00Z");
+
+    @Autowired
+    com.samedesk.backend.room.RoomSessionService sessionService;
 
     @Autowired
     JdbcTemplate jdbc;
@@ -123,12 +125,18 @@ class RepositoryIntegrationTest extends PostgresIntegrationTest {
         Instant seen = Instant.now().minus(2, ChronoUnit.HOURS).truncatedTo(ChronoUnit.MICROS);
         UUID stale = session(room, user, seen.minusSeconds(600), seen);
 
-        int closed = tx.execute(s -> sessions.closeStale(Instant.now().minusSeconds(60), SessionEndReason.TIMEOUT));
+        // Was focusing when the connection dropped (R26): the closed row must not keep status FOCUS.
+        jdbc.update("update room_sessions set status = 'FOCUS', focus_mode = 'STOPWATCH', focus_counted_at = ? where id = ?",
+                Timestamp.from(seen.minusSeconds(30)), stale);
+
+        int closed = sessionService.closeStale(Instant.now().minusSeconds(60));
 
         assertThat(closed).isGreaterThanOrEqualTo(1);
-        Map<String, Object> row = jdbc.queryForMap("select ended_at, end_reason from room_sessions where id = ?", stale);
+        Map<String, Object> row = jdbc.queryForMap(
+                "select ended_at, end_reason, status, focus_mode, focus_counted_at from room_sessions where id = ?", stale);
         assertThat(((Timestamp) row.get("ended_at")).toInstant()).isEqualTo(seen);
-        assertThat(row).containsEntry("end_reason", "TIMEOUT");
+        assertThat(row).containsEntry("end_reason", "TIMEOUT").containsEntry("status", "IDLE")
+                .containsEntry("focus_mode", null).containsEntry("focus_counted_at", null);
     }
 
     @Test

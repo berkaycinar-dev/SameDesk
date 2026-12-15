@@ -121,18 +121,13 @@ public interface RoomSessionRepository extends JpaRepository<RoomSession, UUID> 
                                          @Param("spot") String spot);
 
     /**
-     * Closes every open session whose last heartbeat is older than the cutoff.
-     * ended_at becomes last_seen_at, so time after the connection dropped is not counted.
-     *
-     * @return how many sessions were closed
+     * Open sessions whose last heartbeat is older than the cutoff, rows locked until the transaction ends. The
+     * sweeper closes them one by one through {@link RoomSession#timeOut}, so focus fields are cleared and the
+     * last stretch of focus is counted, the same as when a stale session is found by its owner's next request.
      */
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("""
-            update RoomSession s
-            set s.endedAt = s.lastSeenAt, s.endReason = :reason
-            where s.endedAt is null and s.lastSeenAt < :cutoff
-            """)
-    int closeStale(@Param("cutoff") Instant cutoff, @Param("reason") SessionEndReason reason);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from RoomSession s where s.endedAt is null and s.lastSeenAt < :cutoff order by s.lastSeenAt asc")
+    List<RoomSession> findStaleForUpdate(@Param("cutoff") Instant cutoff);
 
     interface ActiveSession {
         UUID getUserId();
