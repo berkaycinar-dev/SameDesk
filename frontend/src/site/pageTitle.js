@@ -19,6 +19,8 @@ export const PAGE_TITLE_COPY = {
     get giris() { return t('Giriş yap') },
     get kayit() { return t('Kayıt ol') },
     get 'sifremi-unuttum'() { return t('Şifremi unuttum') },
+    get 'eposta-dogrula'() { return t('E-posta doğrulama') },
+    get 'sifre-sifirla'() { return t('Yeni şifre belirle') },
     get kosullar() { return t('Kullanım koşulları') },
     get gizlilik() { return t('Gizlilik politikası') },
     get 'github-baglandi'() { return t('GitHub bağlantısı') },

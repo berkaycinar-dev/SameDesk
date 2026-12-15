@@ -193,7 +193,6 @@ export default {
   'Otomatik Uzakta': 'Авто «Отошёл»',
   'Otomatik saate göre değişir. Odadaki gün zamanı düğmesiyle aynı seçim.':
     '«Авто» следует за временем. Тот же выбор, что и кнопка времени суток в комнатах.',
-  Oturum: 'Сессия',
   'Oturum bulunamadı; yeniden giriş yap.': 'Сессия не найдена; войди снова.',
   'Oturumun adımları': 'Этапы сессии',
   'Oturumun sona erdi; yeniden giriş yap.': 'Сессия истекла; войди снова.',

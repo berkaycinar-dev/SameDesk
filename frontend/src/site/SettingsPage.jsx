@@ -4,6 +4,10 @@ import { TIME_LABELS, TIME_MODES } from '../rooms/core/timeOfDay'
 import { CHIME_LEVELS, SOUNDS, playAmbient, setAmbientVolume, stopAmbient, useChimePref } from './ambient'
 import Icon from './AvatarIcons'
 import { AccountCard, ProfileCard } from './AccountPage'
+import { Field, PasswordInput } from './AuthPages'
+import { deleteAccount, exportAccount } from './auth'
+import { errorText } from './api'
+import Notice from './Notice'
 import SettingsNav from './SettingsNav'
 import { GoalDialog } from './GoalPanel'
 import { goalPercent } from './goals'
@@ -71,8 +75,21 @@ const SETTINGS_COPY = {
   get hintsReset() { return t('Yeniden göster') },
   get hintsDone() { return t('İpuçları bir sonraki ziyarette yeniden görünür.') },
   get download() { return t('Verilerimi indir') },
-  get downloadHint() { return t('Bu tarayıcıdaki odak geçmişin, hedeflerin, avatarın, profilin ve Odam ayarların tek bir JSON dosyasında.') },
+  get downloadHint() { return t('Sunucudaki hesap bilgilerin, odaların ve puanların; bu tarayıcıdaki odak geçmişin, hedeflerin ve Odam ayarların tek bir JSON dosyasında.') },
   get downloadBtn() { return t('İndir') },
+  get downloadBusy() { return t('Hazırlanıyor…') },
+  get downloadFailed() { return t('Verilerin indirilemedi. Tekrar dene.') },
+  get deleteTitle() { return t('Hesabı sil') },
+  get deleteHint() { return t('Hesabın ve kurduğun odalar kalıcı olarak silinir. Bu geri alınamaz.') },
+  get deleteOpen() { return t('Hesabı sil') },
+  get deleteCancel() { return t('Vazgeç') },
+  get deleteWarn() { return t('Kurduğun odalar silinir, bütün cihazlardan çıkış yapılır. Geçmiş oda kayıtlarında adın yerine anonim bir ad görünür. İstersen önce verilerini indir.') },
+  get deletePassword() { return t('Onaylamak için şifreni yaz') },
+  get deletePasswordEmpty() { return t('Şifreni yaz.') },
+  get deleteWrong() { return t('Şifre yanlış.') },
+  get deleteYes() { return t('Hesabımı kalıcı olarak sil') },
+  get deleteBusy() { return t('Siliniyor…') },
+  get deleteFailed() { return t('Hesap silinemedi. Tekrar dene.') },
   get chime() { return t('Aşama sesi') },
   get chimeGroup() { return t('Odak ya da mola bitince çalan zil') },
   get chimeHint() { return t('Odak ya da mola bitince kısa zil. Seçince bir kez çalar.') },
@@ -281,7 +298,7 @@ function Switch({ on, onChange, label, disabled = false }) {
 // dokunmatik cihazda klavye kısayolları kartı gösterilmez (menüden de düşer)
 const touchOnly = () => window.matchMedia?.('(hover: none) and (pointer: coarse)').matches ?? false
 
-export default function SettingsPage({ start = null, user, onUserChange, onLogout, github = null, onGithubChange, modePref, onModeChange, timer, timerMode, onTimerModeChange, goals, onGoalsChange }) {
+export default function SettingsPage({ start = null, user, onUserChange, onLogout, onDeleted, github = null, onGithubChange, modePref, onModeChange, timer, timerMode, onTimerModeChange, goals, onGoalsChange }) {
   const [goalsOpen, setGoalsOpen] = useState(false)
   const quality = useQuality()
   const shafts = useShaftsPref()
@@ -412,8 +429,8 @@ export default function SettingsPage({ start = null, user, onUserChange, onLogou
           <div className="account__group" data-group="hesap" data-label={SETTINGS_COPY.groups.hesap}>
             <GroupHead id="hesap" />
             <ProfileCard user={user} onUserChange={onUserChange} />
-            <AccountCard user={user} github={github} onGithubChange={onGithubChange} onLogout={onLogout} />
-            <PrivacyCard user={user} />
+            <AccountCard user={user} github={github} onGithubChange={onGithubChange} onLogout={onLogout} onUserChange={onUserChange} />
+            <PrivacyCard user={user} onDeleted={onDeleted} />
           </div>
         </div>
       </SettingsNav>
@@ -518,7 +535,8 @@ function KeysCard() {
 const VISIBILITY_KEY = 'samedesk.profileVisibility'
 const HINTS_KEY = 'samedesk.seen-hints' // useFirstVisit ile aynı anahtar
 
-// İndirilen veri: yalnızca kullanıcının kendi içeriği. Oturum, jeton ve dönüş adresleri bilerek dışarıda.
+// İndirilen veri: sunucunun dışa aktarımı (server) ve bu tarayıcıda kalan, sunucuda olmayan veriler (browser). Tarayıcı
+// tarafında yalnızca kullanıcının kendi içeriği; oturum, jeton ve dönüş adresleri bilerek dışarıda.
 const EXPORT_PREFIXES = ['samedesk.focus-', 'samedesk.avatar', 'samedesk.myroom.', 'samedesk.goals.', 'samedesk.profile']
 
 function readStore(key, fallback) {
@@ -529,7 +547,8 @@ function readStore(key, fallback) {
   }
 }
 
-function downloadData(user) {
+async function downloadData(user) {
+  const server = await exportAccount()
   const data = {}
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i)
@@ -540,17 +559,103 @@ function downloadData(user) {
       data[k] = localStorage.getItem(k)
     }
   }
-  const blob = new Blob([JSON.stringify({ user: user.username, exportedAt: new Date().toISOString(), data }, null, 2)], { type: 'application/json' })
+  const exportedAt = new Date().toISOString()
+  const blob = new Blob([JSON.stringify({ user: user.username, exportedAt, server, browser: data }, null, 2)], { type: 'application/json' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
-  a.download = `samedesk-${user.username}.json`
+  a.download = `samedesk-verilerim-${exportedAt.slice(0, 10)}.json`
   a.click()
   URL.revokeObjectURL(a.href)
 }
 
-function PrivacyCard({ user }) {
+// Bu tarayıcıdaki kişisel kayıtlar (indirilenlerle aynı önekler): hesap silinince ortak bilgisayarda kalmasın.
+function forgetBrowserData() {
+  try {
+    const keys = []
+    for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i))
+    for (const k of keys) if (EXPORT_PREFIXES.some((p) => k.startsWith(p))) localStorage.removeItem(k)
+  } catch {
+    /* depolama kapalı: silinecek kayıt yok */
+  }
+}
+
+// Hesabı silme: düğme uyarıyı ve şifre alanını açar; kalıcı silme ancak şifreyle. Başarıda tarayıcıdaki kayıtlar
+// silinir ve onDeleted (Site) ana sayfaya döner.
+function DeleteAccountRow({ user, onDeleted }) {
+  const [open, setOpen] = useState(false)
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const submit = async (e) => {
+    e.preventDefault()
+    if (!password) {
+      setError(SETTINGS_COPY.deletePasswordEmpty)
+      document.getElementById('acc-delete-password')?.focus()
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      await deleteAccount(password)
+      forgetBrowserData()
+      onDeleted()
+    } catch (err) {
+      setBusy(false)
+      setError(err.code === 'WRONG_PASSWORD' ? SETTINGS_COPY.deleteWrong : errorText(err, SETTINGS_COPY.deleteFailed))
+      document.getElementById('acc-delete-password')?.focus()
+    }
+  }
+  return (
+    <>
+      <Row label={SETTINGS_COPY.deleteTitle} hint={SETTINGS_COPY.deleteHint}>
+        <button type="button" className="site-btn" aria-expanded={open} aria-controls="hesapSilFormu" onClick={() => setOpen((o) => !o)} disabled={busy}>
+          {open ? SETTINGS_COPY.deleteCancel : SETTINGS_COPY.deleteOpen}
+        </button>
+      </Row>
+      {open && (
+        <div className="account__row-notes" id="hesapSilFormu">
+          <form className="auth__form" onSubmit={submit} noValidate aria-label={SETTINGS_COPY.deleteTitle}>
+            <Notice kind="warn">{SETTINGS_COPY.deleteWarn}</Notice>
+            {/* parola yöneticisi hangi hesabın şifresi olduğunu bilsin */}
+            <input type="text" name="username" autoComplete="username" value={user.email} readOnly hidden />
+            <Field id="acc-delete-password" label={SETTINGS_COPY.deletePassword} error={error}>
+              <PasswordInput
+                id="acc-delete-password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value)
+                  setError('')
+                }}
+                autoComplete="current-password"
+                invalid={!!error}
+              />
+            </Field>
+            <div className="account__actions">
+              <button type="submit" className="site-btn site-btn--primary" disabled={busy}>
+                {!busy && <Icon name="trash" size={18} />}
+                {busy ? SETTINGS_COPY.deleteBusy : SETTINGS_COPY.deleteYes}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </>
+  )
+}
+
+function PrivacyCard({ user, onDeleted }) {
   const [visibility, setVisibility] = useState(() => readStore(VISIBILITY_KEY, 'everyone'))
   const [hintsReset, setHintsReset] = useState(false)
+  const [download, setDownload] = useState({})
+  const startDownload = async () => {
+    setDownload({ busy: true })
+    try {
+      await downloadData(user)
+      setDownload({})
+    } catch (e) {
+      setDownload({ error: errorText(e, SETTINGS_COPY.downloadFailed) })
+    }
+  }
   const pickVisibility = (v) => {
     setVisibility(v)
     try {
@@ -588,12 +693,13 @@ function PrivacyCard({ user }) {
             {SETTINGS_COPY.hintsReset}
           </button>
         </Row>
-        <Row label={SETTINGS_COPY.download} hint={SETTINGS_COPY.downloadHint}>
-          <button type="button" className="site-btn" onClick={() => downloadData(user)}>
+        <Row label={SETTINGS_COPY.download} hint={download.error ? <span className="form-error" role="alert">{download.error}</span> : SETTINGS_COPY.downloadHint}>
+          <button type="button" className="site-btn" onClick={startDownload} disabled={download.busy}>
             <Icon name="download" />
-            {SETTINGS_COPY.downloadBtn}
+            {download.busy ? SETTINGS_COPY.downloadBusy : SETTINGS_COPY.downloadBtn}
           </button>
         </Row>
+        <DeleteAccountRow user={user} onDeleted={onDeleted} />
       </div>
     </section>
   )

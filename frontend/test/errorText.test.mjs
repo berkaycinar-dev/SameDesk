@@ -22,3 +22,20 @@ test('network and waking errors keep their own text (the waking strip matches it
 test('every table entry is Turkish text, not empty', () => {
   for (const [code, text] of Object.entries(ERROR_TEXT)) assert.ok(text && /^[A-ZÇĞİÖŞÜ]/.test(text), code)
 })
+
+test('429 says how long to wait when Retry-After is readable, and the general text when it is not', async () => {
+  assert.match(errorText(new ApiError(429, 'RATE_LIMITED', '', {}, null, 42)), /42 saniye/)
+  assert.match(errorText(new ApiError(429, 'RATE_LIMITED', '', {}, null, 61)), /2 dakika/)
+  assert.equal(errorText(new ApiError(429, 'RATE_LIMITED', '', {}, null, null)), ERROR_TEXT.RATE_LIMITED)
+  const { api } = await import('../src/site/api.js')
+  const realFetch = globalThis.fetch
+  try {
+    globalThis.fetch = async () => new Response(JSON.stringify({ code: 'RATE_LIMITED' }), { status: 429, headers: { 'Retry-After': '90' } })
+    assert.equal((await api('/x', { auth: false }).catch((e) => e)).retryAfter, 90)
+    // başka kökende başlık CORS'ta açılmamışsa görünmez
+    globalThis.fetch = async () => new Response(JSON.stringify({ code: 'RATE_LIMITED' }), { status: 429 })
+    assert.equal((await api('/x', { auth: false }).catch((e) => e)).retryAfter, null)
+  } finally {
+    globalThis.fetch = realFetch
+  }
+})

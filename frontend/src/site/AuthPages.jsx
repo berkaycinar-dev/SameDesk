@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { DISPLAY_NAME_MAX, EMAIL_RE, PASSWORD_RULES, USERNAME_COPY, lastLoginId, login, register, validateRegistration } from './auth'
+import { useEffect, useRef, useState } from 'react'
+import { DISPLAY_NAME_MAX, EMAIL_RE, PASSWORD_RULES, USERNAME_COPY, forgotPassword, lastLoginId, login, passwordProblem, register, resendVerification, resetPassword, usernameAvailable, validateRegistration, verifyEmail } from './auth'
+import { ERROR_TEXT, errorText } from './api'
 import NameHint from './NameHint'
 import { nameStatus } from './nameRules'
 import Icon from './AvatarIcons'
@@ -201,15 +202,16 @@ export function LoginPage({ onDone, onGo }) {
   )
 }
 
-// Şifremi unuttum: hesabın e-postası istenir. Sunucuda şifre sıfırlama henüz yok (contracts/openapi.yaml'da
-// uç nokta yok), bu yüzden "bağlantı gönderdik" denmez: gönderince durum açıkça söylenir. Uç nokta gelince
-// submit içinde istek atılır ve not, hesap varlığını sızdırmayan "bağlantı gönderildi" metnine döner.
+// Şifremi unuttum: hesabın e-postası istenir, sunucu sıfırlama bağlantısı yollar. Not, hesabın var olup olmadığını
+// söylemez (sunucu da kayıtlı / kayıtsız adrese aynı cevabı verir).
 const FORGOT_COPY = {
   get title() { return t('Şifreni mi unuttun?') },
   get empty() { return t('E-posta adresini yaz.') },
   get invalid() { return t('Geçerli bir e-posta adresi yaz.') },
   get submit() { return t('Sıfırlama bağlantısı gönder') },
-  pending: (email) => t('Şifre sıfırlama e-postaları henüz gönderilemiyor. Bu özellik açılınca bağlantı {{email}} adresine gidecek.', { email }),
+  sent: (email) => t('{{email}} adresine kayıtlı bir hesap varsa şifre sıfırlama bağlantısını gönderdik. Bağlantı 30 dakika geçerli.', { email }),
+  get sending() { return t('Gönderiliyor…') },
+  get failed() { return t('Bağlantı gönderilemedi. Tekrar dene.') },
   get remembered() { return t('Şifreni hatırladın mı?') },
   get login() { return t('Giriş yap') },
 }
@@ -218,8 +220,9 @@ export function ForgotPasswordPage({ onGo }) {
   const [email, setEmail] = useState(lastLoginId)
   const [error, setError] = useState('')
   const [sent, setSent] = useState(null)
+  const [busy, setBusy] = useState(false)
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
     const value = email.trim().toLowerCase()
     const problem = !value ? FORGOT_COPY.empty : !EMAIL_RE.test(value) ? FORGOT_COPY.invalid : ''
@@ -229,8 +232,15 @@ export function ForgotPasswordPage({ onGo }) {
       document.getElementById('forgotEmail')?.focus()
       return
     }
-    // TODO(şifre sıfırlama): sunucuda uç nokta açılınca isteği burada at.
-    setSent(value)
+    setBusy(true)
+    try {
+      await forgotPassword(value)
+      setSent(value)
+    } catch (err) {
+      setError(errorText(err, FORGOT_COPY.failed))
+      setSent(null)
+    }
+    setBusy(false)
   }
 
   return (
@@ -259,10 +269,10 @@ export function ForgotPasswordPage({ onGo }) {
           </span>
         </Field>
         <Notice kind="info" hidden={!sent}>
-          {sent && FORGOT_COPY.pending(sent)}
+          {sent && FORGOT_COPY.sent(sent)}
         </Notice>
-        <button type="submit" className="site-btn site-btn--primary site-btn--wide">
-          {FORGOT_COPY.submit}
+        <button type="submit" className="site-btn site-btn--primary site-btn--wide" disabled={busy}>
+          {busy ? FORGOT_COPY.sending : FORGOT_COPY.submit}
         </button>
       </form>
       <p className="auth__switch">
@@ -287,7 +297,11 @@ const REG_COPY = {
   get userPlaceholder() { return t('adin_soyadin') },
   // gönderimden sonra boş alanlardan yalnızca ilki hata gösterir; kaç alanın boş kaldığını bu satır söyler
   remaining: (n) => t('{{count}} alan boş kaldı.', { count: n }),
+  get taken() { return t('Bu kullanıcı adı alınmış.') },
 }
+
+// Kullanıcı adı yazılırken sunucuya sormadan önce beklenen süre (her tuşta istek gitmesin; sunucu dakikada 30 izin verir).
+const USERNAME_CHECK_MS = 450
 
 export function RegisterPage({ onDone, onGo }) {
   const [form, setForm] = useState(EMPTY)
@@ -349,8 +363,22 @@ export function RegisterPage({ onDone, onGo }) {
 
   // ilk gönderimden sonra canlı: alan doldukça azalır, hepsi dolunca kaybolur
   const emptyLeft = tried ? REG_ORDER.filter(isEmpty).length : 0
-  // mevcut kurallara uyan dolu kullanıcı adı: yeşil tik (sunucuya ayrıca sorulmaz)
-  const userOk = !isEmpty('username') && !errors.username && !validateRegistration(form).username
+  // kurallara uyan dolu kullanıcı adı yazmayı bırakınca (debounce) sunucuya sorulur: boşsa yeşil tik, alınmışsa hata.
+  // Sorulamazsa (ağ, 429) tik çıkmaz; karar kayıttaki sunucu cevabına kalır.
+  const ruleOk = !isEmpty('username') && !validateRegistration(form).username
+  const [taken, setTaken] = useState({})
+  useEffect(() => {
+    if (!ruleOk || form.username in taken) return undefined
+    const name = form.username
+    const timer = setTimeout(async () => {
+      const available = await usernameAvailable(name)
+      if (available !== null) setTaken((m) => ({ ...m, [name]: !available }))
+    }, USERNAME_CHECK_MS)
+    return () => clearTimeout(timer)
+  }, [ruleOk, form.username, taken])
+  const userTaken = ruleOk && taken[form.username] === true
+  const userOk = ruleOk && taken[form.username] === false && !errors.username
+  const userError = errors.username ?? (userTaken ? REG_COPY.taken : undefined)
 
   const check = (key) => () => {
     if (isEmpty(key)) return
@@ -381,11 +409,11 @@ export function RegisterPage({ onDone, onGo }) {
             {input('displayName', { autoComplete: 'name', placeholder: REG_COPY.namePlaceholder, 'aria-describedby': errors.displayName ? 'reg-displayName-err' : 'reg-displayName-hint' })}
             {!errors.displayName && <NameHint id="reg-displayName-hint" status={nameStatus(form.displayName, DISPLAY_NAME_MAX)} max={DISPLAY_NAME_MAX} />}
           </Field>
-          <Field id="reg-username" label={t('Kullanıcı adı')} error={errors.username} hint={USERNAME_COPY.hint}>
+          <Field id="reg-username" label={t('Kullanıcı adı')} error={userError} hint={USERNAME_COPY.hint}>
             {/* @ yalnızca görsel; değere eklenmez */}
             <span className="prefixed">
               <span aria-hidden="true">@</span>
-              {input('username', { autoComplete: 'username', placeholder: REG_COPY.userPlaceholder, maxLength: 20, spellCheck: false })}
+              {input('username', { autoComplete: 'username', placeholder: REG_COPY.userPlaceholder, maxLength: 20, spellCheck: false, 'aria-invalid': userError ? true : undefined, 'aria-describedby': userError ? 'reg-username-err' : undefined })}
               {userOk && (
                 <span className="field-ok" role="img" aria-label={t('Kullanıcı adı uygun')}>
                   <Icon name="check" />
@@ -473,6 +501,195 @@ export function RegisterPage({ onDone, onGo }) {
         {t('Zaten hesabın var mı?')}{' '}
         <NavLink to="giris" onGo={onGo} className="link-btn link-btn--strong">
           {t('Giriş yap')}
+        </NavLink>
+      </p>
+    </AuthShell>
+  )
+}
+
+// Mail bağlantılarındaki token adresin #token= kısmında gelir (sunucu loglarına ve Referer'a düşmesin diye). İlk
+// çizimde bir kez okunur; tek kullanımlık olduğundan adres hemen temizlenir (geçmişte ve yenilemede kalmasın).
+function useHashToken() {
+  const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('token') || '')
+  useEffect(() => {
+    if (window.location.hash) window.history.replaceState(null, '', window.location.pathname)
+  }, [])
+  return token
+}
+
+const VERIFY_COPY = {
+  get title() { return t('E-posta doğrulama') },
+  get working() { return t('E-posta adresin doğrulanıyor…') },
+  get done() { return t('E-posta adresin doğrulandı.') },
+  get failed() { return t('E-posta adresin doğrulanamadı.') },
+  get home() { return t('Sayfama git') },
+  get login() { return t('Giriş yap') },
+}
+
+// Mail'deki doğrulama bağlantısının açtığı sayfa (/eposta-dogrula#token=...). Oturum olmadan da çalışır (bağlantı
+// başka tarayıcıda açılabilir). E-posta değişimi bağlantısı da buraya gelir. Oturum varsa onVerified kullanıcıyı
+// sunucudan yeniler (uyarı bandı kalkar, yeni adres görünür).
+export function VerifyEmailPage({ user, onVerified, onGo }) {
+  const token = useHashToken()
+  const [state, setState] = useState(token ? { busy: true } : { error: ERROR_TEXT.TOKEN_INVALID })
+  const started = useRef(false)
+  useEffect(() => {
+    if (!token || started.current) return
+    started.current = true
+    verifyEmail(token)
+      .then(() => {
+        setState({ done: true })
+        onVerified?.()
+      })
+      .catch((e) => setState({ error: errorText(e, VERIFY_COPY.failed) }))
+  }, [token, onVerified])
+
+  return (
+    <AuthShell>
+      <div className="auth__head">
+        <h1>{VERIFY_COPY.title}</h1>
+      </div>
+      <div className="auth__form">
+        {state.busy && <Notice busy>{VERIFY_COPY.working}</Notice>}
+        {state.done && <Notice kind="success">{VERIFY_COPY.done}</Notice>}
+        {state.error && <Notice kind="error">{state.error}</Notice>}
+        {state.error && user?.emailVerified === false && <ResendVerification />}
+        {!state.busy && (
+          <button type="button" className="site-btn site-btn--primary site-btn--wide" onClick={() => onGo(user ? 'sayfam' : 'giris')}>
+            {user ? VERIFY_COPY.home : VERIFY_COPY.login}
+          </button>
+        )}
+      </div>
+    </AuthShell>
+  )
+}
+
+const RESEND_COPY = {
+  get send() { return t('Bağlantıyı yeniden gönder') },
+  get sending() { return t('Gönderiliyor…') },
+  get sent() { return t('Yeni bir doğrulama bağlantısı gönderdik. E-postanı kontrol et.') },
+  get failed() { return t('Bağlantı gönderilemedi. Tekrar dene.') },
+  get note() { return t('E-posta adresini doğrula: oda kurmak ve GitHub bağlamak için gerekli. Bağlantıyı e-postana gönderdik.') },
+}
+
+// Doğrulama bağlantısını yeniden yollar. state: { busy } | { text, kind } | {}. onAlready: sunucu "zaten doğrulanmış"
+// derse (ör. başka sekmede doğrulandı) çağrılır.
+function useResend(onAlready) {
+  const [state, setState] = useState({})
+  const send = async () => {
+    if (state.busy) return
+    setState({ busy: true })
+    try {
+      await resendVerification()
+      setState({ text: RESEND_COPY.sent, kind: 'success' })
+    } catch (e) {
+      const already = e.code === 'EMAIL_ALREADY_VERIFIED'
+      if (already) onAlready?.()
+      setState({ text: errorText(e, RESEND_COPY.failed), kind: already ? 'success' : 'error' })
+    }
+  }
+  return [state, send]
+}
+
+function ResendVerification() {
+  const [state, send] = useResend()
+  return (
+    <>
+      {state.text && <Notice kind={state.kind}>{state.text}</Notice>}
+      <button type="button" className="site-btn site-btn--wide" onClick={send} disabled={state.busy}>
+        {state.busy ? RESEND_COPY.sending : RESEND_COPY.send}
+      </button>
+    </>
+  )
+}
+
+/** Doğrulanmamış hesapta sayfanın üstündeki bant: neden gerekli ve "yeniden gönder". Gönderince sonuç bantta yazar. */
+export function VerifyEmailNotice({ onAlready }) {
+  const [state, send] = useResend(onAlready)
+  return (
+    <Notice className="notice--page" kind={state.kind ?? 'warn'} busy={state.busy} action={state.busy || state.kind === 'success' ? null : { label: RESEND_COPY.send, onClick: send }}>
+      {state.text ?? RESEND_COPY.note}
+    </Notice>
+  )
+}
+
+const RESET_COPY = {
+  get title() { return t('Yeni şifre belirle') },
+  get newLabel() { return t('Yeni şifre') },
+  get again() { return t('Yeni şifre tekrar') },
+  get mismatch() { return t('Şifreler aynı değil.') },
+  get submit() { return t('Şifremi değiştir') },
+  get busy() { return t('Kaydediliyor…') },
+  get failed() { return t('Şifre değiştirilemedi. Tekrar dene.') },
+  get newLink() { return t('Yeni bağlantı iste') },
+  get note() { return t('Şifren değişince bütün cihazlardan çıkış yapılır; yeni şifrenle yeniden giriş yaparsın.') },
+}
+
+// Mail'deki sıfırlama bağlantısının açtığı sayfa (/sifre-sifirla#token=...). Başarıda onDone: Site bu tarayıcıdaki
+// oturumu da kapatır (sunucu hepsini kapattı) ve giriş sayfasına geçer. Bağlantı geçersizse yeni bağlantı istenir.
+export function ResetPasswordPage({ onDone, onGo }) {
+  const token = useHashToken()
+  const [form, setForm] = useState({ password: '', password2: '' })
+  const [errors, setErrors] = useState(token ? {} : { form: ERROR_TEXT.TOKEN_INVALID, dead: true })
+  const [busy, setBusy] = useState(false)
+  const set = (key) => (e) => {
+    setForm((f) => ({ ...f, [key]: e.target.value }))
+    if (errors[key] || (errors.form && !errors.dead)) setErrors({})
+  }
+  const submit = async (e) => {
+    e.preventDefault()
+    const found = {}
+    const weak = passwordProblem(form.password)
+    if (weak) found.password = weak
+    else if (form.password2 !== form.password) found.password2 = RESET_COPY.mismatch
+    if (Object.keys(found).length) {
+      setErrors(found)
+      document.getElementById(found.password ? 'reset-password' : 'reset-password2')?.focus()
+      return
+    }
+    setBusy(true)
+    try {
+      await resetPassword(token, form.password)
+      onDone()
+    } catch (err) {
+      setBusy(false)
+      if (err.code === 'PASSWORD_TOO_LONG') setErrors({ password: errorText(err) })
+      else setErrors({ form: errorText(err, RESET_COPY.failed), dead: err.code === 'TOKEN_INVALID' })
+    }
+  }
+
+  return (
+    <AuthShell>
+      <div className="auth__head">
+        <h1>{RESET_COPY.title}</h1>
+      </div>
+      {errors.dead ? (
+        <div className="auth__form">
+          <Notice kind="error">{errors.form}</Notice>
+          <button type="button" className="site-btn site-btn--primary site-btn--wide" onClick={() => onGo('sifremi-unuttum')}>
+            {RESET_COPY.newLink}
+          </button>
+        </div>
+      ) : (
+        <form className="auth__form" onSubmit={submit} noValidate>
+          {errors.form && <Notice kind="error">{errors.form}</Notice>}
+          <Field id="reset-password" label={RESET_COPY.newLabel} error={errors.password}>
+            <PasswordInput id="reset-password" value={form.password} onChange={set('password')} autoComplete="new-password" placeholder={t('En az 8 karakter')} invalid={!!errors.password} />
+            <PasswordStrength value={form.password} />
+          </Field>
+          <Field id="reset-password2" label={RESET_COPY.again} error={errors.password2}>
+            <PasswordInput id="reset-password2" value={form.password2} onChange={set('password2')} autoComplete="new-password" placeholder={t('Şifreni tekrar yaz')} invalid={!!errors.password2} />
+          </Field>
+          <p className="site-muted">{RESET_COPY.note}</p>
+          <button type="submit" className="site-btn site-btn--primary site-btn--wide" disabled={busy}>
+            {busy ? RESET_COPY.busy : RESET_COPY.submit}
+          </button>
+        </form>
+      )}
+      <p className="auth__switch">
+        {FORGOT_COPY.remembered}{' '}
+        <NavLink to="giris" onGo={onGo} className="link-btn link-btn--strong">
+          {FORGOT_COPY.login}
         </NavLink>
       </p>
     </AuthShell>

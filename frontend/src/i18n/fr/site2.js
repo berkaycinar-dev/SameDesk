@@ -199,7 +199,6 @@ export default {
   'Otomatik Uzakta': 'Absent automatique',
   'Otomatik saate göre değişir. Odadaki gün zamanı düğmesiyle aynı seçim.':
     'Auto suit l’horloge. Même choix que le bouton moment de la journée dans les salles.',
-  Oturum: 'Session',
   'Oturum bulunamadı; yeniden giriş yap.': 'Session introuvable ; reconnecte-toi.',
   'Oturumun adımları': 'Étapes de la session',
   'Oturumun sona erdi; yeniden giriş yap.': 'Ta session a expiré ; reconnecte-toi.',
