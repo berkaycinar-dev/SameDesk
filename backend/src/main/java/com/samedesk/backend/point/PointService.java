@@ -1,5 +1,8 @@
 package com.samedesk.backend.point;
 
+import com.samedesk.backend.realtime.AfterCommit;
+import com.samedesk.backend.realtime.UserEventPublisher;
+import com.samedesk.backend.realtime.UserQueue;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -26,10 +29,12 @@ public class PointService {
     private final PointEligibility eligibility;
     private final PointRules rules;
     private final PointProperties properties;
+    private final UserEventPublisher userEvents;
     private final Clock clock;
 
     public PointService(PointEventRepository events, PointTotalsRepository totals, PointEligibility eligibility,
-                        PointRules rules, PointProperties properties, Clock clock) {
+                        PointRules rules, PointProperties properties, UserEventPublisher userEvents, Clock clock) {
+        this.userEvents = userEvents;
         this.events = events;
         this.totals = totals;
         this.eligibility = eligibility;
@@ -63,6 +68,7 @@ public class PointService {
                 focusSeconds, preset, endedAt, now));
         // Same transaction: the summary rows never differ from the events (R37, leaderboard R6).
         totals.add(userId, award.total(), focusSeconds, dayOf(endedAt), now);
+        announce(saved, now);
         return Optional.of(saved);
     }
 
@@ -73,6 +79,19 @@ public class PointService {
         PointTotalsRepository.Totals all = totals.total(userId);
         PointTotalsRepository.Totals today = totals.inPeriod(userId, PointPeriod.DAY, dayOf(now));
         return new PointSummaryResponse(all.points(), today.points(), all.blocks(), all.focusSeconds(), now);
+    }
+
+    /**
+     * POINTS_AWARDED to the person's own sessions (R8), only after the commit: a rolled back block (STALE_VERSION)
+     * announces nothing. The totals are read now, inside the transaction, so they include this award.
+     */
+    private void announce(PointEvent e, Instant now) {
+        PointTotalsRepository.Totals all = totals.total(e.getUserId());
+        PointTotalsRepository.Totals today = totals.inPeriod(e.getUserId(), PointPeriod.DAY, dayOf(now));
+        PointsAwardedEvent payload = new PointsAwardedEvent(e.getId(), e.getKind().name(), e.getPoints(),
+                e.getBasePoints(), e.getBonusPoints(), e.getFocusSeconds(), e.getPreset(), e.getEarnedAt(),
+                all.points(), today.points());
+        AfterCommit.run(() -> userEvents.publish(UserQueue.POINTS, e.getUserId(), PointsAwardedEvent.TYPE, payload));
     }
 
     /** The calendar day of a moment in app.points.day-zone ("today", and which day a block counts for). */

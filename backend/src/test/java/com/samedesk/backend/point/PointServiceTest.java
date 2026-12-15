@@ -31,13 +31,52 @@ class PointServiceTest {
 
     private final PointEventRepository events = mock(PointEventRepository.class);
     private final PointTotalsRepository totals = mock(PointTotalsRepository.class);
+    private final com.samedesk.backend.realtime.UserEventPublisher userEvents =
+            mock(com.samedesk.backend.realtime.UserEventPublisher.class);
     private final PointEligibility eligibility = mock(PointEligibility.class);
     private final PointProperties properties =
             new PointProperties(1, Map.of("25-5", 0, "50-10", 10, "90-15", 25), "Europe/Istanbul", 0.8);
     private final PointService service = new PointService(events, totals, eligibility, new PointRules(properties),
-            properties, Clock.fixed(NOW, ZoneOffset.UTC));
+            properties, userEvents, Clock.fixed(NOW, ZoneOffset.UTC));
+
+    @org.junit.jupiter.api.BeforeEach
+    void zeroTotalsByDefault() {
+        when(totals.total(any())).thenReturn(PointTotalsRepository.Totals.ZERO);
+        when(totals.inPeriod(any(), any(), any())).thenReturn(PointTotalsRepository.Totals.ZERO);
+    }
 
     // ---------- awarding ----------
+
+    @Test
+    void awardIsAnnouncedOnThePersonalPointsQueueWithTheNewTotals() {
+        when(eligibility.isEligible(eq(ME), any(), eq(ENDED))).thenReturn(true);
+        when(events.save(any(PointEvent.class))).thenAnswer(i -> i.getArgument(0));
+        when(totals.total(ME)).thenReturn(new PointTotalsRepository.Totals(230, 4, 9000));
+        when(totals.inPeriod(ME, PointPeriod.DAY, java.time.LocalDate.of(2026, 11, 10)))
+                .thenReturn(new PointTotalsRepository.Totals(120, 2, 6000));
+
+        service.awardFocusBlock(ME, "50-10", 3000, ENDED);
+
+        ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
+        verify(userEvents).publish(eq(com.samedesk.backend.realtime.UserQueue.POINTS), eq(ME), eq("POINTS_AWARDED"),
+                payload.capture());
+        PointsAwardedEvent event = (PointsAwardedEvent) payload.getValue();
+        assertThat(event.points()).isEqualTo(60);
+        assertThat(event.bonusPoints()).isEqualTo(10);
+        assertThat(event.kind()).isEqualTo("FOCUS_BLOCK");
+        assertThat(event.earnedAt()).isEqualTo(ENDED);
+        assertThat(event.totalPoints()).isEqualTo(230);
+        assertThat(event.todayPoints()).isEqualTo(120);
+    }
+
+    @Test
+    void nothingIsAnnouncedWithoutPoints() {
+        when(eligibility.isEligible(eq(ME), any(), eq(ENDED))).thenReturn(false);
+
+        service.awardFocusBlock(ME, "25-5", 1500, ENDED);
+
+        verify(userEvents, never()).publish(any(), any(), any(), any());
+    }
 
     @Test
     void eligibleBlockIsSavedWithItsBreakdownAndEndTime() {
@@ -108,7 +147,7 @@ class PointServiceTest {
     void blockWorthNothingIsNotSaved() {
         PointProperties zero = new PointProperties(0, Map.of(), "UTC", 0.8);
         PointService free = new PointService(events, totals, eligibility, new PointRules(zero), zero,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                userEvents, Clock.fixed(NOW, ZoneOffset.UTC));
         when(eligibility.isEligible(eq(ME), any(), eq(ENDED))).thenReturn(true);
 
         assertThat(free.awardFocusBlock(ME, "25-5", 1500, ENDED)).isEmpty();
@@ -139,7 +178,7 @@ class PointServiceTest {
     void todayStartsAtMidnightOfTheConfiguredZone() {
         // 22:30 UTC = 01:30 on 11 Nov in Istanbul, so "today" is already the 11th there
         PointService late = new PointService(events, totals, eligibility, new PointRules(properties), properties,
-                Clock.fixed(Instant.parse("2026-11-10T22:30:00Z"), ZoneOffset.UTC));
+                userEvents, Clock.fixed(Instant.parse("2026-11-10T22:30:00Z"), ZoneOffset.UTC));
         when(totals.total(ME)).thenReturn(PointTotalsRepository.Totals.ZERO);
         when(totals.inPeriod(any(), any(), any())).thenReturn(PointTotalsRepository.Totals.ZERO);
 

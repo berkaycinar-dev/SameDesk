@@ -94,7 +94,7 @@ class StompRoomAccess implements ChannelInterceptor {
             case DISCONNECT -> { }
             case SUBSCRIBE -> {
                 SessionIdentity identity = requireIdentity(frame.getSessionId());
-                if (!StompUserEventPublisher.TIMER_SUBSCRIPTION.equals(frame.getDestination())
+                if (UserQueue.bySubscription(frame.getDestination()) == null
                         && !mayReceiveRoom(identity, frame.getDestination())) {
                     throw new AccessDeniedException("FORBIDDEN");
                 }
@@ -163,17 +163,16 @@ class StompRoomAccess implements ChannelInterceptor {
         String destination = SimpMessageHeaderAccessor.getDestination(message.getHeaders());
         // Check the receiving session again. A subscription can outlive a token, its revocation or a membership.
         return isValid(identity)
-                && (isOwnTimerDelivery(sessionId, message) || mayReceiveRoom(identity, destination)) ? message : null;
+                && (isOwnQueueDelivery(sessionId, message) || mayReceiveRoom(identity, destination)) ? message : null;
     }
 
-    private boolean isOwnTimerDelivery(String sessionId, Message<?> message) {
-        // Spring resolves /user/queue/timers to a queue unique to this receiving session.
+    private boolean isOwnQueueDelivery(String sessionId, Message<?> message) {
+        // Spring resolves /user/queue/<name> to a queue unique to this receiving session.
         // Require its original destination too; raw /queue subscriptions are never accepted.
-        return (StompUserEventPublisher.TIMER_QUEUE + "-user" + sessionId)
-                .equals(SimpMessageHeaderAccessor.getDestination(message.getHeaders()))
-                && StompUserEventPublisher.TIMER_SUBSCRIPTION
-                .equals(NativeMessageHeaderAccessor.getFirstNativeHeader(
-                        SimpMessageHeaderAccessor.ORIGINAL_DESTINATION, message.getHeaders()));
+        UserQueue queue = UserQueue.bySubscription(NativeMessageHeaderAccessor.getFirstNativeHeader(
+                SimpMessageHeaderAccessor.ORIGINAL_DESTINATION, message.getHeaders()));
+        return queue != null && (queue.destination() + "-user" + sessionId)
+                .equals(SimpMessageHeaderAccessor.getDestination(message.getHeaders()));
     }
 
     private boolean mayReceiveRoom(SessionIdentity identity, String destination) {

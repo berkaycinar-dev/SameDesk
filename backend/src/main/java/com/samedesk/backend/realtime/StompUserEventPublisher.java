@@ -11,8 +11,6 @@ import org.springframework.stereotype.Component;
 @Component
 class StompUserEventPublisher implements UserEventPublisher {
 
-    static final String TIMER_QUEUE = "/queue/timers";
-    static final String TIMER_SUBSCRIPTION = "/user" + TIMER_QUEUE;
     private static final Logger log = LoggerFactory.getLogger(StompUserEventPublisher.class);
 
     private final SimpMessagingTemplate messaging;
@@ -24,10 +22,10 @@ class StompUserEventPublisher implements UserEventPublisher {
     }
 
     @Override
-    public void publish(UUID userId, String eventType, Object payload) {
+    public void publish(UserQueue queue, UUID userId, String eventType, Object payload) {
         var event = new UserEvent(1, UUID.randomUUID(), eventType, userId, clock.instant().toString(), payload);
         try {
-            messaging.convertAndSendToUser(userId.toString(), TIMER_QUEUE, event);
+            messaging.convertAndSendToUser(userId.toString(), queue.destination(), event);
         } catch (MessagingException ex) {
             log.warn("Personal event could not be broadcast: id={}, user={}, type={}",
                     event.eventId(), userId, eventType);

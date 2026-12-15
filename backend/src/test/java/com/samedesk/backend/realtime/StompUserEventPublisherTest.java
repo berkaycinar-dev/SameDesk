@@ -43,6 +43,16 @@ class StompUserEventPublisherTest {
     }
 
     @Test
+    void pointsGoToThePersonalPointsQueue() {
+        UUID userId = UUID.randomUUID();
+
+        publisher.publish(UserQueue.POINTS, userId, "POINTS_AWARDED", new Object());
+
+        verify(messaging).convertAndSendToUser(eq(userId.toString()), eq("/queue/points"),
+                any(StompUserEventPublisher.UserEvent.class));
+    }
+
+    @Test
     void deliveryFailureDoesNotFailAnAlreadyCommittedCommand() {
         doThrow(new MessagingException("broker unavailable")).when(messaging)
                 .convertAndSendToUser(any(String.class), eq("/queue/timers"), any());
