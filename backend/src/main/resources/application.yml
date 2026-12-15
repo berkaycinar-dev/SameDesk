@@ -2,6 +2,14 @@ spring:
   application:
     name: samedesk-backend
 
+  # @Scheduled jobs share this pool. Spring's default is one thread: the GitHub events poller (outside HTTP calls)
+  # would then hold back the 2-second presence snapshots and the session sweeper.
+  task:
+    scheduling:
+      pool:
+        size: ${SCHEDULING_POOL_SIZE:4}
+      thread-name-prefix: scheduling-
+
   # Values after ":" are local defaults (matching docker-compose.yml).
   # On a server, set DB_URL / DB_USER / DB_PASSWORD as environment variables instead.
   datasource:

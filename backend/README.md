@@ -59,6 +59,7 @@ Bruno ile: Bruno'da **Open Collection** → `backend/bruno` → ortam olarak **l
 | `CORS_ORIGINS` | `http://localhost:5173` | Frontend adresleri (virgülle ayrılır) |
 | `JWT_SECRET` | yerel geliştirme değeri | JWT imza anahtarı, **en az 32 bayt**. Sunucuda mutlaka değiştir; kısaysa uygulama açılmaz |
 | `JWT_SECRET_PREVIOUS` | boş | `JWT_SECRET` döndürülürken eski değer. Eski anahtarla imzalanmış access token'lar süreleri dolana kadar (15 dk) geçerli kalır; token başlığındaki `kid` hangi anahtarın imzaladığını gösterir. Geçişten sonra silin. **Gizli** |
+| `SCHEDULING_POOL_SIZE` | `4` | Zamanlanmış işlerin (oturum temizleyici, presence yayını, temizlik işleri, GitHub olay okuyucu) iş parçacığı sayısı. İşler STOMP broker'ının zamanlayıcısını değil kendi havuzlarını kullanır (`SchedulingConfig`) |
 | `RATE_LIMIT_ENABLED` | `true` | `false` olursa auth uçlarındaki istek sınırı kapanır |
 | `SPRING_PROFILES_ACTIVE` | boş | Sunucuda `prod` (Docker image bunu kendisi ayarlar). Aşağıya bak |
 
