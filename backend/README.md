@@ -265,6 +265,7 @@ STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan
 
 | Test | Ne kontrol eder | Gerekenler |
 |---|---|---|
+| `ContractIntegrationTest` | Sözleşme testi (R33): `contracts/openapi.yaml` ayrıştırılır; her `/api` ucu sözleşmede ve her sözleşme işlemi controller'da var mı, her şema DTO record'unun alanlarıyla (ad olarak) aynı mı. Değer/tip doğrulamaz. Springdoc yok: sözleşme elle yazılır, bu test sapmayı yakalar (Y1'in üretilmiş belge kısmı yapılmadı) | Docker |
 | `SecurityMatrixIntegrationTest` | Gerçek güvenlik zinciri: her `/api` ucu tokensız ve sahte tokenla 401, yalnız listedeki uçlar açık; actuator yalnız `health`, `info` ve token korumalı `prometheus` | Docker (Testcontainers, PostgreSQL 16) |
 | `RepositoryIntegrationTest` | Native SQL ve kısıtlar: yarış upsert'i (20 eşzamanlı istek), odak aralığı uzatma, `closeStale`, kişi başına tek açık oturum (V14), silinmiş odanın gizlenmesi (V15) | Docker |
 | `RoomFlowIntegrationTest` | Uçtan uca: kayıt, özel oda, davet kodu, giriş, heartbeat, FOCUS, çıkış, silme | Docker |
