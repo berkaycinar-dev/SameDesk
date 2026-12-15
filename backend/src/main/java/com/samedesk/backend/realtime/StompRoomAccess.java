@@ -6,6 +6,7 @@ import com.samedesk.backend.auth.TokenVersions;
 import com.samedesk.backend.room.RoomAccessChecker;
 import java.security.Principal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -13,6 +14,8 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.regex.Pattern;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpHeaders;
 import org.springframework.messaging.Message;
@@ -34,6 +37,8 @@ import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 @Component
 class StompRoomAccess implements ChannelInterceptor {
 
+    /** Above this many entries, expired ones are dropped when a new one is added. */
+    private static final int MAX_CACHED = 5000;
     private static final String ROOM_PREFIX = "/topic/rooms/";
     private static final String EVENT_SUFFIX = "/events";
     private static final Pattern ROOM_CHANNEL = Pattern.compile(ROOM_PREFIX
@@ -45,9 +50,31 @@ class StompRoomAccess implements ChannelInterceptor {
     private final AuthSessionService authSessions;
     private final Clock clock;
     private final ConcurrentMap<String, SessionIdentity> sessions = new ConcurrentHashMap<>();
+    /**
+     * Who may receive which room, kept briefly (R35). Every outgoing message asks for each receiving session; a
+     * presence snapshot goes out every 2 seconds, so without this each delivery cost two database queries. Only
+     * "yes" is kept (a person who just joined must not wait); it ends after {@link #accessTtl}, or at once when the
+     * room reports MEMBER_LEFT or ROOM_DELETED ({@link #forgetRoom}).
+     */
+    private final ConcurrentMap<RoomKey, Instant> allowed = new ConcurrentHashMap<>();
+    private final Duration accessTtl;
 
+    /** Without the short-lived cache: every check asks the database. */
     StompRoomAccess(JwtDecoder jwtDecoder, RoomAccessChecker rooms, TokenVersions versions,
                     AuthSessionService authSessions, Clock clock) {
+        this(jwtDecoder, rooms, versions, authSessions, clock, Duration.ZERO);
+    }
+
+    @Autowired
+    StompRoomAccess(JwtDecoder jwtDecoder, RoomAccessChecker rooms, TokenVersions versions,
+                    AuthSessionService authSessions, Clock clock,
+                    @Value("${app.websocket.access-cache-seconds:10}") long accessCacheSeconds) {
+        this(jwtDecoder, rooms, versions, authSessions, clock, Duration.ofSeconds(Math.max(0, accessCacheSeconds)));
+    }
+
+    StompRoomAccess(JwtDecoder jwtDecoder, RoomAccessChecker rooms, TokenVersions versions,
+                    AuthSessionService authSessions, Clock clock, Duration accessTtl) {
+        this.accessTtl = accessTtl;
         this.jwtDecoder = jwtDecoder;
         this.rooms = rooms;
         this.versions = versions;
@@ -154,7 +181,33 @@ class StompRoomAccess implements ChannelInterceptor {
             return false;
         }
         var match = ROOM_CHANNEL.matcher(destination);
-        return match.matches() && rooms.canAccess(identity.userId(), UUID.fromString(match.group(1)));
+        if (!match.matches()) {
+            return false;
+        }
+        UUID roomId = UUID.fromString(match.group(1));
+        if (accessTtl.isZero()) {
+            return rooms.canAccess(identity.userId(), roomId);
+        }
+        RoomKey key = new RoomKey(identity.userId(), roomId);
+        Instant now = clock.instant();
+        Instant until = allowed.get(key);
+        if (until != null && until.isAfter(now)) {
+            return true;
+        }
+        if (!rooms.canAccess(identity.userId(), roomId)) {
+            allowed.remove(key);
+            return false;
+        }
+        if (allowed.size() > MAX_CACHED) {
+            allowed.values().removeIf(t -> !t.isAfter(now));
+        }
+        allowed.put(key, now.plus(accessTtl));
+        return true;
+    }
+
+    /** The room's membership changed (someone left, the room was deleted): ask the database again. */
+    void forgetRoom(UUID roomId) {
+        allowed.keySet().removeIf(k -> k.roomId().equals(roomId));
     }
 
     /** Open STOMP connections that passed CONNECT (the samedesk.stomp.connections metric). */
@@ -187,6 +240,8 @@ class StompRoomAccess implements ChannelInterceptor {
     private static BadCredentialsException unauthenticated() {
         return new BadCredentialsException("UNAUTHENTICATED");
     }
+
+    private record RoomKey(UUID userId, UUID roomId) { }
 
     private record SessionIdentity(UUID userId, Instant expiresAt, long tokenVersion, UUID authSessionId)
             implements Principal {

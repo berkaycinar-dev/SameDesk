@@ -74,6 +74,10 @@ app:
   websocket:
     # STOMP connection liveness, negotiated with the client; separate from room session heartbeats.
     heartbeat-ms: 10000
+    # How long "this person may receive this room" is remembered before the database is asked again (every outgoing
+    # message asks per receiver). MEMBER_LEFT and ROOM_DELETED clear it at once; a membership removed another way
+    # (account deletion) is noticed after at most this long. 0 = ask every time.
+    access-cache-seconds: 10
   cors:
     # Vite dev server. Add more origins comma-separated, e.g. via CORS_ORIGINS env var.
     allowed-origins: ${CORS_ORIGINS:http://localhost:5173}

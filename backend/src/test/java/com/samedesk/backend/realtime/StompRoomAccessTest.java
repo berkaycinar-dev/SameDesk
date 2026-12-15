@@ -73,6 +73,55 @@ class StompRoomAccessTest {
     }
 
     @Test
+    void roomAccessIsRememberedBrieflyAndForgottenWhenMembershipChanges() {
+        StompRoomAccess cached = new StompRoomAccess(jwtDecoder, rooms, versions, authSessions, clock,
+                java.time.Duration.ofSeconds(10));
+        connectAndSubscribe(cached);
+        Message<?> event = roomEvent();
+        org.mockito.Mockito.clearInvocations(rooms);
+
+        for (int i = 0; i < 5; i++) {
+            assertThat(cached.authorizeDelivery(event)).isSameAs(event);
+        }
+        // Remembered: no further database question inside the window.
+        org.mockito.Mockito.verifyNoInteractions(rooms);
+
+        // The room says someone left: the next delivery asks again and is refused.
+        when(rooms.canAccess(USER_ID, ROOM_ID)).thenReturn(false);
+        cached.forgetRoom(ROOM_ID);
+        assertThat(cached.authorizeDelivery(event)).isNull();
+
+        // Joined again: a "no" was never remembered.
+        when(rooms.canAccess(USER_ID, ROOM_ID)).thenReturn(true);
+        assertThat(cached.authorizeDelivery(event)).isSameAs(event);
+    }
+
+    @Test
+    void roomAccessIsAskedAgainAfterTheWindow() {
+        StompRoomAccess cached = new StompRoomAccess(jwtDecoder, rooms, versions, authSessions, clock,
+                java.time.Duration.ofSeconds(10));
+        connectAndSubscribe(cached);
+        Message<?> event = roomEvent();
+        assertThat(cached.authorizeDelivery(event)).isSameAs(event);
+
+        when(rooms.canAccess(USER_ID, ROOM_ID)).thenReturn(false);
+        when(clock.instant()).thenReturn(NOW.plusSeconds(11));
+        assertThat(cached.authorizeDelivery(event)).isNull();
+    }
+
+    private void connectAndSubscribe(StompRoomAccess target) {
+        StompHeaderAccessor connect = StompHeaderAccessor.create(StompCommand.CONNECT);
+        connect.setSessionId(SESSION_ID);
+        connect.setNativeHeader("Authorization", "Bearer test-token");
+        connect.setLeaveMutable(true);
+        target.preSend(MessageBuilder.createMessage(new byte[0], connect.getMessageHeaders()), null);
+        StompHeaderAccessor subscribe = StompHeaderAccessor.create(StompCommand.SUBSCRIBE);
+        subscribe.setSessionId(SESSION_ID);
+        subscribe.setDestination(StompRoomAccess.eventDestination(ROOM_ID));
+        target.preSend(MessageBuilder.createMessage(new byte[0], subscribe.getMessageHeaders()), null);
+    }
+
+    @Test
     void stopsDeliveryAndRefusesFramesWhenTheTokenIsRevoked() {
         Message<?> event = roomEvent();
         assertThat(access.authorizeDelivery(event)).isSameAs(event);

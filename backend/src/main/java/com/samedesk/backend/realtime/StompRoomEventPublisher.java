@@ -1,5 +1,7 @@
 package com.samedesk.backend.realtime;
 
+import com.samedesk.backend.room.MemberLeftEvent;
+import com.samedesk.backend.room.RoomDeletedEvent;
 import java.time.Clock;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -20,8 +22,11 @@ class StompRoomEventPublisher implements RoomEventPublisher {
     private final ApplicationEventPublisher events;
     private final SimpMessagingTemplate messaging;
     private final Clock clock;
+    private final StompRoomAccess access;
 
-    StompRoomEventPublisher(ApplicationEventPublisher events, SimpMessagingTemplate messaging, Clock clock) {
+    StompRoomEventPublisher(ApplicationEventPublisher events, SimpMessagingTemplate messaging, Clock clock,
+                            StompRoomAccess access) {
+        this.access = access;
         this.events = events;
         this.messaging = messaging;
         this.clock = clock;
@@ -35,6 +40,10 @@ class StompRoomEventPublisher implements RoomEventPublisher {
 
     @TransactionalEventListener(fallbackExecution = true)
     void broadcast(RoomEvent event) {
+        if (MemberLeftEvent.TYPE.equals(event.type()) || RoomDeletedEvent.TYPE.equals(event.type())) {
+            // Membership changed: no session may keep receiving on a remembered "yes" (StompRoomAccess).
+            access.forgetRoom(event.roomId());
+        }
         try {
             messaging.convertAndSend(StompRoomAccess.eventDestination(event.roomId()), event);
         } catch (MessagingException ex) {
