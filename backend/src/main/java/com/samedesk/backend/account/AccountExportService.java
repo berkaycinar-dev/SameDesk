@@ -80,6 +80,12 @@ public class AccountExportService {
         out.put("commitCredits", rows("""
                 select sha, room_id, repository, points, pushed_at
                 from github_commit_credits where user_id = ? order by pushed_at""", userId));
+        out.put("preferences", rows("""
+                select data::text as data, updated_at from user_preferences where user_id = ?""", userId)
+                .stream().findFirst().map(row -> {
+                    row.put("data", JSON.readTree(row.remove("data").toString()));
+                    return row;
+                }).orElse(null));
         out.put("devices", rows("""
                 select device, created_at, last_used_at, expires_at, revoked_at
                 from auth_sessions where user_id = ? order by created_at""", userId));

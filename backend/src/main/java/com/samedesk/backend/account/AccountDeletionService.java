@@ -46,7 +46,7 @@ public class AccountDeletionService {
     /** Rows that only describe the person; deleted with the account. Room history (visits, race scores) stays. */
     private static final List<String> PERSONAL_TABLES = List.of("point_events", "point_totals",
             "point_period_totals", "focus_spans", "github_commit_credits", "timer_commands", "timer_states",
-            "refresh_tokens", "auth_sessions", "account_tokens");
+            "refresh_tokens", "auth_sessions", "account_tokens", "user_preferences");
 
     private final UserRepository users;
     private final PasswordService passwords;

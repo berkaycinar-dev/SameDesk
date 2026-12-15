@@ -1,0 +1,23 @@
+meta {
+  name: Get preferences
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/api/v1/users/me/preferences
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Kayıtlı tercih belgesi. Hiç kaydedilmediyse preferences boş nesne, updatedAt null.
+}
