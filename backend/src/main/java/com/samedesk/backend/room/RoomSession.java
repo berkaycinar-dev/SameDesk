@@ -1,15 +1,21 @@
 package com.samedesk.backend.room;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 
 /** One visit of one user to one room. Maps the {@code room_sessions} table (V5). Open while endedAt is null. */
@@ -74,6 +80,11 @@ public class RoomSession {
     // Pomodoro focus time in this visit since the last credited pomodoro.
     @Column(name = "pomodoro_seconds", nullable = false)
     private int pomodoroSeconds;
+
+    // Finished stretches away from the desk (V24, H8). Only added to; the running one is status + statusSince.
+    @ElementCollection
+    @CollectionTable(name = "room_session_absences", joinColumns = @JoinColumn(name = "session_id"))
+    private List<DeskAbsence> absences = new ArrayList<>();
 
     /** Focus time counted by {@link #takeFocus}: [from, to) in whole seconds, with the timer it ran on. */
     public record FocusStretch(Instant from, Instant to, FocusMode mode) {
@@ -162,6 +173,23 @@ public class RoomSession {
         return pomodoroSeconds;
     }
 
+    /** Finished stretches of this visit away from the desk, oldest first. Lazy: read inside a transaction. */
+    public List<DeskAbsence> getAbsences() {
+        return Collections.unmodifiableList(absences);
+    }
+
+    /** AWAY and BREAK are away from the desk; IDLE and FOCUS are at it (H8). */
+    public static boolean isAwayFromDesk(PresenceStatus status) {
+        return status == PresenceStatus.AWAY || status == PresenceStatus.BREAK;
+    }
+
+    /** Keeps the stretch of the current status if it was away from the desk, up to {@code until}. */
+    private void closeAbsence(Instant until) {
+        if (isAwayFromDesk(status) && until.isAfter(statusSince)) {
+            absences.add(new DeskAbsence(statusSince, until));
+        }
+    }
+
     /** Gives the desk seat. RoomSessionService picks a free one under the room lock. */
     public void takeSeat(int seat) {
         this.seat = seat;
@@ -181,6 +209,7 @@ public class RoomSession {
         }
         boolean wasFocus = status == PresenceStatus.FOCUS;
         if (next != status) {
+            closeAbsence(now);
             statusSince = now;
         }
         status = next;
@@ -301,5 +330,6 @@ public class RoomSession {
         }
         this.endedAt = now.isBefore(startedAt) ? startedAt : now;
         this.endReason = reason;
+        closeAbsence(endedAt);
     }
 }
