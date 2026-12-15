@@ -122,4 +122,14 @@ class AuthControllerTest {
                         .content("{\"refreshToken\":\"abc\"}"))
                 .andExpect(status().isNoContent());
     }
+
+    @Test
+    void refreshTokenLongerThanTheLimitIsRejectedBeforeTheService() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"" + "a".repeat(129) + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        org.mockito.Mockito.verifyNoInteractions(authService);
+    }
 }

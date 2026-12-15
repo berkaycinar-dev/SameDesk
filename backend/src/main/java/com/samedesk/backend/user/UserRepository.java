@@ -1,8 +1,11 @@
 package com.samedesk.backend.user;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface UserRepository extends JpaRepository<User, UUID> {
 
@@ -11,4 +14,12 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     boolean existsByEmail(String email);
 
     boolean existsByUsernameIgnoreCase(String username);
+
+    /**
+     * Locks the user's row until the transaction ends (the id comes back, an unknown id gives an empty list).
+     * Used to count a per-user limit (rooms created, invite rooms joined) without two parallel requests of the
+     * same person both passing the check. Take it after any room lock, never before, so the order stays the same.
+     */
+    @Query(value = "select id from users where id = :id for update", nativeQuery = true)
+    List<UUID> lockById(@Param("id") UUID id);
 }

@@ -6,6 +6,9 @@ import jakarta.servlet.ServletException;
 import java.io.IOException;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -21,8 +24,12 @@ class AuthRateLimitFilterTest {
     }
 
     private AuthRateLimitFilter filter(boolean enabled, String ipHeader, int trustedProxies) {
+        return filter(enabled, ipHeader, trustedProxies, 0);
+    }
+
+    private AuthRateLimitFilter filter(boolean enabled, String ipHeader, int trustedProxies, int userWrites) {
         RateLimitProperties props =
-                new RateLimitProperties(enabled, 60, ipHeader, trustedProxies, Map.of(LOGIN, 2), 0, 900);
+                new RateLimitProperties(enabled, 60, ipHeader, trustedProxies, Map.of(LOGIN, 2, "/api/v1/rooms/*/join", 2), 0, 900, userWrites);
         return new AuthRateLimitFilter(props, new FixedWindowRateLimiter(clock, 60));
     }
 
@@ -154,5 +161,66 @@ class AuthRateLimitFilterTest {
         request.addHeader("X-Forwarded-For", "203.0.113.7");
 
         assertThat(filter.clientIp(request)).isEqualTo("10.0.0.1");
+    }
+
+    @Test
+    void joinByRoomIdSharesOneCounterWhateverTheRoomId() throws Exception {
+        AuthRateLimitFilter filter = filter(true, "");
+        assertThat(run(filter, post("/api/v1/rooms/" + java.util.UUID.randomUUID() + "/join", "1.1.1.1")).getStatus())
+                .isEqualTo(200);
+        assertThat(run(filter, post("/api/v1/rooms/" + java.util.UUID.randomUUID() + "/join", "1.1.1.1")).getStatus())
+                .isEqualTo(200);
+
+        // A third guess against yet another room is refused: the room id does not reset the count.
+        assertThat(run(filter, post("/api/v1/rooms/" + java.util.UUID.randomUUID() + "/join", "1.1.1.1")).getStatus())
+                .isEqualTo(429);
+        assertThat(run(filter, post("/api/v1/rooms/" + java.util.UUID.randomUUID() + "/join", "2.2.2.2")).getStatus())
+                .isEqualTo(200);
+    }
+
+    @Test
+    void signedInUserWritesAreLimitedAcrossEndpointsAndAddresses() throws Exception {
+        AuthRateLimitFilter filter = filter(true, "", 1, 3);
+        signIn("user-a");
+        try {
+            assertThat(run(filter, post("/api/v1/rooms", "1.1.1.1")).getStatus()).isEqualTo(200);
+            assertThat(run(filter, new MockHttpServletRequest("PUT", "/api/v1/users/me/avatar")).getStatus()).isEqualTo(200);
+            assertThat(run(filter, new MockHttpServletRequest("DELETE", "/api/v1/rooms/x")).getStatus()).isEqualTo(200);
+
+            MockHttpServletResponse blocked = run(filter, post("/api/v1/timer/commands", "9.9.9.9"));
+            assertThat(blocked.getStatus()).isEqualTo(429);
+            assertThat(blocked.getContentAsString()).contains("\"code\":\"RATE_LIMITED\"");
+
+            // Reads are never counted, even over the limit.
+            assertThat(run(filter, new MockHttpServletRequest("GET", "/api/v1/rooms")).getStatus()).isEqualTo(200);
+
+            // Another user has their own count.
+            signIn("user-b");
+            assertThat(run(filter, post("/api/v1/rooms", "1.1.1.1")).getStatus()).isEqualTo(200);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void userLimitIsOffAtZeroAndSkipsAnonymousRequests() throws Exception {
+        AuthRateLimitFilter off = filter(true, "", 1, 0);
+        signIn("user-c");
+        try {
+            for (int i = 0; i < 5; i++) {
+                assertThat(run(off, post("/api/v1/rooms", "1.1.1.1")).getStatus()).isEqualTo(200);
+            }
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+        AuthRateLimitFilter on = filter(true, "", 1, 1);
+        for (int i = 0; i < 3; i++) {
+            assertThat(run(on, post("/api/v1/rooms", "1.1.1.1")).getStatus()).isEqualTo(200);
+        }
+    }
+
+    private static void signIn(String userId) {
+        Jwt jwt = Jwt.withTokenValue("t").header("alg", "HS256").subject(userId).build();
+        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt, java.util.List.of()));
     }
 }

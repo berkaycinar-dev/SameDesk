@@ -11,6 +11,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -26,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class TokenService {
 
     static final String REFRESH_INVALID = "REFRESH_TOKEN_INVALID";
+    private static final Logger log = LoggerFactory.getLogger(TokenService.class);
 
     private final JwtEncoder jwtEncoder;
     private final JwtProperties props;
@@ -73,6 +76,9 @@ public class TokenService {
     /**
      * Checks the token and marks it as used (single use). Returns the owner's user id.
      * If the token was already used, someone may have stolen it: all tokens of that user are revoked.
+     * Exception: a second use within {@code refreshReuseGraceSeconds} of the first is two tabs of the same
+     * person refreshing at once. That call is only refused (401), nothing is revoked; the tab that won got
+     * the new pair and the other one reads it from the shared session.
      *
      * noRollbackFor: the revoke-all update must be kept even though we throw 401 afterwards.
      */
@@ -84,11 +90,20 @@ public class TokenService {
         if (token.getRevokedAt() != null || !token.getExpiresAt().isAfter(now)) {
             throw invalid();
         }
-        if (token.getUsedAt() != null || refreshTokens.markUsed(token.getId(), now) == 0) {
-            refreshTokens.revokeAllForUser(token.getUserId(), now);
+        Instant usedAt = token.getUsedAt();
+        if (usedAt == null && refreshTokens.markUsed(token.getId(), now) == 1) {
+            return token.getUserId();
+        }
+        if (usedAt == null) {
+            // Lost a race: the winner's commit is visible now (the update above reads the latest row).
+            usedAt = refreshTokens.findByTokenHash(hash(raw)).map(RefreshToken::getUsedAt).orElse(null);
+        }
+        if (usedAt != null && !usedAt.plusSeconds(props.refreshReuseGraceSeconds()).isBefore(now)) {
+            log.info("refresh token reused within the grace window user={}", token.getUserId());
             throw invalid();
         }
-        return token.getUserId();
+        refreshTokens.revokeAllForUser(token.getUserId(), now);
+        throw invalid();
     }
 
     /** Revokes one refresh token (logout). Unknown token is ignored: logout always succeeds (contract: 204). */

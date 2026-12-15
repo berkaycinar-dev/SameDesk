@@ -31,7 +31,7 @@ class TokenServiceTest {
     private static final Instant NOW = Instant.parse("2026-11-07T10:00:00Z");
     private static final String SECRET = "unit-test-secret-0123456789abcdef-xyz";
 
-    private final JwtProperties props = new JwtProperties(SECRET, "samedesk-backend", 900, 14, "");
+    private final JwtProperties props = new JwtProperties(SECRET, "samedesk-backend", 900, 14, "", 10);
     private final SecretKeySpec key = new SecretKeySpec(SECRET.getBytes(), "HmacSHA256");
     private final JwtEncoder encoder = new NimbusJwtEncoder(new ImmutableSecret<>(key));
     private final RefreshTokenRepository repo = mock(RefreshTokenRepository.class);
@@ -101,11 +101,46 @@ class TokenServiceTest {
     @Test
     void reusedTokenRevokesAllTokensOfThatUser() {
         UUID userId = UUID.randomUUID();
-        RefreshToken token = stored(userId, NOW.plusSeconds(60), NOW.minusSeconds(5), null);
+        RefreshToken token = stored(userId, NOW.plusSeconds(60), NOW.minusSeconds(60), null);
         when(repo.findByTokenHash(any())).thenReturn(Optional.of(token));
 
         assertThatThrownBy(() -> service.consumeRefreshToken("raw")).isInstanceOf(UnauthorizedException.class);
         verify(repo).revokeAllForUser(userId, NOW);
+    }
+
+    @Test
+    void secondUseWithinTheGraceWindowIsRefusedButRevokesNothing() {
+        UUID userId = UUID.randomUUID();
+        RefreshToken token = stored(userId, NOW.plusSeconds(60), NOW.minusSeconds(5), null);
+        when(repo.findByTokenHash(any())).thenReturn(Optional.of(token));
+
+        assertThatThrownBy(() -> service.consumeRefreshToken("raw"))
+                .isInstanceOf(UnauthorizedException.class)
+                .hasFieldOrPropertyWithValue("code", TokenService.REFRESH_INVALID);
+        verify(repo, never()).revokeAllForUser(any(), any());
+        verify(repo, never()).markUsed(any(), any());
+    }
+
+    @Test
+    void graceWindowEndsAfterTheConfiguredSeconds() {
+        UUID userId = UUID.randomUUID();
+        RefreshToken token = stored(userId, NOW.plusSeconds(60), NOW.minusSeconds(11), null);
+        when(repo.findByTokenHash(any())).thenReturn(Optional.of(token));
+
+        assertThatThrownBy(() -> service.consumeRefreshToken("raw")).isInstanceOf(UnauthorizedException.class);
+        verify(repo).revokeAllForUser(userId, NOW);
+    }
+
+    @Test
+    void lostRaceToATabThatJustWonRevokesNothing() {
+        UUID userId = UUID.randomUUID();
+        RefreshToken unused = stored(userId, NOW.plusSeconds(60), null, null);
+        RefreshToken usedByWinner = stored(userId, NOW.plusSeconds(60), NOW, null);
+        when(repo.findByTokenHash(any())).thenReturn(Optional.of(unused), Optional.of(usedByWinner));
+        when(repo.markUsed(any(), any())).thenReturn(0);
+
+        assertThatThrownBy(() -> service.consumeRefreshToken("raw")).isInstanceOf(UnauthorizedException.class);
+        verify(repo, never()).revokeAllForUser(any(), any());
     }
 
     @Test

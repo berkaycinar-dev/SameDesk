@@ -78,12 +78,15 @@ app:
     issuer: samedesk-backend
     access-ttl-seconds: 900
     refresh-ttl-days: 14
+    # Second use of a refresh token within this many seconds = two tabs refreshing at once: refused, nothing revoked.
+    # Later reuse revokes all tokens of the user (stolen token).
+    refresh-reuse-grace-seconds: 10
     # Refresh tokens that ran out more than this long ago are deleted (hourly job).
     refresh-cleanup-grace-hours: 24
     refresh-cleanup-interval-ms: 3600000
   rate-limit:
-    # Limits on the public auth endpoints and on invite-code joins (slows down code guessing),
-    # per client IP, per window. Over the limit = 429.
+    # Limits on the public auth endpoints, invite-code joins, GitHub link calls and the webhook (slows down code
+    # guessing and floods), per client IP, per window. Over the limit = 429.
     enabled: ${RATE_LIMIT_ENABLED:true}
     window-seconds: 60
     # Header that carries the caller's IP behind a proxy. Empty = use the TCP peer address.
@@ -98,6 +101,15 @@ app:
       "[/api/v1/auth/refresh]": 30
       "[/api/v1/auth/logout]": 30
       "[/api/v1/rooms/join-by-code]": 10
+      # The second way to join with a code (room id known): the same guessing door, so the same limit.
+      "[/api/v1/rooms/*/join]": 20
+      "[/api/v1/integrations/github/authorize]": 10
+      "[/api/v1/integrations/github/link]": 10
+      # Public; GitHub calls it from a few addresses. Wide on purpose, it only stops floods.
+      "[/api/v1/integrations/github/webhook]": 300
+    # Writing requests (POST, PUT, PATCH, DELETE) per signed-in user per window, all endpoints together.
+    # Heartbeats are about 4 a minute, so normal use stays far below. 0 = off.
+    user-writes: ${RATE_LIMIT_USER_WRITES:120}
     # Second login limit per email, whatever the IP: slows down guessing one account's password from
     # many addresses. Same 429 for registered and unknown emails. 0 = off.
     login-per-email: ${RATE_LIMIT_LOGIN_PER_EMAIL:10}

@@ -61,7 +61,8 @@ Bruno ile: Bruno'da **Open Collection** → `backend/bruno` → ortam olarak **l
 | `JWT_SECRET_PREVIOUS` | boş | `JWT_SECRET` döndürülürken eski değer. Eski anahtarla imzalanmış access token'lar süreleri dolana kadar (15 dk) geçerli kalır; token başlığındaki `kid` hangi anahtarın imzaladığını gösterir. Geçişten sonra silin. **Gizli** |
 | `SCHEDULING_POOL_SIZE` | `4` | Zamanlanmış işlerin (oturum temizleyici, presence yayını, temizlik işleri, GitHub olay okuyucu) iş parçacığı sayısı. İşler STOMP broker'ının zamanlayıcısını değil kendi havuzlarını kullanır (`SchedulingConfig`) |
 | `API_DOCS_ENABLED` | `true` | `false` olursa `GET /api/v1/docs/openapi.yaml` (API sözleşmesi dosyası) 404 verir |
-| `RATE_LIMIT_ENABLED` | `true` | `false` olursa auth uçlarındaki istek sınırı kapanır |
+| `RATE_LIMIT_ENABLED` | `true` | `false` olursa bütün istek sınırları kapanır |
+| `RATE_LIMIT_USER_WRITES` | `120` | Giriş yapmış kullanıcı başına dakikada yazan istek sayısı (`0` = kapalı) |
 | `SPRING_PROFILES_ACTIVE` | boş | Sunucuda `prod` (Docker image bunu kendisi ayarlar). Aşağıya bak |
 
 ### Sunucu ayarları (`prod` profili)
@@ -79,8 +80,15 @@ değişken yüzünden geliştirme değeri sessizce kullanılmasın. Repodaki gel
 
 ### İstek sınırı (rate limit)
 
-`POST /api/v1/auth/login`, `register`, `refresh` ve `logout` uçları IP başına dakikada sınırlıdır:
-login 10, register 5, refresh 30, logout 30. Sınır aşılırsa cevap `429`, `code: RATE_LIMITED` ve
+IP başına, uç başına dakikada sınırlı olanlar (hepsi `POST`): `auth/login` 10, `register` 5, `refresh` 30,
+`logout` 30, `rooms/join-by-code` 10, `rooms/{id}/join` 20 (davet kodu tahmininin ikinci kapısı; oda kimliği
+değişse de sayaç ortak), `integrations/github/authorize` 10, `.../link` 10 ve herkese açık `.../webhook` 300
+(GitHub birkaç adresten çağırır, yalnız seli keser). Sınırlar `app.rate-limit.limits` altındadır; anahtarda `*`
+tek bir yol parçasının yerini tutar. Ayrıca **giriş yapmış kullanıcı başına** yazan istekler (POST, PUT, PATCH,
+DELETE; okumalar sayılmaz) dakikada 120 ile sınırlıdır, bütün uçlar toplam (`RATE_LIMIT_USER_WRITES`, `0` = kapalı).
+Heartbeat dakikada yaklaşık 4 istektir, normal kullanım bunun çok altında kalır. Kapsam dışı: WebSocket/STOMP
+mesajları (istemci yalnız kendi kişisel ve oda kanallarına abone olur, uygulama hedeflerine yayın yapamaz) ve
+okuma uçları. Sınır aşılırsa cevap `429`, `code: RATE_LIMITED` ve
 `Retry-After` başlığıdır. Sayaç bellektedir: tek sunucu için yeterli, yeniden başlatınca sıfırlanır.
 Proxy arkasında IP `X-Forwarded-For` başlığından **sondan** sayılarak okunur: güvenilir proxy'ler
 listenin sonuna ekler, istemcinin yazdığı değerler solda kalır ve okunmaz. Render'da iki proxy var
@@ -96,6 +104,13 @@ kilitleyebilir.
 Deploy sonrası doğrulama (Render davranışı değişirse sayı yanlış kalır): login'e 11 kez, her seferinde
 farklı sahte `X-Forwarded-For` ile istek at. 11. istek `429` dönmeli. Dönmüyorsa Render başlığa
 beklenenden az ekliyor demektir; sayıyı ya da başlığı (`CF-Connecting-IP`, sayı `1`) değiştir.
+
+### Girdi boyutu sınırları
+
+Metin alanlarının üst sınırı var: e-posta 254, giriş şifresi 128 (kayıtta 8-72), refresh token 128, davet kodu 32,
+sayaç `preset` 20. Aşılırsa 400 `VALIDATION_ERROR`. GitHub webhook gövdesi en çok 5 MB'tır (`app.github.webhook-max-bytes`);
+fazlası imza denetiminden önce 413 alır ve bellekte 5 MB'tan fazlası okunmaz. Tomcat'in JSON gövdesi için genel
+bir boyut sınırı yoktur; avatar gibi serbest gövdeler yalnız alan sayısı ve uzunluğuyla (`AvatarRules`) sınırlıdır.
 
 ### GitHub commit bonusu
 
@@ -236,7 +251,7 @@ STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan
 
 - Korumalı uçlara `Authorization: Bearer <accessToken>` başlığı ile istek atılır. Token URL'ye yazılmaz.
 - **Access token:** JWT, HS256, 15 dakika. İçinde `sub` (kullanıcı id), `username`, `jti`, `iss`, `iat`, `exp` var. Rol yok; oda rolleri veritabanından okunur.
-- **Refresh token:** rastgele, 14 gün, **tek kullanımlık**. Veritabanında yalnızca SHA-256 özeti durur. Kullanılmış bir token tekrar gelirse o kullanıcının tüm refresh token'ları iptal edilir. Süresi dolalı 24 saatten fazla olan satırları saatlik `RefreshTokenCleanup` siler (`app.jwt.refresh-cleanup-grace-hours`, V16 `expires_at` index'i); süresi dolmamış kullanılmış token'lar yeniden kullanım algılaması için kalır.
+- **Refresh token:** rastgele, 14 gün, **tek kullanımlık**. Veritabanında yalnızca SHA-256 özeti durur. Kullanılmış bir token tekrar gelirse o kullanıcının tüm refresh token'ları iptal edilir; istisna: ilk kullanımdan sonraki 10 saniye içinde (`app.jwt.refresh-reuse-grace-seconds`, iki sekmenin aynı anda yenilemesi) gelen ikinci istek yalnız 401 alır, hiçbir şey iptal edilmez. Süresi dolalı 24 saatten fazla olan satırları saatlik `RefreshTokenCleanup` siler (`app.jwt.refresh-cleanup-grace-hours`, V16 `expires_at` index'i); süresi dolmamış kullanılmış token'lar yeniden kullanım algılaması için kalır.
 - Herkese açık uçlar: `ping`, `docs/openapi.yaml`, `auth/register`, `auth/login`, `auth/refresh`, `auth/logout`, `actuator/health`. Gerisi token ister.
 - `JwtDecoder` bean'i ortaktır. STOMP CONNECT kontrolü (D) aynı bean'i enjekte edip `Authorization` başlığındaki token'ı doğrular.
 - Bruno: `bruno/auth/` altında sırayla Register → Login → Me → Refresh → Logout. Token'lar ortam değişkenine otomatik yazılır.
@@ -272,6 +287,7 @@ STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan
 - **Zaman aşımı:** 60 saniye heartbeat gelmezse arka plan işi oturumu `TIMEOUT` ile kapatır. `ended_at` son heartbeat anı olur, kopuk geçen süre sayılmaz. Değer `app.room-sessions.timeout-seconds` (ortam değişkeni `ROOM_SESSION_TIMEOUT_SECONDS`). Bu değer D'nin gerçek zamanlı tarafıyla ortaktır, yalnızca D ile birlikte değiştir. Temizleyici 15 saniyede bir çalışır.
 - **Bayat oturum temizleyiciyi beklemez:** Son heartbeat'i zaman aşımından eski açık bir oturum (sunucu uyurken ya da yeniden başlarken temizleyici çalışamadı) her çağrıda önce aynı kuralla kapanır: `TIMEOUT`, `ended_at` = son heartbeat, odak süresi yalnızca son heartbeat'e kadar sayılır. Heartbeat ve durum değişikliği bu durumda 404 `SESSION_NOT_FOUND` döner (istemci yeniden girer), giriş yeni oturum açar, çıkış bir şey saymaz. Böylece uykudan uyanan sekme aradaki saatleri odak ya da yarış puanı olarak yazamaz.
 - **Odak üst sınırı:** Kesintisiz tek bir `FOCUS` en çok `app.room-sessions.max-focus-minutes` (varsayılan 240, ortam değişkeni `ROOM_SESSION_MAX_FOCUS_MINUTES`) sayılır. Unutulan sekme heartbeat göndermeye devam ettiği için sunucu odağı sınır anında kendisi bitirir (`IDLE`, `focus_ended_at` = sınır anı); sonrası sayılmaz. Yeniden `FOCUS` göndermek (kullanıcı kronometreyi durdurup başlatır) yeni bir dönem başlatır. Frontend kronometresi de bir koşuyu aynı süreyle sınırlar.
+- **Limitler yarışta aşılmaz:** Oda oluşturma (`ROOM_LIMIT`, 3) ve özel odaya katılma (`JOIN_LIMIT`, 5) sayılırken kullanıcının `users` satırı `FOR UPDATE` ile kilitlenir (`UserRepository.lockById`); aynı kişinin paralel istekleri sırayla sayılır. Kilit sırası hep önce oda, sonra kullanıcıdır. `RoomLimitRaceIntegrationTest` paralel istekle doğrular.
 - **Sahip ayrılamaz:** Oda sahibi `leave` çağırırsa 409 `OWNER_CANNOT_LEAVE`. Ayrılan üyenin açık oturumu `LEFT_ROOM` ile kapanır ve `MEMBER_LEFT` yayınlanır.
 - **Olaylar commit'ten sonra çıkar:** `MEMBER_JOINED`, `MEMBER_LEFT` ve `ROOM_DELETED`, veritabanı işlemi başarıyla bittikten sonra `RoomEventPublisher` ile yayınlanır (`realtime/AfterCommit`). İşlem geri alınırsa olay çıkmaz.
 - **`RoomAccessChecker.hasActiveSession(userId, roomId)`:** Kullanıcının odada açık oturumu var mı. D'nin gerçek zamanlı tarafı bunu kullanabilir.

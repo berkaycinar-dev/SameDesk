@@ -13,10 +13,14 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *                                   proxies we trust (Render: 2, Cloudflare and Render's balancer). The client
  *                                   IP is the one that many places from the right; anything to its left came
  *                                   from the client and is ignored
- * @param limits                     request path -> allowed POST requests per client IP per window
+ * @param limits                     request path -> allowed POST requests per client IP per window. A path may
+ *                                   hold a * for one segment (rooms, then *, then join); all such paths share
+ *                                   one counter, so changing the room id does not reset it
  * @param loginPerEmail              allowed login attempts per email per {@code loginPerEmailWindowSeconds},
  *                                   whatever the IP; 0 or less = no per-email limit
  * @param loginPerEmailWindowSeconds length of one counting window for the per-email login limit
+ * @param userWrites                 allowed writing requests (POST, PUT, PATCH, DELETE) per signed-in user per
+ *                                   {@code windowSeconds}, whatever the IP; 0 or less = no per-user limit
  */
 @ConfigurationProperties(prefix = "app.rate-limit")
 public record RateLimitProperties(
@@ -26,7 +30,8 @@ public record RateLimitProperties(
         int trustedProxies,
         Map<String, Integer> limits,
         int loginPerEmail,
-        long loginPerEmailWindowSeconds) {
+        long loginPerEmailWindowSeconds,
+        int userWrites) {
 
     public RateLimitProperties {
         limits = limits == null ? Map.of() : Map.copyOf(limits);

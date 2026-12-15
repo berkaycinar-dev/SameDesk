@@ -56,7 +56,7 @@ class JwtConfigTest {
     }
 
     private static JwtProperties props(String secret, String previous) {
-        return new JwtProperties(secret, "samedesk-backend", 900, 14, previous);
+        return new JwtProperties(secret, "samedesk-backend", 900, 14, previous, 10);
     }
 
     private static JwtDecoder decoder(String secret, String previous) {

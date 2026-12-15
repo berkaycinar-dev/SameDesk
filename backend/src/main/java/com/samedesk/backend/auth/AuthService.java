@@ -84,8 +84,12 @@ public class AuthService {
         return issueTokens(user);
     }
 
-    /** Swaps a valid refresh token for a new pair. The old refresh token cannot be used again. */
-    @Transactional
+    /**
+     * Swaps a valid refresh token for a new pair. The old refresh token cannot be used again.
+     * noRollbackFor: when a used token is replayed, TokenService revokes all tokens of the user and then throws
+     * 401; this outer transaction must not roll that revoke back.
+     */
+    @Transactional(noRollbackFor = UnauthorizedException.class)
     public AuthResponse refresh(RefreshRequest request) {
         UUID userId = tokens.consumeRefreshToken(request.refreshToken());
         User user = users.findById(userId)

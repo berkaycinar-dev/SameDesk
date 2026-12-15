@@ -12,7 +12,7 @@ class LoginAttemptLimiterTest {
     private final FixedWindowRateLimiterTest.MovableClock clock = new FixedWindowRateLimiterTest.MovableClock();
 
     private LoginAttemptLimiter limiter(boolean enabled, int perEmail) {
-        RateLimitProperties props = new RateLimitProperties(enabled, 60, "", 1, Map.of(), perEmail, 900);
+        RateLimitProperties props = new RateLimitProperties(enabled, 60, "", 1, Map.of(), perEmail, 900, 0);
         return new LoginAttemptLimiter(props, new FixedWindowRateLimiter(clock, props.loginPerEmailWindowSeconds()));
     }
 

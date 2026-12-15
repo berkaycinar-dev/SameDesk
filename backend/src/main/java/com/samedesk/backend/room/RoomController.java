@@ -46,7 +46,7 @@ public class RoomController {
 
     @PostMapping("/{roomId}/join")
     public RoomResponse join(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID roomId,
-                             @RequestBody(required = false) JoinRoomRequest request) {
+                             @Valid @RequestBody(required = false) JoinRoomRequest request) {
         String code = request != null ? request.inviteCode() : null;
         return roomService.join(userId(jwt), roomId, code);
     }

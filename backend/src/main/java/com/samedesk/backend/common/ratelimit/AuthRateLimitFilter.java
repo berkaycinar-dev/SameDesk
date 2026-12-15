@@ -9,38 +9,64 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.List;
+import java.util.Set;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.util.AntPathMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Limits POST requests to the public auth endpoints (login, register, refresh, logout) and to
- * invite-code joins, per client IP. Slows down password and invite-code guessing and mass sign-ups.
- * Login has a second, per-email limit in {@link LoginAttemptLimiter}. Over the limit the answer is 429 with code RATE_LIMITED and a Retry-After header.
+ * Two limits, both answering 429 with code RATE_LIMITED and a Retry-After header when exceeded.
+ * <ul>
+ *   <li>Per client IP, for the POST paths in {@code app.rate-limit.limits}: the public auth endpoints, both ways
+ *       of joining with an invite code, the GitHub link calls and the public webhook. Slows down password and
+ *       invite-code guessing and mass sign-ups.</li>
+ *   <li>Per signed-in user, for every writing request (POST, PUT, PATCH, DELETE) anywhere: one account or bot
+ *       cannot flood the database. Reads are not counted. Needs the security chain to have run first, which
+ *       is why this filter is registered last.</li>
+ * </ul>
+ * Login has a third, per-email limit in {@link LoginAttemptLimiter}.
  */
 public class AuthRateLimitFilter extends OncePerRequestFilter {
 
+    private static final Set<String> READ_METHODS = Set.of("GET", "HEAD", "OPTIONS", "TRACE");
+
     private final RateLimitProperties props;
     private final FixedWindowRateLimiter limiter;
+    private final AntPathMatcher matcher = new AntPathMatcher();
+    /** Paths with a wildcard, checked after the exact ones. */
+    private final List<String> patterns;
 
     public AuthRateLimitFilter(RateLimitProperties props, FixedWindowRateLimiter limiter) {
         this.props = props;
         this.limiter = limiter;
+        this.patterns = props.limits().keySet().stream().filter(p -> p.contains("*")).sorted().toList();
     }
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !props.enabled()
-                || !"POST".equals(request.getMethod())
-                || !props.limits().containsKey(request.getRequestURI());
+        return !props.enabled() || READ_METHODS.contains(request.getMethod());
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
+        long retryAfter = 0;
         String path = request.getRequestURI();
-        long retryAfter = limiter.tryAcquire(path + "|" + clientIp(request), props.limits().get(path));
+        String rule = "POST".equals(request.getMethod()) ? ruleFor(path) : null;
+        if (rule != null) {
+            retryAfter = limiter.tryAcquire(rule + "|" + clientIp(request), props.limits().get(rule));
+        }
+        if (retryAfter == 0 && props.userWrites() > 0) {
+            String user = signedInUser();
+            if (user != null) {
+                retryAfter = limiter.tryAcquire("user|" + user, props.userWrites());
+            }
+        }
         if (retryAfter == 0) {
             chain.doFilter(request, response);
             return;
@@ -52,6 +78,20 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
         response.getWriter().write("{\"type\":\"about:blank\",\"title\":\"Too many requests\",\"status\":429,"
                 + "\"detail\":\"Too many requests. Try again in " + retryAfter + " seconds.\","
                 + "\"code\":\"RATE_LIMITED\"}");
+    }
+
+    /** The key of the limit that covers this path (the path itself or its wildcard pattern), or null. */
+    private String ruleFor(String path) {
+        if (props.limits().containsKey(path)) {
+            return path;
+        }
+        return patterns.stream().filter(p -> matcher.match(p, path)).findFirst().orElse(null);
+    }
+
+    /** The user id of a valid access token, or null for an anonymous request. */
+    private static String signedInUser() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth instanceof JwtAuthenticationToken jwt && auth.isAuthenticated() ? jwt.getToken().getSubject() : null;
     }
 
     /**
