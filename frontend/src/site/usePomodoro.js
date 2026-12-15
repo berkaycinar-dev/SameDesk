@@ -16,7 +16,7 @@ const STATS_KEY = 'samedesk.focus-stats'
 // Gün gün odak geçmişi (Sayfam'daki haftalık grafik): { 'YYYY-MM-DD': { minutes, pomodoros } }.
 // Son HISTORY_DAYS gün tutulur; bugünkü kayıt STATS_KEY'de de durur (eski sürümle uyumlu).
 const HISTORY_KEY = 'samedesk.focus-history'
-const HISTORY_DAYS = 35
+const HISTORY_DAYS = 182 // profil takvimi 26 hafta gösterir
 const TIMER_KEY = 'samedesk.pomodoro'
 const TIMER_VERSION = 1
 // Aşama bu kadar geç fark edildiyse kullanıcı yoktu (sekme kapalı / donmuş): zil çalmaz, avatar

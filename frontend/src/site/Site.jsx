@@ -512,6 +512,11 @@ export default function Site() {
 
   // force: kaydedilmemiş avatar uyarısını atla (uyarıda karar verildi ya da çıkış yapılıyor).
   // id sayfa ya da parametreli yol (oda/<id>).
+  // görünen ad değişti (Profil düzenleyici, Ayarlar)
+  const changeUser = (u) => {
+    setUser(u)
+    setJoined(loadJoined(u))
+  }
   const go = (id, { force = false, theme } = {}) => {
     const target = parsePath(id).page
     if (!force && leaveGuard.current && target !== 'avatar') {
@@ -1110,7 +1115,7 @@ export default function Site() {
         {page === GITHUB_INSTALLED_PAGE && <GithubInstalledPage onDone={githubInstalled} onGo={go} />}
         <LoadGuard>
           <Suspense fallback={null}>
-            {page === 'profil' && <ProfilePage key={route.param ?? ''} user={user} username={route.param} avatar={headerAvatar} timer={timer} goals={goals} github={github} onGo={go} />}
+            {page === 'profil' && <ProfilePage key={route.param ?? ''} user={user} username={route.param} avatar={headerAvatar} timer={timer} goals={goals} github={github} onGo={go} onUserChange={changeUser} />}
             {page === 'olustur' && <CreateRoomPage initialTheme={createTheme} onCreate={create} onBack={() => go('lobi')} isDark={isDark} githubConfigured={githubAvailable(github)} />}
             {page === 'avatar' && <AvatarPage avatar={myAvatar} onChange={changeAvatar} cloud={avatarCloudState} onEnterRoom={() => go('odam')} />}
           </Suspense>
@@ -1141,10 +1146,7 @@ export default function Site() {
               window.history.replaceState(null, '', urlOf('anasayfa'))
               window.location.reload()
             }}
-            onUserChange={(u) => {
-              setUser(u)
-              setJoined(loadJoined(u))
-            }}
+            onUserChange={changeUser}
             modePref={modePref}
             onModeChange={setModePref}
             timer={timer}
