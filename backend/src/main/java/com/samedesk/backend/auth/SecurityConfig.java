@@ -47,6 +47,9 @@ public class SecurityConfig {
                                 "/api/v1/auth/password/reset", "/api/v1/auth/email/verify").permitAll()
                         // Sign-up form: is this user name free? (limited per IP, app.rate-limit.read-limits)
                         .requestMatchers(HttpMethod.GET, "/api/v1/users/username-availability").permitAll()
+                        // Invite link preview: someone signed out sees the room before signing up to join
+                        // (minimum fields, limited per IP, app.rate-limit.read-limits).
+                        .requestMatchers(HttpMethod.GET, "/api/v1/rooms/invite/*").permitAll()
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
                         // Metrics: open here, guarded by its own bearer token (MetricsAccessFilter, 404 without one).
                         .requestMatchers(HttpMethod.GET, "/actuator/prometheus").permitAll()

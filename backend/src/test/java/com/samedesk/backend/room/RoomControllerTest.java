@@ -137,6 +137,52 @@ class RoomControllerTest {
     }
 
     @Test
+    void renewingTheInviteCodeReturnsTheRoomWithTheNewCode() throws Exception {
+        when(roomService.renewInviteCode(ME, ROOM)).thenReturn(sample(RoomRole.OWNER, "NEWC2345"));
+
+        mockMvc.perform(post("/api/v1/rooms/" + ROOM + "/invite-code"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.inviteCode").value("NEWC2345"))
+                .andExpect(jsonPath("$.myRole").value("OWNER"));
+    }
+
+    @Test
+    void renewingAPublicRoomsCodeReturns409() throws Exception {
+        when(roomService.renewInviteCode(ME, ROOM)).thenThrow(new BusinessRuleException("ROOM_NOT_PRIVATE", "no"));
+
+        mockMvc.perform(post("/api/v1/rooms/" + ROOM + "/invite-code"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ROOM_NOT_PRIVATE"));
+    }
+
+    @Test
+    void invitePreviewReturnsOnlyTheContractFields() throws Exception {
+        when(roomService.invitePreview("CODE2345"))
+                .thenReturn(new InvitePreviewResponse("Algoritma", "cabin", 3, 6, true, false));
+
+        mockMvc.perform(get("/api/v1/rooms/invite/CODE2345"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Algoritma"))
+                .andExpect(jsonPath("$.theme").value("cabin"))
+                .andExpect(jsonPath("$.memberCount").value(3))
+                .andExpect(jsonPath("$.maxMembers").value(6))
+                .andExpect(jsonPath("$.raceEnabled").value(true))
+                .andExpect(jsonPath("$.commitBonusEnabled").value(false))
+                .andExpect(jsonPath("$.id").doesNotExist())
+                .andExpect(jsonPath("$.ownerId").doesNotExist())
+                .andExpect(jsonPath("$.inviteCode").doesNotExist());
+    }
+
+    @Test
+    void invitePreviewOfAnUnknownCodeReturns404() throws Exception {
+        when(roomService.invitePreview("NOPE2345")).thenThrow(new NotFoundException("ROOM_NOT_FOUND", "no"));
+
+        mockMvc.perform(get("/api/v1/rooms/invite/NOPE2345"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("ROOM_NOT_FOUND"));
+    }
+
+    @Test
     void createWithBadBodyReturns400() throws Exception {
         mockMvc.perform(post("/api/v1/rooms")
                         .contentType(MediaType.APPLICATION_JSON)

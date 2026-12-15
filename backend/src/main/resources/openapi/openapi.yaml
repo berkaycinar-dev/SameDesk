@@ -1518,6 +1518,76 @@ paths:
         "429":
           $ref: "#/components/responses/RateLimited"
 
+  /api/v1/rooms/{roomId}/invite-code:
+    post:
+      tags: [rooms]
+      operationId: renewInviteCode
+      summary: Renew a private room's invite code (owner only)
+      description: |
+        A new 8-character code replaces the old one at once: joining or previewing with the old code then
+        gives 404 `ROOM_NOT_FOUND`. Members stay members. After the commit `INVITE_CODE_RENEWED` goes to the
+        owner's own `/user/queue/rooms` (their other tabs show the new code); the room channel does not carry
+        the code. Only the owner (409 `NOT_ROOM_OWNER`; to a non-member a private room does not exist, 404).
+        A public room has no code (409 `ROOM_NOT_PRIVATE`).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      responses:
+        "200":
+          description: The room with its new invite code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/RoomNotFound"
+        "409":
+          description: Not the owner (`code` is NOT_ROOM_OWNER) or a public room (`code` is ROOM_NOT_PRIVATE).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 409
+                title: Business rule violated
+                detail: A public room has no invite code.
+                code: ROOM_NOT_PRIVATE
+
+  /api/v1/rooms/invite/{code}:
+    get:
+      tags: [rooms]
+      operationId: previewInvite
+      summary: What an invite link shows before joining
+      description: |
+        Public (the invite link page; a signed-out visitor sees the room before signing up). Only what deciding
+        to join needs: name, theme, members and seats, race and commit bonus. No room id, owner, description,
+        member list or code. Spaces and case are ignored. A malformed, unknown or renewed code gives 404
+        `ROOM_NOT_FOUND`. Rate limited per IP (default 20 per minute, all codes together) to slow down guessing.
+        Joining is still `joinRoomByCode` (signed in).
+      security: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 32
+          example: K7MP3QXA
+      responses:
+        "200":
+          description: The room behind the code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitePreviewResponse"
+        "404":
+          $ref: "#/components/responses/RoomNotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
   /api/v1/rooms/{roomId}/members/{userId}:
     delete:
       tags: [rooms]
@@ -3118,6 +3188,30 @@ components:
           type: string
           maxLength: 32
           description: The private room's invite code (8 characters, e.g. K7MP3QXA). Spaces and case are ignored.
+
+    InvitePreviewResponse:
+      type: object
+      required: [name, theme, memberCount, maxMembers, raceEnabled, commitBonusEnabled]
+      properties:
+        name:
+          type: string
+          example: Algoritma gece odası
+        theme:
+          $ref: "#/components/schemas/RoomTheme"
+        memberCount:
+          type: integer
+          format: int64
+          description: Members now, owner included. The room is full when it reaches maxMembers.
+          example: 3
+        maxMembers:
+          type: integer
+          example: 6
+        raceEnabled:
+          type: boolean
+          description: The room has a weekly score race.
+        commitBonusEnabled:
+          type: boolean
+          description: Commits count in the race; joining needs a linked GitHub account.
 
     RoomResponse:
       type: object

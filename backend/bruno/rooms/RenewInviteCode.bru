@@ -1,0 +1,31 @@
+meta {
+  name: Renew invite code (owner, private room)
+  type: http
+  seq: 33
+}
+
+post {
+  url: {{baseUrl}}/api/v1/rooms/{{privateRoomId}}/invite-code
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setEnvVar("inviteCode", res.body.inviteCode);
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Sahip davetli odanın davet kodunu yeniler; eski kod hemen geçersiz olur (katılma ve önizleme 404 ROOM_NOT_FOUND).
+  Üyeler üye kalır. Yeni kod inviteCode'a kaydedilir. Sahibin /user/queue/rooms kuyruğuna INVITE_CODE_RENEWED gider.
+  Sahip olmayan üye 409 NOT_ROOM_OWNER, üye olmayan 404; herkese açık odada 409 ROOM_NOT_PRIVATE.
+}

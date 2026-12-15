@@ -1,0 +1,21 @@
+meta {
+  name: Preview invite (public)
+  type: http
+  seq: 34
+}
+
+get {
+  url: {{baseUrl}}/api/v1/rooms/invite/{{inviteCode}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Herkese açık (davet bağlantısı sayfası): katılmadan önce odanın adı, teması, üye sayısı / kapasitesi, yarış ve commit bonusu.
+  Oda kimliği, sahip, açıklama, üye listesi ya da kod dönmez. Önce Create private room çalıştır (inviteCode kaydedilir).
+  Bilinmeyen, biçimi bozuk ya da yenilenmiş kod 404 ROOM_NOT_FOUND. IP başına dakikada 20 istek (tüm kodlar ortak).
+}

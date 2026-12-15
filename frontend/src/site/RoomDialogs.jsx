@@ -49,6 +49,12 @@ const CONFIRM_COPY = {
     get yes() { return t('Ayrıl') },
     icon: 'logout',
   },
+  renewCode: {
+    get title() { return t('Davet kodu yenilensin mi?') },
+    body: (ask) => t('“{{name}}” için yeni bir kod oluşur. Eski kod ve davet bağlantısı hemen çalışmaz; üyeler odada kalır.', { name: ask.room.name }),
+    get yes() { return t('Kodu yenile') },
+    icon: 'reset',
+  },
   signout: {
     get title() { return t('Çıkış yapılsın mı?') },
     body: () => t('Sayaç çalışıyor; çıkış yaparsan bu seans yarıda kalır.'),
@@ -60,7 +66,7 @@ const CONFIRM_COPY = {
 }
 
 /**
- * Oda silme / ayrılma ya da sayaç çalışırken çıkış onayı. ask: { kind: 'delete' | 'leave', room } |
+ * Oda silme / ayrılma, davet kodu yenileme ya da sayaç çalışırken çıkış onayı. ask: { kind: 'delete' | 'leave' | 'renewCode', room } |
  * { kind: 'signout' } | null. onConfirm: Promise döner; hata metniyle reddedilirse pencerede gösterilir.
  * Odak "Vazgeç"te açılır: Enter'a basmak geri dönüşsüz eylemi yapmaz.
  */

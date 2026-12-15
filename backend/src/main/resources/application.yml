@@ -126,9 +126,12 @@ app:
       "[/api/v1/integrations/github/webhook]": 300
       # Free text from the help page: a few a minute per IP (and 5 an hour per person, app.feedback.per-hour).
       "[/api/v1/feedback]": 10
-    # GET paths limited per IP (exact paths). The public user name check: enough for typing, too few to list names.
+    # GET paths limited per IP (a * stands for one segment; all codes share one counter). The public user name
+    # check: enough for typing, too few to list names.
     read-limits:
       "[/api/v1/users/username-availability]": 30
+      # Invite link preview, open without sign-in: a few links a minute, too few to guess codes.
+      "[/api/v1/rooms/invite/*]": 20
       # The data export reads every table of the person; a few downloads a minute are plenty.
       "[/api/v1/users/me/export]": 5
     # Writing requests (POST, PUT, PATCH, DELETE) per signed-in user per window, all endpoints together.

@@ -835,6 +835,24 @@
   gap: 14px;
 }
 
+/* davet bağlantısı önizlemesi: odanın adı ve tek satır bilgi */
+.invite-preview__room {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.invite-preview__room p {
+  margin: 0;
+}
+
+.invite-preview__name {
+  color: var(--text);
+  font-size: var(--text-title-s);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .auth__row {
   display: grid;
   grid-template-columns: 1fr 1fr;
