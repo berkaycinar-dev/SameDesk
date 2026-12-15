@@ -92,7 +92,7 @@ Bu adım C'nin Compose dosyasını silmez veya değiştirmez.
 - Redis yalnızca geçici durum içindir: RDB ve AOF kapalıdır, Compose içinde kalıcı volume tanımlanmaz.
   Yeniden başlatıldığında durumun kaybolması beklenir. Kazanılmış puan veya
   kalıcı webhook tekilleştirme kaydı yalnızca Redis'te tutulmamalıdır.
-- Lokal volume yedek değildir. Sunucu dışı yedekleme alfa tesliminde ayrıca kurulur.
+- Lokal volume yedek değildir. Canlı veritabanının günlük şifreli yedeği: `backend/BACKUP_RESTORE.md` → "Canlı yedek".
 
 ```sh
 # Container'ları ve ağı kaldırır; PostgreSQL verisi kalır.
