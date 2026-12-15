@@ -1068,9 +1068,10 @@ paths:
       operationId: getMyStats
       summary: The signed-in user's focus history
       description: |
-        Focus seconds per day that the server counted itself from room visits (every room, any timer) and credited
-        pomodoros per day, for the profile calendar, charts and streaks. Nothing comes from the browser: a day the
-        server saw nothing of is simply missing from `days`. Days are calendar days in `zone` (Europe/Istanbul).
+        Focus seconds per day that the server counted itself from room visits (every room, any timer), plus focus
+        outside a room that the site reported within the server's limits (POST /api/v1/focus/solo), and credited
+        pomodoros per day, for the profile calendar, charts and streaks. A day the server saw nothing of is simply
+        missing from `days`. Days are calendar days in `zone` (Europe/Istanbul).
         Without parameters the last 182 days up to today; with one bound the other is 182 days away. Range totals and
         `bestDay` cover [from, to]; streaks and all-time totals the whole history.
       security:
@@ -1103,6 +1104,51 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+
+  /api/v1/focus/solo:
+    post:
+      tags: [users]
+      operationId: recordSoloFocus
+      summary: Report a stretch of focus outside a room
+      description: |
+        Focus done with the site's own timer while the person is in no room (Odam, any other page). The site sends
+        each stretch when the focus stops and every few minutes during a long run. The server cannot watch that
+        timer, so it takes only what a room visit could also have counted:
+        the stretch must have ended at most 15 minutes ago and not in the future (1 minute of clock difference is
+        tolerated); at most 240 minutes of it count (the stopwatch's run limit); only the time after the person's
+        last solo stretch counts, so a repeated or overlapping report adds nothing (`countedSeconds` 0).
+        Not while the person is inside a room (409 `IN_ROOM`; the room counts focus there).
+        The counted time goes to the daily summary (GET /users/me/stats, goals, streak and hours badges). It earns
+        no points and no race score: those stay inside rooms, where the server sees the person.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SoloFocusRequest"
+      responses:
+        "200":
+          description: What was counted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SoloFocusResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          description: |
+            `code` is `INVALID_FOCUS_TIME` (`endedAt` not after `startedAt`, or in the future), `SOLO_FOCUS_TOO_LATE`
+            (ended more than 15 minutes ago) or `IN_ROOM` (the person is inside a room).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/users/me/goals:
     get:
@@ -3625,6 +3671,41 @@ components:
         elapsedSeconds:
           type: integer
           description: STOPWATCH only - seconds counted, as of `serverTime`. Always 0 for a pomodoro.
+
+    SoloFocusRequest:
+      type: object
+      required: [startedAt, endedAt]
+      properties:
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+        mode:
+          allOf:
+            - $ref: "#/components/schemas/TimerMode"
+          description: The timer the stretch ran on. Missing = POMODORO.
+
+    SoloFocusResponse:
+      type: object
+      required: [countedSeconds, todayFocusSeconds]
+      properties:
+        countedSeconds:
+          type: integer
+          description: What this request added; 0 when it was already counted.
+        countedFrom:
+          type: string
+          format: date-time
+          nullable: true
+          description: Start of the part that was counted (null when nothing was).
+        countedTo:
+          type: string
+          format: date-time
+          nullable: true
+        todayFocusSeconds:
+          type: integer
+          description: Today's focus in the daily summary (rooms and solo together), as GET /users/me/stats shows it.
 
     TimerCommandRequest:
       type: object
