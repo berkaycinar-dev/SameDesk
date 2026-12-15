@@ -78,6 +78,9 @@ app:
     issuer: samedesk-backend
     access-ttl-seconds: 900
     refresh-ttl-days: 14
+    # Second use of a refresh token within this many seconds = two tabs refreshing at once: refused, nothing revoked.
+    # Later reuse revokes all tokens of the user (stolen token).
+    refresh-reuse-grace-seconds: 10
     # Refresh tokens that ran out more than this long ago are deleted (hourly job).
     refresh-cleanup-grace-hours: 24
     refresh-cleanup-interval-ms: 3600000

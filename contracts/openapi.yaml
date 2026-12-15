@@ -34,7 +34,8 @@ tags:
       CONNECT frame's `Authorization` header (never in the URL). No cookies.
 
       **Refresh token.** Opaque random value (not a JWT), valid 14 days, stored only as a hash,
-      replaced on every use. Reusing an already-used refresh token revokes all refresh tokens of that user.
+      replaced on every use. Reusing an already-used refresh token revokes all refresh tokens of that user, unless the
+      second use comes within 10 seconds of the first (two tabs refreshing at once): then only that call is refused.
 
       **Revocation.** Logout revokes the refresh token. Access tokens are not blacklisted; they end by
       themselves within 15 minutes.
@@ -332,7 +333,7 @@ paths:
       tags: [auth]
       operationId: refreshToken
       summary: Exchange a refresh token for a new token pair
-      description: The old refresh token stops working after this call. Using an already-used token again revokes all refresh tokens of that user.
+      description: The old refresh token stops working after this call. Using an already-used token again revokes all refresh tokens of that user, except within 10 seconds of its first use (a parallel refresh from another tab): that call only gets 401 and nothing is revoked.
       security: []
       requestBody:
         required: true

@@ -8,6 +8,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *
  * @param previousSecret the JWT secret before a rotation ({@code JWT_SECRET_PREVIOUS}). Only verifies access tokens
  *                       signed before the switch, until they run out; empty = no rotation in progress
+ * @param refreshReuseGraceSeconds a refresh token used again within this many seconds of its first use is just
+ *                       refused (two tabs refreshing at once); later reuse revokes all tokens of the user (theft)
  */
 @ConfigurationProperties(prefix = "app.jwt")
 public record JwtProperties(
@@ -15,5 +17,6 @@ public record JwtProperties(
         String issuer,
         long accessTtlSeconds,
         long refreshTtlDays,
-        @DefaultValue("") String previousSecret) {
+        @DefaultValue("") String previousSecret,
+        @DefaultValue("10") long refreshReuseGraceSeconds) {
 }
