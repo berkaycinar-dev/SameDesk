@@ -32,6 +32,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 /** Unit test: repository, token service and password encoder are mocks. */
 class AuthServiceTest {
 
+    private static final UUID SESSION = UUID.randomUUID();
+
     private static final Instant NOW = Instant.parse("2026-11-07T10:00:00Z");
 
     private final UserRepository users = mock(UserRepository.class);
@@ -43,8 +45,9 @@ class AuthServiceTest {
 
     AuthServiceTest() {
         when(encoder.encode(anyString())).thenAnswer(inv -> "hashed:" + inv.getArgument(0));
-        when(tokens.createAccessToken(any(), anyString(), anyInt())).thenReturn("access-jwt");
-        when(tokens.issueRefreshToken(any())).thenReturn("refresh-raw");
+        when(tokens.startSession(any(), anyString())).thenReturn(SESSION);
+        when(tokens.createAccessToken(any(), anyString(), anyInt(), any())).thenReturn("access-jwt");
+        when(tokens.issueRefreshToken(any(), any())).thenReturn("refresh-raw");
         when(tokens.accessTtlSeconds()).thenReturn(900L);
         Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
         RateLimitProperties props = new RateLimitProperties(true, 60, "", 1, Map.of(), LOGIN_PER_EMAIL, 900, 0);
@@ -180,18 +183,35 @@ class AuthServiceTest {
     void refreshIssuesNewPair() {
         UUID id = UUID.randomUUID();
         User user = new User("ada@example.com", "ada_l", "hash", NOW);
-        when(tokens.consumeRefreshToken("old")).thenReturn(id);
+        UUID session = UUID.randomUUID();
+        when(tokens.consumeRefreshToken("old")).thenReturn(new TokenService.RefreshGrant(id, session));
         when(users.findById(id)).thenReturn(Optional.of(user));
 
         AuthResponse res = service.refresh(new RefreshRequest("old"));
 
         assertThat(res.refreshToken()).isEqualTo("refresh-raw");
+        // The same device goes on: no new session.
+        verify(tokens).issueRefreshToken(user.getId(), session);
+        verify(tokens, org.mockito.Mockito.never()).startSession(any(), anyString());
+    }
+
+    @Test
+    void refreshOfATokenFromBeforeSessionsStartsOne() {
+        UUID id = UUID.randomUUID();
+        User user = new User("ada@example.com", "ada_l", "hash", NOW);
+        when(tokens.consumeRefreshToken("old")).thenReturn(new TokenService.RefreshGrant(id, null));
+        when(users.findById(id)).thenReturn(Optional.of(user));
+
+        service.refresh(new RefreshRequest("old"));
+
+        verify(tokens).startSession(user.getId(), DeviceLabels.UNKNOWN);
+        verify(tokens).issueRefreshToken(user.getId(), SESSION);
     }
 
     @Test
     void refreshFailsWhenUserWasDeleted() {
         UUID id = UUID.randomUUID();
-        when(tokens.consumeRefreshToken("old")).thenReturn(id);
+        when(tokens.consumeRefreshToken("old")).thenReturn(new TokenService.RefreshGrant(id, null));
         when(users.findById(id)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.refresh(new RefreshRequest("old")))

@@ -1,5 +1,7 @@
 package com.samedesk.backend.realtime;
 
+import com.samedesk.backend.auth.AuthSessionService;
+import com.samedesk.backend.auth.JwtConfig;
 import com.samedesk.backend.auth.TokenVersions;
 import com.samedesk.backend.room.RoomAccessChecker;
 import java.security.Principal;
@@ -40,13 +42,16 @@ class StompRoomAccess implements ChannelInterceptor {
     private final JwtDecoder jwtDecoder;
     private final RoomAccessChecker rooms;
     private final TokenVersions versions;
+    private final AuthSessionService authSessions;
     private final Clock clock;
     private final ConcurrentMap<String, SessionIdentity> sessions = new ConcurrentHashMap<>();
 
-    StompRoomAccess(JwtDecoder jwtDecoder, RoomAccessChecker rooms, TokenVersions versions, Clock clock) {
+    StompRoomAccess(JwtDecoder jwtDecoder, RoomAccessChecker rooms, TokenVersions versions,
+                    AuthSessionService authSessions, Clock clock) {
         this.jwtDecoder = jwtDecoder;
         this.rooms = rooms;
         this.versions = versions;
+        this.authSessions = authSessions;
         this.clock = clock;
     }
 
@@ -91,7 +96,7 @@ class StompRoomAccess implements ChannelInterceptor {
             }
             Object version = jwt.getClaims().get("ver");
             identity = new SessionIdentity(UUID.fromString(jwt.getSubject()), jwt.getExpiresAt(),
-                    version instanceof Number n ? n.longValue() : 0);
+                    version instanceof Number n ? n.longValue() : 0, JwtConfig.sessionId(jwt));
         } catch (JwtException | IllegalArgumentException ex) {
             throw unauthenticated();
         }
@@ -114,11 +119,12 @@ class StompRoomAccess implements ChannelInterceptor {
 
     /**
      * The connection's token has not run out and was not revoked since CONNECT (sign out everywhere, password
-     * change, account deletion raise the account's token version).
+     * change, account deletion raise the account's token version; signing out of one device ends its session).
      */
     private boolean isValid(SessionIdentity identity) {
         return identity != null && identity.expiresAt().isAfter(clock.instant())
-                && versions.isCurrent(identity.userId(), identity.tokenVersion());
+                && versions.isCurrent(identity.userId(), identity.tokenVersion())
+                && authSessions.isActive(identity.authSessionId());
     }
 
     Message<?> authorizeDelivery(Message<?> message) {
@@ -177,7 +183,8 @@ class StompRoomAccess implements ChannelInterceptor {
         return new BadCredentialsException("UNAUTHENTICATED");
     }
 
-    private record SessionIdentity(UUID userId, Instant expiresAt, long tokenVersion) implements Principal {
+    private record SessionIdentity(UUID userId, Instant expiresAt, long tokenVersion, UUID authSessionId)
+            implements Principal {
         @Override
         public String getName() {
             return userId.toString();

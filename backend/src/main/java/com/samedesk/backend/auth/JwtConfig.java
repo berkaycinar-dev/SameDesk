@@ -76,8 +76,9 @@ public class JwtConfig {
     }
 
     @Bean
-    JwtDecoder jwtDecoder(SecretKey jwtSecretKey, JwtProperties props, Environment env, TokenVersions versions) {
-        OAuth2TokenValidator<Jwt> current = notRevoked(versions);
+    JwtDecoder jwtDecoder(SecretKey jwtSecretKey, JwtProperties props, Environment env, TokenVersions versions,
+                          AuthSessionService sessions) {
+        OAuth2TokenValidator<Jwt> current = notRevoked(versions, sessions);
         List<JwtDecoder> decoders = new ArrayList<>();
         decoders.add(decoder(jwtSecretKey, props.issuer(), current));
         String previous = props.previousSecret();
@@ -108,8 +109,11 @@ public class JwtConfig {
         return decoder;
     }
 
-    /** Fails a token whose {@code ver} claim (missing = 0) is not the account's current token version. */
-    static OAuth2TokenValidator<Jwt> notRevoked(TokenVersions versions) {
+    /**
+     * Fails a token whose {@code ver} claim (missing = 0) is not the account's current token version, or whose
+     * {@code sid} session was ended (signed out of that device).
+     */
+    static OAuth2TokenValidator<Jwt> notRevoked(TokenVersions versions, AuthSessionService sessions) {
         OAuth2Error revoked = new OAuth2Error("invalid_token", "The token was revoked", null);
         return jwt -> {
             UUID userId;
@@ -118,7 +122,13 @@ public class JwtConfig {
             } catch (IllegalArgumentException e) {
                 return OAuth2TokenValidatorResult.failure(revoked);
             }
-            return versions.isCurrent(userId, version(jwt))
+            UUID sessionId;
+            try {
+                sessionId = sessionId(jwt);
+            } catch (IllegalArgumentException e) {
+                return OAuth2TokenValidatorResult.failure(revoked);
+            }
+            return versions.isCurrent(userId, version(jwt)) && sessions.isActive(sessionId)
                     ? OAuth2TokenValidatorResult.success() : OAuth2TokenValidatorResult.failure(revoked);
         };
     }
@@ -127,6 +137,12 @@ public class JwtConfig {
     static long version(Jwt jwt) {
         Object claim = jwt.getClaims().get(TokenService.VERSION_CLAIM);
         return claim instanceof Number n ? n.longValue() : 0;
+    }
+
+    /** The session the token belongs to; null for tokens from before V21. A malformed value throws. */
+    public static UUID sessionId(Jwt jwt) {
+        Object claim = jwt.getClaims().get(TokenService.SESSION_CLAIM);
+        return claim == null ? null : UUID.fromString(claim.toString());
     }
 
     /**

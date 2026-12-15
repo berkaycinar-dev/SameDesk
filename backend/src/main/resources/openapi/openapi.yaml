@@ -37,11 +37,20 @@ tags:
       replaced on every use. Reusing an already-used refresh token revokes all refresh tokens of that user, unless the
       second use comes within 10 seconds of the first (two tabs refreshing at once): then only that call is refused.
 
-      **Revocation.** Logout revokes the refresh token. Every access token carries the account's token version
+      **Devices (sessions).** Every sign-in (register, login) starts a session: one device. Its id is in the access
+      token (claim `sid`) and refresh keeps it (the new pair belongs to the same session). `GET /auth/sessions` lists
+      the caller's live sessions with a short device label made from the User-Agent ("Chrome · Windows"; the raw
+      header and the IP are not stored) and `current: true` for the asking one. `DELETE /auth/sessions/{id}` signs
+      that device out, `POST /auth/sessions/revoke-others` every device but this one: their refresh tokens are
+      revoked and their access tokens and STOMP connections stop at once, like after sign out everywhere.
+
+      **Revocation.** Logout revokes the refresh token and ends its session (its access token stops too). Every
+      access token carries the account's token version
       (`ver`); raising it ends all access tokens of the account at once, on REST (401 `UNAUTHENTICATED`) and on
       STOMP (deliveries stop, the next frame gets `ERROR` `UNAUTHENTICATED`). It is raised by
-      `POST /auth/logout-all` (sign out everywhere) and when a used refresh token is presented again after the
-      10 second window (stolen token: all refresh tokens are revoked too).
+      `POST /auth/logout-all` (sign out everywhere), a password change or reset, account deletion and when a used
+      refresh token is presented again after the 10 second window (stolen token: all refresh tokens are revoked
+      too).
 
       **Validation on the server.** One Spring app, so D's STOMP interceptor uses the same `JwtDecoder`
       bean that C exposes; there is no second auth system. The signing key comes from the `JWT_SECRET`
@@ -111,6 +120,20 @@ tags:
       `POST /auth/email/verify` like a verification link, then the new address is the account's e-mail, verified
       (the old one gets a notice). Sessions stay signed in. Open reset and verification links of the old address
       stop working.
+
+      **Account deletion.** `POST /users/me/delete` with the password (wrong: 409 `WRONG_PASSWORD`, attempts count
+      against the per-email login limit). The person leaves every room: the open visit ends, memberships of other
+      people's invite rooms end (`MEMBER_LEFT`), own rooms are deleted (`ROOM_DELETED`; other people's visits and
+      scores there are kept, like any room deletion). Points, focus history, commit credits, timer, tokens and the
+      GitHub link are deleted, and the App's authorization on GitHub is revoked. Past visits and race scores stay
+      in rooms under an anonymous name (`silinmis_...`); the e-mail and user name are free again at once. Every
+      token and STOMP connection ends; a notice goes to the old address. Names starting with `silinmis_` are
+      reserved (409 `USERNAME_TAKEN`).
+
+      **Data export.** `GET /users/me/export` returns everything kept about the caller as one JSON file
+      (`Content-Disposition: attachment`): profile, rooms created (also deleted ones), memberships, room visits, focus
+      history, points, race scores, timer, GitHub link, credited commits and signed-in devices. Secrets (password hash, token hashes,
+      the stored GitHub token) are never in it. 5 requests per minute per IP.
 
       **Password.** `PUT /users/me/password` needs the current password (wrong: 409 `WRONG_PASSWORD`; the
       attempts count against the same per-email limit as login, 429). A new password signs the account out
@@ -429,6 +452,74 @@ paths:
         "429":
           $ref: "#/components/responses/RateLimited"
 
+  /api/v1/auth/sessions:
+    get:
+      tags: [auth]
+      operationId: listSessions
+      summary: The caller's signed-in devices
+      description: Live sessions (not signed out, not run out), most recently used first.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Sessions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Session"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/auth/sessions/{sessionId}:
+    delete:
+      tags: [auth]
+      operationId: revokeSession
+      summary: Sign one device out
+      description: |
+        Revokes the session's refresh tokens; its access token and STOMP connection stop at once. It may be the
+        caller's own session (then the client is signed out). Another person's or an already ended session is 404.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Signed out
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          description: No such live session of the caller (`code` AUTH_SESSION_NOT_FOUND).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/auth/sessions/revoke-others:
+    post:
+      tags: [auth]
+      operationId: revokeOtherSessions
+      summary: Sign out every device except this one
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Other devices signed out
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
   /api/v1/auth/password/forgot:
     post:
       tags: [auth]
@@ -646,6 +737,60 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "503":
           $ref: "#/components/responses/MailDisabled"
+
+  /api/v1/users/me/delete:
+    post:
+      tags: [users]
+      operationId: deleteAccount
+      summary: Delete the signed-in user's account
+      description: See tag "users", account deletion. Cannot be undone. The client drops its tokens afterwards.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeleteAccountRequest"
+      responses:
+        "204":
+          description: Account deleted
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          description: The password is wrong (`code` WRONG_PASSWORD).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/users/me/export:
+    get:
+      tags: [users]
+      operationId: exportMyData
+      summary: Download everything kept about the signed-in user (JSON)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The data, as a file download (`samedesk-verilerim-<date>.json`)
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+                example: attachment; filename="samedesk-verilerim-2026-12-15.json"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountExport"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/users/me/password:
     put:
@@ -1591,7 +1736,7 @@ components:
         join by room id 20 (all rooms together), GitHub authorize 10, GitHub link 10, GitHub webhook 300; and per
         signed-in user, 120 writing requests (POST, PUT, PATCH, DELETE) per minute across all endpoints
         (reads are not counted), so any writing endpoint can answer 429.
-        The public user name check (GET) is limited to 30 per minute per IP.
+        The public user name check (GET) is limited to 30 per minute per IP, the data export to 5.
         Login also has a limit per email, whatever the IP (default 10 attempts per 15 minutes); it gives
         this same answer, for registered and unknown emails alike. Checking the current password (password change)
         counts against the same per-email limit (password change, e-mail change). A link mail (verification,
@@ -1756,6 +1901,104 @@ components:
           type: string
           maxLength: 128
           description: The value after `#token=` in the mailed link.
+
+    Session:
+      type: object
+      required: [id, device, createdAt, lastUsedAt, current]
+      properties:
+        id:
+          type: string
+          format: uuid
+        device:
+          type: string
+          description: Short label from the User-Agent, e.g. "Chrome · Windows"; "Bilinmeyen cihaz" when unknown.
+          example: Chrome · Windows
+        createdAt:
+          type: string
+          format: date-time
+          description: When the person signed in on this device.
+        lastUsedAt:
+          type: string
+          format: date-time
+          description: Sign-in or the last refresh (about every 15 minutes while the app is open).
+        current:
+          type: boolean
+          description: The session of the access token that asked.
+
+    AccountExport:
+      type: object
+      description: |
+        Everything kept about the person. Lists are oldest first; times are ISO-8601 UTC, `periodStart` a date.
+        Field names are the database columns in camelCase. `formatVersion` goes up when the shape changes.
+      required: [formatVersion, exportedAt, profile, roomsOwned, memberships, roomVisits, focusSpans, points,
+                 raceScores, commitCredits, devices]
+      properties:
+        formatVersion:
+          type: integer
+          example: 1
+        exportedAt:
+          type: string
+          format: date-time
+        profile:
+          type: object
+          description: id, email, username, createdAt, emailVerifiedAt, avatar
+        roomsOwned:
+          type: array
+          description: id, name, description, visibility, maxMembers, raceEnabled, commitBonusEnabled, createdAt, deletedAt
+          items:
+            type: object
+        memberships:
+          type: array
+          description: roomId, roomName, role, joinedAt
+          items:
+            type: object
+        roomVisits:
+          type: array
+          description: roomId, roomName, startedAt, lastSeenAt, endedAt, endReason
+          items:
+            type: object
+        focusSpans:
+          type: array
+          description: roomId, startedAt, endedAt (commit-bonus rooms, kept two days)
+          items:
+            type: object
+        points:
+          type: array
+          description: kind, points, basePoints, bonusPoints, focusSeconds, preset, earnedAt
+          items:
+            type: object
+        raceScores:
+          type: array
+          description: roomId, periodStart, focusSeconds, stopwatchSeconds, pomodoros, pomodoroPoints, commits, commitPoints, updatedAt
+          items:
+            type: object
+        timer:
+          type: object
+          nullable: true
+          description: preset, phase, status, endsAt, remainingSeconds, completedFocusBlocks, updatedAt
+        github:
+          type: object
+          nullable: true
+          description: githubUserId, login, linkedAt
+        commitCredits:
+          type: array
+          description: sha, roomId, repository, points, pushedAt
+          items:
+            type: object
+        devices:
+          type: array
+          description: device, createdAt, lastUsedAt, expiresAt, revokedAt (sign-ins, also ended ones until cleaned up)
+          items:
+            type: object
+
+    DeleteAccountRequest:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
+          format: password
+          maxLength: 128
 
     ChangeUsernameRequest:
       type: object

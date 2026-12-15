@@ -40,12 +40,14 @@ class TokenServiceTest {
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
     private final UserRepository users = mock(UserRepository.class);
     private final TokenVersions versions = mock(TokenVersions.class);
-    private final TokenService service = new TokenService(encoder, props, repo, users, versions, clock);
+    private final AuthSessionService sessions = mock(AuthSessionService.class);
+    private final TokenService service = new TokenService(encoder, props, repo, users, versions, sessions, clock);
+    private static final UUID SESSION = UUID.randomUUID();
 
     @Test
     void accessTokenHasExpectedClaims() {
         UUID id = UUID.randomUUID();
-        String token = service.createAccessToken(id, "ada_l", 3);
+        String token = service.createAccessToken(id, "ada_l", 3, SESSION);
 
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
         // The test clock is fixed in the past, so skip the real-time "expired" check; claims are asserted below.
@@ -59,6 +61,7 @@ class TokenServiceTest {
         assertThat(jwt.getExpiresAt()).isEqualTo(NOW.plusSeconds(900));
         assertThat(jwt.getId()).isNotBlank();
         assertThat(((Number) jwt.getClaims().get("ver")).intValue()).isEqualTo(3);
+        assertThat(jwt.getClaimAsString("sid")).isEqualTo(SESSION.toString());
     }
 
     @Test
@@ -71,13 +74,14 @@ class TokenServiceTest {
 
         assertThat(user.getTokenVersion()).isEqualTo(1);
         verify(repo).revokeAllForUser(userId, NOW);
+        verify(sessions).endAllForUser(userId);
         verify(versions).forget(userId);
     }
 
     @Test
     void issueRefreshTokenStoresOnlyTheHash() {
         UUID userId = UUID.randomUUID();
-        String raw = service.issueRefreshToken(userId);
+        String raw = service.issueRefreshToken(userId, SESSION);
 
         org.mockito.ArgumentCaptor<RefreshToken> saved = org.mockito.ArgumentCaptor.forClass(RefreshToken.class);
         verify(repo).save(saved.capture());
@@ -86,6 +90,8 @@ class TokenServiceTest {
         assertThat(saved.getValue().getTokenHash()).isEqualTo(TokenService.hash(raw)).isNotEqualTo(raw);
         assertThat(saved.getValue().getUserId()).isEqualTo(userId);
         assertThat(saved.getValue().getExpiresAt()).isEqualTo(NOW.plus(14, ChronoUnit.DAYS));
+        assertThat(saved.getValue().getSessionId()).isEqualTo(SESSION);
+        verify(sessions).touch(SESSION, NOW.plus(14, ChronoUnit.DAYS));
     }
 
     @Test
@@ -95,7 +101,7 @@ class TokenServiceTest {
         when(repo.findByTokenHash(TokenService.hash("raw"))).thenReturn(Optional.of(token));
         when(repo.markUsed(any(), any())).thenReturn(1);
 
-        assertThat(service.consumeRefreshToken("raw")).isEqualTo(userId);
+        assertThat(service.consumeRefreshToken("raw").userId()).isEqualTo(userId);
     }
 
     @Test
@@ -189,6 +195,17 @@ class TokenServiceTest {
         service.revokeRefreshToken("raw");
 
         verify(repo).revoke(token.getId(), NOW);
+        verify(sessions, never()).end(any());
+    }
+
+    @Test
+    void logoutEndsTheTokensSession() {
+        RefreshToken token = new RefreshToken(UUID.randomUUID(), SESSION, "hash", NOW.plusSeconds(60), NOW);
+        when(repo.findByTokenHash(any())).thenReturn(Optional.of(token));
+
+        service.revokeRefreshToken("raw");
+
+        verify(sessions).end(java.util.List.of(SESSION));
     }
 
     private RefreshToken stored(UUID userId, Instant expiresAt, Instant usedAt, Instant revokedAt) {

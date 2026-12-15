@@ -39,6 +39,10 @@ public class RefreshToken {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    // The sign-in (device) this token continues (V21); null only for tokens issued before it.
+    @Column(name = "session_id", updatable = false)
+    private UUID sessionId;
+
     protected RefreshToken() {
         // for JPA
     }
@@ -48,6 +52,15 @@ public class RefreshToken {
         this.tokenHash = tokenHash;
         this.expiresAt = expiresAt;
         this.createdAt = createdAt;
+    }
+
+    public RefreshToken(UUID userId, UUID sessionId, String tokenHash, Instant expiresAt, Instant createdAt) {
+        this(userId, tokenHash, expiresAt, createdAt);
+        this.sessionId = sessionId;
+    }
+
+    public UUID getSessionId() {
+        return sessionId;
     }
 
     public UUID getId() {

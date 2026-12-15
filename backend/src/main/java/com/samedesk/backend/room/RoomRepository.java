@@ -17,6 +17,10 @@ public interface RoomRepository extends JpaRepository<Room, UUID> {
 
     Optional<Room> findByInviteCode(String inviteCode);
 
+    /** The live rooms the user created (account deletion deletes them). */
+    @Query("select r.id from Room r where r.ownerId = :ownerId")
+    List<UUID> findIdsByOwnerId(@Param("ownerId") UUID ownerId);
+
     /** How many rooms the user created (the limit counts these). */
     long countByOwnerId(UUID ownerId);
 

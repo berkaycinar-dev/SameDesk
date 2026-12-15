@@ -1,0 +1,32 @@
+meta {
+  name: ListSessions
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/api/v1/auth/sessions
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+script:post-response {
+  // An entry that is not this device, for auth/RevokeSession.
+  const other = (res.body || []).find((s) => !s.current);
+  if (other) {
+    bru.setVar("otherSessionId", other.id);
+  }
+}
+
+docs {
+  Signed-in devices, most recently used first; current: true is this one. Log in again (auth/Login) to see a second
+  entry, then auth/RevokeSession signs it out.
+}
+
+assert {
+  res.status: eq 200
+}

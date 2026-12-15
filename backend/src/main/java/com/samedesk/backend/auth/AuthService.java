@@ -53,7 +53,7 @@ public class AuthService {
         if (users.existsByEmail(email)) {
             throw new BusinessRuleException("EMAIL_TAKEN", "This email is already registered.");
         }
-        if (users.existsByUsernameIgnoreCase(username)) {
+        if (User.isReservedUsername(username) || users.existsByUsernameIgnoreCase(username)) {
             throw new BusinessRuleException("USERNAME_TAKEN", "This username is already taken.");
         }
 
@@ -95,10 +95,11 @@ public class AuthService {
      */
     @Transactional(noRollbackFor = UnauthorizedException.class)
     public AuthResponse refresh(RefreshRequest request) {
-        UUID userId = tokens.consumeRefreshToken(request.refreshToken());
-        User user = users.findById(userId)
+        TokenService.RefreshGrant grant = tokens.consumeRefreshToken(request.refreshToken());
+        User user = users.findById(grant.userId())
                 .orElseThrow(() -> new UnauthorizedException(TokenService.REFRESH_INVALID, "Refresh token is invalid."));
-        return issueTokens(user);
+        // The same device goes on; a token from before V21 starts its session now.
+        return grant.sessionId() != null ? pair(user, grant.sessionId()) : issueTokens(user);
     }
 
     @Transactional
@@ -131,9 +132,14 @@ public class AuthService {
         return issueTokens(user);
     }
 
+    /** A new sign-in: a new session (device, labelled from the request's User-Agent) and its first token pair. */
     private AuthResponse issueTokens(User user) {
-        String access = tokens.createAccessToken(user.getId(), user.getUsername(), user.getTokenVersion());
-        String refresh = tokens.issueRefreshToken(user.getId());
+        return pair(user, tokens.startSession(user.getId(), DeviceLabels.fromCurrentRequest()));
+    }
+
+    private AuthResponse pair(User user, UUID sessionId) {
+        String access = tokens.createAccessToken(user.getId(), user.getUsername(), user.getTokenVersion(), sessionId);
+        String refresh = tokens.issueRefreshToken(user.getId(), sessionId);
         return AuthResponse.bearer(UserResponse.from(user), access, refresh, tokens.accessTtlSeconds());
     }
 

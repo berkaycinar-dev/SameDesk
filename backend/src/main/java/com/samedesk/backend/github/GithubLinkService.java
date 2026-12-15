@@ -155,6 +155,28 @@ public class GithubLinkService {
         });
     }
 
+    /**
+     * The person's GitHub user token, to remove the App's authorization on GitHub when the account is deleted. Empty
+     * without real linking, a link or a usable token. Reads (and may renew) the token over the network: call it
+     * outside a transaction, before the link is removed.
+     */
+    public Optional<String> tokenForRevocation(UUID userId) {
+        if (!properties.oauthConfigured() || !links.existsById(userId)) {
+            return Optional.empty();
+        }
+        return tokens.accessToken(userId);
+    }
+
+    /** Best effort: GitHub refusing or being down is logged, never an error (the account is already gone). */
+    public void revokeGrant(UUID userId, String accessToken) {
+        try {
+            github.revokeGrant(accessToken);
+            log.info("github authorization revoked user={}", userId);
+        } catch (RuntimeException e) {
+            log.warn("github authorization not revoked user={}: {}", userId, e.getMessage());
+        }
+    }
+
     /** Dev mode only (404 otherwise): a push of one new commit by the caller, now. */
     public DevPushResponse devPush(UUID userId) {
         if (!properties.devMode()) {

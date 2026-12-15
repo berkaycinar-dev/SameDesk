@@ -81,4 +81,31 @@ class UserServiceTest {
         assertThat(service.usernameAvailable("Ada_L").available()).isFalse();
         assertThat(service.usernameAvailable("grace").available()).isTrue();
     }
+
+    @Test
+    void namesOfDeletedAccountsAreNeverAvailable() {
+        User user = new User("ada@example.com", "ada_l", "hash", Instant.EPOCH);
+        when(users.findById(ME)).thenReturn(Optional.of(user));
+
+        assertThat(service.usernameAvailable("Silinmis_abc").available()).isFalse();
+        assertThatThrownBy(() -> service.changeUsername(ME, "silinmis_x1")).isInstanceOf(BusinessRuleException.class)
+                .extracting("code").isEqualTo("USERNAME_TAKEN");
+    }
+
+    @Test
+    void anonymizeReplacesEverythingThatIdentifiesThePerson() {
+        User user = new User("ada@example.com", "ada_l", "hash", Instant.EPOCH);
+        UUID id = UUID.randomUUID();
+        org.springframework.test.util.ReflectionTestUtils.setField(user, "id", id);
+        user.markEmailVerified(Instant.EPOCH);
+
+        user.anonymize(Instant.EPOCH);
+
+        assertThat(user.getEmail()).startsWith("deleted-").endsWith("@deleted.invalid").doesNotContain("ada");
+        assertThat(user.getUsername()).matches(UserService.USERNAME_PATTERN).startsWith(User.DELETED_USERNAME_PREFIX);
+        assertThat(user.getAvatar()).isNull();
+        assertThat(user.isEmailVerified()).isFalse();
+        assertThat(user.getDeletedAt()).isEqualTo(Instant.EPOCH);
+        assertThat(user.getTokenVersion()).isEqualTo(1);
+    }
 }

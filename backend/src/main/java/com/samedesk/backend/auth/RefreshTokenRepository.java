@@ -32,6 +32,11 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID
     @Query("delete from RefreshToken t where t.expiresAt < :before")
     int deleteExpiredBefore(@Param("before") Instant before);
 
+    /** The session was ended: none of its refresh tokens may be used any more. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update RefreshToken t set t.revokedAt = :now where t.sessionId in :sessionIds and t.revokedAt is null")
+    int revokeAllForSessions(@Param("sessionIds") java.util.List<UUID> sessionIds, @Param("now") Instant now);
+
     /** Used when token reuse is detected: kill every live token of that user. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update RefreshToken t set t.revokedAt = :now where t.userId = :userId and t.revokedAt is null")

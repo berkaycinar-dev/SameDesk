@@ -1,0 +1,23 @@
+meta {
+  name: RevokeOtherSessions
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/api/v1/auth/sessions/revoke-others
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+docs {
+  Signs out every device except this one.
+}
+
+assert {
+  res.status: eq 204
+}

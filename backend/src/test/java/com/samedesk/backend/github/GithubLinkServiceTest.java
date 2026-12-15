@@ -222,4 +222,24 @@ class GithubLinkServiceTest {
         assertThat(service(true, "").devPush(ME).outcome()).isEqualTo(Outcome.NOT_LINKED);
         verifyNoInteractions(commits);
     }
+
+    @Test
+    void revokingTheGithubAuthorizationNeverFailsTheCaller() {
+        GithubLinkService service = service(false, "client-id");
+        org.mockito.Mockito.doThrow(new GithubOAuthClient.GithubUnavailableException("down"))
+                .when(github).revokeGrant("user-token");
+
+        org.assertj.core.api.Assertions.assertThatCode(() -> service.revokeGrant(UUID.randomUUID(), "user-token"))
+                .doesNotThrowAnyException();
+        org.mockito.Mockito.verify(github).revokeGrant("user-token");
+    }
+
+    @Test
+    void noTokenForRevocationWithoutALink() {
+        UUID userId = UUID.randomUUID();
+        when(links.existsById(userId)).thenReturn(false);
+
+        assertThat(service(false, "client-id").tokenForRevocation(userId)).isEmpty();
+        org.mockito.Mockito.verify(tokenService, org.mockito.Mockito.never()).accessToken(userId);
+    }
 }

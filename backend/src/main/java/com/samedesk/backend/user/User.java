@@ -18,6 +18,9 @@ import java.util.UUID;
 @Table(name = "users")
 public class User {
 
+    /** User names of deleted accounts start with this; nobody may register or take such a name. */
+    public static final String DELETED_USERNAME_PREFIX = "silinmis_";
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -41,6 +44,10 @@ public class User {
     // When the address was proven (V19); null = not verified.
     @Column(name = "email_verified_at")
     private Instant emailVerifiedAt;
+
+    // Set when the account was deleted and anonymized (V20).
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
 
     // Raised to end every access token issued before (V17, TokenVersions).
     @Column(name = "token_version", nullable = false)
@@ -118,6 +125,32 @@ public class User {
     public void changeEmail(String email, Instant verifiedAt) {
         this.email = email;
         this.emailVerifiedAt = verifiedAt;
+    }
+
+    public Instant getDeletedAt() {
+        return deletedAt;
+    }
+
+    /**
+     * Account deletion: replaces everything that identifies the person (e-mail, user name, password hash, avatar,
+     * verification) with values made from the id, marks the row deleted and ends every token. Nobody can sign in to
+     * it again; rooms and race standings show the anonymous name.
+     */
+    public void anonymize(Instant at) {
+        String compact = id.toString().replace("-", "");
+        this.email = "deleted-" + compact + "@deleted.invalid";
+        this.username = DELETED_USERNAME_PREFIX + compact.substring(0, 12);
+        // Not a BCrypt hash: no password matches it.
+        this.passwordHash = "deleted";
+        this.avatar = null;
+        this.emailVerifiedAt = null;
+        this.deletedAt = at;
+        this.tokenVersion++;
+    }
+
+    /** True for names only deleted accounts carry (see {@link #DELETED_USERNAME_PREFIX}). */
+    public static boolean isReservedUsername(String username) {
+        return username != null && username.toLowerCase(java.util.Locale.ROOT).startsWith(DELETED_USERNAME_PREFIX);
     }
 
     /** Sets a new BCrypt hash; the caller signs the user out everywhere. */
