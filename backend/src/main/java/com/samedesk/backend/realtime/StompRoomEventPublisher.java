@@ -1,6 +1,7 @@
 package com.samedesk.backend.realtime;
 
 import com.samedesk.backend.room.MemberLeftEvent;
+import com.samedesk.backend.room.MemberRemovedEvent;
 import com.samedesk.backend.room.RoomDeletedEvent;
 import java.time.Clock;
 import java.util.UUID;
@@ -40,7 +41,8 @@ class StompRoomEventPublisher implements RoomEventPublisher {
 
     @TransactionalEventListener(fallbackExecution = true)
     void broadcast(RoomEvent event) {
-        if (MemberLeftEvent.TYPE.equals(event.type()) || RoomDeletedEvent.TYPE.equals(event.type())) {
+        if (MemberLeftEvent.TYPE.equals(event.type()) || MemberRemovedEvent.TYPE.equals(event.type())
+                || RoomDeletedEvent.TYPE.equals(event.type())) {
             // Membership changed: no session may keep receiving on a remembered "yes" (StompRoomAccess).
             access.forgetRoom(event.roomId());
         }

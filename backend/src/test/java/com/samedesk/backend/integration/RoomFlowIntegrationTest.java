@@ -3,6 +3,7 @@ package com.samedesk.backend.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
@@ -67,8 +68,54 @@ class RoomFlowIntegrationTest extends PostgresIntegrationTest {
                 Long.class, roomId)).isOne();
     }
 
+    @Test
+    void theOwnerEditsTheRoomAndRemovesAMember() throws Exception {
+        String owner = register();
+        String guestName = "g" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        String guest = register(guestName);
+        String guestId = jdbc.queryForObject("select id::text from users where username = ?", String.class, guestName);
+
+        MockHttpServletResponse created = send(post("/api/v1/rooms"), owner,
+                "{\"name\":\"Kamp\",\"visibility\":\"PRIVATE\",\"maxMembers\":4,\"theme\":\"camp\"}");
+        assertThat(created.getStatus()).isEqualTo(201);
+        assertThat(field(created, "theme")).isEqualTo("camp");
+        String roomId = field(created, "id");
+        String code = field(created, "inviteCode");
+        assertThat(send(post("/api/v1/rooms/join-by-code"), guest, "{\"inviteCode\":\"" + code + "\"}").getStatus())
+                .isEqualTo(200);
+        assertThat(send(post("/api/v1/rooms/" + roomId + "/sessions"), guest, null).getStatus()).isEqualTo(200);
+
+        // Seats down to the two members are fine (below 2 is a 400); a member cannot edit; an unknown theme is a 400.
+        assertThat(send(patch("/api/v1/rooms/" + roomId), owner, "{\"maxMembers\":2}").getStatus()).isEqualTo(200);
+        MockHttpServletResponse below = send(patch("/api/v1/rooms/" + roomId), owner, "{\"maxMembers\":1}");
+        assertThat(below.getStatus()).isEqualTo(400);
+        assertThat(send(patch("/api/v1/rooms/" + roomId), guest, "{\"theme\":\"bar\"}").getStatus()).isEqualTo(409);
+        assertThat(send(patch("/api/v1/rooms/" + roomId), owner, "{\"theme\":\"castle\"}").getStatus()).isEqualTo(400);
+        MockHttpServletResponse edited = send(patch("/api/v1/rooms/" + roomId), owner,
+                "{\"name\":\"Gece kampı\",\"theme\":\"cabin\",\"description\":\"\"}");
+        assertThat(edited.getStatus()).isEqualTo(200);
+        assertThat(field(edited, "theme")).isEqualTo("cabin");
+        assertThat(jdbc.queryForObject("select theme from rooms where id = ?::uuid", String.class, roomId)).isEqualTo("cabin");
+
+        // The owner cannot remove themselves; removing the guest closes their visit and hides the room from them.
+        String ownerId = jdbc.queryForObject("select owner_id::text from rooms where id = ?::uuid", String.class, roomId);
+        assertThat(send(delete("/api/v1/rooms/" + roomId + "/members/" + ownerId), owner, null).getStatus()).isEqualTo(409);
+        assertThat(send(delete("/api/v1/rooms/" + roomId + "/members/" + guestId), guest, null).getStatus()).isEqualTo(409);
+        assertThat(send(delete("/api/v1/rooms/" + roomId + "/members/" + guestId), owner, null).getStatus()).isEqualTo(204);
+        assertThat(send(delete("/api/v1/rooms/" + roomId + "/members/" + guestId), owner, null).getStatus()).isEqualTo(404);
+        assertThat(send(get("/api/v1/rooms/" + roomId), guest, null).getStatus()).isEqualTo(404);
+        assertThat(send(post("/api/v1/rooms/" + roomId + "/sessions/current/heartbeat"), guest, null).getStatus())
+                .isEqualTo(404);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from room_sessions where room_id = ?::uuid and end_reason = 'LEFT_ROOM'", Long.class, roomId))
+                .isOne();
+    }
+
     private String register() throws Exception {
-        String name = "f" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        return register("f" + UUID.randomUUID().toString().replace("-", "").substring(0, 10));
+    }
+
+    private String register(String name) throws Exception {
         MockHttpServletResponse res = send(post("/api/v1/auth/register"), null,
                 "{\"email\":\"" + name + "@example.test\",\"username\":\"" + name + "\",\"password\":\"correct-horse-9\"}");
         assertThat(res.getStatus()).isEqualTo(201);

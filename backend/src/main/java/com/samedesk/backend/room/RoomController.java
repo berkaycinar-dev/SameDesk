@@ -9,6 +9,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -60,6 +61,20 @@ public class RoomController {
     @GetMapping("/{roomId}")
     public RoomResponse get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID roomId) {
         return roomService.get(userId(jwt), roomId);
+    }
+
+    /** The owner edits the room (null fields stay). */
+    @PatchMapping("/{roomId}")
+    public RoomResponse update(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID roomId,
+                               @Valid @RequestBody UpdateRoomRequest request) {
+        return roomService.update(userId(jwt), roomId, request);
+    }
+
+    /** The owner removes a member from a private room. */
+    @DeleteMapping("/{roomId}/members/{userId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeMember(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID roomId, @PathVariable UUID userId) {
+        roomService.removeMember(userId(jwt), roomId, userId);
     }
 
     @PostMapping("/{roomId}/join")

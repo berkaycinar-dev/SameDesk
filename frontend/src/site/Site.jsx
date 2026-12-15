@@ -15,7 +15,10 @@ import Notice from './Notice'
 import { parsePath, roomIdOf, urlOf } from './links'
 import {
   HEARTBEAT_MS,
+  MAX_MEMBERS,
   MAX_OWNED_ROOMS,
+  MIN_MEMBERS,
+  activeMembers,
   createRoom,
   deleteRoom,
   enterRoom,
@@ -31,10 +34,13 @@ import {
   loadJoined,
   loadRoomsCache,
   recordJoin,
+  removeMember,
   saveRoomsCache,
   setRoomStatus,
+  updateRoom,
 } from './roomStore'
-import { GithubLinkDialog, RoomConfirmDialog, RoomLimitDialog } from './RoomDialogs'
+import { minCapacity, settingsPatch } from './roomSettings'
+import { GithubLinkDialog, RoomConfirmDialog, RoomLimitDialog, RoomSettingsDialog } from './RoomDialogs'
 import GithubLinkedPage, { GithubInstalledPage } from './GithubLinkedPage'
 import { GITHUB_INSTALLED_PAGE, GITHUB_PAGE, fetchGithub, githubAvailable, githubErrorText, needsGithubInstall, needsGithubLink, startGithubInstall, startGithubLink } from './github'
 import { SiteFooter, SiteHeader } from './SiteChrome'
@@ -48,7 +54,7 @@ import { stageTimerOf, useTimerMode } from './timerMode'
 import { loadMyRoom } from './myRoom'
 import { docTitle, pageName } from './pageTitle'
 import { afterBeatError, timerTarget } from './roomPresence'
-import { THEMES } from '../rooms/themes'
+import { LISTED_THEMES, THEMES } from '../rooms/themes'
 import LoadGuard from '../rooms/core/LoadGuard'
 import './theme.css'
 import './site.css'
@@ -296,6 +302,9 @@ export default function Site() {
   // Atölyedeki kaydedilmemiş değişiklik Kaydet'e kadar header'a yansımaz.
   const headerAvatar = serverAvatar ?? myAvatar
   const current = rooms.find((r) => r.id === currentId) ?? null
+  // açık oda ayarları penceresinin odası (yalnızca sahip, MyRoomPage ⋯ menüsü)
+  const [settingsId, setSettingsId] = useState(null)
+  const settingsRoom = (settingsId && rooms.find((r) => r.id === settingsId)) || null
 
   // Oda sahnesinde kaydırma şeridi ayrılmaz (site.css); ayrılmayan genişlik --sbw olarak ölçülür, geniş
   // header o kadar sağdan içeri alınır. Sahne kaydırıyorsa (alçak pencere) şerit zaten dolu, --sbw 0.
@@ -1117,6 +1126,7 @@ export default function Site() {
                 }}
                 onBrowse={() => go('lobi')}
                 onDelete={() => setConfirm({ kind: 'delete', room: current })}
+                onSettings={() => setSettingsId(current.id)}
                 onGone={roomGone}
               />
             )}
@@ -1139,6 +1149,33 @@ export default function Site() {
             )}
           </Suspense>
         </LoadGuard>
+        <RoomSettingsDialog
+          room={settingsRoom}
+          themes={LISTED_THEMES}
+          minCapacity={settingsRoom ? minCapacity(settingsRoom, MIN_MEMBERS) : MIN_MEMBERS}
+          maxCapacity={MAX_MEMBERS}
+          toPatch={settingsPatch}
+          onClose={() => setSettingsId(null)}
+          loadMembers={() => activeMembers(settingsRoom.id)}
+          onSave={async (patch) => {
+            try {
+              const fresh = await updateRoom(settingsRoom.id, patch)
+              setRooms((list) => list.map((r) => (r.id === fresh.id ? { ...r, ...fresh, code: fresh.code ?? r.code } : r)))
+              return null
+            } catch (e) {
+              return errorText(e, t('Ayarlar kaydedilemedi.'))
+            }
+          }}
+          onRemoveMember={async (m) => {
+            try {
+              await removeMember(settingsRoom.id, m.userId)
+              setRooms((list) => list.map((r) => (r.id === settingsRoom.id ? { ...r, memberCount: Math.max(1, (r.memberCount ?? 1) - 1) } : r)))
+              return null
+            } catch (e) {
+              return errorText(e, t('Üye çıkarılamadı.'))
+            }
+          }}
+        />
         <RoomConfirmDialog
           ask={confirm}
           onClose={() => setConfirm(null)}

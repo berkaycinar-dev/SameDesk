@@ -1,0 +1,37 @@
+meta {
+  name: Update room (owner)
+  type: http
+  seq: 31
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/rooms/{{roomId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "name": "Algoritma gece odası",
+    "description": "",
+    "theme": "cabin",
+    "maxMembers": 6,
+    "raceEnabled": true
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.theme: eq cabin
+  res.body.myRole: eq OWNER
+}
+
+docs {
+  Yalnız sahip düzenler (başkası 409 NOT_ROOM_OWNER). Gönderilmeyen alan aynı kalır, boş açıklama silinir.
+  Tema izinli listeden (library, cabin, office, teagarden, camp, space, underwater, bar, treehouse, cyber), başka değer 400.
+  Kapasite odadaki kişi sayısının altına inemez: 409 CAPACITY_BELOW_MEMBERS. Odadakilere ROOM_UPDATED gider.
+}

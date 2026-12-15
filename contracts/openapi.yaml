@@ -75,6 +75,15 @@ tags:
       **Deleting.** Only the owner deletes a room (`DELETE /api/v1/rooms/{roomId}`; 409 `NOT_ROOM_OWNER`
       otherwise). Memberships go with it, past visits stay as history (soft delete); `ROOM_DELETED` is published so people inside go back.
 
+      **Managing.** The owner edits the room (`PATCH /api/v1/rooms/{roomId}`: name, description, theme,
+      seats, race, commit bonus; `ROOM_UPDATED` is published) and removes members of a private room
+      (`DELETE /api/v1/rooms/{roomId}/members/{userId}`; `MEMBER_REMOVED` to the room, `REMOVED_FROM_ROOM`
+      to the removed person). The owner cannot leave or be removed; visibility does not change.
+
+      **Theme.** `theme` is the scene the room is drawn with, one of `RoomTheme` (default `library`). Older
+      sites sent it inside the description as `theme:<name>`; a create request like that has it moved to
+      `theme` and the description cleared.
+
       **Roles (not in the JWT).** `OWNER` (the creator, `ownerId`) and `MEMBER` (a private room's member).
       The owner sees the invite code; members do not. Roles are read from the database on every check,
       so a change applies at once. D's STOMP checks call `RoomAccessChecker` (`canAccess`: any public
@@ -1335,6 +1344,54 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "404":
           $ref: "#/components/responses/RoomNotFound"
+    patch:
+      tags: [rooms]
+      operationId: updateRoom
+      summary: Edit a room (owner only)
+      description: |
+        Changes the given fields; a missing or null field stays as it is. An empty or blank `description`
+        removes it. `maxMembers` may not go below the people in the room now (members of a private room,
+        people inside a public one): 409 `CAPACITY_BELOW_MEMBERS` with `current`. Turning the commit bonus
+        on has the same checks as creating with it (409 `GITHUB_NOT_CONFIGURED`, `GITHUB_NOT_LINKED`) and is
+        kept only with the race. Turning the race off keeps its scores. Visibility and the invite code do
+        not change here. `ROOM_UPDATED` is published to the room after the commit.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRoomRequest"
+      responses:
+        "200":
+          description: The room after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/RoomNotFound"
+        "409":
+          description: |
+            `NOT_ROOM_OWNER`, `ROOM_NAME_BLANK`, `CAPACITY_BELOW_MEMBERS`, `GITHUB_NOT_CONFIGURED` or
+            `GITHUB_NOT_LINKED`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 409
+                title: Business rule violated
+                detail: The room has 4 people; seats cannot go below that.
+                code: CAPACITY_BELOW_MEMBERS
+                current: 4
     delete:
       tags: [rooms]
       operationId: deleteRoom
@@ -1460,6 +1517,47 @@ paths:
                 code: ROOM_FULL
         "429":
           $ref: "#/components/responses/RateLimited"
+
+  /api/v1/rooms/{roomId}/members/{userId}:
+    delete:
+      tags: [rooms]
+      operationId: removeRoomMember
+      summary: Remove a member from a private room (owner only)
+      description: |
+        The member's open visit ends (`LEFT_ROOM`; their heartbeat then answers `SESSION_NOT_FOUND` and
+        entering again 404 `ROOM_NOT_FOUND`), their race row goes as on leaving and the membership is
+        deleted. They may join again with the invite code; renew the code to stop that. After the commit
+        `MEMBER_REMOVED` goes to the room and `REMOVED_FROM_ROOM` to the removed person's
+        `/user/queue/rooms`. Only the owner (409 `NOT_ROOM_OWNER`); the owner cannot remove themselves
+        (409 `OWNER_CANNOT_BE_REMOVED`). Someone who is not a member, and anyone in a public room (which has
+        no members), gives 404 `MEMBER_NOT_FOUND`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: The person is no longer a member
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          description: Unknown room (`ROOM_NOT_FOUND`) or not a member (`MEMBER_NOT_FOUND`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`NOT_ROOM_OWNER` or `OWNER_CANNOT_BE_REMOVED`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /api/v1/rooms/{roomId}/leave:
     post:
@@ -2958,16 +3056,51 @@ components:
           type: boolean
           default: false
           description: |
-            Turns on the score race between the people of the room (cannot be changed later). Public rooms
+            Turns on the score race between the people of the room (the owner may change it, PATCH). Public rooms
             race per day and only among the people inside (exiting clears your points); invite rooms race
             per week among all members.
         commitBonusEnabled:
           type: boolean
           default: false
           description: |
-            GitHub commits pushed while focusing also earn race points (cannot be changed later). Ignored
+            GitHub commits pushed while focusing also earn race points (the owner may change it, PATCH). Ignored
             without `raceEnabled`. Needs GitHub linking set up on the server (409 `GITHUB_NOT_CONFIGURED`).
             The owner needs a linked GitHub account (409 `GITHUB_NOT_LINKED`), and so does everyone who enters.
+        theme:
+          $ref: "#/components/schemas/RoomTheme"
+
+    RoomTheme:
+      type: string
+      enum: [library, cabin, office, teagarden, camp, space, underwater, bar, treehouse, cyber]
+      default: library
+      description: |
+        The scene the room is drawn with (the site's frontend/src/rooms/themes.js). Any other value is a
+        400 `VALIDATION_ERROR`.
+
+    UpdateRoomRequest:
+      type: object
+      description: Every field is optional; a missing or null one stays as it is.
+      properties:
+        name:
+          type: string
+          maxLength: 60
+          description: Trimmed; blank is 409 `ROOM_NAME_BLANK`.
+        description:
+          type: string
+          maxLength: 200
+          description: Empty or blank removes the description.
+        theme:
+          $ref: "#/components/schemas/RoomTheme"
+        maxMembers:
+          type: integer
+          minimum: 2
+          maximum: 10
+          description: Not below the people in the room now (409 `CAPACITY_BELOW_MEMBERS`).
+        raceEnabled:
+          type: boolean
+        commitBonusEnabled:
+          type: boolean
+          description: Kept only with the race; turning it on needs the owner's linked GitHub.
 
     JoinRoomRequest:
       type: object
@@ -3030,6 +3163,8 @@ components:
           type: boolean
           description: Commits count in the race; entering needs a linked GitHub account (409 GITHUB_NOT_LINKED)
             with the GitHub App installed (409 GITHUB_APP_NOT_INSTALLED).
+        theme:
+          $ref: "#/components/schemas/RoomTheme"
 
     RoomSessionResponse:
       type: object

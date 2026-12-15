@@ -196,6 +196,17 @@ class StompRoomAccessTest {
     }
 
     @Test
+    void personalRoomsQueueReachesSomeoneWhoLostTheRoom() {
+        // Removed from a private room: the room channel is closed to them, their own queue is not.
+        when(rooms.canAccess(USER_ID, ROOM_ID)).thenReturn(false);
+        subscribe("/user/queue/rooms");
+        Message<?> event = queueEvent("/queue/rooms", SESSION_ID, "/user/queue/rooms");
+        assertThat(access.authorizeDelivery(event)).isSameAs(event);
+        assertThat(access.authorizeDelivery(queueEvent("/queue/rooms", "another-session", "/user/queue/rooms")))
+                .isNull();
+    }
+
+    @Test
     void rejectsRawQueuesUserIdsWildcardsAndOtherPersonalChannels() {
         for (String destination : new String[] {"/queue/timers", "/queue/points", "/queue/timers-user" + SESSION_ID,
                 "/user/" + USER_ID + "/queue/timers", "/user/queue/**", "/user/queue/notifications"}) {

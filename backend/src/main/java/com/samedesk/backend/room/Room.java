@@ -42,6 +42,10 @@ public class Room {
     @Column(name = "max_members", nullable = false)
     private int maxMembers;
 
+    // Scene the room is drawn with (V31), one of RoomTheme.ALLOWED.
+    @Column(nullable = false, length = 20)
+    private String theme = RoomTheme.DEFAULT;
+
     @Column(name = "owner_id", nullable = false, updatable = false)
     private UUID ownerId;
 
@@ -52,12 +56,12 @@ public class Room {
     @Column(name = "updated_at", insertable = false, updatable = false)
     private Instant updatedAt;
 
-    // Score race between the people inside (V11). Chosen when the room is created.
-    @Column(name = "race_enabled", nullable = false, updatable = false)
+    // Score race between the people inside (V11). Chosen when the room is created; the owner may change it later.
+    @Column(name = "race_enabled", nullable = false)
     private boolean raceEnabled;
 
     // Commits pushed while focusing earn race points (V12). Only with the race; entering needs a linked GitHub.
-    @Column(name = "commit_bonus_enabled", nullable = false, updatable = false)
+    @Column(name = "commit_bonus_enabled", nullable = false)
     private boolean commitBonusEnabled;
 
     // Soft delete (V15). Set once; the row is then invisible to every query through this entity.
@@ -131,6 +135,38 @@ public class Room {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public String getTheme() {
+        return theme;
+    }
+
+    /** The owner's edit (PATCH /rooms/{id}); the service has checked every value. */
+    void rename(String name) {
+        this.name = name;
+    }
+
+    void describe(String description) {
+        this.description = description;
+    }
+
+    void useTheme(String theme) {
+        this.theme = theme;
+    }
+
+    void resize(int maxMembers) {
+        this.maxMembers = maxMembers;
+    }
+
+    /** The commit bonus is kept only together with the race. */
+    void setRace(boolean raceEnabled, boolean commitBonusEnabled) {
+        this.raceEnabled = raceEnabled;
+        this.commitBonusEnabled = raceEnabled && commitBonusEnabled;
+    }
+
+    /** A new invite code (the old one stops working at once). Only for private rooms. */
+    void replaceInviteCode(String inviteCode) {
+        this.inviteCode = inviteCode;
     }
 
     public Instant getDeletedAt() {
