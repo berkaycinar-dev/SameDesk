@@ -329,6 +329,7 @@ STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan
 
 - **Roller:** `OWNER` (odayı oluşturan, odada tek) ve `MEMBER`. Roller JWT'de değil, `room_members` tablosunda durur ve her denetimde veritabanından okunur.
 - **Görünürlük:** `PUBLIC` odalar listelenir, `PRIVATE` odalar listelenmez ve davet kodu ister. Üye olmayan biri için özel oda "yok" gibi görünür (404 `ROOM_NOT_FOUND`).
+- **Liste sayfalama (R36):** `GET /rooms?scope=PUBLIC&page&size` en yeniden eskiye sayfalar (`size` 1-100, varsayılan 100; `page` 0'dan). Gövde düz dizi olarak kalır, böylece mevcut istemci bozulmaz; konum `X-Total-Count`, `X-Page`, `X-Page-Size` başlıklarında (CORS ile açık). 100'den fazla herkese açık oda olunca istemci `X-Total-Count`'a bakıp sonraki sayfaları istemelidir. `scope=MINE` sayfalanmaz.
 - **Kapasite:** `maxMembers` 2 ile 10 arası, varsayılan 8. Dolu odaya katılmak 409 `ROOM_FULL` verir. Son koltuk iki kişiye birden verilmesin diye oda satırı kilitlenir.
 - **Olay:** İlk katılmada `RoomEventPublisher` ile `MEMBER_JOINED` yayınlanır. Gövde: `{roomId, userId, username, role}`.
 - **`RoomAccessChecker`:** `isMember(userId, roomId)` ve `roleOf(userId, roomId)`. D'nin STOMP SUBSCRIBE/SEND denetimi bunu çağırır. Üyelik kuralının tek sahibi budur.

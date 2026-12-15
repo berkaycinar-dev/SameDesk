@@ -24,6 +24,7 @@ public class CorsConfig implements WebMvcConfigurer {
                 .allowedOrigins(allowedOrigins)
                 .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                 .allowedHeaders("*")
-                .exposedHeaders("X-Request-ID");
+                // X-Total-Count, X-Page, X-Page-Size: the paging position of GET /rooms (the body is a plain array).
+                .exposedHeaders("X-Request-ID", "X-Total-Count", "X-Page", "X-Page-Size");
     }
 }
