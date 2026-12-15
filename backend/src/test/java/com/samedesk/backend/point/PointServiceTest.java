@@ -30,10 +30,11 @@ class PointServiceTest {
     private static final UUID ME = UUID.randomUUID();
 
     private final PointEventRepository events = mock(PointEventRepository.class);
+    private final PointTotalsRepository totals = mock(PointTotalsRepository.class);
     private final PointEligibility eligibility = mock(PointEligibility.class);
     private final PointProperties properties =
             new PointProperties(1, Map.of("25-5", 0, "50-10", 10, "90-15", 25), "Europe/Istanbul", 0.8);
-    private final PointService service = new PointService(events, eligibility, new PointRules(properties),
+    private final PointService service = new PointService(events, totals, eligibility, new PointRules(properties),
             properties, Clock.fixed(NOW, ZoneOffset.UTC));
 
     // ---------- awarding ----------
@@ -57,6 +58,19 @@ class PointServiceTest {
         assertThat(e.getEarnedAt()).isEqualTo(ENDED);
         assertThat(e.getCreatedAt()).isEqualTo(NOW);
         assertThat(e.getSourceKey()).isEqualTo("timer:" + ENDED.toEpochMilli());
+        // 12:00 UTC = 15:00 in Istanbul: the block counts for 10 November there
+        verify(totals).add(ME, 60, 3000, java.time.LocalDate.of(2026, 11, 10), NOW);
+    }
+
+    @Test
+    void blockEndingAfterMidnightInTheDayZoneCountsForTheNextDay() {
+        Instant lateEnd = Instant.parse("2026-11-10T21:30:00Z"); // 00:30 on 11 November in Istanbul
+        when(eligibility.isEligible(eq(ME), any(), eq(lateEnd))).thenReturn(true);
+        when(events.save(any(PointEvent.class))).thenAnswer(i -> i.getArgument(0));
+
+        service.awardFocusBlock(ME, "25-5", 1500, lateEnd);
+
+        verify(totals).add(ME, 25, 1500, java.time.LocalDate.of(2026, 11, 11), NOW);
     }
 
     @Test
@@ -66,6 +80,8 @@ class PointServiceTest {
         assertThat(service.awardFocusBlock(ME, "25-5", 1500, ENDED)).isEmpty();
 
         verify(events, never()).save(any());
+        verify(totals, never()).add(any(), org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyInt(),
+                any(), any());
     }
 
     @Test
@@ -91,7 +107,7 @@ class PointServiceTest {
     @Test
     void blockWorthNothingIsNotSaved() {
         PointProperties zero = new PointProperties(0, Map.of(), "UTC", 0.8);
-        PointService free = new PointService(events, eligibility, new PointRules(zero), zero,
+        PointService free = new PointService(events, totals, eligibility, new PointRules(zero), zero,
                 Clock.fixed(NOW, ZoneOffset.UTC));
         when(eligibility.isEligible(eq(ME), any(), eq(ENDED))).thenReturn(true);
 
@@ -102,21 +118,12 @@ class PointServiceTest {
 
     // ---------- summary ----------
 
-    private static PointEventRepository.Totals totals(long points, long blocks, long seconds) {
-        PointEventRepository.Totals t = mock(PointEventRepository.Totals.class);
-        when(t.getPoints()).thenReturn(points);
-        when(t.getBlocks()).thenReturn(blocks);
-        when(t.getFocusSeconds()).thenReturn(seconds);
-        return t;
-    }
-
     @Test
-    void summaryCombinesTotalsAndToday() {
-        PointEventRepository.Totals totals = totals(170, 3, 6000);
-        when(events.totals(ME)).thenReturn(totals);
-        // 13:00 UTC = 16:00 in Istanbul (UTC+3): today is 2026-11-10 from 21:00Z the day before
-        when(events.pointsBetween(ME, Instant.parse("2026-11-09T21:00:00Z"), Instant.parse("2026-11-10T21:00:00Z")))
-                .thenReturn(60L);
+    void summaryReadsTheRunningTotalsAndToday() {
+        when(totals.total(ME)).thenReturn(new PointTotalsRepository.Totals(170, 3, 6000));
+        // 13:00 UTC = 16:00 in Istanbul: today is 10 November there
+        when(totals.inPeriod(ME, PointPeriod.DAY, java.time.LocalDate.of(2026, 11, 10)))
+                .thenReturn(new PointTotalsRepository.Totals(60, 1, 3000));
 
         PointSummaryResponse res = service.summary(ME);
 
@@ -125,19 +132,20 @@ class PointServiceTest {
         assertThat(res.completedBlocks()).isEqualTo(3);
         assertThat(res.focusSeconds()).isEqualTo(6000);
         assertThat(res.serverTime()).isEqualTo(NOW);
+        verify(events, never()).findByUserId(any(), any()); // no sum over the events (R37)
     }
 
     @Test
     void todayStartsAtMidnightOfTheConfiguredZone() {
         // 22:30 UTC = 01:30 on 11 Nov in Istanbul, so "today" is already the 11th there
-        PointService late = new PointService(events, eligibility, new PointRules(properties), properties,
+        PointService late = new PointService(events, totals, eligibility, new PointRules(properties), properties,
                 Clock.fixed(Instant.parse("2026-11-10T22:30:00Z"), ZoneOffset.UTC));
-        PointEventRepository.Totals totals = totals(0, 0, 0);
-        when(events.totals(ME)).thenReturn(totals);
+        when(totals.total(ME)).thenReturn(PointTotalsRepository.Totals.ZERO);
+        when(totals.inPeriod(any(), any(), any())).thenReturn(PointTotalsRepository.Totals.ZERO);
 
         late.summary(ME);
 
-        verify(events).pointsBetween(ME, Instant.parse("2026-11-10T21:00:00Z"), Instant.parse("2026-11-11T21:00:00Z"));
+        verify(totals).inPeriod(ME, PointPeriod.DAY, java.time.LocalDate.of(2026, 11, 11));
     }
 
     // ---------- history ----------

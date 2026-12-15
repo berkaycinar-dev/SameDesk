@@ -22,14 +22,16 @@ public class PointService {
     static final int MAX_PAGE_SIZE = 100;
 
     private final PointEventRepository events;
+    private final PointTotalsRepository totals;
     private final PointEligibility eligibility;
     private final PointRules rules;
     private final PointProperties properties;
     private final Clock clock;
 
-    public PointService(PointEventRepository events, PointEligibility eligibility, PointRules rules,
-                        PointProperties properties, Clock clock) {
+    public PointService(PointEventRepository events, PointTotalsRepository totals, PointEligibility eligibility,
+                        PointRules rules, PointProperties properties, Clock clock) {
         this.events = events;
+        this.totals = totals;
         this.eligibility = eligibility;
         this.rules = rules;
         this.properties = properties;
@@ -56,22 +58,26 @@ public class PointService {
         if (events.existsByUserIdAndKindAndSourceKey(userId, PointKind.FOCUS_BLOCK, sourceKey)) {
             return Optional.empty();
         }
+        Instant now = clock.instant();
         PointEvent saved = events.save(new PointEvent(userId, PointKind.FOCUS_BLOCK, sourceKey, award,
-                focusSeconds, preset, endedAt, clock.instant()));
+                focusSeconds, preset, endedAt, now));
+        // Same transaction: the summary rows never differ from the events (R37, leaderboard R6).
+        totals.add(userId, award.total(), focusSeconds, dayOf(endedAt), now);
         return Optional.of(saved);
     }
 
+    /** Two primary-key reads of the running totals (V23), not a sum over every event (R37). */
     @Transactional(readOnly = true)
     public PointSummaryResponse summary(UUID userId) {
         Instant now = clock.instant();
-        ZoneId zone = ZoneId.of(properties.dayZone());
-        LocalDate today = now.atZone(zone).toLocalDate();
-        Instant from = today.atStartOfDay(zone).toInstant();
-        Instant to = today.plusDays(1).atStartOfDay(zone).toInstant();
+        PointTotalsRepository.Totals all = totals.total(userId);
+        PointTotalsRepository.Totals today = totals.inPeriod(userId, PointPeriod.DAY, dayOf(now));
+        return new PointSummaryResponse(all.points(), today.points(), all.blocks(), all.focusSeconds(), now);
+    }
 
-        PointEventRepository.Totals totals = events.totals(userId);
-        return new PointSummaryResponse(totals.getPoints().longValue(), events.pointsBetween(userId, from, to),
-                totals.getBlocks().longValue(), totals.getFocusSeconds().longValue(), now);
+    /** The calendar day of a moment in app.points.day-zone ("today", and which day a block counts for). */
+    LocalDate dayOf(Instant moment) {
+        return moment.atZone(ZoneId.of(properties.dayZone())).toLocalDate();
     }
 
     /** History, newest first. Page below 0 becomes 0; size is clamped into 1..100. */

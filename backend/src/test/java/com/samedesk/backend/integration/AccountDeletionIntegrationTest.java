@@ -43,6 +43,10 @@ class AccountDeletionIntegrationTest extends PostgresIntegrationTest {
         jdbc.update("insert into point_events (user_id, kind, source_key, points, base_points, bonus_points, "
                 + "focus_seconds, preset, earned_at) values (?::uuid, 'FOCUS_BLOCK', 'timer:1', 25, 25, 0, 1500, '25-5', now())",
                 leaving.id());
+        jdbc.update("insert into point_totals (user_id, points, blocks, focus_seconds, updated_at) "
+                + "values (?::uuid, 25, 1, 1500, now())", leaving.id());
+        jdbc.update("insert into point_period_totals (period, period_start, user_id, points, blocks, focus_seconds, "
+                + "updated_at) values ('WEEK', current_date, ?::uuid, 25, 1, 1500, now())", leaving.id());
 
         MockHttpServletResponse wrong = api.send(post("/api/v1/users/me/delete"), leaving.accessToken(),
                 "{\"password\":\"not-the-password\"}");
@@ -63,7 +67,8 @@ class AccountDeletionIntegrationTest extends PostgresIntegrationTest {
                 Long.class, leaving.id())).isOne();
 
         // Personal rows are gone, room history stays.
-        for (String table : new String[] {"point_events", "refresh_tokens", "auth_sessions", "account_tokens", "room_members"}) {
+        for (String table : new String[] {"point_events", "point_totals", "point_period_totals", "refresh_tokens",
+                "auth_sessions", "account_tokens", "room_members"}) {
             assertThat(jdbc.queryForObject("select count(*) from " + table + " where user_id = ?::uuid", Long.class,
                     leaving.id())).as(table).isZero();
         }

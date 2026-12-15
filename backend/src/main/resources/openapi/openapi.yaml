@@ -1759,6 +1759,58 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
 
+  /api/v1/leaderboard:
+    get:
+      tags: [points]
+      operationId: getLeaderboard
+      summary: Site-wide leaderboard of points from finished focus blocks
+      description: |
+        Everyone's points (the same points as GET /points/me) in the current day, week (Monday to Monday), month or
+        all time, in the server's day zone (Europe/Istanbul). Best first; equal points share a rank and are ordered by
+        user id. Kept as running totals, so a page costs the same however many points exist. `mine` is the caller's
+        own line even when it is not on the page, null when the caller has no points in the period. Separate from the
+        per-room race (/rooms/{roomId}/race).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: period
+          in: query
+          description: day, week, month or all (any case).
+          schema:
+            type: string
+            enum: [day, week, month, all]
+            default: week
+        - name: page
+          in: query
+          description: Zero-based page number. Below 0 is treated as 0.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          description: Items per page. Out-of-range values are clamped into 1 to 100.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: One page of the leaderboard
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaderboardResponse"
+        "400":
+          description: Unknown period
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -2619,6 +2671,78 @@ components:
           format: int64
         totalPages:
           type: integer
+
+    LeaderboardEntry:
+      type: object
+      required: [rank, userId, username, avatar, points, completedBlocks, focusSeconds, me]
+      properties:
+        rank:
+          type: integer
+          format: int64
+          description: 1 = leader. Equal points share a rank (1, 1, 3).
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        avatar:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/Avatar"
+          description: The person's saved avatar, null if they never saved one.
+        points:
+          type: integer
+          format: int64
+        completedBlocks:
+          type: integer
+          format: int64
+          description: Focus blocks that earned points in the period.
+        focusSeconds:
+          type: integer
+          format: int64
+          description: Focus time of those blocks.
+        me:
+          type: boolean
+
+    LeaderboardResponse:
+      type: object
+      required: [period, periodStart, resetsAt, items, page, size, totalItems, totalPages, mine, serverTime]
+      properties:
+        period:
+          type: string
+          enum: [DAY, WEEK, MONTH, ALL]
+        periodStart:
+          type: string
+          format: date
+          nullable: true
+          description: First day of the period (a Monday for WEEK, the 1st for MONTH). Null for ALL.
+        resetsAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the next period starts. Null for ALL.
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LeaderboardEntry"
+        page:
+          type: integer
+        size:
+          type: integer
+        totalItems:
+          type: integer
+          format: int64
+          description: People with points in the period.
+        totalPages:
+          type: integer
+        mine:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/LeaderboardEntry"
+          description: The caller's line, null when the caller has no points in the period.
+        serverTime:
+          type: string
+          format: date-time
 
     GithubStatusResponse:
       type: object
