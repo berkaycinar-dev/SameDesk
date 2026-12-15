@@ -31,7 +31,7 @@ class TokenServiceTest {
     private static final Instant NOW = Instant.parse("2026-11-07T10:00:00Z");
     private static final String SECRET = "unit-test-secret-0123456789abcdef-xyz";
 
-    private final JwtProperties props = new JwtProperties(SECRET, "samedesk-backend", 900, 14);
+    private final JwtProperties props = new JwtProperties(SECRET, "samedesk-backend", 900, 14, "");
     private final SecretKeySpec key = new SecretKeySpec(SECRET.getBytes(), "HmacSHA256");
     private final JwtEncoder encoder = new NimbusJwtEncoder(new ImmutableSecret<>(key));
     private final RefreshTokenRepository repo = mock(RefreshTokenRepository.class);

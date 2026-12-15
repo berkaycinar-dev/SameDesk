@@ -40,7 +40,7 @@ class GithubLinkServiceTest {
     private final GithubTokenRepository tokens = mock(GithubTokenRepository.class);
     private final GithubTokenService tokenService = mock(GithubTokenService.class);
     private final GithubLinkState states =
-            new GithubLinkState(new JwtProperties("test-secret-0123456789abcdef0123456789", "t", 900, 14), CLOCK);
+            new GithubLinkState(new JwtProperties("test-secret-0123456789abcdef0123456789", "t", 900, 14, ""), CLOCK);
 
     private GithubLinkService service(boolean devMode, String clientId) {
         when(links.save(any(GithubLink.class))).thenAnswer(inv -> inv.getArgument(0));

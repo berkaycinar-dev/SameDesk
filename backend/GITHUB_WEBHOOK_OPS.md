@@ -29,10 +29,10 @@ Her şey ücretsiz planlarla yürür: Render free web service, Neon free, ücret
    - İndirilen `.pem` dosyasını değeri girdikten sonra güvenli bir yerde saklayın ya da silin; repo
      klasörüne koymayın.
 4. Kaydedince Render yeniden deploy eder. `/actuator/health/readiness` `UP` olunca bir sonraki adıma geçin.
-5. `GITHUB_TOKEN_KEY` (isteğe bağlı, önerilir). Boşken `JWT_SECRET`'tan türetilir. Ayrı bir değer verilirse,
-   ileride `JWT_SECRET` değiştiğinde saklanan GitHub token'ları geçersiz olmaz. Ancak **zaten bağlı kullanıcılar
-   varken** sonradan eklemek, onların geç kredi token'larını geçersiz kılar ve GitHub'ı yeniden bağlamaları
-   gerekir. En iyi zaman, ilk kullanıcılar bağlanmadan öncesidir.
+5. `GITHUB_TOKEN_KEY` (**zorunlu**, Blueprint `generateValue` ile üretir; elle: `openssl rand -hex 32`). GitHub
+   bağlama açıkken `prod`'da boş, 32 bayttan kısa ya da `JWT_SECRET` ile aynıysa uygulama açılmaz. Ayrı anahtar,
+   `JWT_SECRET` sızsa ya da değişse de saklanan GitHub token'larını korur. Anahtar sonradan eklendiğinde, daha önce
+   `JWT_SECRET`'tan türetilmiş anahtarla saklanan token'lar okunmaya devam eder; yeniden bağlamak gerekmez.
 
 ## 2. Kurulumu doğrulama
 
@@ -107,10 +107,14 @@ Bir secret sızdıysa ya da emin değilseniz hemen değiştirin. Sıra önemlidi
   deploy bitince eskisini GitHub'dan silin. Kesinti olmaz.
 - **Private key:** GitHub bir App'e birden çok anahtar tanımlamaya izin verir. Yenisini üretin → Render'a girin
   → deploy bitince eskisini GitHub'dan silin.
-- **`JWT_SECRET`:** Herkesin oturumu kapanır. `GITHUB_TOKEN_KEY` boşsa saklanan GitHub token'ları da geçersiz
-  olur (kullanıcılar GitHub'ı yeniden bağlar).
-- **`GITHUB_TOKEN_KEY`:** Saklanan GitHub token'ları geçersiz olur; puanlar ve bağlantılar silinmez, yalnızca geç
-  kredi için yeniden bağlamak gerekir.
+- **`JWT_SECRET`:** Eski değeri `JWT_SECRET_PREVIOUS`'a, yenisini `JWT_SECRET`'a girin; açık oturumlar kapanmaz (refresh token'lar anahtardan bağımsız, eski access token'lar 15 dk içinde biter). 15 dakika sonra `JWT_SECRET_PREVIOUS`'u silin. `JWT_SECRET_PREVIOUS` olmadan döndürmede herkesin access token'ı hemen geçersiz olur, istemci refresh ile yenisini alır. Saklanan GitHub token'ları etkilenmez (`GITHUB_TOKEN_KEY` ayrı). Ancak
+  ayrıştırmadan önce saklanmış ve henüz yeni anahtarla yeniden yazılmamış token'lar eski `JWT_SECRET`'tan türetilmiş
+  anahtarla okunur; o token'lar geçersiz olur (kullanıcı GitHub'ı yeniden bağlar).
+- **`GITHUB_TOKEN_KEY`:** Eski değeri `GITHUB_TOKEN_KEYS_PREVIOUS`'a taşıyın, yenisini `GITHUB_TOKEN_KEY`'e girin.
+  Eski anahtarla saklanan token'lar okunmaya devam eder, yeni yazılanlar yeni anahtarla şifrelenir. Uygulama her
+  açılışta eski anahtarla ya da eski biçimde (`v1:`) kalan token'ları güncel anahtarla yeniden yazar (log:
+  `github user tokens re-encrypted`). Bu satır göründükten sonra eski anahtar listeden çıkarılabilir. Eski anahtarı listeden çıkarmak, onunla kalan token'ları geçersiz kılar; puanlar
+  ve bağlantılar silinmez, yalnızca geç kredi için yeniden bağlamak gerekir.
 
 Hiçbir secret repoya, issue'ya, PR açıklamasına, sohbet mesajına veya CI loguna yazılmaz.
 

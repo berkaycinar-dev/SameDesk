@@ -58,6 +58,7 @@ Bruno ile: Bruno'da **Open Collection** → `backend/bruno` → ortam olarak **l
 | `PORT` | `8080` | |
 | `CORS_ORIGINS` | `http://localhost:5173` | Frontend adresleri (virgülle ayrılır) |
 | `JWT_SECRET` | yerel geliştirme değeri | JWT imza anahtarı, **en az 32 bayt**. Sunucuda mutlaka değiştir; kısaysa uygulama açılmaz |
+| `JWT_SECRET_PREVIOUS` | boş | `JWT_SECRET` döndürülürken eski değer. Eski anahtarla imzalanmış access token'lar süreleri dolana kadar (15 dk) geçerli kalır; token başlığındaki `kid` hangi anahtarın imzaladığını gösterir. Geçişten sonra silin. **Gizli** |
 | `RATE_LIMIT_ENABLED` | `true` | `false` olursa auth uçlarındaki istek sınırı kapanır |
 | `SPRING_PROFILES_ACTIVE` | boş | Sunucuda `prod` (Docker image bunu kendisi ayarlar). Aşağıya bak |
 
@@ -111,7 +112,8 @@ Canlı kurulum, doğrulama, izleme ve secret değişimi: [GITHUB_WEBHOOK_OPS.md]
 | `GITHUB_APP_SLUG` | boş | App'in URL adı; "repolarına kur" bağlantısı için |
 | `GITHUB_CALLBACK_URL` | `http://localhost:5173/github-baglandi` | Frontend dönüş sayfası; App'teki Callback URL ile aynı olmalı (`prod`'da varsayılan yok) |
 | `GITHUB_DEV_MODE` | `true` (yerel) | App olmadan deneme: sahte hesap bağlanır, `POST /api/v1/integrations/github/dev/push` push gibi sayılır. `prod` profilinde her zaman `false` |
-| `GITHUB_TOKEN_KEY` | boş | Geç kredi için saklanan GitHub kullanıcı token'larını şifreleyen anahtar (AES-GCM). Boşsa `JWT_SECRET`'tan türetilir; yeni bir şey ayarlamak gerekmez. Değişirse (ya da boşken `JWT_SECRET` değişirse) kullanıcılar geç kredi için GitHub'ı yeniden bağlar. **Gizli** |
+| `GITHUB_TOKEN_KEY` | boş (yerel) | Geç kredi için saklanan GitHub kullanıcı token'larını şifreleyen anahtar (AES-GCM). `prod`'da GitHub bağlama açıksa **zorunlu**, en az 32 bayt ve `JWT_SECRET`'tan farklı; yoksa uygulama açılmaz. Yerelde boşsa `JWT_SECRET`'tan türetilir. Ayrıştırmadan önce türetilmiş anahtarla saklanan token'lar okunmaya devam eder. **Gizli** |
+| `GITHUB_TOKEN_KEYS_PREVIOUS` | boş | Anahtar döndürmede eski `GITHUB_TOKEN_KEY` değer(ler)i, virgülle. Yalnızca okumak için; yeni değerler hep güncel anahtarla yazılır. Ayrıntı: `GITHUB_WEBHOOK_OPS.md` → "Secret döndürme". **Gizli** |
 | `GITHUB_EVENTS_ENABLED` | `true` | Geç commit kredisi (aşağıda). Yalnızca gerçek bağlama (client id/secret) varken çalışır; dev modunda kapalıdır |
 
 **GitHub App kurulumu** (GitHub → Settings → Developer settings → GitHub Apps → New):

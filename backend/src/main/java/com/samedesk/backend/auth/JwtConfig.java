@@ -1,7 +1,15 @@
 package com.samedesk.backend.auth;
 
-import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.OctetSequenceKey;
+import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.List;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -14,6 +22,7 @@ import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
@@ -22,6 +31,10 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
  * JWT signing (HS256). The {@link JwtDecoder} bean is shared: REST endpoints use it
  * through the resource-server filter, and the STOMP CONNECT check (realtime) can inject
  * the same bean to validate the token from the Authorization header.
+ * <p>
+ * Tokens carry a key id ({@code kid}) in the header. During a JWT_SECRET rotation the old value goes into
+ * JWT_SECRET_PREVIOUS: tokens signed with it are still accepted until they run out (access tokens live 15 minutes;
+ * refresh tokens are random values in the database and do not depend on the key).
  */
 @Configuration
 @EnableConfigurationProperties(JwtProperties.class)
@@ -48,17 +61,69 @@ public class JwtConfig {
 
     @Bean
     JwtEncoder jwtEncoder(SecretKey jwtSecretKey) {
-        return new NimbusJwtEncoder(new ImmutableSecret<>(jwtSecretKey));
+        OctetSequenceKey jwk = new OctetSequenceKey.Builder(jwtSecretKey)
+                .keyID(keyId(jwtSecretKey))
+                .algorithm(JWSAlgorithm.HS256)
+                .build();
+        return new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(jwk)));
     }
 
     @Bean
-    JwtDecoder jwtDecoder(SecretKey jwtSecretKey, JwtProperties props) {
-        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(jwtSecretKey)
+    JwtDecoder jwtDecoder(SecretKey jwtSecretKey, JwtProperties props, Environment env) {
+        List<JwtDecoder> decoders = new ArrayList<>();
+        decoders.add(decoder(jwtSecretKey, props.issuer()));
+        String previous = props.previousSecret();
+        if (previous != null && !previous.isBlank()) {
+            decoders.add(decoder(secretKey(previous, env.matchesProfiles("prod")), props.issuer()));
+        }
+        return decoders.size() == 1 ? decoders.getFirst() : new RotatingJwtDecoder(decoders);
+    }
+
+    /** The key id written in the token header: first 4 bytes of SHA-256 of the key, hex. Not secret. */
+    static String keyId(SecretKey key) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(key.getEncoded());
+            return HexFormat.of().formatHex(digest, 0, 4);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is not available", e);
+        }
+    }
+
+    static NimbusJwtDecoder decoder(SecretKey key, String issuer) {
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(key)
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
         // Default checks (exp, nbf) plus the issuer check.
-        OAuth2TokenValidator<Jwt> validator = JwtValidators.createDefaultWithIssuer(props.issuer());
+        OAuth2TokenValidator<Jwt> validator = JwtValidators.createDefaultWithIssuer(issuer);
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(validator));
         return decoder;
+    }
+
+    /**
+     * During a JWT_SECRET rotation: the current key first, then the previous one. The first failure is reported,
+     * so an expired token signed with the current key still reads as expired.
+     */
+    static final class RotatingJwtDecoder implements JwtDecoder {
+
+        private final List<JwtDecoder> decoders;
+
+        RotatingJwtDecoder(List<JwtDecoder> decoders) {
+            this.decoders = List.copyOf(decoders);
+        }
+
+        @Override
+        public Jwt decode(String token) throws JwtException {
+            JwtException first = null;
+            for (JwtDecoder decoder : decoders) {
+                try {
+                    return decoder.decode(token);
+                } catch (JwtException e) {
+                    if (first == null) {
+                        first = e;
+                    }
+                }
+            }
+            throw first;
+        }
     }
 }

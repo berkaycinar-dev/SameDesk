@@ -39,8 +39,8 @@ class GithubTokenServiceTest {
         ArgumentCaptor<GithubToken> saved = ArgumentCaptor.forClass(GithubToken.class);
         verify(tokens).save(saved.capture());
         assertThat(saved.getValue().getAccessToken()).doesNotContain("ghu_a");
-        assertThat(cipher.decrypt(saved.getValue().getAccessToken())).isEqualTo("ghu_a");
-        assertThat(cipher.decrypt(saved.getValue().getRefreshToken())).isEqualTo("ghr_a");
+        assertThat(cipher.decrypt(saved.getValue().getAccessToken(), ME)).isEqualTo("ghu_a");
+        assertThat(cipher.decrypt(saved.getValue().getRefreshToken(), ME)).isEqualTo("ghr_a");
     }
 
     @Test
@@ -65,8 +65,8 @@ class GithubTokenServiceTest {
                 new UserToken("ghu_new", NOW.plusSeconds(28_800), "ghr_new", NOW.plusSeconds(15_897_600))));
 
         assertThat(service.accessToken(ME)).contains("ghu_new");
-        assertThat(cipher.decrypt(token.getAccessToken())).isEqualTo("ghu_new");
-        assertThat(cipher.decrypt(token.getRefreshToken())).isEqualTo("ghr_new");
+        assertThat(cipher.decrypt(token.getAccessToken(), ME)).isEqualTo("ghu_new");
+        assertThat(cipher.decrypt(token.getRefreshToken(), ME)).isEqualTo("ghr_new");
     }
 
     @Test
@@ -108,9 +108,39 @@ class GithubTokenServiceTest {
         verify(tokens).delete(token);
     }
 
+    @Test
+    void anOldFormatTokenIsReEncryptedWithTheCurrentKeyWhenRead() throws Exception {
+        String jwtDerived = "samedesk-github-token-key:jwt-secret-0123456789abcdef0123456789";
+        GithubToken token = new GithubToken(ME, GithubTokenCipherTest.v1(jwtDerived, "ghu_old"), NOW.plusSeconds(3600),
+                GithubTokenCipherTest.v1(jwtDerived, "ghr_old"), NOW.plusSeconds(86_400), NOW);
+        when(tokens.findById(ME)).thenReturn(Optional.of(token));
+
+        assertThat(service.accessToken(ME)).contains("ghu_old");
+        assertThat(cipher.isCurrent(token.getAccessToken())).isTrue();
+        assertThat(cipher.isCurrent(token.getRefreshToken())).isTrue();
+        assertThat(cipher.decrypt(token.getRefreshToken(), ME)).isEqualTo("ghr_old");
+        assertThat(token.getRefreshExpiresAt()).isEqualTo(NOW.plusSeconds(86_400));
+    }
+
+    @Test
+    void rewriteStaleTouchesOnlyOldReadableRows() throws Exception {
+        String jwtDerived = "samedesk-github-token-key:jwt-secret-0123456789abcdef0123456789";
+        UUID other = UUID.randomUUID();
+        GithubToken old = new GithubToken(ME, GithubTokenCipherTest.v1(jwtDerived, "ghu_old"), null, null, null, NOW);
+        GithubToken current = new GithubToken(other, cipher.encrypt("ghu_new", other), null, null, null, NOW);
+        String currentValue = current.getAccessToken();
+        GithubToken unreadable = new GithubToken(UUID.randomUUID(), "v1:garbage", null, null, null, NOW);
+        when(tokens.findAll()).thenReturn(java.util.List.of(old, current, unreadable));
+
+        assertThat(service.rewriteStale()).isEqualTo(1);
+        assertThat(cipher.decrypt(old.getAccessToken(), ME)).isEqualTo("ghu_old");
+        assertThat(current.getAccessToken()).isEqualTo(currentValue);
+        assertThat(unreadable.getAccessToken()).isEqualTo("v1:garbage");
+    }
+
     private GithubToken kept(String access, Instant expires, String refresh, Instant refreshExpires) {
-        GithubToken token = new GithubToken(ME, cipher.encrypt(access), expires,
-                refresh == null ? null : cipher.encrypt(refresh), refreshExpires, NOW);
+        GithubToken token = new GithubToken(ME, cipher.encrypt(access, ME), expires,
+                refresh == null ? null : cipher.encrypt(refresh, ME), refreshExpires, NOW);
         when(tokens.findById(ME)).thenReturn(Optional.of(token));
         return token;
     }
