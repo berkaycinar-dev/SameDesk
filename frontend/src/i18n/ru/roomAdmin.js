@@ -27,4 +27,14 @@ export default {
   'Kodu yenile': 'Обновить код',
   'Davet kodu yenilendi. Eski kod ve bağlantı artık çalışmaz.': 'Код приглашения обновлён. Старый код и ссылка больше не работают.',
   'Davet kodu yenilenemedi.': 'Не удалось обновить код приглашения.',
+  // ortak oda sayacı (paket D)
+  'Sayaç türü geçersiz.': 'Недопустимый тип таймера.',
+  'Bu odada ortak sayaç kapalı; herkes kendi sayacını kullanıyor.': 'В этой комнате общий таймер выключен; каждый пользуется своим таймером.',
+  'Oda sayacı': 'Таймер комнаты',
+  'Herkes kendi sayacıyla': 'У каждого свой таймер',
+  'Herkes kendi pomodorosunu ya da kronometresini kullanır.': 'Каждый пользуется своим помодоро или секундомером.',
+  'Ortak sayaç': 'Общий таймер',
+  'Sayacı sen yönetirsin; odadaki herkes aynı sayaçla çalışır.': 'Таймером управляешь ты; все в комнате работают по одному таймеру.',
+  'Sayacı yalnız sen yönetirsin; odadaki herkes aynı sayacı görür.': 'Таймером управляешь только ты; все в комнате видят один и тот же таймер.',
+  'Sayacı oda sahibi yönetir.': 'Таймером управляет владелец комнаты.',
 }

@@ -31,6 +31,13 @@ test('the commit bonus is sent off when the race is off', () => {
   })
 })
 
+test('the shared timer choice is sent only when it changes', () => {
+  const same = { name: 'Oda', theme: 'library', capacity: 6, race: false, commitBonus: false }
+  assert.deepEqual(settingsPatch(ROOM, { ...same, sharedTimer: false }), {})
+  assert.deepEqual(settingsPatch(ROOM, { ...same, sharedTimer: true }), { sharedTimer: true })
+  assert.deepEqual(settingsPatch({ ...ROOM, sharedTimer: true }, { ...same, sharedTimer: false }), { sharedTimer: false })
+})
+
 test('seats cannot go below the people in the room', () => {
   assert.equal(minCapacity(ROOM), 3)
   assert.equal(minCapacity({ ...ROOM, access: 'public', insideCount: 5 }), 5)

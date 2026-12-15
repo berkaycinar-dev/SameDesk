@@ -27,4 +27,14 @@ export default {
   'Kodu yenile': 'Renew code',
   'Davet kodu yenilendi. Eski kod ve bağlantı artık çalışmaz.': 'Invite code renewed. The old code and link no longer work.',
   'Davet kodu yenilenemedi.': 'The invite code could not be renewed.',
+  // ortak oda sayacı (paket D)
+  'Sayaç türü geçersiz.': 'The timer type is not valid.',
+  'Bu odada ortak sayaç kapalı; herkes kendi sayacını kullanıyor.': 'The shared timer is off in this room; everyone uses their own timer.',
+  'Oda sayacı': 'Room timer',
+  'Herkes kendi sayacıyla': 'Everyone with their own timer',
+  'Herkes kendi pomodorosunu ya da kronometresini kullanır.': 'Everyone uses their own pomodoro or stopwatch.',
+  'Ortak sayaç': 'Shared timer',
+  'Sayacı sen yönetirsin; odadaki herkes aynı sayaçla çalışır.': 'You run the timer; everyone in the room works with the same timer.',
+  'Sayacı yalnız sen yönetirsin; odadaki herkes aynı sayacı görür.': 'Only you run the timer; everyone in the room sees the same timer.',
+  'Sayacı oda sahibi yönetir.': 'The room owner runs the timer.',
 }

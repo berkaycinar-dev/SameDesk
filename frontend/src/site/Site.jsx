@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { SIGNED_OUT_EVENT, errorText, isWakingText, readSession, serverWaking, wakeServer } from './api'
 import { currentUser, logout, refreshUser } from './auth'
 import SettingsPage from './SettingsPage'
@@ -967,6 +967,8 @@ export default function Site() {
     if (!userId || !lobbyOpen) return undefined
     return live.current?.subscribe(LOBBY_TOPIC, onLobbyEvent)
   }, [userId, lobbyOpen])
+  // odanın kanalı (/topic/rooms/<id>/events): oda sayfası ortak sayacı ve oda ayarı değişimini buradan dinler
+  const subscribeLive = useCallback((destination, handler) => live.current?.subscribe(destination, handler), [])
   const changeAvatar = (next) => {
     setAvatar(next)
     return saveAvatar(next)
@@ -1182,6 +1184,7 @@ export default function Site() {
                 stopwatch={stopwatch}
                 timerMode={timerMode}
                 onTimerModeChange={setTimerMode}
+                subscribeLive={subscribeLive}
                 focusMode={focusMode}
                 onFocusModeChange={setFocusMode}
                 arriving={arriving}

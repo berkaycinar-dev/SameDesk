@@ -49,6 +49,34 @@ function RaceIcon({ on }) {
   )
 }
 
+// Oda sayacı seçeneği: herkes kendi sayacıyla (varsayılan) ya da sahibin yönettiği tek ortak sayaç. Sonra oda
+// ayarlarından değişir.
+const TIMER_COPY = {
+  get label() { return t('Oda sayacı') },
+  get personal() { return t('Herkes kendi sayacıyla') },
+  get personalNote() { return t('Herkes kendi pomodorosunu ya da kronometresini kullanır.') },
+  get shared() { return t('Ortak sayaç') },
+  get sharedNote() { return t('Sayacı sen yönetirsin; odadaki herkes aynı sayaçla çalışır.') },
+}
+
+// Oda sayacı seçeneğinin simgesi: tek saat (kişisel) / saat ve kişiler (ortak)
+function SharedTimerIcon({ on }) {
+  const common = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }
+  if (!on)
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="13" r="8" />
+        <path d="M12 9v4l2.5 2.5M10 2h4" />
+      </svg>
+    )
+  return (
+    <svg {...common}>
+      <circle cx="12" cy="9" r="6" />
+      <path d="M12 6v3l2 2M3 21a4 4 0 0 1 4-4M21 21a4 4 0 0 0-4-4M9 21a3 3 0 0 1 6 0" />
+    </svg>
+  )
+}
+
 // Puan yarışı ayarının metinleri. Puan kuralları sunucudadır (app.race); buradaki özet onlarla aynı.
 const RACE_COPY = {
   get label() { return t('Puan yarışı') },
@@ -143,6 +171,7 @@ export default function CreateRoomPage({ initialTheme = DEFAULT_THEME, onCreate,
   const [capacity, setCapacity] = useState(DEFAULT_CAPACITY)
   const [access, setAccess] = useState('public')
   const [race, setRace] = useState(false)
+  const [sharedTimer, setSharedTimer] = useState(false)
   const [commitBonusPick, setCommitBonus] = useState(false)
   const commitBonus = commitBonusPick && githubConfigured
   const [spot, setSpot] = useState(null)
@@ -192,7 +221,7 @@ export default function CreateRoomPage({ initialTheme = DEFAULT_THEME, onCreate,
       return
     }
     setBusy(true)
-    const message = await onCreate({ name: roomName, theme, capacity, access, race, commitBonus: race && commitBonus })
+    const message = await onCreate({ name: roomName, theme, capacity, access, race, commitBonus: race && commitBonus, sharedTimer })
     setBusy(false)
     setFailure(message == null ? null : message || t(FAILURE_TEXT))
   }
@@ -291,6 +320,22 @@ export default function CreateRoomPage({ initialTheme = DEFAULT_THEME, onCreate,
               </div>
             </fieldset>
 
+            {/* oda sayacı: herkes kendi sayacıyla ya da sahibin yönettiği ortak sayaç (oda ayarlarından değişir) */}
+            <fieldset className="field">
+              <legend className="field__label">{TIMER_COPY.label}</legend>
+              <div className="access-choice">
+                {[false, true].map((on) => (
+                  <button key={String(on)} type="button" className="access-choice__opt" aria-pressed={sharedTimer === on} onClick={() => setSharedTimer(on)}>
+                    <SharedTimerIcon on={on} />
+                    <span className="access-choice__text">
+                      <span className="access-choice__name">{on ? TIMER_COPY.shared : TIMER_COPY.personal}</span>
+                      <span className="access-choice__note">{on ? TIMER_COPY.sharedNote : TIMER_COPY.personalNote}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
             {/* puan yarışı: oda kurulurken seçilir, sonra değişmez. Süresi erişime göre (açık: günlük, davetli: haftalık) */}
             <fieldset className={`field${race ? '' : ' create-room__last'}`}>
               <legend className="field__label">{RACE_COPY.label}</legend>
@@ -355,7 +400,7 @@ export default function CreateRoomPage({ initialTheme = DEFAULT_THEME, onCreate,
             <p className="create-room__summary">
               <span className="create-room__summary-name">{roomName}</span>
               <span className="create-room__summary-meta">
-                <Dotted parts={[label, t('{{capacity}} kişilik', { capacity }), ACCESS[access].label, ...(race ? [RACE_COPY.on] : []), ...(race && commitBonus ? [COMMIT_COPY.on] : [])]} keep />
+                <Dotted parts={[label, t('{{capacity}} kişilik', { capacity }), ACCESS[access].label, ...(sharedTimer ? [TIMER_COPY.shared] : []), ...(race ? [RACE_COPY.on] : []), ...(race && commitBonus ? [COMMIT_COPY.on] : [])]} keep />
               </span>
               {spot && <span className="create-room__spot">{t('Seçilen mola noktası:')} {spot.label}</span>}
             </p>

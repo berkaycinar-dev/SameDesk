@@ -27,4 +27,14 @@ export default {
   'Kodu yenile': 'Code erneuern',
   'Davet kodu yenilendi. Eski kod ve bağlantı artık çalışmaz.': 'Einladungscode erneuert. Der alte Code und Link funktionieren nicht mehr.',
   'Davet kodu yenilenemedi.': 'Der Einladungscode konnte nicht erneuert werden.',
+  // ortak oda sayacı (paket D)
+  'Sayaç türü geçersiz.': 'Der Timer-Typ ist ungültig.',
+  'Bu odada ortak sayaç kapalı; herkes kendi sayacını kullanıyor.': 'Der gemeinsame Timer ist in diesem Raum aus; alle nutzen ihren eigenen Timer.',
+  'Oda sayacı': 'Raum-Timer',
+  'Herkes kendi sayacıyla': 'Jeder mit eigenem Timer',
+  'Herkes kendi pomodorosunu ya da kronometresini kullanır.': 'Alle nutzen ihren eigenen Pomodoro oder ihre eigene Stoppuhr.',
+  'Ortak sayaç': 'Gemeinsamer Timer',
+  'Sayacı sen yönetirsin; odadaki herkes aynı sayaçla çalışır.': 'Du steuerst den Timer; alle im Raum arbeiten mit demselben Timer.',
+  'Sayacı yalnız sen yönetirsin; odadaki herkes aynı sayacı görür.': 'Nur du steuerst den Timer; alle im Raum sehen denselben Timer.',
+  'Sayacı oda sahibi yönetir.': 'Der Raumbesitzer steuert den Timer.',
 }

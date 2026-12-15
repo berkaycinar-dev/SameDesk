@@ -20,11 +20,13 @@ const COPY = {
   get idle() { return t('Süre sınırı yok') },
   get paused() { return t('Duraklatıldı') },
   get note() { return t('Her tam dakika bugünkü odağına eklenir.') },
+  get readOnly() { return t('Sayacı oda sahibi yönetir.') },
 }
 
 // Kronometre kartı: sayaç kartıyla (TimerCard) aynı halka ve aynı tek birincil eylem. Halka her dakika
-// dolar, ortada geçen süre yazar. compact: odak modunda yalnızca halka ve tek eylem kalır.
-export default function StopwatchCard({ stopwatch, stats, title = t('Kronometre'), compact = false }) {
+// dolar, ortada geçen süre yazar. compact: odak modunda yalnızca halka ve tek eylem kalır. readOnly: ortak oda
+// sayacını yalnız sahip yönetir; ötekilerde düğmeler yerine kısa not.
+export default function StopwatchCard({ stopwatch, stats, title = t('Kronometre'), compact = false, readOnly = false }) {
   useSpaceToggle(stopwatch.toggle)
   const secs = stopwatch.elapsed
   const offset = CIRC * (1 - (secs % 60) / 60)
@@ -64,11 +66,15 @@ export default function StopwatchCard({ stopwatch, stats, title = t('Kronometre'
         </div>
       </div>
 
-      <button type="button" className="site-btn site-btn--primary site-btn--wide timer-card__main" onClick={stopwatch.toggle} aria-keyshortcuts="Space">
-        {onBreak ? COPY.endBreak : stopwatch.running ? COPY.pause : stopwatch.fresh ? COPY.start : COPY.resume}
-      </button>
+      {readOnly ? (
+        <p className="site-muted timer-card__readonly">{COPY.readOnly}</p>
+      ) : (
+        <button type="button" className="site-btn site-btn--primary site-btn--wide timer-card__main" onClick={stopwatch.toggle} aria-keyshortcuts="Space">
+          {onBreak ? COPY.endBreak : stopwatch.running ? COPY.pause : stopwatch.fresh ? COPY.start : COPY.resume}
+        </button>
+      )}
 
-      {!compact && (
+      {!compact && !readOnly && (
         <div className="timer-card__quiet">
           {stopwatch.fresh ? (
             <span className="site-muted stopwatch-card__note">{COPY.note}</span>

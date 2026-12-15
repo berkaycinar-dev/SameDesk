@@ -25,6 +25,8 @@ const TIMER_COPY = {
   get undo() { return t('Geri al') },
   // seans sürerken kilitli bir süreye basınca kartın üstünde kısa not olarak çıkar
   get lock() { return t('Süreyi değiştirmek için önce sıfırla.') },
+  // ortak oda sayacında sahip olmayanın kartında düğmelerin yerinde
+  get readOnly() { return t('Sayacı oda sahibi yönetir.') },
   // bugünkü sayıma eklenen dakikaların kısa yankısı (duyuru aşama metninden gelir)
   gain: (min) => t('+{{min}} dk', { min }),
 }
@@ -54,7 +56,7 @@ const RunIcon = ({ running }) => (
 
 // Halkalı pomodoro sayacı. timer: usePomodoro() dönüşü. compact: odak modunda yalnızca halka ve tek
 // eylem kalır. hints: ilk ziyarette yardım satırları görünür. title / note: kartın üst satırı (oda
-// panelinde gizli).
+// panelinde gizli). readOnly: ortak oda sayacını yalnız sahip yönetir; ötekilerde düğmeler yerine kısa not.
 //
 // Kısa notlar (sıfırlamayı / atlamayı geri alma, kilitli süre) kartın içinde yer açmaz; kartın altına
 // yüzen bir şerit olarak biner, altındaki satırlar kaymaz.
@@ -62,7 +64,7 @@ const RunIcon = ({ running }) => (
 // Sessiz satır sayacın durumunu izler: odak hiç başlamamışken yalnızca süreler (Sıfırla ve Atla'nın
 // yapacağı iş yok), seans başlayınca süreler kilitlenir ve yerlerini Sıfırla ile Atla alır. Aynı anda
 // ikisi görünmez; 1 / 2 / 3 kısayolu seans sürerken kilit notunu gösterir.
-export default function TimerCard({ timer, title = t('Sayaç'), note, compact = false, showStats = true, hints = false, children }) {
+export default function TimerCard({ timer, title = t('Sayaç'), note, compact = false, showStats = true, hints = false, readOnly = false, children }) {
   const isFocus = timer.phase === 'focus'
   // odak bloku süresi dolarak bitti (completed arttı): halka bir kez "done" nabzı atar, animasyon
   // bitince koşmaya döner. İlk çizimde değil, yalnızca artışta.
@@ -97,9 +99,9 @@ export default function TimerCard({ timer, title = t('Sayaç'), note, compact = 
   }
   // 1 / 2 / 3: ön ayarlar (tıklamayla aynı: seans sürerken kilit notu çıkar). Ön ayarlar yalnızca tam
   // kartta görünür; kısayol da yalnızca orada.
-  useShortcut('1', () => pickPreset(PRESETS[0]), !compact && PRESETS.length > 0)
-  useShortcut('2', () => pickPreset(PRESETS[1]), !compact && PRESETS.length > 1)
-  useShortcut('3', () => pickPreset(PRESETS[2]), !compact && PRESETS.length > 2)
+  useShortcut('1', () => pickPreset(PRESETS[0]), !compact && !readOnly && PRESETS.length > 0)
+  useShortcut('2', () => pickPreset(PRESETS[1]), !compact && !readOnly && PRESETS.length > 1)
+  useShortcut('3', () => pickPreset(PRESETS[2]), !compact && !readOnly && PRESETS.length > 2)
 
   const hold = {
     onPointerEnter: () => timer.holdNotice(true),
@@ -153,12 +155,16 @@ export default function TimerCard({ timer, title = t('Sayaç'), note, compact = 
         {lockShown ? TIMER_COPY.lock : timer.announcement?.text}
       </span>
 
-      <button type="button" className="site-btn site-btn--primary site-btn--wide timer-card__main" onClick={timer.toggle} aria-keyshortcuts="Space">
-        <RunIcon running={timer.running} />
-        {timer.running ? TIMER_COPY.pause : timer.fresh ? TIMER_COPY.start : TIMER_COPY.resume}
-      </button>
+      {readOnly ? (
+        <p className="site-muted timer-card__readonly">{TIMER_COPY.readOnly}</p>
+      ) : (
+        <button type="button" className="site-btn site-btn--primary site-btn--wide timer-card__main" onClick={timer.toggle} aria-keyshortcuts="Space">
+          <RunIcon running={timer.running} />
+          {timer.running ? TIMER_COPY.pause : timer.fresh ? TIMER_COPY.start : TIMER_COPY.resume}
+        </button>
+      )}
 
-      {!compact && (
+      {!compact && !readOnly && (
         <div className="timer-card__quiet">
           {choosing ? (
             <span className="timer-card__durations">
@@ -199,7 +205,7 @@ export default function TimerCard({ timer, title = t('Sayaç'), note, compact = 
           )}
         </div>
       )}
-      {!compact && !choosing && (
+      {!compact && !readOnly && !choosing && (
         <p id={skipNoteId} className={hints ? 'timer-card__note' : 'sr-only'}>
           {skipNote}
         </p>

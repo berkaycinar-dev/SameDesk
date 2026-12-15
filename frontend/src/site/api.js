@@ -231,6 +231,8 @@ export const ERROR_TEXT = {
   get STALE_VERSION() { return t('Sayaç başka bir yerde değişti. Tekrar dene.') },
   get INVALID_TIMER_TRANSITION() { return t('Sayaç bu adıma geçemiyor. Tekrar dene.') },
   get INVALID_PRESET() { return t('Bu süre ön ayarı geçersiz.') },
+  get INVALID_TIMER_MODE() { return t('Sayaç türü geçersiz.') },
+  get SHARED_TIMER_OFF() { return t('Bu odada ortak sayaç kapalı; herkes kendi sayacını kullanıyor.') },
   get GITHUB_NOT_LINKED() { return t('Bunun için önce GitHub hesabını bağla.') },
   get EMAIL_NOT_VERIFIED() { return t('Bunun için önce e-posta adresini doğrula. Bağlantı gelmediyse sayfanın üstündeki uyarıdan yeniden gönderebilirsin.') },
   get EMAIL_ALREADY_VERIFIED() { return t('E-posta adresin zaten doğrulanmış.') },
