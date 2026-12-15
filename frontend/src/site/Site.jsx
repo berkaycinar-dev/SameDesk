@@ -5,6 +5,7 @@ import SettingsPage from './SettingsPage'
 import HelpPage from './HelpPage'
 import { ForgotPasswordPage, LoginPage, RegisterPage, ResetPasswordPage, VerifyEmailNotice, VerifyEmailPage } from './AuthPages'
 import UnsavedAvatarDialog from './UnsavedAvatarDialog'
+import { startPrefsSync } from './prefsSync'
 import { loadAvatar, sameLook, saveAvatar, saveAvatarToServer, syncAvatar } from './avatarStore'
 import LobbyPage from './LobbyPage'
 import { LegalPage } from './LegalPages'
@@ -386,6 +387,14 @@ export default function Site() {
       stale = true
     }
   }, [userId])
+
+  // Tercihler (dil, mod, kalite, zil, bildirim, uzakta, odam, kombinler) hesapla taşınır: girişte sunucu kazanır,
+  // sunucuda boşsa yereldekiler bir kez yüklenir, değişiklikler ~1 sn sonra gider (prefsSync.js).
+  const username = user?.username
+  useEffect(() => {
+    if (!userId || !username) return undefined
+    return startPrefsSync({ username })
+  }, [userId, username])
 
   // Girişte GitHub bağlantısının durumu okunur (commit bonuslu odaya girmeden önce sorulur). Okunamazsa
   // null kalır; o zaman karar sunucunun cevabına (GITHUB_NOT_LINKED) bırakılır.
