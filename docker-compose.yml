@@ -1,9 +1,11 @@
-# D0.1: local dependencies only. Run from the repository root.
+# Local development. Run from the repository root (see README.md).
+#   Dependencies only (backend/frontend run on the computer):  docker compose up -d --wait
+#   The whole app in containers (D0.5):                        docker compose --profile app up -d --wait --build
+# This is the only Compose file of the repository; backend/docker-compose.yml was folded into it.
 name: samedesk-local
 
 services:
   postgres:
-    # Keep PostgreSQL 16 compatibility with C's backend-skeleton branch.
     image: postgres:16.15-bookworm
     environment:
       POSTGRES_DB: ${DB_NAME:-samedesk}
@@ -22,7 +24,7 @@ services:
 
   redis:
     image: redis:7.4.12-bookworm
-    # Ephemeral local state: no RDB snapshots or AOF, intentionally no volume.
+    # Ephemeral by design: only rate limit counters live here (REDIS_URL). No RDB snapshots or AOF, no volume.
     command: ["redis-server", "--save", "", "--appendonly", "no"]
     ports:
       - "127.0.0.1:${REDIS_PORT:-6379}:6379"
@@ -33,5 +35,58 @@ services:
       retries: 12
       start_period: 5s
 
+  backend:
+    profiles: [app]
+    build:
+      context: ./backend
+    environment:
+      # The image defaults to prod (no local defaults, mail off); here the local defaults of application.yml apply.
+      SPRING_PROFILES_ACTIVE: default
+      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-samedesk}
+      DB_USER: ${DB_USER:-samedesk}
+      DB_PASSWORD: ${DB_PASSWORD:?Copy .env.example to .env and set DB_PASSWORD}
+      REDIS_URL: redis://redis:6379
+      CORS_ORIGINS: http://localhost:${FRONTEND_PORT:-5173}
+      APP_URL: http://localhost:${FRONTEND_PORT:-5173}
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=70
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      # The JRE image has bash but no curl: a plain HTTP request over /dev/tcp.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 60s
+
+  frontend:
+    profiles: [app]
+    image: node:24-bookworm-slim
+    working_dir: /app
+    command: ["sh", "-c", "npm ci --no-audit --no-fund && npm run dev -- --host 0.0.0.0 --port 5173"]
+    environment:
+      VITE_API_URL: http://localhost:${BACKEND_PORT:-8080}
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:5173"
+    volumes:
+      - ./frontend:/app
+      # Linux packages of the container, apart from the computer's node_modules.
+      - frontend-node-modules:/app/node_modules
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+      start_period: 30s
+
 volumes:
   postgres-data:
+  frontend-node-modules:

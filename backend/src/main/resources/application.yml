@@ -13,7 +13,7 @@ spring:
         size: ${SCHEDULING_POOL_SIZE:4}
       thread-name-prefix: scheduling-
 
-  # Values after ":" are local defaults (matching docker-compose.yml).
+  # Values after ":" are local defaults (matching the root docker-compose.yml and .env.example).
   # On a server, set DB_URL / DB_USER / DB_PASSWORD as environment variables instead.
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/samedesk}

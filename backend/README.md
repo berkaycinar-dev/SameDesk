@@ -19,10 +19,9 @@ REST sözleşmesi: [`../contracts/openapi.yaml`](../contracts/openapi.yaml)
 ## Çalıştırma
 
 ```bash
+# 1. Veritabanını (ve Redis'i) başlat: depo kökündeki tek Compose dosyasıyla (README.md "İlk kurulum")
+docker compose up -d --wait
 cd backend
-
-# 1. Veritabanını başlat
-docker compose up -d
 
 # 2. (Bir kez) Maven Wrapper oluştur, sonra herkes ./mvnw kullanır
 mvn -N wrapper:wrapper
