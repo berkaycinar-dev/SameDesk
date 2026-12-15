@@ -325,6 +325,11 @@ STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan
 - **Veri dışa aktarma (KVKK):** `GET /users/me/export` hesap hakkında tutulan her şeyi tek JSON dosyası olarak verir (`AccountExportService`, tek salt okuma transaction'ı, `Content-Disposition: attachment`): profil, kurduğu odalar (silinmişler dahil), üyelikler, oda ziyaretleri, odak aralıkları, puanlar, yarış skorları, sayaç, GitHub bağlantısı ve kredilenen commit'ler. Şifre özeti, token özetleri ve şifreli GitHub token'ı yoktur. Kişi başına satır sayısı küçük olduğu için senkron üretilir. IP başına dakikada 5 (`read-limits`). Yeni tablo eklenirse buraya da eklenmeli (`formatVersion` artar).
 - Bruno: `auth/ForgotPassword`, `auth/ResetPassword` (token yerelde backend logundaki e-postadan, `resetToken` ortam değişkeni), `users/ChangePassword`, `auth/VerifyEmail` (`verifyToken`), `users/ResendVerification`, `users/CheckUsername`, `users/ChangeUsername`, `users/ChangeEmail`, `users/ExportMyData`, `users/DeleteAccount` (geri alınamaz; ayrı hesapla).
 
+## Kapsam ve bağımlılık güncellemesi (R34)
+
+- **JaCoCo:** `./mvnw verify` testlerin satır ve dal kapsamını `target/site/jacoco/` altına yazar (`index.html`, `jacoco.xml`, `jacoco.csv`); CI'da `jacoco-coverage-report` artifact'i olarak 14 gün saklanır. **Eşik yok:** kapsam yalnız rapor, düşük diye derleme kırılmaz (kural koymak için önce bir taban ölçmek gerekir; ilk CI raporundan sonra karar verilir).
+- **Dependabot:** `.github/dependabot.yml` haftalık (pazartesi, İstanbul saati) Maven (`/backend`), npm (`/frontend`), GitHub Actions ve Docker (`/backend`) için güncelleme PR'ı açar; minor ve patch'ler gruplanır, major'lar ayrı PR olur. Action'lar SHA ile sabit, Dependabot SHA ve sürüm yorumunu birlikte günceller. SAST bu işe dahil değil.
+
 ## Odalar (H3)
 
 - **Roller:** `OWNER` (odayı oluşturan, odada tek) ve `MEMBER`. Roller JWT'de değil, `room_members` tablosunda durur ve her denetimde veritabanından okunur.
