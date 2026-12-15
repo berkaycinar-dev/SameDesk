@@ -188,7 +188,7 @@ function ProfileStage({ avatar, mode, greet }) {
   const standing = useMemo(() => ({ ...avatar, portrait: STAGE_PORTRAIT }), [avatar])
   const still = <PortraitShot avatar={standing} size={256} framed={false} className="person-card__shot profile__stage-shot" />
   return (
-    <div ref={box} className="profile__stage" aria-hidden="true">
+    <div ref={box} className="profile__stage" data-hat={(avatar?.hat && avatar.hat !== 'none') || undefined} aria-hidden="true">
       <div className="profile__spot" />
       <StageGuard fallback={still}>
         <Suspense fallback={still}>

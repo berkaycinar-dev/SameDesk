@@ -118,10 +118,15 @@
 }
 
 /* dar ekranda ad ile rozetler arasında: tuvalde avatarın üstünde ve podyumun altında boş pay var, aralık
-   görünen avatardan ölçülsün diye kırpılır (uzun şapka için üstte biraz pay kalır) */
+   görünen avatardan ölçülsün diye kırpılır */
 @media (max-width: 860px) {
   .profile__stage {
     margin-block: -30px -6px;
+  }
+
+  /* şapka tuvalin üst payını kullanır (en uzunu büyücü şapkası): kırpma azalır, ad satırına binmez */
+  .profile__stage[data-hat] {
+    margin-top: -10px;
   }
 }
 
