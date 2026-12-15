@@ -43,8 +43,8 @@ public class GithubTokenService {
     @Transactional
     public void save(UUID userId, UserToken token) {
         Instant now = clock.instant();
-        String access = cipher.encrypt(token.accessToken());
-        String refresh = token.refreshToken() == null ? null : cipher.encrypt(token.refreshToken());
+        String access = cipher.encrypt(token.accessToken(), userId);
+        String refresh = token.refreshToken() == null ? null : cipher.encrypt(token.refreshToken(), userId);
         Optional<GithubToken> kept = tokens.findById(userId);
         if (kept.isPresent()) {
             kept.get().replace(access, token.expiresAt(), refresh, token.refreshExpiresAt(), now);
@@ -78,7 +78,7 @@ public class GithubTokenService {
         if (kept == null) {
             return Optional.empty();
         }
-        String access = cipher.decrypt(kept.getAccessToken());
+        String access = cipher.decrypt(kept.getAccessToken(), userId);
         if (access == null) {
             drop(kept, "unreadable");
             return Optional.empty();
@@ -90,7 +90,7 @@ public class GithubTokenService {
         }
         boolean expired = !expires.isAfter(now);
 
-        String refresh = cipher.decrypt(kept.getRefreshToken());
+        String refresh = cipher.decrypt(kept.getRefreshToken(), userId);
         Instant refreshExpires = kept.getRefreshExpiresAt();
         if (refresh == null || (refreshExpires != null && !refreshExpires.isAfter(now))) {
             if (expired) {
@@ -106,8 +106,8 @@ public class GithubTokenService {
                 return Optional.empty();
             }
             UserToken t = renewed.get();
-            kept.replace(cipher.encrypt(t.accessToken()), t.expiresAt(),
-                    t.refreshToken() == null ? null : cipher.encrypt(t.refreshToken()), t.refreshExpiresAt(), now);
+            kept.replace(cipher.encrypt(t.accessToken(), userId), t.expiresAt(),
+                    t.refreshToken() == null ? null : cipher.encrypt(t.refreshToken(), userId), t.refreshExpiresAt(), now);
             return Optional.of(t.accessToken());
         } catch (GithubUnavailableException e) {
             log.warn("github user token not renewed now user={}: {}", userId, e.getMessage());

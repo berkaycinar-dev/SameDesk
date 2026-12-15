@@ -8,7 +8,9 @@ import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.UUID;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
@@ -18,7 +20,10 @@ import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
 /**
- * Encrypts stored GitHub user tokens with AES-256-GCM: "v1:" + base64(12 byte nonce + ciphertext and tag).
+ * Encrypts stored GitHub user tokens with AES-256-GCM: {@code "v2:" + kid + ":" + base64(12 byte nonce + ciphertext
+ * and tag)}. {@code kid} names the key (first 4 bytes of SHA-256 of the AES key, hex), so a rotation knows which key
+ * opened a value. The owner's user id is bound as additional authenticated data: a value copied to another person's
+ * row does not decrypt. Older {@code "v1:" + base64(...)} values (no key id, no user binding) are still read.
  * <p>
  * Keys: new values are always written with the current key, SHA-256 of {@code app.github.token-key}
  * ({@code GITHUB_TOKEN_KEY}). Values are read with the current key, then with {@code app.github.previous-token-keys}
@@ -31,12 +36,15 @@ import org.springframework.stereotype.Component;
 @Component
 public class GithubTokenCipher {
 
-    private static final String PREFIX = "v1:";
+    private static final String V1 = "v1:";
+    private static final String V2 = "v2:";
+    private static final String AAD_LABEL = "samedesk-github-token:";
     private static final int NONCE_BYTES = 12;
     private static final int TAG_BITS = 128;
     static final int MIN_KEY_BYTES = 32;
 
     private final SecretKeySpec key;
+    private final String kid;
     /** The current key first, then older keys that may still have encrypted kept values. */
     private final List<SecretKeySpec> readKeys;
     private final SecureRandom random = new SecureRandom();
@@ -63,6 +71,7 @@ public class GithubTokenCipher {
             throw new IllegalStateException("GITHUB_TOKEN_KEY and JWT_SECRET are both empty");
         }
         this.key = aesKey(current);
+        this.kid = kid(key);
 
         List<SecretKeySpec> keys = new ArrayList<>();
         keys.add(key);
@@ -87,47 +96,91 @@ public class GithubTokenCipher {
         }
     }
 
-    public String encrypt(String plain) {
+    /** Encrypts the token for this person with the current key. */
+    public String encrypt(String plain, UUID userId) {
         try {
             byte[] nonce = new byte[NONCE_BYTES];
             random.nextBytes(nonce);
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, nonce));
+            cipher.updateAAD(aad(userId));
             byte[] sealed = cipher.doFinal(plain.getBytes(StandardCharsets.UTF_8));
             byte[] out = new byte[nonce.length + sealed.length];
             System.arraycopy(nonce, 0, out, 0, nonce.length);
             System.arraycopy(sealed, 0, out, nonce.length, sealed.length);
-            return PREFIX + Base64.getEncoder().encodeToString(out);
+            return V2 + kid + ":" + Base64.getEncoder().encodeToString(out);
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("AES-GCM is not available", e);
         }
     }
 
-    /** The plain token, or null when the value is not one of ours or does not decrypt with any known key. */
-    public String decrypt(String stored) {
-        if (stored == null || !stored.startsWith(PREFIX)) {
+    /**
+     * The plain token, or null when the value is not one of ours, belongs to someone else or does not decrypt with
+     * any known key.
+     */
+    public String decrypt(String stored, UUID userId) {
+        if (stored == null) {
             return null;
         }
-        byte[] in;
-        try {
-            in = Base64.getDecoder().decode(stored.substring(PREFIX.length()));
-        } catch (IllegalArgumentException e) {
-            return null;
+        if (stored.startsWith(V2)) {
+            int colon = stored.indexOf(':', V2.length());
+            if (colon < 0) {
+                return null;
+            }
+            String valueKid = stored.substring(V2.length(), colon);
+            SecretKeySpec k = readKeys.stream().filter(c -> kid(c).equals(valueKid)).findFirst().orElse(null);
+            byte[] in = payload(stored.substring(colon + 1));
+            return k == null || in == null ? null : open(k, in, aad(userId));
         }
-        if (in.length <= NONCE_BYTES) {
-            return null;
-        }
-        // The GCM tag authenticates the value, so a wrong key fails instead of giving garbage.
-        for (SecretKeySpec k : readKeys) {
-            try {
-                Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-                cipher.init(Cipher.DECRYPT_MODE, k, new GCMParameterSpec(TAG_BITS, in, 0, NONCE_BYTES));
-                return new String(cipher.doFinal(in, NONCE_BYTES, in.length - NONCE_BYTES), StandardCharsets.UTF_8);
-            } catch (GeneralSecurityException e) {
-                // try the next key
+        if (stored.startsWith(V1)) {
+            byte[] in = payload(stored.substring(V1.length()));
+            if (in == null) {
+                return null;
+            }
+            // v1 has no key id; the GCM tag authenticates the value, so a wrong key fails instead of giving garbage.
+            for (SecretKeySpec k : readKeys) {
+                String plain = open(k, in, null);
+                if (plain != null) {
+                    return plain;
+                }
             }
         }
         return null;
+    }
+
+    /** True when the value is written in the current format with the current key (no re-encryption needed). */
+    public boolean isCurrent(String stored) {
+        return stored != null && stored.startsWith(V2 + kid + ":");
+    }
+
+    private static byte[] payload(String base64) {
+        try {
+            byte[] in = Base64.getDecoder().decode(base64);
+            return in.length <= NONCE_BYTES ? null : in;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    private static String open(SecretKeySpec k, byte[] in, byte[] aad) {
+        try {
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, k, new GCMParameterSpec(TAG_BITS, in, 0, NONCE_BYTES));
+            if (aad != null) {
+                cipher.updateAAD(aad);
+            }
+            return new String(cipher.doFinal(in, NONCE_BYTES, in.length - NONCE_BYTES), StandardCharsets.UTF_8);
+        } catch (GeneralSecurityException e) {
+            return null;
+        }
+    }
+
+    private static byte[] aad(UUID userId) {
+        return (AAD_LABEL + userId).getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static String kid(SecretKeySpec k) {
+        return HexFormat.of().formatHex(Arrays.copyOf(sha256Bytes(k.getEncoded()), 4));
     }
 
     private static void addOnce(List<SecretKeySpec> keys, SecretKeySpec k) {
@@ -141,8 +194,12 @@ public class GithubTokenCipher {
     }
 
     private static byte[] sha256(String value) {
+        return sha256Bytes(value.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static byte[] sha256Bytes(byte[] value) {
         try {
-            return MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+            return MessageDigest.getInstance("SHA-256").digest(value);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 is not available", e);
         }
