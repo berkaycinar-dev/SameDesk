@@ -62,7 +62,9 @@
 
 /* ---------- üst kart: kapak, portre, ad ---------- */
 .site .profile__hero {
+  position: relative; /* düğmeler sağ üstte */
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* içerik (uzun çip satırı) sütunu kartın dışına genişletmesin */
   gap: 14px;
   padding: 0 0 24px;
   overflow: hidden;
@@ -184,16 +186,22 @@
     padding-right: 24px;
   }
 
-  /* üstte kalır: portre kapağın üstüne biner (avatar sütunu daha uzunsa altta boşluk sol tarafta kalır) */
+  /* üstte başlar (portre kapağın üstüne biner); satırlar arası hep 14 px, seviye şeridi de dahil */
   .profile__intro {
-    display: grid;
+    display: flex;
+    flex-direction: column;
     align-self: start;
-    align-content: start;
     gap: 14px;
   }
 
+  .profile__intro > .profile__level {
+    margin: 0 0 0 24px;
+  }
+
+  /* alta hizalı: podyum seviye şeridiyle biter, üstteki boşlukta düzenle / ayarlar düğmeleri durur */
   .profile__stage {
     --h: 320px;
+    align-self: end;
     margin: 0;
   }
 }
@@ -204,14 +212,17 @@
   padding-top: 64px;
 }
 
-/* düğmeler kimlik sütununun en altında, çiplerle ve yazılarla aynı hizada */
-.site .profile__actions {
-  padding: 4px 24px 0;
-}
-
 .site .profile__names h1 {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+/* ad ve "şu an odakta" aynı satırda; ad uzunsa çip alta iner */
+.profile__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
 }
 
 .profile__names p {
@@ -219,17 +230,32 @@
   color: var(--muted);
 }
 
+/* düzenle ve ayarlar: kartın sağ üstünde, kapağın hemen altında simge düğmeleri (balonları kapağın üstüne açılır).
+   Genişte avatarın üstündeki boşlukta, darda portrenin yanında durur. */
 .profile__actions {
+  position: absolute;
+  top: calc(148px + 12px);
+  right: 24px;
+  z-index: 2;
   display: flex;
-  flex-wrap: wrap;
   gap: 8px;
-  padding-bottom: 4px;
 }
 
-.profile__actions .site-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+.profile__actions .icon-btn {
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.profile__actions .icon-btn:hover {
+  border-color: var(--line-strong);
+  background: var(--surface);
+}
+
+/* orta genişlikte ad portrenin yanında: düğmelerin altına girmesin */
+@media (min-width: 561px) and (max-width: 860px) {
+  .profile__id {
+    padding-right: calc(24px + 88px + 12px);
+  }
 }
 
 .site .profile__bio,
@@ -237,6 +263,11 @@
   max-width: var(--measure-text);
   margin: 0;
   padding: 0 24px;
+}
+
+/* boşluksuz uzun yazı da satır kırar, kartın dışına taşmaz */
+.site .profile__bio {
+  overflow-wrap: anywhere;
 }
 
 /* "Şu an <iş> üzerinde çalışıyor": sabit parçalar sessiz, kullanıcının yazdığı iş öne çıkar */
@@ -1217,12 +1248,15 @@
     margin: 0 16px;
   }
 
+  /* ad portrenin altında tam satır; portrenin yanı (kapağın altı) düğmelere kalır */
   .profile__names {
+    flex-basis: 100%;
     padding-top: 0;
   }
 
-  .site .profile__actions {
-    padding: 4px 16px 0;
+  .profile__actions {
+    top: calc(112px + 12px);
+    right: 16px;
   }
 
   .profile__id {

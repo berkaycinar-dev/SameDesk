@@ -262,11 +262,19 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
             <div className="profile__id">
               <PortraitShot avatar={view.avatar} size={256} className="person-card__shot profile__portrait" />
               <div className="profile__names">
-                <h1>{view.name}</h1>
+                <div className="profile__title">
+                  <h1>{view.name}</h1>
+                  {focusing && (
+                    <span className="profile__chip profile__chip--live">
+                      <span className="profile__live-dot" aria-hidden="true" />
+                      {COPY.focusing}
+                    </span>
+                  )}
+                </div>
                 <p>@{view.handle}</p>
               </div>
             </div>
-            <IdentityChips points={mine ? points?.totalPoints : null} joined={mine ? user.createdAt : null} github={view.githubLinked} focusing={focusing} featured={shownBadges} />
+            <IdentityChips points={mine ? points?.totalPoints : null} joined={mine ? user.createdAt : null} github={view.githubLinked} featured={shownBadges} />
             {bio ? (
               <p className="profile__bio">{bio}</p>
             ) : (
@@ -286,21 +294,27 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
                 </span>
               </p>
             )}
-            {mine && !editing && (
-              <div className="profile__actions">
-                <button type="button" className="site-btn" onClick={() => setEditing(true)}>
-                  <Icon name="pencil" />
-                  {COPY.edit}
-                </button>
-                <NavLink to="ayarlar" onGo={onGo} className="site-btn">
-                  {COPY.settings}
-                </NavLink>
-              </div>
-            )}
+            <LevelStrip minutes={totalMinutes} />
           </div>
           <ProfileStage avatar={view.avatar} mode={stageMode} greet={!mine} />
         </div>
-        <LevelStrip minutes={totalMinutes} />
+        {/* kartın sağ üst köşesi, kapağın hemen altı: genişte avatarın üstündeki boşluk, darda portrenin yanı */}
+        {mine && !editing && (
+          <div className="profile__actions">
+            <button type="button" className="icon-btn" onClick={() => setEditing(true)} aria-label={COPY.edit}>
+              <Icon name="pencil" />
+              <span className="icon-btn__tip" aria-hidden="true">
+                {COPY.edit}
+              </span>
+            </button>
+            <NavLink to="ayarlar" onGo={onGo} className="icon-btn" aria-label={COPY.settings}>
+              <Icon name="settings" />
+              <span className="icon-btn__tip" aria-hidden="true">
+                {COPY.settings}
+              </span>
+            </NavLink>
+          </div>
+        )}
         {!mine && (
           <p className="profile__sample">
             <Icon name="eye" size={18} />
@@ -356,10 +370,10 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
   )
 }
 
-// ad altındaki küçük işaretler: puan, katılma, GitHub, şu an odakta (yalnızca bilinenler)
-function IdentityChips({ points, joined, github, focusing, featured = [] }) {
+// ad altındaki küçük işaretler: rozetler, puan, katılma, GitHub (yalnızca bilinenler; "şu an odakta" adın yanında)
+function IdentityChips({ points, joined, github, featured = [] }) {
   const when = joined ? new Date(joined).toLocaleDateString(dateLocale(), { month: 'long', year: 'numeric' }) : null
-  if (points == null && !when && !github && !focusing && !featured.length) return null
+  if (points == null && !when && !github && !featured.length) return null
   return (
     <ul className="profile__chips">
       {featured.map((b) => (
@@ -369,12 +383,6 @@ function IdentityChips({ points, joined, github, focusing, featured = [] }) {
           {tierName(b) && <span className="profile__chip-tier">{tierName(b)}</span>}
         </li>
       ))}
-      {focusing && (
-        <li className="profile__chip profile__chip--live">
-          <span className="profile__live-dot" aria-hidden="true" />
-          {COPY.focusing}
-        </li>
-      )}
       {points != null && (
         <li className="profile__chip">
           <Icon name="star" size={16} />
