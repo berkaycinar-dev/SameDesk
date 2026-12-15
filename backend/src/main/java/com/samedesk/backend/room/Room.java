@@ -10,10 +10,16 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.SQLRestriction;
 
-/** Maps the {@code rooms} table (V4 migration). Never returned from the API; use RoomResponse. */
+/**
+ * Maps the {@code rooms} table (V4 migration). Never returned from the API; use RoomResponse.
+ * A deleted room keeps its row ({@code deleted_at}, V15) so its visits and scores stay as history; every query
+ * through this entity skips it, so for the app it does not exist.
+ */
 @Entity
 @Table(name = "rooms")
+@SQLRestriction("deleted_at is null")
 public class Room {
 
     @Id
@@ -53,6 +59,10 @@ public class Room {
     // Commits pushed while focusing earn race points (V12). Only with the race; entering needs a linked GitHub.
     @Column(name = "commit_bonus_enabled", nullable = false, updatable = false)
     private boolean commitBonusEnabled;
+
+    // Soft delete (V15). Set once; the row is then invisible to every query through this entity.
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
 
     protected Room() {
         // for JPA
@@ -121,5 +131,16 @@ public class Room {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public Instant getDeletedAt() {
+        return deletedAt;
+    }
+
+    /** Marks the room deleted. The row stays, so visits and scores that point at it are kept. */
+    public void markDeleted(Instant now) {
+        if (deletedAt == null) {
+            deletedAt = now;
+        }
     }
 }

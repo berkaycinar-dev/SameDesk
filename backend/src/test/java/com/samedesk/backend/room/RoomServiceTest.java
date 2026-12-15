@@ -398,9 +398,18 @@ class RoomServiceTest {
         Room room = room(RoomVisibility.PUBLIC, null, 4);
         when(rooms.findByIdForUpdate(room.getId())).thenReturn(Optional.of(room));
 
+        RoomSession inside = new RoomSession(room.getId(), ME, NOW.minusSeconds(600));
+        when(sessions.findByRoomIdAndEndedAtIsNull(room.getId())).thenReturn(List.of(inside));
+
         service.delete(OTHER, room.getId());
 
-        verify(rooms).delete(room);
+        // Soft delete: the row stays, so visits and scores that point at it are kept.
+        verify(rooms, never()).delete(any(Room.class));
+        assertThat(room.getDeletedAt()).isEqualTo(NOW);
+        assertThat(inside.getEndedAt()).isEqualTo(NOW);
+        assertThat(inside.getEndReason()).isEqualTo(SessionEndReason.LEFT_ROOM);
+        verify(members).deleteByRoomId(room.getId());
+        verify(race, never()).left(any(), any());
         verify(events).publish(eq(room.getId().toString()), eq("ROOM_DELETED"), any());
     }
 
@@ -413,6 +422,7 @@ class RoomServiceTest {
                 .isInstanceOfSatisfying(BusinessRuleException.class,
                         e -> assertThat(e.getCode()).isEqualTo("NOT_ROOM_OWNER"));
         verify(rooms, never()).delete(any(Room.class));
+        assertThat(room.getDeletedAt()).isNull();
     }
 
     @Test

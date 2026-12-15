@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -16,6 +17,11 @@ public interface RoomMemberRepository extends JpaRepository<RoomMember, UUID> {
     boolean existsByRoomIdAndUserId(UUID roomId, UUID userId);
 
     long countByRoomId(UUID roomId);
+
+    /** Removes every membership of the room (the room is deleted). */
+    @Modifying
+    @Query("delete from RoomMember m where m.roomId = :roomId")
+    int deleteByRoomId(@Param("roomId") UUID roomId);
 
     /** How many rooms the user joined with this role (MEMBER: other people's private rooms, the limit counts these). */
     long countByUserIdAndRole(UUID userId, RoomRole role);

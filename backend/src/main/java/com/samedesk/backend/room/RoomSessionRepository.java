@@ -24,6 +24,9 @@ public interface RoomSessionRepository extends JpaRepository<RoomSession, UUID> 
     /** Every room the person is inside now (at most one since V14). */
     List<RoomSession> findByUserIdAndEndedAtIsNull(UUID userId);
 
+    /** Everyone inside the room now (open visits). */
+    List<RoomSession> findByRoomIdAndEndedAtIsNull(UUID roomId);
+
     /**
      * Same, rows locked until the transaction ends: enter closes the person's sessions in other rooms, and a
      * heartbeat or exit of the same session waits instead of counting the same focus seconds twice.
