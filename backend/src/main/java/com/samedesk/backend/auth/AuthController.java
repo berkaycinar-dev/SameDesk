@@ -5,6 +5,7 @@ import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -29,10 +30,14 @@ public class AuthController {
         this.sessions = sessions;
     }
 
+    /** 201 with tokens; with private registration on (R17) 202 "check your e-mail" for every address, no tokens. */
     @PostMapping("/register")
-    @ResponseStatus(HttpStatus.CREATED)
-    public AuthResponse register(@Valid @RequestBody RegisterRequest request) {
-        return authService.register(request);
+    public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest request) {
+        if (authService.privateRegistration()) {
+            authService.registerPrivately(request);
+            return ResponseEntity.accepted().body(RegisterAcceptedResponse.CHECK_EMAIL);
+        }
+        return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
     }
 
     @PostMapping("/login")

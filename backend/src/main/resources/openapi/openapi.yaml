@@ -310,10 +310,21 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AuthResponse"
+        "202":
+          description: |
+            Only with private registration on (server setting REGISTER_PRIVATE=true and e-mail on). The same answer
+            for a new and an already registered e-mail, so the endpoint does not tell which addresses have an account;
+            no tokens. A new address gets a verification link and its account cannot sign in until the link is opened
+            (login answers INVALID_CREDENTIALS until then); a registered address gets a mail to its owner. The client
+            shows "check your e-mail" and signs in after the link (`/auth/email/verify`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterAcceptedResponse"
         "400":
           $ref: "#/components/responses/ValidationError"
         "409":
-          description: Email or username is already taken, or the password is longer than 72 bytes (`code` is EMAIL_TAKEN, USERNAME_TAKEN or PASSWORD_TOO_LONG).
+          description: Email or username is already taken, or the password is longer than 72 bytes (`code` is EMAIL_TAKEN, USERNAME_TAKEN or PASSWORD_TOO_LONG). With private registration EMAIL_TAKEN never comes.
           content:
             application/problem+json:
               schema:
@@ -1979,6 +1990,14 @@ components:
           minLength: 8
           maxLength: 72
           description: At most 72 characters (the limit of the password hash).
+
+    RegisterAcceptedResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [CHECK_EMAIL]
 
     LoginRequest:
       type: object

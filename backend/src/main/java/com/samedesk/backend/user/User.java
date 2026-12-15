@@ -49,6 +49,10 @@ public class User {
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
+    // Private registration (V25, R17): cannot sign in until the e-mail link is opened.
+    @Column(name = "registration_pending", nullable = false)
+    private boolean registrationPending;
+
     // Raised to end every access token issued before (V17, TokenVersions).
     @Column(name = "token_version", nullable = false)
     private int tokenVersion;
@@ -100,11 +104,22 @@ public class User {
         return emailVerifiedAt != null;
     }
 
-    /** Marks the current address as proven; keeps the first time when it already was. */
+    /** Marks the current address as proven; keeps the first time when it already was. Ends a pending registration. */
     public void markEmailVerified(Instant at) {
         if (emailVerifiedAt == null) {
             emailVerifiedAt = at;
         }
+        registrationPending = false;
+    }
+
+    /** Registered privately and the e-mail link not opened yet: may not sign in (V25). */
+    public boolean isRegistrationPending() {
+        return registrationPending;
+    }
+
+    /** A private registration: the account waits for its e-mail link. */
+    public void markRegistrationPending() {
+        registrationPending = true;
     }
 
     public int getTokenVersion() {
