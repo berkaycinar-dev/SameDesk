@@ -1,0 +1,43 @@
+package com.samedesk.backend.account;
+
+import com.samedesk.backend.mail.MailMessage;
+import com.samedesk.backend.mail.Mailer;
+import org.springframework.stereotype.Component;
+
+/**
+ * The text of the account mails (Turkish, plain text). Links point to frontend pages (APP_URL + path) with the
+ * one-time token after {@code #token=}; the frontend reads it there and posts it to the API.
+ */
+@Component
+public class AccountMails {
+
+    /** Frontend page that asks for the new password and posts it with the token to /auth/password/reset. */
+    public static final String RESET_PAGE = "/sifre-sifirla";
+
+    /** Frontend page where a signed-out user asks for a reset link. */
+    public static final String FORGOT_PAGE = "/sifremi-unuttum";
+
+    private static final String SIGNATURE = "\n\nSameDesk";
+
+    private final Mailer mailer;
+
+    public AccountMails(Mailer mailer) {
+        this.mailer = mailer;
+    }
+
+    MailMessage passwordReset(String to, String username, String token, long ttlMinutes) {
+        return new MailMessage(to, "SameDesk şifre sıfırlama",
+                "Merhaba " + username + ",\n\n"
+                        + "Şifreni sıfırlamak için bu bağlantıyı aç (" + ttlMinutes + " dakika geçerli, bir kez kullanılır):\n"
+                        + mailer.link(RESET_PAGE, token) + "\n\n"
+                        + "Bu isteği sen yapmadıysan bu e-postayı yok say; şifren değişmez." + SIGNATURE);
+    }
+
+    MailMessage passwordChanged(String to, String username) {
+        return new MailMessage(to, "SameDesk şifren değişti",
+                "Merhaba " + username + ",\n\n"
+                        + "Hesabının şifresi az önce değişti ve bütün cihazlarda oturum kapandı.\n"
+                        + "Bunu sen yapmadıysan hemen şifre sıfırlama iste: " + mailer.page(FORGOT_PAGE)
+                        + SIGNATURE);
+    }
+}

@@ -42,9 +42,7 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
-        if (request.password().getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
-            throw new BusinessRuleException("PASSWORD_TOO_LONG", "Password must be at most 72 bytes.");
-        }
+        requirePasswordFits(request.password());
         String email = normalizeEmail(request.email());
         String username = request.username();
 
@@ -115,13 +113,25 @@ public class AuthService {
                 .orElseThrow(() -> new UnauthorizedException("UNAUTHENTICATED", "Account no longer exists."));
     }
 
+    /** 409 PASSWORD_TOO_LONG above 72 bytes (BCrypt would silently ignore the rest). */
+    public static void requirePasswordFits(String password) {
+        if (password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+            throw new BusinessRuleException("PASSWORD_TOO_LONG", "Password must be at most 72 bytes.");
+        }
+    }
+
+    /** A new token pair for the user (a new signed-in device), e.g. after the password changed. */
+    public AuthResponse tokensFor(User user) {
+        return issueTokens(user);
+    }
+
     private AuthResponse issueTokens(User user) {
         String access = tokens.createAccessToken(user.getId(), user.getUsername(), user.getTokenVersion());
         String refresh = tokens.issueRefreshToken(user.getId());
         return AuthResponse.bearer(UserResponse.from(user), access, refresh, tokens.accessTtlSeconds());
     }
 
-    private static String normalizeEmail(String email) {
+    public static String normalizeEmail(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
     }
 }

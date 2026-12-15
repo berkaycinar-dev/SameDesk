@@ -91,7 +91,12 @@ tags:
 
   - name: users
     description: |
-      The signed-in user's profile.
+      The signed-in user's profile and account.
+
+      **Password.** `PUT /users/me/password` needs the current password (wrong: 409 `WRONG_PASSWORD`; the
+      attempts count against the same per-email limit as login, 429). A new password signs the account out
+      everywhere; the answer carries a new token pair for this device. A signed-out user asks for a reset link
+      with `POST /auth/password/forgot` and sets the new password with `POST /auth/password/reset`.
 
       **Avatar.** A flat JSON object of option ids (text) and switches (true/false), e.g.
       `{"body":"female","hairStyle":"bun","bangs":true}`. The frontend owns the option lists, so the
@@ -400,6 +405,110 @@ paths:
           description: Signed out everywhere
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/auth/password/forgot:
+    post:
+      tags: [auth]
+      operationId: forgotPassword
+      summary: Ask for a password reset link by e-mail
+      description: |
+        When the e-mail belongs to an account, a link to `<APP_URL>/sifre-sifirla#token=<token>` is mailed (valid
+        30 minutes, works once; a newer link replaces older ones). The answer is the same 202 for a registered and
+        an unknown e-mail, and it does not wait for the mail, so it does not reveal which e-mails exist. At most 3
+        link mails per address per hour; more requests still get 202 but no mail.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForgotPasswordRequest"
+      responses:
+        "202":
+          description: Accepted (a mail went out if the e-mail is registered)
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/MailDisabled"
+
+  /api/v1/auth/password/reset:
+    post:
+      tags: [auth]
+      operationId: resetPassword
+      summary: Set a new password with a reset link's token
+      description: |
+        The token is the part after `#token=` in the mailed link. On success the account is signed out everywhere
+        (refresh tokens revoked, access tokens and STOMP connections end); the client signs in with the new password.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordRequest"
+      responses:
+        "204":
+          description: Password changed
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "409":
+          description: |
+            The token is unknown, expired or already used, or the account's e-mail changed since it was sent
+            (`code` TOKEN_INVALID); or the password is longer than 72 bytes (PASSWORD_TOO_LONG).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 409
+                title: Business rule violated
+                detail: The link is invalid, expired or already used.
+                code: TOKEN_INVALID
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/users/me/password:
+    put:
+      tags: [users]
+      operationId: changePassword
+      summary: Change the signed-in user's password
+      description: |
+        Needs the current password. Every other device is signed out (refresh tokens revoked, token version raised);
+        the answer is a new token pair for this device, which replaces the old one.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+      responses:
+        "200":
+          description: Password changed; new tokens for this device
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          description: The current password is wrong (`code` WRONG_PASSWORD) or the new one is longer than 72 bytes (PASSWORD_TOO_LONG).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 409
+                title: Business rule violated
+                detail: The password is wrong.
+                code: WRONG_PASSWORD
         "429":
           $ref: "#/components/responses/RateLimited"
 
@@ -1296,12 +1405,14 @@ components:
     RateLimited:
       description: |
         Too many requests (`code` is RATE_LIMITED). Wait `Retry-After` seconds. Two kinds of limit:
-        per IP and endpoint, default per minute: login 10, register 5, refresh 30, logout 30, join-by-code 10,
+        per IP and endpoint, default per minute: login 10, register 5, refresh 30, logout 30, password forgot 5,
+        password reset 10, join-by-code 10,
         join by room id 20 (all rooms together), GitHub authorize 10, GitHub link 10, GitHub webhook 300; and per
         signed-in user, 120 writing requests (POST, PUT, PATCH, DELETE) per minute across all endpoints
         (reads are not counted), so any writing endpoint can answer 429.
         Login also has a limit per email, whatever the IP (default 10 attempts per 15 minutes); it gives
-        this same answer, for registered and unknown emails alike.
+        this same answer, for registered and unknown emails alike. Checking the current password (password change)
+        counts against the same per-email limit.
       headers:
         Retry-After:
           description: Seconds until the limit resets
@@ -1317,6 +1428,17 @@ components:
             title: Too many requests
             detail: Too many requests. Try again in 42 seconds.
             code: RATE_LIMITED
+    MailDisabled:
+      description: E-mail is not set up on this server, so this feature is off (`code` is MAIL_DISABLED).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            status: 503
+            title: Service unavailable
+            detail: E-mail is not set up on this server.
+            code: MAIL_DISABLED
     Unauthenticated:
       description: Missing, malformed, expired or revoked access token (`code` is UNAUTHENTICATED).
       content:
@@ -1353,8 +1475,9 @@ components:
         names them), `MALFORMED_REQUEST` (400: body missing or not valid JSON), `UNAUTHENTICATED` (401),
         `NOT_FOUND` (404: unknown path), `METHOD_NOT_ALLOWED` (405, with an `Allow` header),
         `UNSUPPORTED_MEDIA_TYPE` (415), `CONFLICT` (409: two requests raced for the same row; try again),
-        `RATE_LIMITED` (429) and `INTERNAL_ERROR` (500: no details; the server log has them under the
-        response's `X-Request-ID`).
+        `RATE_LIMITED` (429), `INTERNAL_ERROR` (500: no details; the server log has them under the
+        response's `X-Request-ID`) and, on endpoints that send e-mail, `MAIL_DISABLED` (503: e-mail is not set up
+        on this server).
       required: [status, title, code]
       properties:
         status:
@@ -1417,6 +1540,44 @@ components:
           type: string
           format: password
           maxLength: 128
+
+    ForgotPasswordRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          example: ada@example.com
+
+    ResetPasswordRequest:
+      type: object
+      required: [token, newPassword]
+      properties:
+        token:
+          type: string
+          maxLength: 128
+          description: The value after `#token=` in the mailed link.
+        newPassword:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword:
+          type: string
+          format: password
+          maxLength: 128
+        newPassword:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
 
     RefreshRequest:
       type: object

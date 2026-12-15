@@ -100,6 +100,10 @@ app:
       "[/api/v1/auth/register]": 5
       "[/api/v1/auth/refresh]": 30
       "[/api/v1/auth/logout]": 30
+      # E-mail links (password reset): asking sends a mail, so it is tight; a mail per address is limited too
+      # (app.account.mails-per-email-per-hour).
+      "[/api/v1/auth/password/forgot]": 5
+      "[/api/v1/auth/password/reset]": 10
       "[/api/v1/rooms/join-by-code]": 10
       # The second way to join with a code (room id known): the same guessing door, so the same limit.
       "[/api/v1/rooms/*/join]": 20
@@ -114,6 +118,14 @@ app:
     # many addresses. Same 429 for registered and unknown emails. 0 = off.
     login-per-email: ${RATE_LIMIT_LOGIN_PER_EMAIL:10}
     login-per-email-window-seconds: 900
+  account:
+    # A password reset link works this long (minutes), a verification / e-mail change link this long (hours).
+    reset-ttl-minutes: 30
+    verify-ttl-hours: 24
+    # At most this many link mails per address per hour; over it the answer is the same but no mail goes out.
+    mails-per-email-per-hour: 3
+    # How often expired link tokens are deleted (a day after they ran out).
+    cleanup-interval-ms: 3600000
   mail:
     # E-mail for password reset, e-mail verification and e-mail change (MailConfig). resend = send through Resend's
     # HTTP API, log = write mails into the log (local only, refused in prod), none = e-mail off (those features

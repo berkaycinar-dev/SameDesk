@@ -36,6 +36,9 @@ class SecurityMatrixIntegrationTest extends PostgresIntegrationTest {
             "POST /api/v1/auth/login",
             "POST /api/v1/auth/refresh",
             "POST /api/v1/auth/logout",
+            // Signed-out flows from an e-mail link.
+            "POST /api/v1/auth/password/forgot",
+            "POST /api/v1/auth/password/reset",
             // GitHub calls it; trusted only through its HMAC signature.
             "POST /api/v1/integrations/github/webhook");
 

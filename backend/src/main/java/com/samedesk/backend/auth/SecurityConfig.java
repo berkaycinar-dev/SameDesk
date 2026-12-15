@@ -40,6 +40,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/docs/openapi.yaml").permitAll()
                         .requestMatchers("/api/v1/auth/register", "/api/v1/auth/login",
                                 "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
+                        // Signed-out flows from an e-mail link; the token in the body is the proof.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/password/forgot",
+                                "/api/v1/auth/password/reset").permitAll()
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
                         // GitHub calls it; trusted only through its HMAC signature (GithubWebhookService).
                         .requestMatchers(HttpMethod.POST, "/api/v1/integrations/github/webhook").permitAll()

@@ -58,7 +58,12 @@ public class Mailer {
      * never send the fragment to a server or in the Referer header, so it does not end up in access logs.
      */
     public String link(String path, String token) {
-        return appUrl + path + "#token=" + token;
+        return page(path) + "#token=" + token;
+    }
+
+    /** A frontend page without a token, e.g. the "forgot password" page. */
+    public String page(String path) {
+        return appUrl + path;
     }
 
     /** Queues the mail to go out after the current transaction commits (at once without one). Does nothing when off. */

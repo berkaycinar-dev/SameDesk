@@ -90,6 +90,11 @@ public class User {
         tokenVersion++;
     }
 
+    /** Sets a new BCrypt hash; the caller signs the user out everywhere. */
+    public void changePasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
     void changeAvatar(String avatarJson) {
         this.avatar = avatarJson;
     }

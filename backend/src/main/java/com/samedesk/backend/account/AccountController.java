@@ -1,0 +1,46 @@
+package com.samedesk.backend.account;
+
+import com.samedesk.backend.auth.AuthResponse;
+import jakarta.validation.Valid;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Account life cycle endpoints. Contract: contracts/openapi.yaml, tags "auth" (signed-out flows from e-mail links)
+ * and "users" (the signed-in user's account). No business logic here.
+ */
+@RestController
+@RequestMapping("/api/v1")
+public class AccountController {
+
+    private final PasswordService passwords;
+
+    public AccountController(PasswordService passwords) {
+        this.passwords = passwords;
+    }
+
+    @PostMapping("/auth/password/forgot")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public void forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        passwords.forgot(request.email());
+    }
+
+    @PostMapping("/auth/password/reset")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        passwords.reset(request.token(), request.newPassword());
+    }
+
+    @PutMapping("/users/me/password")
+    public AuthResponse changePassword(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ChangePasswordRequest request) {
+        return passwords.change(UUID.fromString(jwt.getSubject()), request.currentPassword(), request.newPassword());
+    }
+}
