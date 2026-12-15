@@ -1,0 +1,32 @@
+meta {
+  name: Change status (FOCUS, BREAK, ...)
+  type: http
+  seq: 14
+}
+
+put {
+  url: {{baseUrl}}/api/v1/rooms/{{roomId}}/sessions/current/status
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "status": "FOCUS"
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Önce Enter room çalıştır (açık oturum gerekir; yoksa 404 SESSION_NOT_FOUND).
+  status: IDLE, FOCUS, BREAK, AWAY. Mola için spot, spotCapacity ve slot eklenebilir:
+  { "status": "BREAK", "spot": "sofa", "spotCapacity": 2, "slot": 0 }.
+  Yarış odasında FOCUS için mode (POMODORO ya da başka) ve süre dolunca completedPreset ("25-5", "50-10", "90-15") gönderilir.
+}

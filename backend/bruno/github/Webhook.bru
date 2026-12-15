@@ -1,0 +1,42 @@
+meta {
+  name: Webhook ping
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/v1/integrations/github/webhook
+  body: text
+  auth: none
+}
+
+headers {
+  X-GitHub-Event: ping
+  Content-Type: application/json
+}
+
+body:text {
+  {"zen":"Keep it logically awesome."}
+}
+
+script:pre-request {
+  // Gizli değer koleksiyona yazılmaz: ortamda webhookSecret doluysa imzayı hesapla, boşsa imzasız gönder.
+  const secret = bru.getEnvVar("webhookSecret");
+  if (secret) {
+    const crypto = require("crypto");
+    const body = typeof req.getBody() === "string" ? req.getBody() : JSON.stringify(req.getBody());
+    const sig = crypto.createHmac("sha256", secret).update(body).digest("hex");
+    req.setHeader("X-Hub-Signature-256", "sha256=" + sig);
+  }
+}
+
+assert {
+  res.status: in [200, 401, 403]
+}
+
+docs {
+  Herkese açık uç, JWT istemez; yalnız X-Hub-Signature-256 (ham gövdenin HMAC-SHA256'sı) ile doğrulanır.
+  webhookSecret ortam değişkeni doluysa (GITHUB_WEBHOOK_SECRET ile aynı değer) imza hesaplanır ve ping'e 200 {"result":"pong"} döner.
+  Boşsa: sunucuda secret varsa 401 "bad signature", yoksa 403 "webhooks are not configured". Secret'ı ortam dosyasına commit'leme;
+  Bruno'da yalnız yerel (gizli) değişken olarak gir.
+}

@@ -1,0 +1,25 @@
+meta {
+  name: Delete room (owner)
+  type: http
+  seq: 15
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/rooms/{{roomId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+assert {
+  res.status: eq 204
+}
+
+docs {
+  Yalnız sahip siler (başkası için 409 NOT_ROOM_OWNER). Oda yumuşak silinir: bir daha görünmez (GetRoom 404 ROOM_NOT_FOUND),
+  açık oturumlar LEFT_ROOM ile kapanır, geçmiş oturumlar ve puanlar kalır. Odadakilere ROOM_DELETED olayı gider.
+  Bu isteği en son çalıştır; sonraki istekler için yeni oda aç.
+}

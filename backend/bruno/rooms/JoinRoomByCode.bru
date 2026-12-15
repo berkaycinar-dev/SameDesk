@@ -1,0 +1,31 @@
+meta {
+  name: Join private room by code only
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/api/v1/rooms/join-by-code
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "inviteCode": "{{inviteCode}}"
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Oda kimliği olmadan, yalnız davet koduyla katılma. Önce Create private room çalıştır (inviteCode kaydedilir).
+  Sahip için 200 döner ve rol OWNER kalır; üyelik için ikinci hesapla Login yapıp çalıştır (rol MEMBER).
+  Kod yanlışsa 404 ROOM_NOT_FOUND; çok sayıda yanlış kodda 429 RATE_LIMITED.
+}

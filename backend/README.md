@@ -259,7 +259,7 @@ STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan
 - **Kapasite:** `maxMembers` 2 ile 10 arası, varsayılan 8. Dolu odaya katılmak 409 `ROOM_FULL` verir. Son koltuk iki kişiye birden verilmesin diye oda satırı kilitlenir.
 - **Olay:** İlk katılmada `RoomEventPublisher` ile `MEMBER_JOINED` yayınlanır. Gövde: `{roomId, userId, username, role}`.
 - **`RoomAccessChecker`:** `isMember(userId, roomId)` ve `roleOf(userId, roomId)`. D'nin STOMP SUBSCRIBE/SEND denetimi bunu çağırır. Üyelik kuralının tek sahibi budur.
-- Bruno: `bruno/rooms/` altında. Önce `auth/Login` çalıştır.
+- Bruno: `bruno/rooms/` altında. Önce `auth/Login` çalıştır. `JoinRoomByCode` ve `DeleteRoom` da buradadır; `DeleteRoom` en son çalıştırılır. Avatar için `bruno/users/ChangeAvatar`, GitHub için `bruno/github/` altında `UnlinkGithub` ve `Webhook` (ortamda `webhookSecret` doluysa imzalı ping gönderir).
 
 ## Oturumlar ve ayrılma (H4)
 
@@ -275,7 +275,7 @@ STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan
 - **`RoomAccessChecker.hasActiveSession(userId, roomId)`:** Kullanıcının odada açık oturumu var mı. D'nin gerçek zamanlı tarafı bunu kullanabilir.
 - **Süre ve puan:** Hiçbir oturum satırı silinmez. Süre ve puan ileride bu satırlardan hesaplanır.
 - **Oda silme (yumuşak):** `DELETE /rooms/{id}` oda satırını silmez, `deleted_at` yazar (V15). `Room` entity'sindeki `@SQLRestriction` silinmiş odayı bütün sorgulardan gizler (404 `ROOM_NOT_FOUND`, listelerde yok, oda sınırına sayılmaz). Üyelikler silinir, açık oturumlar `LEFT_ROOM` ile kapanır; geçmiş oturumlar, yarış skorları, odak aralıkları ve commit kredileri kalır. Davet kodu yalnız canlı odalar arasında tekildir. Native SQL ile `rooms`'a doğrudan bakan yeni sorgular `deleted_at IS NULL` koşulunu kendisi eklemelidir.
-- Bruno: `bruno/rooms/` altında `EnterRoom`, `Heartbeat`, `ListActiveMembers`, `ExitRoom`, `LeaveRoom`.
+- Bruno: `bruno/rooms/` altında `EnterRoom`, `Heartbeat`, `ChangeStatus`, `ListActiveMembers`, `ExitRoom`, `LeaveRoom`.
 
 ## Kişisel sayaç (H5)
 
