@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.JsonNode;
 
 /** Profile endpoints. Contract: contracts/openapi.yaml, tag "users". No business logic here. */
 @RestController
@@ -19,9 +20,23 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserController {
 
     private final UserService userService;
+    private final PreferencesService preferences;
 
-    public UserController(UserService userService) {
+    public UserController(UserService userService, PreferencesService preferences) {
         this.userService = userService;
+        this.preferences = preferences;
+    }
+
+    /** The saved preferences document, {@code {}} while nothing was saved. */
+    @GetMapping("/me/preferences")
+    public PreferencesResponse preferences(@AuthenticationPrincipal Jwt jwt) {
+        return preferences.get(UUID.fromString(jwt.getSubject()));
+    }
+
+    /** Replaces the whole preferences document (a JSON object, 16 KB, 8 levels). */
+    @PutMapping("/me/preferences")
+    public PreferencesResponse replacePreferences(@AuthenticationPrincipal Jwt jwt, @RequestBody JsonNode document) {
+        return preferences.replace(UUID.fromString(jwt.getSubject()), document);
     }
 
     @PutMapping("/me/avatar")

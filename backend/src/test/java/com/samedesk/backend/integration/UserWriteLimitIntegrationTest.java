@@ -44,6 +44,26 @@ class UserWriteLimitIntegrationTest extends PostgresIntegrationTest {
         assertThat(avatar(b).getStatus()).isEqualTo(200);
     }
 
+    @Test
+    void preferencesWritesShareTheSameBudget() throws Exception {
+        String a = register();
+
+        for (int i = 0; i < 3; i++) {
+            assertThat(preferences(a).getStatus()).isEqualTo(200);
+        }
+        MockHttpServletResponse blocked = preferences(a);
+        assertThat(blocked.getStatus()).isEqualTo(429);
+        assertThat(blocked.getContentAsString()).contains("RATE_LIMITED");
+        // Reading them is free.
+        assertThat(mvc.perform(get("/api/v1/users/me/preferences").header("Authorization", "Bearer " + a)).andReturn()
+                .getResponse().getStatus()).isEqualTo(200);
+    }
+
+    private MockHttpServletResponse preferences(String token) throws Exception {
+        return mvc.perform(put("/api/v1/users/me/preferences").header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"theme\":\"dark\"}")).andReturn().getResponse();
+    }
+
     private MockHttpServletResponse avatar(String token) throws Exception {
         return mvc.perform(put("/api/v1/users/me/avatar").header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON).content(AVATAR)).andReturn().getResponse();

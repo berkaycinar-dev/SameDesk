@@ -132,7 +132,7 @@ tags:
 
       **Data export.** `GET /users/me/export` returns everything kept about the caller as one JSON file
       (`Content-Disposition: attachment`): profile, rooms created (also deleted ones), memberships, room visits, focus
-      history, points, race scores, timer, GitHub link, credited commits and signed-in devices. Secrets (password hash, token hashes,
+      history, points, race scores, timer, GitHub link, credited commits, preferences and signed-in devices. Secrets (password hash, token hashes,
       the stored GitHub token) are never in it. 5 requests per minute per IP.
 
       **Password.** `PUT /users/me/password` needs the current password (wrong: 409 `WRONG_PASSWORD`; the
@@ -877,6 +877,64 @@ paths:
                 title: Business rule violated
                 detail: Avatar values are text (at most 40 characters) or true/false.
                 code: INVALID_AVATAR
+
+  /api/v1/users/me/preferences:
+    get:
+      tags: [users]
+      operationId: getMyPreferences
+      summary: The signed-in user's saved preferences
+      description: |
+        One JSON document per user (room settings, language, theme, ...), so a setting follows the person to another
+        device. Nothing saved yet: `{"preferences": {}, "updatedAt": null}`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The saved document
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PreferencesResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+    put:
+      tags: [users]
+      operationId: replaceMyPreferences
+      summary: Replace the signed-in user's preferences
+      description: |
+        The body is the whole new document (what was saved before is gone, there is no merge). It must be a JSON
+        object of at most 16 KB (compact JSON, UTF-8) and 8 levels of nesting. Key names are free; the frontend owns
+        them. Counts as a write for the per-user write limit (429).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Preferences"
+      responses:
+        "200":
+          description: Saved; the stored document and the save time
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PreferencesResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          description: Not an object, too large or nested too deep (`code` is INVALID_PREFERENCES).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 409
+                title: Business rule violated
+                detail: Preferences must be a JSON object.
+                code: INVALID_PREFERENCES
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/rooms:
     get:
@@ -2129,6 +2187,10 @@ components:
           description: sha, roomId, repository, points, pushedAt
           items:
             type: object
+        preferences:
+          type: object
+          nullable: true
+          description: data (the preferences document), updatedAt; null when nothing was saved
         devices:
           type: array
           description: device, createdAt, lastUsedAt, expiresAt, revokedAt (sign-ins, also ended ones until cleaned up)
@@ -2219,6 +2281,30 @@ components:
         emailVerified:
           type: boolean
           description: The e-mail address was proven by a mailed link (tag "users", e-mail verification).
+
+    Preferences:
+      type: object
+      description: |
+        Free-form JSON object. At most 16 KB as compact JSON (UTF-8) and 8 levels of objects/arrays; unknown keys are
+        kept as sent.
+      additionalProperties: true
+      example:
+        language: tr
+        theme: dark
+        room:
+          defaultPreset: 25-5
+
+    PreferencesResponse:
+      type: object
+      required: [preferences, updatedAt]
+      properties:
+        preferences:
+          $ref: "#/components/schemas/Preferences"
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the document was last saved; null while nothing was saved (then `preferences` is `{}`).
 
     Avatar:
       type: object
