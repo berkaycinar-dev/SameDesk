@@ -89,6 +89,8 @@ public class RoomService {
         if (name.isEmpty()) {
             throw new BusinessRuleException("ROOM_NAME_BLANK", "Room name must not be blank.");
         }
+        // One request at a time per person while the limit is counted, or parallel requests could all pass it.
+        users.lockById(userId);
         if (rooms.countByOwnerId(userId) >= MAX_OWNED_ROOMS) {
             throw new BusinessRuleException("ROOM_LIMIT",
                     "You can create at most " + MAX_OWNED_ROOMS + " rooms. Delete one to create a new one.");
@@ -181,6 +183,9 @@ public class RoomService {
         if (count >= room.getMaxMembers()) {
             throw new BusinessRuleException("ROOM_FULL", "Room is full.");
         }
+        // The room is locked above; the person's row is locked now, so parallel joins of the same person into
+        // different rooms are counted one after the other (always room first, then user: no lock cycle).
+        users.lockById(userId);
         if (members.countByUserIdAndRole(userId, RoomRole.MEMBER) >= MAX_JOINED_ROOMS) {
             throw new BusinessRuleException("JOIN_LIMIT",
                     "You can be in at most " + MAX_JOINED_ROOMS + " invite rooms. Leave one to join a new one.");
