@@ -2,6 +2,7 @@ package com.samedesk.backend.common.ratelimit;
 
 import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 
 /**
  * Settings under {@code app.rate-limit} in application.yml.
@@ -21,6 +22,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param loginPerEmailWindowSeconds length of one counting window for the per-email login limit
  * @param userWrites                 allowed writing requests (POST, PUT, PATCH, DELETE) per signed-in user per
  *                                   {@code windowSeconds}, whatever the IP; 0 or less = no per-user limit
+ * @param readLimits                 request path -> allowed GET requests per client IP per window, for the few
+ *                                   reads worth limiting (the public username check); exact paths only
  */
 @ConfigurationProperties(prefix = "app.rate-limit")
 public record RateLimitProperties(
@@ -31,10 +34,13 @@ public record RateLimitProperties(
         Map<String, Integer> limits,
         int loginPerEmail,
         long loginPerEmailWindowSeconds,
-        int userWrites) {
+        int userWrites,
+        Map<String, Integer> readLimits) {
 
+    @ConstructorBinding
     public RateLimitProperties {
         limits = limits == null ? Map.of() : Map.copyOf(limits);
+        readLimits = readLimits == null ? Map.of() : Map.copyOf(readLimits);
         if (windowSeconds <= 0) {
             windowSeconds = 60;
         }
@@ -44,5 +50,13 @@ public record RateLimitProperties(
         if (loginPerEmailWindowSeconds <= 0) {
             loginPerEmailWindowSeconds = 900;
         }
+    }
+
+    /** Without read limits (tests and callers that only need the POST limits). */
+    public RateLimitProperties(boolean enabled, long windowSeconds, String clientIpHeader, int trustedProxies,
+                               Map<String, Integer> limits, int loginPerEmail, long loginPerEmailWindowSeconds,
+                               int userWrites) {
+        this(enabled, windowSeconds, clientIpHeader, trustedProxies, limits, loginPerEmail, loginPerEmailWindowSeconds,
+                userWrites, Map.of());
     }
 }

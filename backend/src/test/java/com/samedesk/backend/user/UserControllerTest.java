@@ -57,7 +57,7 @@ class UserControllerTest {
     @Test
     void changeAvatarReturnsTheUserWithTheAvatarObject() throws Exception {
         when(userService.changeAvatar(eq(ME), anyMap())).thenReturn(new UserResponse(ME, "ada@example.com", "ada_l",
-                Instant.parse("2026-11-07T10:00:00Z"), "{\"bangs\":true,\"body\":\"female\"}"));
+                Instant.parse("2026-11-07T10:00:00Z"), "{\"bangs\":true,\"body\":\"female\"}", true));
 
         mockMvc.perform(put("/api/v1/users/me/avatar")
                         .contentType(MediaType.APPLICATION_JSON)

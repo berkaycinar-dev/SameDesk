@@ -1,5 +1,6 @@
 package com.samedesk.backend.room;
 
+import com.samedesk.backend.account.EmailVerificationGate;
 import com.samedesk.backend.common.error.BusinessRuleException;
 import com.samedesk.backend.common.error.NotFoundException;
 import com.samedesk.backend.common.error.UnauthorizedException;
@@ -57,13 +58,15 @@ public class RoomService {
     private final GithubLinkRepository githubLinks;
     private final GithubProperties github;
     private final GithubInstallationService githubInstallations;
+    private final EmailVerificationGate verifiedEmail;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public RoomService(RoomRepository rooms, RoomMemberRepository members, RoomSessionRepository sessions,
                        UserRepository users, RoomEventPublisher events, RaceService race,
                        GithubLinkRepository githubLinks, GithubProperties github,
-                       GithubInstallationService githubInstallations, Clock clock) {
+                       GithubInstallationService githubInstallations, EmailVerificationGate verifiedEmail,
+                       Clock clock) {
         this.rooms = rooms;
         this.members = members;
         this.sessions = sessions;
@@ -73,6 +76,7 @@ public class RoomService {
         this.githubLinks = githubLinks;
         this.github = github;
         this.githubInstallations = githubInstallations;
+        this.verifiedEmail = verifiedEmail;
         this.clock = clock;
     }
 
@@ -82,6 +86,7 @@ public class RoomService {
      * together with the race, needs GitHub linking set up on the server (409 GITHUB_NOT_CONFIGURED) and the
      * owner's linked GitHub account (409 GITHUB_NOT_LINKED). Whether the GitHub App is installed is not asked
      * here: entering the new room is (GITHUB_APP_NOT_INSTALLED), so the room is not lost while the owner installs.
+     * 409 EMAIL_NOT_VERIFIED while the creator's e-mail is not verified (EmailVerificationGate).
      */
     @Transactional
     public RoomResponse create(UUID userId, CreateRoomRequest request) {
@@ -89,6 +94,7 @@ public class RoomService {
         if (name.isEmpty()) {
             throw new BusinessRuleException("ROOM_NAME_BLANK", "Room name must not be blank.");
         }
+        verifiedEmail.requireVerified(userId);
         // One request at a time per person while the limit is counted, or parallel requests could all pass it.
         users.lockById(userId);
         if (rooms.countByOwnerId(userId) >= MAX_OWNED_ROOMS) {

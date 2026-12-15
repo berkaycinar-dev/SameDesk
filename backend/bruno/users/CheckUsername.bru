@@ -1,0 +1,23 @@
+meta {
+  name: Check username
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/users/username-availability?username=ada_l
+  body: none
+  auth: none
+}
+
+params:query {
+  username: ada_l
+}
+
+docs {
+  Herkese açık (kayıt formu). Büyük/küçük harf fark etmez. IP başına dakikada 30 istek.
+}
+
+assert {
+  res.status: eq 200
+}

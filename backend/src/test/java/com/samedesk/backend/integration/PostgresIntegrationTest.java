@@ -18,7 +18,10 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
         "app.rate-limit.enabled=false",
         // Background jobs would change rows under the repository tests.
         "app.github.events.enabled=false",
-        "app.room-sessions.sweep-interval-ms=3600000"
+        "app.room-sessions.sweep-interval-ms=3600000",
+        // Mail goes to the log here (MAIL_PROVIDER=log), so verification would be required; the room tests make
+        // fresh accounts. EmailVerificationGate has its own unit test, the verification flow its own integration test.
+        "app.account.require-verified-email=false"
 })
 @AutoConfigureMockMvc
 public abstract class PostgresIntegrationTest {

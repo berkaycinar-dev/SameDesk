@@ -38,6 +38,10 @@ public class User {
     @Column(length = 4096)
     private String avatar;
 
+    // When the address was proven (V19); null = not verified.
+    @Column(name = "email_verified_at")
+    private Instant emailVerifiedAt;
+
     // Raised to end every access token issued before (V17, TokenVersions).
     @Column(name = "token_version", nullable = false)
     private int tokenVersion;
@@ -81,6 +85,21 @@ public class User {
         return avatar;
     }
 
+    public Instant getEmailVerifiedAt() {
+        return emailVerifiedAt;
+    }
+
+    public boolean isEmailVerified() {
+        return emailVerifiedAt != null;
+    }
+
+    /** Marks the current address as proven; keeps the first time when it already was. */
+    public void markEmailVerified(Instant at) {
+        if (emailVerifiedAt == null) {
+            emailVerifiedAt = at;
+        }
+    }
+
     public int getTokenVersion() {
         return tokenVersion;
     }
@@ -88,6 +107,22 @@ public class User {
     /** Ends every access token issued so far (they carry the old number). See TokenVersions. */
     public void bumpTokenVersion() {
         tokenVersion++;
+    }
+
+    /** A new user name (format and uniqueness checked by the caller and the DB index). */
+    public void changeUsername(String username) {
+        this.username = username;
+    }
+
+    /** A new e-mail address (lower case), proven at {@code verifiedAt} by the link sent to it. */
+    public void changeEmail(String email, Instant verifiedAt) {
+        this.email = email;
+        this.emailVerifiedAt = verifiedAt;
+    }
+
+    /** Sets a new BCrypt hash; the caller signs the user out everywhere. */
+    public void changePasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
     }
 
     void changeAvatar(String avatarJson) {

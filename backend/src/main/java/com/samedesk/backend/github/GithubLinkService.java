@@ -1,5 +1,6 @@
 package com.samedesk.backend.github;
 
+import com.samedesk.backend.account.EmailVerificationGate;
 import com.samedesk.backend.common.error.BusinessRuleException;
 import com.samedesk.backend.common.error.NotFoundException;
 import com.samedesk.backend.common.error.UnauthorizedException;
@@ -46,12 +47,13 @@ public class GithubLinkService {
     private final GithubTokenService tokens;
     private final Clock clock;
     private final TransactionTemplate tx;
+    private final EmailVerificationGate verifiedEmail;
     private final SecureRandom random = new SecureRandom();
 
     public GithubLinkService(GithubLinkRepository links, UserRepository users, GithubOAuthClient github,
                              GithubLinkState states, CommitCreditService commits, GithubProperties properties,
                              GithubInstallationService installations, GithubTokenService tokens, Clock clock,
-                             TransactionTemplate tx) {
+                             TransactionTemplate tx, EmailVerificationGate verifiedEmail) {
         this.links = links;
         this.users = users;
         this.github = github;
@@ -62,6 +64,7 @@ public class GithubLinkService {
         this.tokens = tokens;
         this.clock = clock;
         this.tx = tx;
+        this.verifiedEmail = verifiedEmail;
     }
 
     /** 409 GITHUB_NOT_LINKED, for actions that need a linked GitHub account (commit-bonus rooms). */
@@ -84,8 +87,9 @@ public class GithubLinkService {
                 properties.linkingConfigured(), installations.refresh(link), installations.lateCredit(link));
     }
 
-    /** The URL to send the browser to, with a fresh signed state. */
+    /** The URL to send the browser to, with a fresh signed state. 409 EMAIL_NOT_VERIFIED before the e-mail is verified. */
     public GithubAuthorizeResponse authorize(UUID userId) {
+        verifiedEmail.requireVerified(userId);
         String state = states.issue(userId);
         if (properties.oauthConfigured()) {
             return new GithubAuthorizeResponse("https://github.com/login/oauth/authorize"
@@ -109,6 +113,7 @@ public class GithubLinkService {
      * transaction, so a slow GitHub does not hold one of the few pool connections; only the writes are in it.
      */
     public GithubStatusResponse link(UUID userId, GithubLinkRequest request) {
+        verifiedEmail.requireVerified(userId);
         states.verify(request.state(), userId);
         GithubOAuthClient.GithubAccount account;
         if (properties.oauthConfigured()) {

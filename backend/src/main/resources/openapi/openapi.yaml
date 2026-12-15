@@ -91,7 +91,31 @@ tags:
 
   - name: users
     description: |
-      The signed-in user's profile.
+      The signed-in user's profile and account.
+
+      **E-mail verification.** Registering mails a link to `<APP_URL>/eposta-dogrula#token=<token>` (24 hours,
+      works once); the page posts the token to `POST /auth/email/verify`. `UserResponse.emailVerified` tells the
+      state. `POST /users/me/email/verification` mails a new link (older ones stop working; 3 mails per address
+      per hour, then 429). Until the e-mail is verified, creating a room and linking GitHub answer 409
+      `EMAIL_NOT_VERIFIED`; entering and joining rooms work. When the server does not send e-mail (503
+      `MAIL_DISABLED` on these endpoints) nothing is blocked. Resetting the password through a mailed link also
+      verifies the e-mail.
+
+      **User name.** `PUT /users/me/username` (same rule as registration; someone else's name, ignoring case:
+      409 `USERNAME_TAKEN`; changing only the case of one's own name is allowed). `GET /users/username-availability`
+      is public (sign-up form), limited to 30 requests per minute per IP. Room members see a new name on their
+      next presence refresh; the `username` claim of older access tokens stays old until the next refresh.
+
+      **E-mail change.** `POST /users/me/email` with the current password mails a link to the new address (24 hours,
+      works once) and a notice to the old one. Nothing changes until the link is opened: its token goes to
+      `POST /auth/email/verify` like a verification link, then the new address is the account's e-mail, verified
+      (the old one gets a notice). Sessions stay signed in. Open reset and verification links of the old address
+      stop working.
+
+      **Password.** `PUT /users/me/password` needs the current password (wrong: 409 `WRONG_PASSWORD`; the
+      attempts count against the same per-email limit as login, 429). A new password signs the account out
+      everywhere; the answer carries a new token pair for this device. A signed-out user asks for a reset link
+      with `POST /auth/password/forgot` and sets the new password with `POST /auth/password/reset`.
 
       **Avatar.** A flat JSON object of option ids (text) and switches (true/false), e.g.
       `{"body":"female","hairStyle":"bun","bangs":true}`. The frontend owns the option lists, so the
@@ -256,7 +280,9 @@ paths:
               $ref: "#/components/schemas/RegisterRequest"
       responses:
         "201":
-          description: Account created. Tokens are returned, so the client is signed in at once.
+          description: |
+            Account created. Tokens are returned, so the client is signed in at once. A verification link is
+            mailed to the address (when the server sends e-mail); see tag "users".
           content:
             application/json:
               schema:
@@ -403,6 +429,265 @@ paths:
         "429":
           $ref: "#/components/responses/RateLimited"
 
+  /api/v1/auth/password/forgot:
+    post:
+      tags: [auth]
+      operationId: forgotPassword
+      summary: Ask for a password reset link by e-mail
+      description: |
+        When the e-mail belongs to an account, a link to `<APP_URL>/sifre-sifirla#token=<token>` is mailed (valid
+        30 minutes, works once; a newer link replaces older ones). The answer is the same 202 for a registered and
+        an unknown e-mail, and it does not wait for the mail, so it does not reveal which e-mails exist. At most 3
+        link mails per address per hour; more requests still get 202 but no mail.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForgotPasswordRequest"
+      responses:
+        "202":
+          description: Accepted (a mail went out if the e-mail is registered)
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/MailDisabled"
+
+  /api/v1/auth/password/reset:
+    post:
+      tags: [auth]
+      operationId: resetPassword
+      summary: Set a new password with a reset link's token
+      description: |
+        The token is the part after `#token=` in the mailed link. On success the account is signed out everywhere
+        (refresh tokens revoked, access tokens and STOMP connections end); the client signs in with the new password.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordRequest"
+      responses:
+        "204":
+          description: Password changed
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "409":
+          description: |
+            The token is unknown, expired or already used, or the account's e-mail changed since it was sent
+            (`code` TOKEN_INVALID); or the password is longer than 72 bytes (PASSWORD_TOO_LONG).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 409
+                title: Business rule violated
+                detail: The link is invalid, expired or already used.
+                code: TOKEN_INVALID
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/auth/email/verify:
+    post:
+      tags: [auth]
+      operationId: verifyEmail
+      summary: Verify the e-mail address with a mailed link's token
+      description: |
+        Works signed out too (the link may be opened on another device). The token is the part after `#token=`.
+        Valid only while the address it was sent to is still the account's e-mail. For an e-mail change link
+        (`POST /users/me/email`) the new address becomes the account's e-mail, verified.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyEmailRequest"
+      responses:
+        "204":
+          description: E-mail verified
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "409":
+          description: |
+            The token is unknown, expired or already used, or the address changed since (`code` TOKEN_INVALID). For an
+            e-mail change link: the new address was registered by someone else meanwhile (EMAIL_TAKEN).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 409
+                title: Business rule violated
+                detail: The link is invalid, expired or already used.
+                code: TOKEN_INVALID
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/users/me/email/verification:
+    post:
+      tags: [users]
+      operationId: resendEmailVerification
+      summary: Mail a new verification link to the signed-in user's address
+      security:
+        - bearerAuth: []
+      responses:
+        "202":
+          description: A new link is on its way; older links stop working
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          description: The e-mail is already verified (`code` EMAIL_ALREADY_VERIFIED).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/MailDisabled"
+
+  /api/v1/users/me/username:
+    put:
+      tags: [users]
+      operationId: changeUsername
+      summary: Change the signed-in user's name
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeUsernameRequest"
+      responses:
+        "200":
+          description: The updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          description: Someone else has this name, ignoring case (`code` USERNAME_TAKEN).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/users/username-availability:
+    get:
+      tags: [users]
+      operationId: usernameAvailability
+      summary: Is this user name still free?
+      description: Public (sign-up form). Case is ignored, like the uniqueness rule. 30 requests per minute per IP.
+      security: []
+      parameters:
+        - name: username
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: "^[A-Za-z0-9_]{3,30}$"
+      responses:
+        "200":
+          description: Whether the name is free
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsernameAvailabilityResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/users/me/email:
+    post:
+      tags: [users]
+      operationId: changeEmail
+      summary: Ask to change the signed-in user's e-mail
+      description: |
+        Mails a confirmation link to the new address and a notice to the current one. The new address takes over
+        when the link's token is posted to `POST /auth/email/verify`. A newer request replaces an older one.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeEmailRequest"
+      responses:
+        "202":
+          description: The confirmation link is on its way to the new address
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          description: |
+            `code` is WRONG_PASSWORD, EMAIL_UNCHANGED (already the account's address) or EMAIL_TAKEN (another account
+            has it).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/MailDisabled"
+
+  /api/v1/users/me/password:
+    put:
+      tags: [users]
+      operationId: changePassword
+      summary: Change the signed-in user's password
+      description: |
+        Needs the current password. Every other device is signed out (refresh tokens revoked, token version raised);
+        the answer is a new token pair for this device, which replaces the old one.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+      responses:
+        "200":
+          description: Password changed; new tokens for this device
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          description: The current password is wrong (`code` WRONG_PASSWORD) or the new one is longer than 72 bytes (PASSWORD_TOO_LONG).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 409
+                title: Business rule violated
+                detail: The password is wrong.
+                code: WRONG_PASSWORD
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
   /api/v1/users/me/avatar:
     put:
       tags: [users]
@@ -497,6 +782,8 @@ paths:
             The caller already created 3 rooms (`code` is ROOM_LIMIT); delete one first. Or
             `commitBonusEnabled` is true and GitHub linking is not set up on this server (`code` is
             GITHUB_NOT_CONFIGURED) or the caller has no linked GitHub account (`code` is GITHUB_NOT_LINKED).
+            Or the caller's e-mail is not verified yet (`code` is EMAIL_NOT_VERIFIED; only while the server sends
+            e-mail).
           content:
             application/problem+json:
               schema:
@@ -991,7 +1278,9 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "409":
-          description: GitHub linking is not set up on this server (`code` is GITHUB_NOT_CONFIGURED).
+          description: |
+            GitHub linking is not set up on this server (`code` is GITHUB_NOT_CONFIGURED), or the caller's e-mail is
+            not verified yet (`code` is EMAIL_NOT_VERIFIED; only while the server sends e-mail).
           content:
             application/problem+json:
               schema:
@@ -1028,7 +1317,8 @@ paths:
           description: |
             `code` is GITHUB_STATE_INVALID (state forged, someone else's or older than 10 minutes),
             GITHUB_LINK_FAILED (GitHub refused the code or could not be reached), GITHUB_ALREADY_LINKED
-            (this GitHub account belongs to another SameDesk account) or GITHUB_NOT_CONFIGURED.
+            (this GitHub account belongs to another SameDesk account), GITHUB_NOT_CONFIGURED or EMAIL_NOT_VERIFIED
+            (verify the e-mail first; only while the server sends e-mail).
           content:
             application/problem+json:
               schema:
@@ -1296,12 +1586,16 @@ components:
     RateLimited:
       description: |
         Too many requests (`code` is RATE_LIMITED). Wait `Retry-After` seconds. Two kinds of limit:
-        per IP and endpoint, default per minute: login 10, register 5, refresh 30, logout 30, join-by-code 10,
+        per IP and endpoint, default per minute: login 10, register 5, refresh 30, logout 30, password forgot 5,
+        password reset 10, e-mail verify 10, join-by-code 10,
         join by room id 20 (all rooms together), GitHub authorize 10, GitHub link 10, GitHub webhook 300; and per
         signed-in user, 120 writing requests (POST, PUT, PATCH, DELETE) per minute across all endpoints
         (reads are not counted), so any writing endpoint can answer 429.
+        The public user name check (GET) is limited to 30 per minute per IP.
         Login also has a limit per email, whatever the IP (default 10 attempts per 15 minutes); it gives
-        this same answer, for registered and unknown emails alike.
+        this same answer, for registered and unknown emails alike. Checking the current password (password change)
+        counts against the same per-email limit (password change, e-mail change). A link mail (verification,
+        e-mail change) to the same address is limited to 3 per hour.
       headers:
         Retry-After:
           description: Seconds until the limit resets
@@ -1317,6 +1611,17 @@ components:
             title: Too many requests
             detail: Too many requests. Try again in 42 seconds.
             code: RATE_LIMITED
+    MailDisabled:
+      description: E-mail is not set up on this server, so this feature is off (`code` is MAIL_DISABLED).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            status: 503
+            title: Service unavailable
+            detail: E-mail is not set up on this server.
+            code: MAIL_DISABLED
     Unauthenticated:
       description: Missing, malformed, expired or revoked access token (`code` is UNAUTHENTICATED).
       content:
@@ -1353,8 +1658,9 @@ components:
         names them), `MALFORMED_REQUEST` (400: body missing or not valid JSON), `UNAUTHENTICATED` (401),
         `NOT_FOUND` (404: unknown path), `METHOD_NOT_ALLOWED` (405, with an `Allow` header),
         `UNSUPPORTED_MEDIA_TYPE` (415), `CONFLICT` (409: two requests raced for the same row; try again),
-        `RATE_LIMITED` (429) and `INTERNAL_ERROR` (500: no details; the server log has them under the
-        response's `X-Request-ID`).
+        `RATE_LIMITED` (429), `INTERNAL_ERROR` (500: no details; the server log has them under the
+        response's `X-Request-ID`) and, on endpoints that send e-mail, `MAIL_DISABLED` (503: e-mail is not set up
+        on this server).
       required: [status, title, code]
       properties:
         status:
@@ -1418,6 +1724,83 @@ components:
           format: password
           maxLength: 128
 
+    ForgotPasswordRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          example: ada@example.com
+
+    ResetPasswordRequest:
+      type: object
+      required: [token, newPassword]
+      properties:
+        token:
+          type: string
+          maxLength: 128
+          description: The value after `#token=` in the mailed link.
+        newPassword:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+
+    VerifyEmailRequest:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          maxLength: 128
+          description: The value after `#token=` in the mailed link.
+
+    ChangeUsernameRequest:
+      type: object
+      required: [username]
+      properties:
+        username:
+          type: string
+          pattern: "^[A-Za-z0-9_]{3,30}$"
+
+    UsernameAvailabilityResponse:
+      type: object
+      required: [username, available]
+      properties:
+        username:
+          type: string
+        available:
+          type: boolean
+
+    ChangeEmailRequest:
+      type: object
+      required: [newEmail, currentPassword]
+      properties:
+        newEmail:
+          type: string
+          format: email
+          maxLength: 254
+        currentPassword:
+          type: string
+          format: password
+          maxLength: 128
+
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword:
+          type: string
+          format: password
+          maxLength: 128
+        newPassword:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+
     RefreshRequest:
       type: object
       required: [refreshToken]
@@ -1428,7 +1811,7 @@ components:
 
     UserResponse:
       type: object
-      required: [id, email, username, createdAt]
+      required: [id, email, username, createdAt, emailVerified]
       properties:
         id:
           type: string
@@ -1446,6 +1829,9 @@ components:
             - $ref: "#/components/schemas/Avatar"
           nullable: true
           description: The saved avatar, or null if never saved.
+        emailVerified:
+          type: boolean
+          description: The e-mail address was proven by a mailed link (tag "users", e-mail verification).
 
     Avatar:
       type: object

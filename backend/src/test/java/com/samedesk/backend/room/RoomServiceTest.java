@@ -47,6 +47,8 @@ class RoomServiceTest {
     private final RaceService race = mock(RaceService.class);
     private final GithubLinkRepository githubLinks = mock(GithubLinkRepository.class);
     private final GithubInstallationService githubInstallations = mock(GithubInstallationService.class);
+    private final com.samedesk.backend.account.EmailVerificationGate verifiedEmail =
+            mock(com.samedesk.backend.account.EmailVerificationGate.class);
     private final RoomService service = service(true);
 
     /** linking: GitHub linking set up on the server (here through dev mode) or not. */
@@ -54,7 +56,18 @@ class RoomServiceTest {
         GithubProperties github = new GithubProperties("", "", "", "", "", "", "http://localhost:5173/github-baglandi",
                 linking, new GithubProperties.Commit(5, 5, 100, 10, 3), "", new GithubProperties.Events(true, 60000, 6));
         return new RoomService(rooms, members, sessions, users, events, race, githubLinks, github,
-                githubInstallations, Clock.fixed(NOW, ZoneOffset.UTC));
+                githubInstallations, verifiedEmail, Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    @Test
+    void anUnverifiedEmailCannotCreateARoom() {
+        org.mockito.Mockito.doThrow(new BusinessRuleException("EMAIL_NOT_VERIFIED", "verify"))
+                .when(verifiedEmail).requireVerified(ME);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.create(ME,
+                        new CreateRoomRequest("Kütüphane", null, null, null, null, null)))
+                .isInstanceOf(BusinessRuleException.class).extracting("code").isEqualTo("EMAIL_NOT_VERIFIED");
+        org.mockito.Mockito.verify(rooms, org.mockito.Mockito.never()).saveAndFlush(any());
     }
 
     // ---------- create ----------

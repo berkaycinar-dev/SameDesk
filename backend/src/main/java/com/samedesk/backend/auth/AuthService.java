@@ -4,12 +4,14 @@ import com.samedesk.backend.common.error.BusinessRuleException;
 import com.samedesk.backend.common.error.UnauthorizedException;
 import com.samedesk.backend.common.ratelimit.LoginAttemptLimiter;
 import com.samedesk.backend.user.User;
+import com.samedesk.backend.user.UserRegisteredEvent;
 import com.samedesk.backend.user.UserRepository;
 import com.samedesk.backend.user.UserResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.Locale;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -27,24 +29,24 @@ public class AuthService {
     private final TokenService tokens;
     private final Clock clock;
     private final LoginAttemptLimiter loginLimiter;
+    private final ApplicationEventPublisher events;
     /** Hash of a throw-away password. Login compares against it when the email is unknown, so timing stays similar. */
     private final String dummyHash;
 
     public AuthService(UserRepository users, PasswordEncoder passwordEncoder, TokenService tokens, Clock clock,
-            LoginAttemptLimiter loginLimiter) {
+            LoginAttemptLimiter loginLimiter, ApplicationEventPublisher events) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.tokens = tokens;
         this.clock = clock;
         this.loginLimiter = loginLimiter;
+        this.events = events;
         this.dummyHash = passwordEncoder.encode("not-a-real-password");
     }
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
-        if (request.password().getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
-            throw new BusinessRuleException("PASSWORD_TOO_LONG", "Password must be at most 72 bytes.");
-        }
+        requirePasswordFits(request.password());
         String email = normalizeEmail(request.email());
         String username = request.username();
 
@@ -65,6 +67,8 @@ public class AuthService {
                     ? new BusinessRuleException("EMAIL_TAKEN", "This email is already registered.")
                     : new BusinessRuleException("USERNAME_TAKEN", "This username is already taken.");
         }
+        // The account package mails the verification link (after the commit).
+        events.publishEvent(new UserRegisteredEvent(user.getId()));
         return issueTokens(user);
     }
 
@@ -115,13 +119,25 @@ public class AuthService {
                 .orElseThrow(() -> new UnauthorizedException("UNAUTHENTICATED", "Account no longer exists."));
     }
 
+    /** 409 PASSWORD_TOO_LONG above 72 bytes (BCrypt would silently ignore the rest). */
+    public static void requirePasswordFits(String password) {
+        if (password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+            throw new BusinessRuleException("PASSWORD_TOO_LONG", "Password must be at most 72 bytes.");
+        }
+    }
+
+    /** A new token pair for the user (a new signed-in device), e.g. after the password changed. */
+    public AuthResponse tokensFor(User user) {
+        return issueTokens(user);
+    }
+
     private AuthResponse issueTokens(User user) {
         String access = tokens.createAccessToken(user.getId(), user.getUsername(), user.getTokenVersion());
         String refresh = tokens.issueRefreshToken(user.getId());
         return AuthResponse.bearer(UserResponse.from(user), access, refresh, tokens.accessTtlSeconds());
     }
 
-    private static String normalizeEmail(String email) {
+    public static String normalizeEmail(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
     }
 }

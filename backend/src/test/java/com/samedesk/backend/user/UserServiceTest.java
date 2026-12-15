@@ -48,4 +48,37 @@ class UserServiceTest {
         assertThatThrownBy(() -> service.changeAvatar(ME, Map.of("body", "male")))
                 .isInstanceOf(UnauthorizedException.class);
     }
+
+    @Test
+    void changeUsernameRefusesSomeoneElsesNameButAllowsAChangeOfCase() {
+        User user = new User("ada@example.com", "ada_l", "hash", Instant.EPOCH);
+        when(users.findById(ME)).thenReturn(Optional.of(user));
+        when(users.existsByUsernameIgnoreCase("grace")).thenReturn(true);
+        when(users.existsByUsernameIgnoreCase("ADA_L")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.changeUsername(ME, "grace")).isInstanceOf(BusinessRuleException.class)
+                .extracting("code").isEqualTo("USERNAME_TAKEN");
+
+        assertThat(service.changeUsername(ME, "ADA_L").username()).isEqualTo("ADA_L");
+        assertThat(service.changeUsername(ME, "ada_lovelace").username()).isEqualTo("ada_lovelace");
+    }
+
+    @Test
+    void changeUsernameLosingARaceIsUsernameTaken() {
+        User user = new User("ada@example.com", "ada_l", "hash", Instant.EPOCH);
+        when(users.findById(ME)).thenReturn(Optional.of(user));
+        org.mockito.Mockito.doThrow(new org.springframework.dao.DataIntegrityViolationException("users_username_lower_key"))
+                .when(users).flush();
+
+        assertThatThrownBy(() -> service.changeUsername(ME, "grace")).isInstanceOf(BusinessRuleException.class)
+                .extracting("code").isEqualTo("USERNAME_TAKEN");
+    }
+
+    @Test
+    void availabilityIgnoresCase() {
+        when(users.existsByUsernameIgnoreCase("Ada_L")).thenReturn(true);
+
+        assertThat(service.usernameAvailable("Ada_L").available()).isFalse();
+        assertThat(service.usernameAvailable("grace").available()).isTrue();
+    }
 }
