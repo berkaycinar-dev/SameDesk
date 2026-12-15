@@ -86,7 +86,6 @@ export default {
   'Boş koltuk': 'Place libre',
   Boşluk: 'Espace',
   'Bu GitHub hesabı başka bir SameDesk hesabına bağlı.': 'Ce compte GitHub est connecté à un autre compte SameDesk.',
-  'Bu cihazda oturumun açık.': 'Tu es connecté sur cet appareil.',
   'Bu commit daha önce sayıldı.': 'Ce commit a déjà été compté.',
   'Bu commit sayılmadı.': 'Ce commit n’a pas été compté.',
   'Bu e-posta adresiyle zaten bir hesap var.': 'Un compte existe déjà avec cette adresse e-mail.',
@@ -108,8 +107,6 @@ export default {
     'Connecte d’abord ton compte GitHub pour entrer dans cette salle.',
   'Bu süre ön ayarı geçersiz.': 'Ce préréglage de durée n’est pas valide.',
   'Bu tarayıcı bildirim göstermiyor.': 'Ce navigateur n’affiche pas les notifications.',
-  'Bu tarayıcıdaki odak geçmişin, hedeflerin, avatarın, profilin ve Odam ayarların tek bir JSON dosyasında.':
-    'Ton historique de concentration, tes objectifs, ton avatar, ton profil et les réglages de Ma salle de ce navigateur, dans un seul fichier JSON.',
   Bugün: 'Aujourd’hui',
   'Bugün bir pomodoro seriyi başlatır': 'Un pomodoro aujourd’hui lance une série',
   'Bugün hangi odada çalışırsın?': 'Dans quelle salle travailles-tu aujourd’hui ?',
@@ -241,7 +238,6 @@ export default {
   'Gönderilemedi. Tekrar dene.': 'Envoi impossible. Réessaie.',
   'Gönderiliyor…': 'Envoi…',
   'Görünen ad': 'Nom affiché',
-  'Görünen adın kaydedildi.': 'Ton nom affiché a été enregistré.',
   'Görünen adını yaz.': 'Saisis ton nom affiché.',
   Görünüm: 'Apparence',
   'Görünüm, dil, oda sahnesi ve ses.': 'Apparence, langue, scène de la salle et son.',
@@ -307,4 +303,94 @@ export default {
   'adin_soyadin': 'prenom_nom',
   'Kaydedildi.': 'Enregistré.',
   'Silindi.': 'Supprimé.',
+  'Bunun için önce e-posta adresini doğrula. Bağlantı gelmediyse sayfanın üstündeki uyarıdan yeniden gönderebilirsin.':
+    'Confirme d’abord ton adresse e-mail. Si le lien n’est pas arrivé, tu peux le renvoyer depuis l’avis en haut de la page.',
+  'E-posta adresin zaten doğrulanmış.':
+    'Ton adresse e-mail est déjà confirmée.',
+  'Bu bağlantı geçersiz ya da süresi dolmuş. Yeni bir bağlantı iste.':
+    'Ce lien est invalide ou a expiré. Demandes-en un nouveau.',
+  'Şu an e-posta gönderilemiyor. Biraz sonra tekrar dene.':
+    'Impossible d’envoyer des e-mails pour le moment. Réessaie un peu plus tard.',
+  'E-posta doğrulama':
+    'Confirmation de l’e-mail',
+  'E-posta adresin doğrulanıyor…':
+    'Confirmation de ton adresse e-mail…',
+  'E-posta adresin doğrulandı.':
+    'Ton adresse e-mail est confirmée.',
+  'E-posta adresin doğrulanamadı.':
+    'Impossible de confirmer ton adresse e-mail.',
+  'Bağlantıyı yeniden gönder':
+    'Renvoyer le lien',
+  'Yeni bir doğrulama bağlantısı gönderdik. E-postanı kontrol et.':
+    'Nous avons envoyé un nouveau lien de confirmation. Vérifie tes e-mails.',
+  'Bağlantı gönderilemedi. Tekrar dene.':
+    'Impossible d’envoyer le lien. Réessaie.',
+  'E-posta adresini doğrula: oda kurmak ve GitHub bağlamak için gerekli. Bağlantıyı e-postana gönderdik.':
+    'Confirme ton adresse e-mail : c’est nécessaire pour créer des salles et connecter GitHub. Nous t’avons envoyé le lien.',
+  'Cihazlar':
+    'Appareils',
+  'Hesabının açık olduğu cihazlar. Tanımadığın bir cihaz varsa çıkar ve şifreni değiştir.':
+    'Appareils sur lesquels ton compte est connecté. Si tu n’en reconnais pas un, retire-le et change ton mot de passe.',
+  'Bu cihaz':
+    'Cet appareil',
+  'Son kullanım: {{date}}':
+    'Dernière utilisation : {{date}}',
+  'Çıkar':
+    'Retirer',
+  'Diğer cihazlardan çık':
+    'Déconnecter les autres appareils',
+  'Her yerden çık':
+    'Se déconnecter partout',
+  'Cihazlar yükleniyor…':
+    'Chargement des appareils…',
+  'Cihaz listesi okunamadı.':
+    'Impossible de charger la liste des appareils.',
+  'Çıkış yapılamadı. Tekrar dene.':
+    'Impossible de se déconnecter. Réessaie.',
+  'Cihazın oturumu kapatıldı.':
+    'L’appareil a été déconnecté.',
+  'Diğer cihazlardaki oturumların kapatıldı.':
+    'Tu as été déconnecté de tes autres appareils.',
+  'E-postayı değiştir':
+    'Changer l’e-mail',
+  'Doğrulanmadı':
+    'Non confirmée',
+  'Profilin kaydedildi.':
+    'Ton profil a été enregistré.',
+  'Mevcut şifre yanlış.':
+    'Le mot de passe actuel est incorrect.',
+  'Şifren değişti. Diğer cihazlardan çıkış yapıldı.':
+    'Ton mot de passe a été changé. Tes autres appareils ont été déconnectés.',
+  'Yeni e-posta':
+    'Nouvel e-mail',
+  'Bu zaten hesabının e-posta adresi.':
+    'C’est déjà l’adresse e-mail de ton compte.',
+  'Onay bağlantısı gönder':
+    'Envoyer le lien de confirmation',
+  '{{email}} adresine bir onay bağlantısı gönderdik. Bağlantıya tıklayınca e-posta adresin değişir.':
+    'Nous avons envoyé un lien de confirmation à {{email}}. Ton adresse e-mail change quand tu ouvres le lien.',
+  'E-posta değiştirilemedi. Tekrar dene.':
+    'Impossible de changer l’e-mail. Réessaie.',
+  'İstek anlaşılamadı. Sayfayı yenileyip tekrar dene.':
+    'La requête n’a pas été comprise. Recharge la page et réessaie.',
+  'Gönderdiğin bilgi çok büyük.':
+    'Ce que tu as envoyé est trop volumineux.',
+  'Aynı anda başka bir değişiklik oldu. Tekrar dene.':
+    'Une autre modification a eu lieu en même temps. Réessaie.',
+  'Sunucuda bir sorun oldu. Biraz sonra tekrar dene.':
+    'Un problème est survenu sur le serveur. Réessaie un peu plus tard.',
+  'Bu cihazın oturumu zaten kapanmış.':
+    'Cet appareil est déjà déconnecté.',
+  'Çok fazla deneme yaptın. {{count}} saniye sonra tekrar dene._one':
+    'Trop de tentatives. Réessaie dans {{count}} seconde.',
+  'Çok fazla deneme yaptın. {{count}} saniye sonra tekrar dene._many':
+    'Trop de tentatives. Réessaie dans {{count}} secondes.',
+  'Çok fazla deneme yaptın. {{count}} saniye sonra tekrar dene._other':
+    'Trop de tentatives. Réessaie dans {{count}} secondes.',
+  'Çok fazla deneme yaptın. {{count}} dakika sonra tekrar dene._one':
+    'Trop de tentatives. Réessaie dans {{count}} minute.',
+  'Çok fazla deneme yaptın. {{count}} dakika sonra tekrar dene._many':
+    'Trop de tentatives. Réessaie dans {{count}} minutes.',
+  'Çok fazla deneme yaptın. {{count}} dakika sonra tekrar dene._other':
+    'Trop de tentatives. Réessaie dans {{count}} minutes.',
 }

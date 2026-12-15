@@ -262,7 +262,7 @@ function useHeaderHeight() {
 // Tek yapı: marka · (oturumluysa) sayfa menüsü · araçlar [mod, sonra hesap ya da giriş/kayıt].
 // Hangi sayfada olunursa olunsun aynı öğeler aynı yerde durur.
 // 404 (bulunamadi) da: sayfanın kendi "Ana sayfaya dön"ü dolgulu (One Ember)
-const QUIET_CTA = new Set(['anasayfa', 'giris', 'kayit', 'sifremi-unuttum', 'bulunamadi'])
+const QUIET_CTA = new Set(['anasayfa', 'giris', 'kayit', 'sifremi-unuttum', 'eposta-dogrula', 'sifre-sifirla', 'bulunamadi'])
 // Telefonda alt sekme çubuğu bu sayfalarda yok: odada sayaç çubuğu, oda kurmada "Odayı oluştur" çubuğu
 // ekranın altını zaten kaplıyor. Sayfadan çıkış header'daki geri düğmesi (başlığın yerinde) ve odanın
 // kendi düğmeleriyle.

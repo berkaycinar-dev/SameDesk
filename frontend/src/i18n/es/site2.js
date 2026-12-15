@@ -198,7 +198,6 @@ export default {
   'Otomatik Uzakta': 'Ausente automático',
   'Otomatik saate göre değişir. Odadaki gün zamanı düğmesiyle aynı seçim.':
     'Auto sigue la hora. Es la misma opción que el botón de momento del día en las salas.',
-  Oturum: 'Sesión',
   'Oturum bulunamadı; yeniden giriş yap.': 'Sesión no encontrada; vuelve a iniciar sesión.',
   'Oturumun adımları': 'Pasos de la sesión',
   'Oturumun sona erdi; yeniden giriş yap.': 'Tu sesión ha caducado; vuelve a iniciar sesión.',

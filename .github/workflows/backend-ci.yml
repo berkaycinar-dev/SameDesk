@@ -66,6 +66,8 @@ jobs:
       DB_PASSWORD: ci-test-password
       PORT: '8080'
       ROOM_SESSION_TIMEOUT_SECONDS: '4'
+      # Smoke and load tests create rooms with fresh, unverified accounts; the log mailer would otherwise enforce verification.
+      EMAIL_VERIFICATION_REQUIRED: 'false'
 
     steps:
       - name: Check out repository

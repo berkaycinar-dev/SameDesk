@@ -10,15 +10,26 @@ const SESSION_KEY = 'samedesk.api-session'
 export const SIGNED_OUT_EVENT = 'samedesk:signed-out'
 
 /** Sunucu hatası: status 0 = sunucuya ulaşılamadı. code: sözleşmedeki makine kodu (ROOM_FULL...).
- * roomId: bazı hatalarda ilgili oda (SESSION_MOVED: şu an içinde olduğun oda), yoksa null. */
+ * roomId: bazı hatalarda ilgili oda (SESSION_MOVED: şu an içinde olduğun oda), yoksa null.
+ * retryAfter: 429'da Retry-After başlığındaki saniye; okunamazsa null. */
 export class ApiError extends Error {
-  constructor(status, code, message, fieldErrors = {}, roomId = null) {
+  constructor(status, code, message, fieldErrors = {}, roomId = null, retryAfter = null) {
     super(message)
     this.status = status
     this.code = code
     this.fieldErrors = fieldErrors
     this.roomId = roomId
+    this.retryAfter = retryAfter
   }
+}
+
+// Retry-After: saniye (ya da HTTP tarihi). Başka kökenden gelen yanıtta sunucu CORS'ta bu başlığı açmazsa
+// (Access-Control-Expose-Headers) tarayıcı göstermez: o zaman null ve genel metin.
+function retryAfterOf(res) {
+  const raw = res.headers?.get('Retry-After')
+  if (!raw) return null
+  const seconds = /^\d+$/.test(raw.trim()) ? Number(raw) : Math.round((Date.parse(raw) - Date.now()) / 1000)
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : null
 }
 
 // Oturum: { accessToken, refreshToken, user }. "Beni hatırla" işaretliyse localStorage'da, değilse
@@ -103,9 +114,10 @@ async function send(path,{ method = 'GET', body, token } = {}) {
   if (res.status === 204) return null
   const data = parseJson(await res.text())
   if (!res.ok) {
-    // 502/503/504 barındırma servisinden gelir: sunucu uyuyor ya da uyanıyor (bkz. serverWaking).
-    const detail = GATEWAY_STATUSES.includes(res.status) ? t(SERVER_WAKING_TEXT) : data?.detail ?? t('İstek başarısız ({{status}}).', { status: res.status })
-    throw new ApiError(res.status, data?.code ?? `HTTP_${res.status}`, detail, data?.fieldErrors ?? {}, data?.roomId ?? null)
+    // Kodsuz 502/503/504 barındırma servisinden gelir: sunucu uyuyor ya da uyanıyor (bkz. serverWaking). Kodlu 503
+    // (ör. MAIL_DISABLED) backend'in kendi cevabıdır.
+    const detail = GATEWAY_STATUSES.includes(res.status) && !data?.code ? t(SERVER_WAKING_TEXT) : data?.detail ?? t('İstek başarısız ({{status}}).', { status: res.status })
+    throw new ApiError(res.status, data?.code ?? `HTTP_${res.status}`, detail, data?.fieldErrors ?? {}, data?.roomId ?? null, res.status === 429 ? retryAfterOf(res) : null)
   }
   return data
 }
@@ -175,7 +187,7 @@ export async function api(path, { method = 'GET', body, auth = true } = {}) {
 }
 
 /** Sunucu uyuyor ya da uyanıyor olabilir: ulaşılamadı veya barındırma servisi geçici hata verdi. */
-export const serverWaking = (e) => e instanceof ApiError && (e.status === 0 || GATEWAY_STATUSES.includes(e.status))
+export const serverWaking = (e) => e instanceof ApiError && (e.status === 0 || (GATEWAY_STATUSES.includes(e.status) && e.code === `HTTP_${e.status}`))
 
 /**
  * Uyuyan sunucuyu erkenden uyandırır (uyanma 1-2 dakika sürer); site açılınca bir kez çağrılır.
@@ -219,6 +231,28 @@ export const ERROR_TEXT = {
   get INVALID_TIMER_TRANSITION() { return t('Sayaç bu adıma geçemiyor. Tekrar dene.') },
   get INVALID_PRESET() { return t('Bu süre ön ayarı geçersiz.') },
   get GITHUB_NOT_LINKED() { return t('Bunun için önce GitHub hesabını bağla.') },
+  get EMAIL_NOT_VERIFIED() { return t('Bunun için önce e-posta adresini doğrula. Bağlantı gelmediyse sayfanın üstündeki uyarıdan yeniden gönderebilirsin.') },
+  get EMAIL_ALREADY_VERIFIED() { return t('E-posta adresin zaten doğrulanmış.') },
+  get TOKEN_INVALID() { return t('Bu bağlantı geçersiz ya da süresi dolmuş. Yeni bir bağlantı iste.') },
+  get MAIL_DISABLED() { return t('Şu an e-posta gönderilemiyor. Biraz sonra tekrar dene.') },
+  get BAD_REQUEST() { return t('İstek anlaşılamadı. Sayfayı yenileyip tekrar dene.') },
+  get MALFORMED_REQUEST() { return t('İstek anlaşılamadı. Sayfayı yenileyip tekrar dene.') },
+  get METHOD_NOT_ALLOWED() { return t('İstek anlaşılamadı. Sayfayı yenileyip tekrar dene.') },
+  get NOT_ACCEPTABLE() { return t('İstek anlaşılamadı. Sayfayı yenileyip tekrar dene.') },
+  get UNSUPPORTED_MEDIA_TYPE() { return t('İstek anlaşılamadı. Sayfayı yenileyip tekrar dene.') },
+  get PAYLOAD_TOO_LARGE() { return t('Gönderdiğin bilgi çok büyük.') },
+  get CONFLICT() { return t('Aynı anda başka bir değişiklik oldu. Tekrar dene.') },
+  get INTERNAL_ERROR() { return t('Sunucuda bir sorun oldu. Biraz sonra tekrar dene.') },
+  get WRONG_PASSWORD() { return t('Şifre yanlış.') },
+  get EMAIL_UNCHANGED() { return t('Bu zaten hesabının e-posta adresi.') },
+  get AUTH_SESSION_NOT_FOUND() { return t('Bu cihazın oturumu zaten kapanmış.') },
+}
+
+/** 429 metni: sunucu ne kadar bekleneceğini söylediyse süreyle (dakikaya yuvarlanır), yoksa genel. */
+function rateLimitText(seconds) {
+  if (!seconds) return ERROR_TEXT.RATE_LIMITED
+  if (seconds < 60) return t('Çok fazla deneme yaptın. {{count}} saniye sonra tekrar dene.', { count: seconds })
+  return t('Çok fazla deneme yaptın. {{count}} dakika sonra tekrar dene.', { count: Math.ceil(seconds / 60) })
 }
 
 /**
@@ -228,5 +262,6 @@ export const ERROR_TEXT = {
 export function errorText(e, fallback = t('Bir şeyler ters gitti. Tekrar dene.')) {
   if (!(e instanceof ApiError)) return fallback
   if (serverWaking(e)) return e.message
+  if (e.code === 'RATE_LIMITED') return rateLimitText(e.retryAfter)
   return ERROR_TEXT[e.code] ?? fallback
 }
