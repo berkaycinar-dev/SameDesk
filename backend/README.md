@@ -268,6 +268,7 @@ STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan
 - **Olaylar commit'ten sonra çıkar:** `MEMBER_JOINED` ve `MEMBER_LEFT`, veritabanı işlemi başarıyla bittikten sonra `RoomEventPublisher` ile yayınlanır (`realtime/AfterCommit`). İşlem geri alınırsa olay çıkmaz.
 - **`RoomAccessChecker.hasActiveSession(userId, roomId)`:** Kullanıcının odada açık oturumu var mı. D'nin gerçek zamanlı tarafı bunu kullanabilir.
 - **Süre ve puan:** Hiçbir oturum satırı silinmez. Süre ve puan ileride bu satırlardan hesaplanır.
+- **Oda silme (yumuşak):** `DELETE /rooms/{id}` oda satırını silmez, `deleted_at` yazar (V15). `Room` entity'sindeki `@SQLRestriction` silinmiş odayı bütün sorgulardan gizler (404 `ROOM_NOT_FOUND`, listelerde yok, oda sınırına sayılmaz). Üyelikler silinir, açık oturumlar `LEFT_ROOM` ile kapanır; geçmiş oturumlar, yarış skorları, odak aralıkları ve commit kredileri kalır. Davet kodu yalnız canlı odalar arasında tekildir. Native SQL ile `rooms`'a doğrudan bakan yeni sorgular `deleted_at IS NULL` koşulunu kendisi eklemelidir.
 - Bruno: `bruno/rooms/` altında `EnterRoom`, `Heartbeat`, `ListActiveMembers`, `ExitRoom`, `LeaveRoom`.
 
 ## Kişisel sayaç (H5)

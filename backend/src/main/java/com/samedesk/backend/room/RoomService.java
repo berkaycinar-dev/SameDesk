@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -235,9 +236,10 @@ public class RoomService {
     }
 
     /**
-     * Deletes the room with its members and visits. Only the owner can (409 NOT_ROOM_OWNER); for a
-     * non-member a private room looks like it does not exist. ROOM_DELETED is published after the commit,
-     * so people inside go back to the lobby.
+     * Deletes the room. Only the owner can (409 NOT_ROOM_OWNER); for a non-member a private room looks like it
+     * does not exist. The row is kept (soft delete, V15): open visits are closed, memberships are removed, past
+     * visits, race scores, focus spans and commit credits stay as history. ROOM_DELETED is published after the
+     * commit, so people inside go back to the lobby.
      */
     @Transactional
     public void delete(UUID userId, UUID roomId) {
@@ -248,7 +250,10 @@ public class RoomService {
             }
             throw new BusinessRuleException("NOT_ROOM_OWNER", "Only the owner can delete the room.");
         }
-        rooms.delete(room); // members and sessions go with it (ON DELETE CASCADE)
+        Instant now = clock.instant();
+        sessions.findByRoomIdAndEndedAtIsNull(roomId).forEach(s -> s.end(SessionEndReason.LEFT_ROOM, now));
+        members.deleteByRoomId(roomId);
+        room.markDeleted(now);
         RoomDeletedEvent event = new RoomDeletedEvent(roomId);
         AfterCommit.run(() -> events.publish(roomId.toString(), RoomDeletedEvent.TYPE, event));
     }

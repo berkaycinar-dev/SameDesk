@@ -60,7 +60,7 @@ tags:
       people's private rooms (409 `JOIN_LIMIT`). The client then asks the user to delete or leave a room.
 
       **Deleting.** Only the owner deletes a room (`DELETE /api/v1/rooms/{roomId}`; 409 `NOT_ROOM_OWNER`
-      otherwise). Members and visits go with it; `ROOM_DELETED` is published so people inside go back.
+      otherwise). Memberships go with it, past visits stay as history (soft delete); `ROOM_DELETED` is published so people inside go back.
 
       **Roles (not in the JWT).** `OWNER` (the creator, `ownerId`) and `MEMBER` (a private room's member).
       The owner sees the invite code; members do not. Roles are read from the database on every check,
@@ -485,8 +485,11 @@ paths:
       operationId: deleteRoom
       summary: Delete a room (owner only)
       description: |
-        Deletes the room with its members and visits. Only the owner can. `ROOM_DELETED` is published
-        after the commit; people inside go back to the lobby.
+        Deletes the room. Only the owner can. The room disappears for everyone (404 `ROOM_NOT_FOUND`
+        afterwards, also for a second delete) and its memberships are removed; open visits are closed
+        (`LEFT_ROOM`). Past visits, race scores and commit credits are kept as history (soft delete,
+        the row is never removed). `ROOM_DELETED` is published after the commit; people inside go back
+        to the lobby.
       security:
         - bearerAuth: []
       parameters:
