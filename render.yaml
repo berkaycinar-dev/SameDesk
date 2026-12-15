@@ -42,6 +42,9 @@ services:
         sync: false
       - key: GITHUB_APP_SLUG
         sync: false
+      # Encrypts stored GitHub user tokens; kept apart from JWT_SECRET. Render makes it once and keeps it.
+      - key: GITHUB_TOKEN_KEY
+        generateValue: true
       - key: GITHUB_CALLBACK_URL
         value: https://samedesk.vercel.app/github-baglandi
       # Do not add JAVA_TOOL_OPTIONS here: it would replace the JVM flags in the Dockerfile.

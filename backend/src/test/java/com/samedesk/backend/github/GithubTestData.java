@@ -14,4 +14,11 @@ final class GithubTestData {
                 WEBHOOK_SECRET, "", "", "http://localhost:5173/github-baglandi", devMode,
                 new GithubProperties.Commit(5, 5, 100, 10, 3), "", new GithubProperties.Events(true, 60000, 6));
     }
+
+    /** Like {@link #properties} with real linking on and its own token key. */
+    static GithubProperties withTokenKey(String tokenKey) {
+        GithubProperties p = properties(false, "Iv1.abc");
+        return new GithubProperties(p.clientId(), p.clientSecret(), p.appSlug(), p.webhookSecret(), p.appId(),
+                p.privateKey(), p.callbackUrl(), p.devMode(), p.commit(), tokenKey, p.events());
+    }
 }

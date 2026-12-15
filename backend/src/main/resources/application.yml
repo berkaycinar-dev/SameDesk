@@ -154,9 +154,12 @@ app:
       focus-grace-minutes: 10
       # Added + deleted lines a commit needs (only checked with the App id and private key).
       min-changed-lines: 3
-    # Encrypts the GitHub user tokens kept for late commit credit (AES-GCM). Optional: empty = derived from
-    # JWT_SECRET. Changing it (or JWT_SECRET while this is empty) only means people link GitHub again.
+    # Encrypts the GitHub user tokens kept for late commit credit (AES-GCM). Required in prod when GitHub linking
+    # is on (at least 32 bytes, not JWT_SECRET). Locally empty = derived from JWT_SECRET. Tokens kept with the
+    # older JWT-derived key stay readable.
     token-key: ${GITHUB_TOKEN_KEY:}
+    # Older token keys, comma separated, only for reading during a rotation (see GITHUB_WEBHOOK_OPS.md).
+    previous-token-keys: ${GITHUB_TOKEN_KEYS_PREVIOUS:}
     events:
       # Late commit credit: pushes without a webhook (org / teammate repositories without the App) are found in
       # the person's GitHub events with their user token and credited at the push time, same rules as above.
