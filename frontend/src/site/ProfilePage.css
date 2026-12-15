@@ -580,6 +580,8 @@
 }
 
 /* ---------- rozet vitrini: madalyon ızgarası ---------- */
+/* dar ekranda dikey kart: halka, ad, kademe, açıklama alt alta; ilerleme (pipler üstte, yazı altta) kartın dibinde,
+   aynı sıradaki kartlarda aynı hizada. Uzun çeviriler (de, ru) satır kırar, kartın dışına taşmaz. */
 .profile__trophies {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -590,10 +592,11 @@
 }
 
 .profile__trophy {
-  display: grid;
-  justify-items: center;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   gap: 4px;
+  min-width: 0;
   padding: 14px 6px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
@@ -627,17 +630,36 @@
   line-height: 1.25;
 }
 
+.profile__trophy strong,
+.profile__trophy-hint,
+.profile__trophy-state {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  hyphens: auto; /* html lang dile göre: uzun Almanca kelime tireyle bölünür */
+}
+
+/* dikey kartta kademe adı kendi satırında, adın altında */
+.profile__trophy strong .profile__trophy-tier {
+  display: block;
+  margin: 2px 0 0;
+}
+
 .profile__trophy-hint {
   color: var(--muted);
   font-size: var(--text-micro);
   line-height: 1.3;
+  text-wrap: balance;
 }
 
 .profile__trophy-state {
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  margin-top: 4px;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 6px;
+  line-height: 1.3;
+  text-wrap: balance;
   color: var(--text-2);
   font-size: var(--text-micro);
   font-variant-numeric: tabular-nums;
@@ -659,9 +681,16 @@
   font-weight: 600;
 }
 
+@media (max-width: 559px) {
+  .profile__trophies {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* geniş ekranda yatay kart: halka solda, yazılar sağda (3 sütun × 3 sıra) */
 @media (min-width: 760px) {
   .profile__trophy {
+    display: grid;
     grid-template-columns: 56px minmax(0, 1fr);
     justify-items: start;
     align-items: center;
@@ -676,8 +705,16 @@
     margin-bottom: 0;
   }
 
+  .profile__trophy strong .profile__trophy-tier {
+    display: inline;
+    margin-inline-start: 6px;
+  }
+
   .profile__trophy-state {
+    flex-direction: row;
+    gap: 4px;
     margin-top: 2px;
+    padding-top: 0;
   }
 }
 
@@ -1333,8 +1370,14 @@
 
 .profile__trophy-pips {
   display: inline-flex;
+  flex: none;
   gap: 3px;
-  margin-inline-end: 4px;
+}
+
+@media (min-width: 760px) {
+  .profile__trophy-pips {
+    margin-inline-end: 4px;
+  }
 }
 
 .profile__trophy-pips span {
