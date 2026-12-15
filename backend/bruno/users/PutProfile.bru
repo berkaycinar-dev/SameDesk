@@ -1,0 +1,37 @@
+meta {
+  name: Update my profile
+  type: http
+  seq: 12
+}
+
+put {
+  url: {{baseUrl}}/api/v1/users/me/profile
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "displayName": "Ada Lovelace",
+    "bio": "Tez yazıyorum; pomodoro olmadan olmuyor.",
+    "accent": "deniz",
+    "featuredBadges": ["streak"],
+    "blockOrder": ["stats", "calendar", "badges"],
+    "hiddenBlocks": [],
+    "workingOn": "sunum taslağı",
+    "visibility": "ROOMMATES"
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Yalnız gönderilen alanlar değişir (null ya da hiç yok = aynı kalır, "" = temizle). Görünen ad 40, hakkımda 160,
+  "ne üzerinde çalışıyorum" 60 karakter; en çok 3 öne çıkan rozet. Kural dışı değer 409 INVALID_PROFILE (field).
+}

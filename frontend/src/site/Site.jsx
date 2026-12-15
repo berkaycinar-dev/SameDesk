@@ -6,6 +6,7 @@ import HelpPage from './HelpPage'
 import { ForgotPasswordPage, LoginPage, RegisterPage, ResetPasswordPage, VerifyEmailNotice, VerifyEmailPage } from './AuthPages'
 import UnsavedAvatarDialog from './UnsavedAvatarDialog'
 import { startPrefsSync } from './prefsSync'
+import { syncLegacyProfile } from './profileStore'
 import { loadAvatar, sameLook, saveAvatar, saveAvatarToServer, syncAvatar } from './avatarStore'
 import LobbyPage from './LobbyPage'
 import { LegalPage } from './LegalPages'
@@ -535,8 +536,15 @@ export default function Site() {
       .catch(() => {})
   }
   const syncUserNow = useEffectEvent(syncUser)
+  // Profil sunucuda: eski sürümün bu tarayıcıda tuttuğu profil (görünen ad, hakkımda, ne üzerinde çalışıyorum,
+  // görünürlük) sunucuda hiç profil yoksa bir kez yüklenir (profileStore.js); sonra kullanıcı yenilenir ki ad gelsin.
+  const syncProfileNow = useEffectEvent(() => {
+    syncLegacyProfile(user)
+      .catch(() => {})
+      .finally(syncUser)
+  })
   useEffect(() => {
-    if (userId) syncUserNow()
+    if (userId) syncProfileNow()
   }, [userId])
   const unverified = user?.emailVerified === false
   useEffect(() => {

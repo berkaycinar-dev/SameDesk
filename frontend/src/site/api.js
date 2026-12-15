@@ -117,7 +117,8 @@ async function send(path,{ method = 'GET', body, token } = {}) {
     // Kodsuz 502/503/504 barındırma servisinden gelir: sunucu uyuyor ya da uyanıyor (bkz. serverWaking). Kodlu 503
     // (ör. MAIL_DISABLED) backend'in kendi cevabıdır.
     const detail = GATEWAY_STATUSES.includes(res.status) && !data?.code ? t(SERVER_WAKING_TEXT) : data?.detail ?? t('İstek başarısız ({{status}}).', { status: res.status })
-    throw new ApiError(res.status, data?.code ?? `HTTP_${res.status}`, detail, data?.fieldErrors ?? {}, data?.roomId ?? null, res.status === 429 ? retryAfterOf(res) : null)
+    // 409 kuralları alan adını tek `field` olarak verir (INVALID_PROFILE): alan hatası olarak taşınır
+    throw new ApiError(res.status, data?.code ?? `HTTP_${res.status}`, detail, data?.fieldErrors ?? (typeof data?.field === 'string' ? { [data.field]: detail } : {}), data?.roomId ?? null, res.status === 429 ? retryAfterOf(res) : null)
   }
   return data
 }

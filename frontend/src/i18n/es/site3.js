@@ -14,8 +14,6 @@ export default {
   'Ses düzeyi': 'Volumen',
   Sessiz: 'Silencio',
   'Seçilen mola noktası:': 'Sitio de descanso elegido:',
-  'Seçim şimdilik bu tarayıcıda saklanır. Profiller başkalarına açıldığında geçerli olacak.':
-    'Por ahora la elección se guarda en este navegador. Se aplicará cuando los perfiles sean visibles para otros.',
   'Seçtiğin dil bu tarayıcıda saklanır.': 'Tu idioma se guarda en este navegador.',
   Sil: 'Borrar',
   'Site dili': 'Idioma del sitio',
@@ -73,7 +71,6 @@ export default {
   'Temasını, kaç kişilik olacağını ve kimlerin gireceğini sen seç.':
     'Tú eliges su tema, cuántas personas caben y quién puede entrar.',
   'Test commit’i gönder': 'Enviar commit de prueba',
-  'Tez yazıyorum; pomodoro olmadan olmuyor.': 'Escribiendo mi tesis; sin pomodoro no puedo.',
   'Tüm aktif odaları gör': 'Ver todas las salas activas',
   'Türkçe harf olmaz ({{found}}); yerine {{plain}} yaz.':
     'Sin letras especiales ({{found}}); escribe {{plain}} en su lugar.',
@@ -229,8 +226,6 @@ export default {
   Önceki: 'Anterior',
   Öneri: 'Sugerencia',
   'Örn. sunum taslağı': 'p. ej., borrador de la presentación',
-  'Örnek profil: başkalarının profili henüz sunucudan gelmiyor; bu sayfa nasıl görüneceğini gösterir.':
-    'Perfil de ejemplo: los perfiles de otras personas aún no vienen del servidor; esta página muestra cómo se verán.',
   Özel: 'Personalizada',
   'Özel günlük hedef, saat': 'Meta diaria personalizada, horas',
   'Özel haftalık hedef, saat': 'Meta semanal personalizada, horas',

@@ -52,4 +52,9 @@ export default {
   'Üstteki kart, kaydetmeden önce nasıl görüneceğini gösterir.': 'Die Karte oben zeigt vor dem Speichern, wie es aussieht.',
   'Kurşun': 'Schiefer',
   '{{name}} görünsün': '{{name}} anzeigen',
+  'Bu profil gizli. Sahibi yalnızca kendisine ya da oda arkadaşlarına açmış.': 'Dieses Profil ist privat. Es ist nur für den Inhaber oder seine Raumkollegen sichtbar.',
+  'Bu adla bir kullanıcı yok.': 'Es gibt keinen Nutzer mit diesem Namen.',
+  'Profil yükleniyor…': 'Profil wird geladen…',
+  'Profil yüklenemedi. Tekrar dene.': 'Profil konnte nicht geladen werden. Versuch es noch einmal.',
+  'Oda arkadaşların: aynı özel odanın üyeleri ya da şu an seninle aynı odada olanlar.': 'Raumkollegen: Mitglieder desselben privaten Raums oder Leute, die gerade im selben Raum sind wie du.',
 }

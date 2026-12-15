@@ -9,7 +9,6 @@ export default {
   'Hesap oluşturulamadı. Tekrar dene.': 'Impossible de créer le compte. Réessaie.',
   'Hesap oluşturuluyor…': 'Création du compte…',
   'Hızlı gir': 'Rejoindre vite',
-  'KPSS hazırlığı, her gün 4 saat.': 'Révisions d’examen, 4 heures par jour.',
   Kafe: 'Café',
   'Kamerasız, sessiz, birlikte.': 'Sans caméra, calme, ensemble.',
   Kapalı: 'Désactivé',
@@ -227,7 +226,6 @@ export default {
   'Repoları düzenle': 'Modifier les dépôts',
   'Repolarına kur': 'Installer sur tes dépôts',
   Rozetler: 'Badges',
-  'Sabahları kodluyorum, akşamları kitap.': 'Du code le matin, des livres le soir.',
   Sal: 'mar.',
   'SameDesk hakkında': 'À propos de SameDesk',
   'SameDesk repolarına kuruldu ama oda artık yok.':

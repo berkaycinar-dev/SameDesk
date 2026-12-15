@@ -57,6 +57,14 @@ public class User {
     @Column(name = "token_version", nullable = false)
     private int tokenVersion;
 
+    // Name shown instead of the user name (V29, Y8); null = the user name is shown.
+    @Column(name = "display_name", length = 160)
+    private String displayName;
+
+    // "What I am working on" line shown to room mates (V29, W8); null = none.
+    @Column(name = "working_on", length = 240)
+    private String workingOn;
+
     // Set by the database trigger; the app never writes it.
     @Column(name = "updated_at", insertable = false, updatable = false)
     private Instant updatedAt;
@@ -158,6 +166,8 @@ public class User {
         // Not a BCrypt hash: no password matches it.
         this.passwordHash = "deleted";
         this.avatar = null;
+        this.displayName = null;
+        this.workingOn = null;
         this.emailVerifiedAt = null;
         this.deletedAt = at;
         this.tokenVersion++;
@@ -171,6 +181,20 @@ public class User {
     /** Sets a new BCrypt hash; the caller signs the user out everywhere. */
     public void changePasswordHash(String passwordHash) {
         this.passwordHash = passwordHash;
+    }
+
+    public String getDisplayName() {
+        return displayName;
+    }
+
+    public String getWorkingOn() {
+        return workingOn;
+    }
+
+    /** ProfileRules checked both; null clears. */
+    void changeProfileLine(String displayName, String workingOn) {
+        this.displayName = displayName;
+        this.workingOn = workingOn;
     }
 
     void changeAvatar(String avatarJson) {

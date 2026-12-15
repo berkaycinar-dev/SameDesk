@@ -233,7 +233,8 @@ public class RoomService {
         int seat = RoomSessionService.freeSeat(members.findSeats(roomId));
         members.save(new RoomMember(roomId, userId, RoomRole.MEMBER, clock.instant(), seat));
         // After the commit, so clients never hear about a join that was rolled back.
-        MemberJoinedEvent event = new MemberJoinedEvent(roomId, userId, user.getUsername(), RoomRole.MEMBER);
+        MemberJoinedEvent event = new MemberJoinedEvent(roomId, userId, user.getUsername(), RoomRole.MEMBER,
+                user.getDisplayName());
         AfterCommit.run(() -> events.publish(roomId.toString(), MemberJoinedEvent.TYPE, event));
         return RoomResponse.of(room, count + 1, sessions.countByRoomIdAndEndedAtIsNull(roomId), RoomRole.MEMBER);
     }
@@ -273,7 +274,8 @@ public class RoomService {
         members.delete(member);
         race.left(roomId, userId);
 
-        MemberLeftEvent event = new MemberLeftEvent(roomId, userId, user.getUsername(), member.getRole());
+        MemberLeftEvent event = new MemberLeftEvent(roomId, userId, user.getUsername(), member.getRole(),
+                user.getDisplayName());
         AfterCommit.run(() -> events.publish(roomId.toString(), MemberLeftEvent.TYPE, event));
     }
 

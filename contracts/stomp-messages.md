@@ -52,7 +52,8 @@ Odaya erişimi olan kullanıcılar `/topic/rooms/{roomId}/events` adresine abone
     "roomId": "d7aa307f-34e1-4435-bc7f-7338520b552d",
     "userId": "21711231-00d4-4ffc-bc72-c96190465cf3",
     "username": "arda",
-    "role": "MEMBER"
+    "role": "MEMBER",
+    "displayName": "Arda K."
   }
 }
 ```
@@ -100,7 +101,7 @@ Aynı kanal ve aynı zarf (`schemaVersion`, `eventId`, `type`, `roomId`, `occurr
 
 Odaya erişimi olan kullanıcılar `/topic/rooms/{roomId}/presence` kanalına abone olur. Odayı dinleyen en az bir abonelik varsa sunucu varsayılan olarak iki saniyede bir tam liste yayınlar. Süre `app.presence.publish-interval-ms` ile ayarlanır. Aynı odayı çok kişi dinlerken liste bir kez okunup odaya yayınlanır. Abone olmayan odalar için liste sorgulanmaz.
 
-Mesaj, oda olaylarıyla aynı zarfı kullanır. `type` alanı `PRESENCE_SNAPSHOT`, `payload` alanı `{ "members": [...] }` olur. Her katılımcıda REST `ActiveMemberResponse` ile aynı alanlar bulunur: `userId`, `username`, `role`, `startedAt`, `avatar`, `seat` (masadaki koltuk, herkeste aynı), `status` (IDLE, FOCUS, BREAK, AWAY), `spot` ve `slot` (moladaki köşe ve köşedeki yer, yalnızca BREAK iken), `statusSince` ve `online`.
+Mesaj, oda olaylarıyla aynı zarfı kullanır. `type` alanı `PRESENCE_SNAPSHOT`, `payload` alanı `{ "members": [...] }` olur. Her katılımcıda REST `ActiveMemberResponse` ile aynı alanlar bulunur: `userId`, `username`, `role`, `startedAt`, `avatar`, `seat` (masadaki koltuk, herkeste aynı), `status` (IDLE, FOCUS, BREAK, AWAY), `spot` ve `slot` (moladaki köşe ve köşedeki yer, yalnızca BREAK iken), `statusSince`, `online`, `displayName` (kullanıcı adı yerine görünen ad, yoksa null) ve `workingOn` ("ne üzerinde çalışıyorum" satırı, yoksa null).
 
 PUBLIC odada yalnızca açık oturumu olan kişiler listelenir; son kişi çıktığında `members` boş dizi olur. PRIVATE odada tüm kalıcı üyeler listelenir. Oturumu olmayan üye listeden silinmez: `online=false`, `status=AWAY`, `startedAt=null`, `spot=null`, `slot=null` olur ve koltuğu korunur. `online=true` olup `status=AWAY` olan biri ise odadaki açık oturumunda manuel olarak uzakta durumunu seçmiştir. Bu yüzden bağlantıda bulunma kararı yalnızca `status` alanından çıkarılmaz.
 

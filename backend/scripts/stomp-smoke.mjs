@@ -159,7 +159,7 @@ try {
   assert.equal(events[0].type, 'MEMBER_JOINED')
   assert.equal(events[0].roomId, room.id)
   assert.deepEqual(events[0].payload, {
-    roomId: room.id, userId: joiningUser.user.id, username: joiningUser.user.username, role: 'MEMBER',
+    roomId: room.id, userId: joiningUser.user.id, username: joiningUser.user.username, role: 'MEMBER', displayName: null,
   })
   console.log('JWT and room channel scenarios passed.')
 

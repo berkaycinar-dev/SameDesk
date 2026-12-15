@@ -157,7 +157,6 @@ export default {
   'Devam et': 'Продолжить',
   'Devam etmek için koşulları kabul etmelisin.': 'Чтобы продолжить, нужно принять условия.',
   'Değişiklik yok. Adı düzenleyince Kaydet açılır.': 'Изменений нет. Измени название, чтобы включить «Сохранить».',
-  'Değişiklikler şimdilik yalnızca bu tarayıcıda saklanır.': 'Пока изменения хранятся только в этом браузере.',
   'Değiştirmek için mevcut şifren gerekir.': 'Чтобы изменить его, нужен текущий пароль.',
   Dil: 'Язык',
   Dinle: 'Слушать',
@@ -193,7 +192,6 @@ export default {
   'En yakın boş yer': 'Ближайшее свободное место',
   'En çok {{max}} kişilik': 'До {{max}} человек',
   Esc: 'Esc',
-  'Frontend geliştirici. Kahve + lo-fi.': 'Фронтенд-разработчик. Кофе + лоу-фай.',
   'Geliştirme modu: gerçek GitHub yerine deneme hesabı bağlanır.':
     'Режим разработки: вместо настоящего GitHub подключается тестовый аккаунт.',
   'Geliştirme modu: gerçek bir push gibi sayılır.': 'Режим разработки: засчитывается как настоящий пуш.',

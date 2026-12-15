@@ -133,6 +133,8 @@ class RoomSessionServiceTest {
         return new RoomSessionRepository.MemberPresence() {
             public UUID getUserId() { return user; }
             public String getUsername() { return "u" + seat; }
+            public String getDisplayName() { return null; }
+            public String getWorkingOn() { return null; }
             public RoomRole getRole() { return RoomRole.MEMBER; }
             public Integer getSeat() { return seat; }
             public String getAvatar() { return null; }
@@ -266,6 +268,16 @@ class RoomSessionServiceTest {
             @Override
             public String getUsername() {
                 return "ada_l";
+            }
+
+            @Override
+            public String getDisplayName() {
+                return "Ada";
+            }
+
+            @Override
+            public String getWorkingOn() {
+                return null;
             }
 
             @Override
