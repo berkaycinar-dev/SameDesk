@@ -98,6 +98,12 @@ public class TokenService {
                 .ifPresent(token -> refreshTokens.revoke(token.getId(), clock.instant()));
     }
 
+    /** Deletes refresh tokens that ran out before the moment; returns how many. */
+    @Transactional
+    public int deleteExpiredBefore(Instant before) {
+        return refreshTokens.deleteExpiredBefore(before);
+    }
+
     static String hash(String raw) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(raw.getBytes(StandardCharsets.UTF_8));

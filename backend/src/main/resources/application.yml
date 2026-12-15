@@ -61,6 +61,9 @@ app:
     issuer: samedesk-backend
     access-ttl-seconds: 900
     refresh-ttl-days: 14
+    # Refresh tokens that ran out more than this long ago are deleted (hourly job).
+    refresh-cleanup-grace-hours: 24
+    refresh-cleanup-interval-ms: 3600000
   rate-limit:
     # Limits on the public auth endpoints and on invite-code joins (slows down code guessing),
     # per client IP, per window. Over the limit = 429.
