@@ -44,6 +44,8 @@ class RoomServiceTest {
     private final RoomSessionRepository sessions = mock(RoomSessionRepository.class);
     private final UserRepository users = mock(UserRepository.class);
     private final RoomEventPublisher events = mock(RoomEventPublisher.class);
+    private final com.samedesk.backend.realtime.UserEventPublisher userEvents =
+            mock(com.samedesk.backend.realtime.UserEventPublisher.class);
     private final RaceService race = mock(RaceService.class);
     private final GithubLinkRepository githubLinks = mock(GithubLinkRepository.class);
     private final GithubInstallationService githubInstallations = mock(GithubInstallationService.class);
@@ -55,7 +57,7 @@ class RoomServiceTest {
     private RoomService service(boolean linking) {
         GithubProperties github = new GithubProperties("", "", "", "", "", "", "http://localhost:5173/github-baglandi",
                 linking, new GithubProperties.Commit(5, 5, 100, 10, 3), "", new GithubProperties.Events(true, 60000, 6));
-        return new RoomService(rooms, members, sessions, users, events, race, githubLinks, github,
+        return new RoomService(rooms, members, sessions, users, events, userEvents, race, githubLinks, github,
                 githubInstallations, verifiedEmail, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 

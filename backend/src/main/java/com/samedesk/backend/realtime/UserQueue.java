@@ -9,7 +9,9 @@ public enum UserQueue {
     /** Personal timer events (TIMER_STARTED, TIMER_FINISHED, ...). */
     TIMERS("/queue/timers"),
     /** Points just earned (POINTS_AWARDED). */
-    POINTS("/queue/points");
+    POINTS("/queue/points"),
+    /** Things that happened to the user in a room they can no longer hear (REMOVED_FROM_ROOM). */
+    ROOMS("/queue/rooms");
 
     private final String destination;
 

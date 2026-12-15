@@ -51,7 +51,7 @@ public class AccountExportService {
         out.put("exportedAt", clock.instant());
         out.put("profile", me);
         out.put("roomsOwned", rows("""
-                select id, name, description, visibility, max_members, race_enabled, commit_bonus_enabled,
+                select id, name, description, theme, visibility, max_members, race_enabled, commit_bonus_enabled,
                        created_at, deleted_at
                 from rooms where owner_id = ? order by created_at""", userId));
         out.put("memberships", rows("""

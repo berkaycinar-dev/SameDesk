@@ -223,6 +223,7 @@ const ROOM_MENU = tk('Oda seçenekleri')
 const SCENE_HINT = tk('Halkaya tıkla: mola yerini seç · Sürükle: döndür')
 const LEAVE = tk('Odadan çık')
 const DELETE_ROOM = tk('Odayı sil')
+const ROOM_SETTINGS = tk('Oda ayarları')
 // Kişi listesi yalnızca şu an odada olanları gösterir. Başkalarının bugünkü odak süresi sunucuda yok;
 // uydurulmaz (seninki sayaçtaki "Bugün" satırında).
 const PEOPLE_COPY = {
@@ -452,7 +453,7 @@ function SpotPicker({ spots, value, onPick, note }) {
 // Oda bilgisinin sağındaki ⋯ düğmesi ve küçük açılır kutu: Bağlantıyı kopyala (genel oda) ve en altta
 // ayırıcıyla Odayı sil (sahibi). StatusMenu gibi: dışarı tıklayınca ya da Esc ile kapanır, Esc odağı
 // düğmeye verir. Silme onay penceresini açmadan önce odak düğmeye döner (pencere kapanınca oraya döner).
-function RoomMenu({ onCopyLink, copied, onDelete }) {
+function RoomMenu({ onCopyLink, copied, onSettings, onDelete }) {
   const [open, setOpen] = useState(false)
   const wrapRef = useRef(null)
   const btnRef = useRef(null)
@@ -498,6 +499,20 @@ function RoomMenu({ onCopyLink, copied, onDelete }) {
           <button type="button" className="room-menu__item" onClick={onCopyLink} data-done={copied || undefined}>
             <Icon name={copied ? 'check' : 'copy'} size={16} />
             {copied ? LINK_COPY.done : LINK_COPY.copy}
+          </button>
+        )}
+        {onSettings && (
+          <button
+            type="button"
+            className="room-menu__item"
+            onClick={() => {
+              setOpen(false)
+              btnRef.current?.focus()
+              onSettings()
+            }}
+          >
+            <Icon name="settings" size={16} />
+            {t(ROOM_SETTINGS)}
           </button>
         )}
         {onDelete && (
@@ -592,7 +607,7 @@ function StatusMenu({ status, away, onAway, spotName, aside, children }) {
   )
 }
 
-function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, onTimerModeChange, onLeave, onDelete, onGone, focusMode, onFocusModeChange, arriving, githubDevMode = false, visit = 0 }) {
+function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, onTimerModeChange, onLeave, onDelete, onSettings, onGone, focusMode, onFocusModeChange, arriving, githubDevMode = false, visit = 0 }) {
   const [spot, setSpot] = useState(null)
   const [spots, setSpots] = useState([])
   const [names, setNames] = useState(false)
@@ -827,6 +842,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
   // sekmesi (Sayaç, Kişiler, yarış varsa Yarış) ve en altta odak modu, kısayollar ve Odadan çık.
   const canCopyLink = room.access === 'public'
   const canDelete = room.myRole === 'OWNER' && !!onDelete
+  const canEdit = room.myRole === 'OWNER' && !!onSettings
   const panel = (
     <>
       <div className="stage-card desk">
@@ -838,8 +854,8 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
             <p className="site-muted">
               <Dotted parts={[<ThemeLabel key="t" theme={room.theme} />, t('{{capacity}} kişilik', { capacity: room.capacity }), accessLabel(room.access)]} keep />
             </p>
-            {(canCopyLink || canDelete) && (
-              <RoomMenu onCopyLink={canCopyLink ? copyLink : null} copied={copy === 'ok'} onDelete={canDelete ? onDelete : null} />
+            {(canCopyLink || canDelete || canEdit) && (
+              <RoomMenu onCopyLink={canCopyLink ? copyLink : null} copied={copy === 'ok'} onSettings={canEdit ? onSettings : null} onDelete={canDelete ? onDelete : null} />
             )}
           </div>
           {room.code && (

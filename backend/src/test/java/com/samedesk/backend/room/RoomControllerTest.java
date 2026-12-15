@@ -6,7 +6,9 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -65,7 +67,7 @@ class RoomControllerTest {
 
     private static RoomResponse sample(RoomRole role, String code) {
         return new RoomResponse(ROOM, "Algoritma", null, RoomVisibility.PRIVATE, 6, 1, 0, ME, role, code,
-                Instant.parse("2026-11-09T10:00:00Z"), false, false);
+                Instant.parse("2026-11-09T10:00:00Z"), false, false, "library");
     }
 
     @Test
@@ -84,6 +86,54 @@ class RoomControllerTest {
                 .andExpect(jsonPath("$.myRole").value("OWNER"))
                 .andExpect(jsonPath("$.inviteCode").value("CODE2345"))
                 .andExpect(jsonPath("$.ownerId").value(ME.toString()));
+    }
+
+    @Test
+    void createWithAnUnknownThemeReturns400() throws Exception {
+        mockMvc.perform(post("/api/v1/rooms")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Oda\",\"theme\":\"castle\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void patchReturnsTheEditedRoomWithItsTheme() throws Exception {
+        when(roomService.update(eq(ME), eq(ROOM), any())).thenReturn(sample(RoomRole.OWNER, "CODE2345"));
+
+        mockMvc.perform(patch("/api/v1/rooms/" + ROOM)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"theme\":\"library\",\"maxMembers\":6}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.theme").value("library"))
+                .andExpect(jsonPath("$.maxMembers").value(6));
+        verify(roomService).update(ME, ROOM, new UpdateRoomRequest(null, null, "library", 6, null, null));
+    }
+
+    @Test
+    void patchWithAnUnknownThemeOrTooManySeatsReturns400() throws Exception {
+        mockMvc.perform(patch("/api/v1/rooms/" + ROOM)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"theme\":\"<script>\",\"maxMembers\":11}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void removingAMemberReturns204() throws Exception {
+        UUID member = UUID.randomUUID();
+        mockMvc.perform(delete("/api/v1/rooms/" + ROOM + "/members/" + member))
+                .andExpect(status().isNoContent());
+        verify(roomService).removeMember(ME, ROOM, member);
+    }
+
+    @Test
+    void removingTheOwnerReturns409() throws Exception {
+        doThrow(new BusinessRuleException("OWNER_CANNOT_BE_REMOVED", "no"))
+                .when(roomService).removeMember(ME, ROOM, ME);
+        mockMvc.perform(delete("/api/v1/rooms/" + ROOM + "/members/" + ME))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("OWNER_CANNOT_BE_REMOVED"));
     }
 
     @Test

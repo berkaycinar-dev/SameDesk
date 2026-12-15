@@ -3,28 +3,22 @@
 
 import { THEMES } from '../rooms/themes'
 import { api } from './api'
+import { roomThemeOf } from './roomSettings'
 
 const JOINED_PREFIX = 'samedesk.joined.'
 const MAX_JOINED = 20
-const DEFAULT_THEME = 'library'
 // Backend'in kişi sınırı (CreateRoomRequest.maxMembers).
 export const MIN_MEMBERS = 2
 export const MAX_MEMBERS = 10
-
-// Tema backend'de ayrı alan değil. Prototipte odanın açıklamasında "theme:<ad>" olarak taşınır;
-// böylece odayı açan herkes aynı temayı görür. Backend'e tema alanı gelince burası değişir.
-const THEME_PREFIX = 'theme:'
-const themeOf = (description) => {
-  const name = description?.startsWith(THEME_PREFIX) ? description.slice(THEME_PREFIX.length).trim() : ''
-  return THEMES[name] ? name : DEFAULT_THEME
-}
 
 /** Sunucudaki oda (RoomResponse) → sitenin oda biçimi. */
 export function fromApi(r) {
   return {
     id: r.id,
     name: r.name,
-    theme: themeOf(r.description),
+    // tema sunucuda ayrı alan (RoomResponse.theme); eski sunucu açıklamada "theme:<ad>" taşırdı
+    theme: roomThemeOf(r, THEMES),
+    description: r.description && !r.description.startsWith('theme:') ? r.description : '',
     capacity: r.maxMembers,
     access: r.visibility === 'PRIVATE' ? 'invite' : 'public',
     code: r.inviteCode ?? undefined,
@@ -71,7 +65,7 @@ export async function createRoom({ name, theme, capacity, access, race = false, 
     method: 'POST',
     body: {
       name,
-      description: THEME_PREFIX + theme,
+      theme,
       visibility: access === 'invite' ? 'PRIVATE' : 'PUBLIC',
       maxMembers: Math.max(MIN_MEMBERS, Math.min(MAX_MEMBERS, capacity)),
       raceEnabled: race === true,
@@ -81,6 +75,17 @@ export async function createRoom({ name, theme, capacity, access, race = false, 
   })
   return fromApi(r)
 }
+
+/**
+ * Odanın ayarlarını değiştirir (yalnızca sahibi). patch: değişen alanlar (roomSettings.settingsPatch).
+ * Dönüş: sitenin oda biçimi. Hata: ApiError (CAPACITY_BELOW_MEMBERS, GITHUB_NOT_LINKED, NOT_ROOM_OWNER).
+ */
+export async function updateRoom(roomId, patch) {
+  return fromApi(await api(`/api/v1/rooms/${roomId}`, { method: 'PATCH', body: patch }))
+}
+
+/** Sahip, davetli odanın bir üyesini çıkarır. Çıkarılanın oturumu kapanır. */
+export const removeMember = (roomId, userId) => api(`/api/v1/rooms/${roomId}/members/${userId}`, { method: 'DELETE' })
 
 /** Odaya üye olur (zaten üyeysen bir şey değişmez). Davetli oda için davet kodu gerekir. */
 export async function joinRoom(room, code) {

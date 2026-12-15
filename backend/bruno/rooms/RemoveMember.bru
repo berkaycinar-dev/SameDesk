@@ -1,0 +1,25 @@
+meta {
+  name: Remove member (owner, private room)
+  type: http
+  seq: 32
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/rooms/{{privateRoomId}}/members/{{memberUserId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+assert {
+  res.status: eq 204
+}
+
+docs {
+  Sahip, davetli odanın bir üyesini çıkarır. memberUserId: ListActiveMembers'tan bir üyenin userId'si.
+  Çıkarılanın açık oturumu LEFT_ROOM ile kapanır; odaya MEMBER_REMOVED, kişiye /user/queue/rooms'ta REMOVED_FROM_ROOM gider.
+  Sahip kendini çıkaramaz (409 OWNER_CANNOT_BE_REMOVED); üye olmayan 404 MEMBER_NOT_FOUND.
+}
