@@ -4,9 +4,9 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Decides whether a finished focus block counts for points. Kept behind an interface on purpose:
- * today the answer is "the user was inside a room"; the later "at the desk" rule replaces the
- * implementation without touching the point service or the API.
+ * Decides whether a finished focus block counts for points. Kept behind an interface on purpose: the rule
+ * ("at the desk" for most of the block, {@link RoomSessionPointEligibility}) can change without touching the point
+ * service or the API.
  */
 public interface PointEligibility {
 

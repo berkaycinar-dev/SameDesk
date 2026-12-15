@@ -7,7 +7,7 @@ Sürüm 8 · Sahip D · Güncel oda görünürlüğü, kişisel sayaç, heartbea
 - WebSocket adresi `/ws`. Yayın ortamında WSS kullanılır. Tarayıcı bağlantıları aynı origin veya `CORS_ORIGINS` içindeki açıkça belirtilen origin üzerinden açılır.
 - İstemci STOMP 1.2 `CONNECT` çerçevesinde `Authorization: Bearer <accessToken>` başlığını gönderir. Token URL'ye yazılmaz. HTTP el sıkışmasından sonra kimlik doğrulanır.
 - REST ve STOMP aynı `JwtDecoder` kullanır. JWT imzası, `iss` ve süre doğrulanır. Kimlik `sub` alanındaki kullanıcı UUID'sidir. Claim ve refresh davranışı [REST sözleşmesinde](openapi.yaml) tanımlanır.
-- Oda kanallarını `RoomAccessChecker.canAccess` tarafından erişimi doğrulanan kullanıcı dinleyebilir. PUBLIC odalar giriş yapmış kullanıcılara, PRIVATE odalar yalnızca üyelere açıktır. Oda kimliği küçük harfli UUID olarak yazılır. Kişisel sayaç için yalnızca `/user/queue/timers` adresi açıktır; kimlik JWT'den gelir. Wildcard, ham `/queue/...`, başka kullanıcı kimliği içeren ve diğer abonelik adresleri reddedilir.
+- Oda kanallarını `RoomAccessChecker.canAccess` tarafından erişimi doğrulanan kullanıcı dinleyebilir. PUBLIC odalar giriş yapmış kullanıcılara, PRIVATE odalar yalnızca üyelere açıktır. Oda kimliği küçük harfli UUID olarak yazılır. Kişisel kanal olarak yalnızca `/user/queue/timers` (sayaç) ve `/user/queue/points` (puan) adresleri açıktır; kimlik JWT'den gelir. Wildcard, ham `/queue/...`, başka kullanıcı kimliği içeren ve diğer abonelik adresleri reddedilir.
 - İstemci `CONNECT`, `SUBSCRIBE`, `UNSUBSCRIBE` ve `DISCONNECT` kullanır. Odaya katılma ve oturum heartbeat'i REST üzerinden yapılır. İstemciden `SEND` kabul edilmez.
 - Token süresi dolduğunda açık aboneliğe olay teslimi durur. Sonraki abonelik işlemi de reddedilir. İstemci access token'ı REST üzerinden yenileyip tekrar bağlanır ve abone olur. Üyelik teslim anında yeniden kontrol edilir. Bu kontrolün olumlu sonucu (kişi-oda) en çok 10 saniye hatırlanır (`app.websocket.access-cache-seconds`, 0 = her seferinde sorulur); `MEMBER_LEFT` ve `ROOM_DELETED` yayınında oda için hemen unutulur. Başka yoldan silinen üyelik (hesap silme) en geç bu süre sonunda teslimi keser. Olumsuz sonuç hiç hatırlanmaz, yani yeni katılan beklemez.
 - Token iptali: access token hesabın token sürümünü (`ver`) taşır. "Her yerden çık", şifre değişikliği/sıfırlama ve hesap silme bu sürümü artırır; o cihazdan çıkış (`DELETE /api/v1/auth/sessions/{id}`, diğer cihazlardan çıkış ya da logout) da token'ın oturumunu (`sid`) kapatır ve aynı sonucu doğurur; o andan sonra bağlantıya teslim durur, sonraki `SUBSCRIBE`/`UNSUBSCRIBE` `ERROR` `UNAUTHENTICATED` alır, eski token'la yeni `CONNECT` de reddedilir. İstemci REST'te 401 alıp oturumu kapatır (refresh token'ları da iptal edilmiştir).
@@ -154,6 +154,34 @@ Frontend entegrasyonu:
 4. Saniyeleri tarayıcıda `endsAt` ve REST `serverTime` değerlerinden hesaplayın. Sunucu her saniye yayın yapmaz. Süre bittiğinde `GET /timer` çağırın; mevcut servis ancak okuma veya komut geldiğinde faz geçişini işler. Bu teslim otomatik arka plan faz geçişi eklemez.
 
 Bu sürümle `TIMER_*` olayları oda `/events` kanalından kişisel kanala taşındı. REST uçları ve DTO'lar aynı kaldı. Eski oda kanalı tüketicileri kişisel sayaç için bu aboneliğe geçmelidir.
+
+## Kişisel puan
+
+`/user/queue/points` aynı kurallarla açılır (kimlik JWT'den, odada olmak gerekmez, başka kullanıcı almaz). Odak bloğu puan kazandırınca, puanı yazan veritabanı işlemi commit olduktan sonra tek `POINTS_AWARDED` olayı gelir. İşlem geri alınırsa (`STALE_VERSION`) olay gönderilmez. Uygun olmayan blok (odada ya da masada değil) ve aynı bloğun tekrarı olay üretmez.
+
+```json
+{
+  "schemaVersion": 1,
+  "eventId": "8b1f0f5e-2a43-4d1e-9a51-0c0b8d1f6b2e",
+  "type": "POINTS_AWARDED",
+  "userId": "21711231-00d4-4ffc-bc72-c96190465cf3",
+  "occurredAt": "2026-11-26T12:25:03Z",
+  "payload": {
+    "pointEventId": "5f0c3e62-7d0b-4c51-a7a4-3f7e3e0f2d11",
+    "kind": "FOCUS_BLOCK",
+    "points": 25,
+    "basePoints": 25,
+    "bonusPoints": 0,
+    "focusSeconds": 1500,
+    "preset": "25-5",
+    "earnedAt": "2026-11-26T12:25:00Z",
+    "totalPoints": 170,
+    "todayPoints": 60
+  }
+}
+```
+
+`earnedAt` bloğun bittiği an, `occurredAt` sunucunun fark ettiği an (blok geç okunduysa farklıdır). `totalPoints` ve `todayPoints` bu puan dahil `GET /api/v1/points/me` ile aynı değerlerdir. Bellek içi broker kaçırılan olayı saklamaz: yeniden bağlanınca `GET /points/me` okuyun.
 
 ## Yerel doğrulama
 

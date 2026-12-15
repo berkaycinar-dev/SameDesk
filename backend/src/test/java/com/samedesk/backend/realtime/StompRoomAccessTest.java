@@ -183,8 +183,21 @@ class StompRoomAccessTest {
     }
 
     @Test
+    void personalPointsQueueIsOpenLikeTheTimerQueue() {
+        when(rooms.canAccess(USER_ID, ROOM_ID)).thenReturn(false);
+        subscribe("/user/queue/points");
+        Message<?> event = queueEvent("/queue/points", SESSION_ID, "/user/queue/points");
+        assertThat(access.authorizeDelivery(event)).isSameAs(event);
+
+        // A points delivery must arrive on the points queue of this session, not under another queue's name.
+        assertThat(access.authorizeDelivery(queueEvent("/queue/timers", SESSION_ID, "/user/queue/points"))).isNull();
+        assertThat(access.authorizeDelivery(queueEvent("/queue/points", "another-session", "/user/queue/points")))
+                .isNull();
+    }
+
+    @Test
     void rejectsRawQueuesUserIdsWildcardsAndOtherPersonalChannels() {
-        for (String destination : new String[] {"/queue/timers", "/queue/timers-user" + SESSION_ID,
+        for (String destination : new String[] {"/queue/timers", "/queue/points", "/queue/timers-user" + SESSION_ID,
                 "/user/" + USER_ID + "/queue/timers", "/user/queue/**", "/user/queue/notifications"}) {
             assertThatThrownBy(() -> subscribe(destination)).isInstanceOf(AccessDeniedException.class);
         }
@@ -205,9 +218,13 @@ class StompRoomAccessTest {
     }
 
     private Message<?> timerEvent(String queueSession, String originalDestination) {
+        return queueEvent("/queue/timers", queueSession, originalDestination);
+    }
+
+    private Message<?> queueEvent(String queue, String queueSession, String originalDestination) {
         SimpMessageHeaderAccessor headers = SimpMessageHeaderAccessor.create(SimpMessageType.MESSAGE);
         headers.setSessionId(SESSION_ID);
-        headers.setDestination("/queue/timers-user" + queueSession);
+        headers.setDestination(queue + "-user" + queueSession);
         headers.setNativeHeader(SimpMessageHeaderAccessor.ORIGINAL_DESTINATION, originalDestination);
         return MessageBuilder.createMessage(new byte[0], headers.getMessageHeaders());
     }
