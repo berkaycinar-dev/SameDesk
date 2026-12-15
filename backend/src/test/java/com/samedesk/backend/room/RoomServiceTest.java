@@ -87,6 +87,15 @@ class RoomServiceTest {
         assertThat(res.myRole()).isEqualTo(RoomRole.OWNER);
         assertThat(res.inviteCode()).isNull();
         verify(members, never()).save(any());
+        // The lobby hears about a new public room, without anything only the owner sees.
+        ArgumentCaptor<Object> opened = ArgumentCaptor.forClass(Object.class);
+        verify(events).publishLobby(eq("ROOM_OPENED"), opened.capture());
+        assertThat(opened.getValue()).isInstanceOfSatisfying(RoomResponse.class, r -> {
+            assertThat(r.id()).isEqualTo(res.id());
+            assertThat(r.insideCount()).isZero();
+            assertThat(r.myRole()).isNull();
+            assertThat(r.inviteCode()).isNull();
+        });
     }
 
     @Test
@@ -98,6 +107,7 @@ class RoomServiceTest {
         assertThat(res.maxMembers()).isEqualTo(4);
         assertThat(res.memberCount()).isEqualTo(1);
         assertThat(res.inviteCode()).hasSize(8).matches("[A-HJ-NP-Z2-9]{8}");
+        verify(events, never()).publishLobby(any(), any()); // private rooms never reach the lobby
         ArgumentCaptor<RoomMember> member = ArgumentCaptor.forClass(RoomMember.class);
         verify(members).save(member.capture());
         assertThat(member.getValue().getRole()).isEqualTo(RoomRole.OWNER);
@@ -426,6 +436,7 @@ class RoomServiceTest {
         verify(members).deleteByRoomId(room.getId());
         verify(race, never()).left(any(), any());
         verify(events).publish(eq(room.getId().toString()), eq("ROOM_DELETED"), any());
+        verify(events).publishLobby(eq("ROOM_CLOSED"), any());
     }
 
     @Test

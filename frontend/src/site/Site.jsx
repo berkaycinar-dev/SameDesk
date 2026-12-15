@@ -26,6 +26,7 @@ import {
   fetchRoom,
   fetchRooms,
   forgetJoin,
+  fromApi,
   heartbeat,
   joinRoom,
   joinRoomByCode,
@@ -55,6 +56,8 @@ import { stageTimerOf, useTimerMode } from './timerMode'
 import { loadMyRoom } from './myRoom'
 import { docTitle, pageName } from './pageTitle'
 import { afterBeatError, timerTarget } from './roomPresence'
+import { LOBBY_TOPIC, ROOMS_QUEUE, applyLobbyEvent, removedFromRoom, withRenewedCode } from './liveRooms'
+import { createSiteRealtimeConnection } from '../realtime/siteConnection.js'
 import { LISTED_THEMES, THEMES } from '../rooms/themes'
 import LoadGuard from '../rooms/core/LoadGuard'
 import './theme.css'
@@ -918,6 +921,52 @@ export default function Site() {
     go('lobi', { force: true })
     say(t('Bu oda sahibi tarafından kapatıldı.'), 'warn')
   }
+  // Canlı bağlantı (STOMP, tek bağlantı): kişisel oda kuyruğu her zaman, herkese açık odaların lobisi yalnızca
+  // Lobi açıkken dinlenir. Kaçırılan olay beklenmez: bağlantı (yeniden) kurulunca liste REST'ten okunur.
+  //   /user/queue/rooms  REMOVED_FROM_ROOM: oda listeden ve geçmişten çıkar, içindeysen Lobi'ye dönülür, not görünür
+  //                      INVITE_CODE_RENEWED: sahibin öbür sekmesinde yeni kod görünür
+  //   /topic/lobby       oda açıldı / değişti / kapandı ve içerideki kişi sayısı değişimi
+  const live = useRef(null)
+  const lobbyOpen = page === 'lobi'
+  const lobbyOpenRef = useRef(lobbyOpen)
+  useEffect(() => {
+    lobbyOpenRef.current = lobbyOpen
+  }, [lobbyOpen])
+  const onRoomsQueue = useEffectEvent((event) => {
+    const removed = removedFromRoom(event)
+    if (removed) {
+      const inside = currentId === removed.roomId || (page === 'oda' && urlRoomId === removed.roomId)
+      forgetRoom(removed.roomId)
+      if (inside) go('lobi', { force: true })
+      say(removed.roomName ? t('Oda sahibi seni “{{name}}” odasından çıkardı.', { name: removed.roomName }) : t('Oda sahibi seni bir odadan çıkardı.'), 'warn')
+      return
+    }
+    setRooms((list) => withRenewedCode(list, event))
+  })
+  const onLobbyEvent = useEffectEvent((event) => setRooms((list) => applyLobbyEvent(list, event, fromApi)))
+  const resyncRooms = useEffectEvent(({ isCurrent }) => {
+    if (!lobbyOpenRef.current) return
+    fetchRooms()
+      .then((list) => {
+        if (isCurrent()) setRooms(list)
+      })
+      .catch(() => {})
+  })
+  useEffect(() => {
+    if (!userId || !readSession()) return undefined
+    const connection = createSiteRealtimeConnection({ onResync: resyncRooms })
+    connection.subscribe(ROOMS_QUEUE, onRoomsQueue)
+    live.current = connection
+    connection.start()
+    return () => {
+      live.current = null
+      void connection.stop()
+    }
+  }, [userId])
+  useEffect(() => {
+    if (!userId || !lobbyOpen) return undefined
+    return live.current?.subscribe(LOBBY_TOPIC, onLobbyEvent)
+  }, [userId, lobbyOpen])
   const changeAvatar = (next) => {
     setAvatar(next)
     return saveAvatar(next)

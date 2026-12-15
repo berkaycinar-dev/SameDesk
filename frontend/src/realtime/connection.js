@@ -1,5 +1,7 @@
 import { Client } from '@stomp/stompjs'
 
+// Kişisel kuyruklar ve herkese açık oda lobisi (sözleşme: contracts/stomp-messages.md).
+const FIXED_CHANNELS = new Set(['/user/queue/timers', '/user/queue/points', '/user/queue/rooms', '/topic/lobby'])
 const ROOM_CHANNEL = /^\/topic\/rooms\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/(events|presence)$/
 
 export function websocketUrl(apiUrl) {
@@ -191,7 +193,7 @@ export function createRealtimeConnection({
     },
     subscribe(destination, handler) {
       if (typeof handler !== 'function') throw new Error('Realtime subscription handler required')
-      if (destination !== '/user/queue/timers' && !ROOM_CHANNEL.test(destination)) {
+      if (!FIXED_CHANNELS.has(destination) && !ROOM_CHANNEL.test(destination)) {
         throw new Error('Unsupported realtime subscription')
       }
       const subscription = { destination, handler, wire: null }

@@ -101,6 +101,9 @@ export default {
   'Bu oda davetli. Girmek için oda sahibinden aldığın davet kodunu yaz.':
     'Это комната по приглашению. Введи код приглашения, полученный от владельца комнаты.',
   'Bu oda sahibi tarafından kapatıldı.': 'Владелец закрыл эту комнату.',
+  'Oda sahibi seni “{{name}}” odasından çıkardı.':
+    'Владелец убрал тебя из комнаты «{{name}}».',
+  'Oda sahibi seni bir odadan çıkardı.': 'Владелец убрал тебя из комнаты.',
   'Bu odada commit’ler puan sayılıyor. Girmek için önce GitHub hesabını bağla.':
     'В этой комнате коммиты приносят очки. Чтобы войти, сначала подключи аккаунт GitHub.',
   'Bu odaya girmek için SameDesk’i repolarına kur.': 'Установи SameDesk в свои репозитории, чтобы войти в эту комнату.',

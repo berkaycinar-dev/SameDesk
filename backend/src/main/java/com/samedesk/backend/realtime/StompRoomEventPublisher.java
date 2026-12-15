@@ -39,6 +39,20 @@ class StompRoomEventPublisher implements RoomEventPublisher {
                 clock.instant().toString(), payload));
     }
 
+    @Override
+    public void publishLobby(String eventType, Object payload) {
+        events.publishEvent(new LobbyEvent(1, UUID.randomUUID(), eventType, clock.instant().toString(), payload));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void broadcastLobby(LobbyEvent event) {
+        try {
+            messaging.convertAndSend(StompRoomAccess.LOBBY_DESTINATION, event);
+        } catch (MessagingException ex) {
+            log.warn("Lobby event could not be broadcast: id={}, type={}", event.eventId(), event.type());
+        }
+    }
+
     @TransactionalEventListener(fallbackExecution = true)
     void broadcast(RoomEvent event) {
         if (MemberLeftEvent.TYPE.equals(event.type()) || MemberRemovedEvent.TYPE.equals(event.type())
@@ -54,6 +68,9 @@ class StompRoomEventPublisher implements RoomEventPublisher {
                     event.eventId(), event.roomId(), event.type());
         }
     }
+
+    /** Same envelope as a room event, without a room: the lobby is one channel for all public rooms. */
+    record LobbyEvent(int schemaVersion, UUID eventId, String type, String occurredAt, Object payload) { }
 
     record RoomEvent(int schemaVersion, UUID eventId, String type, UUID roomId, String occurredAt, Object payload) { }
 }

@@ -28,7 +28,7 @@ live.start()
 
 Örnekteki `applyTimer`, `showConnectionState`, `showConnectionError`, `replaceMembers` ve `roomId` ekran tarafından sağlanır. `applyTimer`, mevcut durumdan daha düşük `version` uygulamamalıdır. Aynı bağlantı içinde birden fazla REST okuması çakışabileceği için ekran gerekirse okumaları birleştirir. `isCurrent()` yalnızca bağlantı neslinin hâlâ geçerli olduğunu söyler; çıkıştan/yeniden bağlantıdan önce başlatılmış geç yanıtların uygulanmasını önler.
 
-`subscribe()` bir kaldırma fonksiyonu döndürür. Kaldırılmış abonelik yeniden bağlantıda kurulmaz. Abone olunan kanallar yalnızca STOMP sözleşmesindeki oda `events`, `presence` ve kişisel `timers` kanallarıdır. İstemciye yayın yapma metodu sunulmaz.
+`subscribe()` bir kaldırma fonksiyonu döndürür. Kaldırılmış abonelik yeniden bağlantıda kurulmaz. Abone olunan kanallar yalnızca STOMP sözleşmesindeki oda `events`, `presence`, kişisel `timers`, `points`, `rooms` ve herkese açık odaların `/topic/lobby` kanallarıdır. Site (`Site.jsx`) tek bağlantı açar: `/user/queue/rooms` (odadan çıkarılma, davet kodu yenileme) her zaman, `/topic/lobby` yalnızca Lobi açıkken dinlenir; olayları `site/liveRooms.js` listeye uygular. İstemciye yayın yapma metodu sunulmaz.
 
 ## Bağlantı davranışı
 

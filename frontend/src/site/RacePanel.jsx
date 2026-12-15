@@ -44,10 +44,10 @@ export function RaceList({ race, failed, commits = false, avatars = {} }) {
             {e.rank}
           </span>
           <span className="person-chip" aria-hidden="true">
-            {avatars[e.userId] ? <PortraitShot avatar={avatars[e.userId]} size={64} framed={false} className="person-card__shot portrait-mini" /> : e.username[0]?.toLocaleUpperCase('tr')}
+            {avatars[e.userId] ? <PortraitShot avatar={avatars[e.userId]} size={64} framed={false} className="person-card__shot portrait-mini" /> : (e.displayName || e.username)[0]?.toLocaleUpperCase('tr')}
           </span>
           <span className="people__name">
-            {e.me ? RACE_COPY.me : e.username}
+            {e.me ? RACE_COPY.me : e.displayName || e.username}
             {e.rank === 1 && (
               <span className="race__lead">
                 <TrophyIcon size={12} />

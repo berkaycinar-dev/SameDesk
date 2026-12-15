@@ -3424,6 +3424,10 @@ components:
           format: uuid
         username:
           type: string
+        displayName:
+          type: string
+          nullable: true
+          description: The name shown instead of the user name (profile), null when not set. Same value the room's presence list shows.
         points:
           type: integer
         focusMinutes:
