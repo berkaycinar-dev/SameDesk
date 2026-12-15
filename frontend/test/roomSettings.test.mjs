@@ -43,3 +43,12 @@ test('seats cannot go below the people in the room', () => {
   assert.equal(minCapacity({ ...ROOM, access: 'public', insideCount: 5 }), 5)
   assert.equal(minCapacity({ access: 'public', insideCount: 0 }), 2)
 })
+
+test('the description is sent trimmed when it changes; an emptied one goes as "" (server removes it)', () => {
+  const same = { name: 'Oda', theme: 'library', capacity: 6, race: false, commitBonus: false }
+  const room = { ...ROOM, description: 'Sessiz çalışma' }
+  assert.deepEqual(settingsPatch(room, { ...same, description: ' Sessiz çalışma ' }), {})
+  assert.deepEqual(settingsPatch(room, { ...same, description: 'Tez haftası' }), { description: 'Tez haftası' })
+  assert.deepEqual(settingsPatch(room, { ...same, description: '   ' }), { description: '' })
+  assert.deepEqual(settingsPatch(ROOM, { ...same, description: '' }), {})
+})

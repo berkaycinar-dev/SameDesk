@@ -25,7 +25,11 @@ test('normalizeCode keeps its old behaviour for typed codes', () => {
 
 test('the preview keeps only what joining needs and knows when the room is full', () => {
   const p = previewFromApi({ name: 'Gece', theme: 'cabin', memberCount: 6, maxMembers: 6, raceEnabled: true, commitBonusEnabled: false, id: 'x' })
-  assert.deepEqual(p, { name: 'Gece', theme: 'cabin', members: 6, capacity: 6, full: true, race: true, commitBonus: false })
+  assert.deepEqual(p, { name: 'Gece', theme: 'cabin', members: 6, capacity: 6, full: true, race: true, commitBonus: false, description: '', sharedTimer: false })
+  // açıklama ve ortak sayaç sunucu gönderirse okunur
+  const more = previewFromApi({ name: 'A', description: ' Sessiz oda ', sharedTimer: true })
+  assert.equal(more.description, 'Sessiz oda')
+  assert.equal(more.sharedTimer, true)
   assert.equal(previewFromApi({ name: 'A', memberCount: 2, maxMembers: 6 }).full, false)
   assert.equal(previewFromApi({ name: 'A' }).theme, 'library')
 })

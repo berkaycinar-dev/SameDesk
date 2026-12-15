@@ -123,13 +123,13 @@ const SKIP_TEXT = {
 
 const AWAY_TEXT = tk('Siteden çıktığında sayaç duraklatıldı. Devam etmek için Başlat.')
 
-const PHASE_TEXT = {
+export const PHASE_TEXT = {
   break: (p) => t('Odak bloku bitti. {{break}} dakikalık mola başladı.', { break: p.break }),
   focus: (p) => t('Mola bitti. {{focus}} dakikalık odak bloku başladı.', { focus: p.focus }),
 }
 
 // Sekme arka plandayken gösterilen tarayıcı bildirimi (bkz. notify.js).
-const NOTIFY_TEXT = {
+export const NOTIFY_TEXT = {
   break: { get title() { return t('Mola zamanı') }, body: (p) => t('Odak bloku bitti. {{break}} dakika mola.', { break: p.break }) },
   focus: { get title() { return t('Odak zamanı') }, body: (p) => t('Mola bitti. {{focus}} dakikalık odak bloku başladı.', { focus: p.focus }) },
 }

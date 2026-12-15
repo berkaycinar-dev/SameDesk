@@ -58,7 +58,7 @@ import { stageTimerOf, useTimerMode } from './timerMode'
 import { loadMyRoom } from './myRoom'
 import { docTitle, pageName } from './pageTitle'
 import { afterBeatError, timerTarget } from './roomPresence'
-import { LOBBY_TOPIC, ROOMS_QUEUE, applyLobbyEvent, removedFromRoom, withRenewedCode } from './liveRooms'
+import { LOBBY_RESYNC, LOBBY_TOPIC, ROOMS_QUEUE, applyLobbyEvent, removedFromRoom, withRenewedCode } from './liveRooms'
 import { createSiteRealtimeConnection } from '../realtime/siteConnection.js'
 import { LISTED_THEMES, THEMES } from '../rooms/themes'
 import LoadGuard from '../rooms/core/LoadGuard'
@@ -947,9 +947,27 @@ export default function Site() {
     }
     setRooms((list) => withRenewedCode(list, event))
   })
-  const onLobbyEvent = useEffectEvent((event) => setRooms((list) => applyLobbyEvent(list, event, fromApi)))
+  // Lobi sayfası süzgeçli sayfasını aynı olaylarla günceller (LobbyPage: listenLobby). Küme ilk çizimden var:
+  // sayfanın effect'i Site'ınkinden önce çalışsa da dinleyici kaybolmaz.
+  const lobbyListeners = useRef(new Set())
+  const listenLobby = useCallback((fn) => {
+    lobbyListeners.current.add(fn)
+    return () => lobbyListeners.current.delete(fn)
+  }, [])
+  const onLobbyEvent = useEffectEvent((event) => {
+    setRooms((list) => applyLobbyEvent(list, event, fromApi))
+    lobbyListeners.current.forEach((fn) => fn(event))
+  })
+  // bağlantı yeniden kurulunca oda sayfası ortak sayacı REST'ten okur (useSharedRoomTimer: listenResync)
+  const resyncListeners = useRef(new Set())
+  const listenResync = useCallback((fn) => {
+    resyncListeners.current.add(fn)
+    return () => resyncListeners.current.delete(fn)
+  }, [])
   const resyncRooms = useEffectEvent(({ isCurrent }) => {
+    resyncListeners.current.forEach((fn) => fn())
     if (!lobbyOpenRef.current) return
+    lobbyListeners.current.forEach((fn) => fn(LOBBY_RESYNC))
     fetchRooms()
       .then((list) => {
         if (isCurrent()) setRooms(list)
@@ -1164,6 +1182,7 @@ export default function Site() {
                 key={route.param ?? ''}
                 code={route.param}
                 user={user}
+                isDark={isDark}
                 onJoin={enterByCode}
                 onAuth={(to) => {
                   // girişten / kayıttan sonra bu bağlantıya dönülür, katılma düğmesi orada
@@ -1189,6 +1208,7 @@ export default function Site() {
                 timerMode={timerMode}
                 onTimerModeChange={setTimerMode}
                 subscribeLive={subscribeLive}
+                listenResync={listenResync}
                 focusMode={focusMode}
                 onFocusModeChange={setFocusMode}
                 arriving={arriving}
@@ -1222,6 +1242,7 @@ export default function Site() {
                 onForget={(id) => setJoined(forgetJoin(user, id))}
                 onCreate={() => go('olustur')}
                 onRemove={(room) => setConfirm({ kind: room.myRole === 'OWNER' ? 'delete' : 'leave', room })}
+                listenLobby={listenLobby}
               />
             )}
           </Suspense>
@@ -1229,6 +1250,8 @@ export default function Site() {
         <RoomSettingsDialog
           room={settingsRoom}
           themes={LISTED_THEMES}
+          isDark={isDark}
+          github={github}
           minCapacity={settingsRoom ? minCapacity(settingsRoom, MIN_MEMBERS) : MIN_MEMBERS}
           maxCapacity={MAX_MEMBERS}
           toPatch={settingsPatch}

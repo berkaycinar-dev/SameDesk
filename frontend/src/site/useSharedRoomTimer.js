@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { chime } from './ambient'
 import { errorText } from './api'
+import { notifyPhase } from './notify'
 import { fetchRoomTimer, sendRoomTimerCommand } from './roomStore'
-import { elapsedOf, needsSettle, newerTimer, remainingOf, roomTimerFromEvent, sharedFlagFromEvent, timerFromApi, toggleCommand } from './sharedTimer'
-import { PRESETS } from './usePomodoro'
+import { elapsedOf, needsSettle, newerTimer, remainingOf, roomTimerFromEvent, sharedFlagFromEvent, timerFromApi, timerTransition, toggleCommand } from './sharedTimer'
+import { NOTIFY_TEXT, PHASE_TEXT, PRESETS } from './usePomodoro'
+import { t } from '../i18n/index.js'
 
 // Ortak oda sayacı (oda ayarı "Ortak sayaç"): sayacı yalnız oda sahibi yönetir, odadaki herkes aynı sayacı görür.
 // Sunucudaki sayaç tek doğrudur: açılışta ve ara ara REST'ten okunur, değişiklikler oda kanalından
@@ -20,13 +23,26 @@ const SETTLE_DELAY_MS = 400
 
 const noop = () => {}
 
+// Sahibin komutuyla olan değişim odadakilere ekran okuyucuyla duyurulur (sahibe değil: düğmeye kendi bastı).
+const SHARED_TEXT = {
+  get started() { return t('Ortak sayaç başladı.') },
+  get resumed() { return t('Ortak sayaç devam ediyor.') },
+  get paused() { return t('Ortak sayaç duraklatıldı.') },
+  get reset() { return t('Ortak sayaç sıfırlandı.') },
+  get break() { return t('Ortak sayaçta mola başladı.') },
+  get focus() { return t('Ortak sayaçta odak başladı.') },
+  get stopwatch() { return t('Ortak sayaç kronometreye geçti.') },
+  get pomodoro() { return t('Ortak sayaç pomodoroya geçti.') },
+}
+
 /**
  * room: sitenin oda biçimi ({ id, sharedTimer }). isOwner: odanın sahibi misin. subscribe(dest, handler):
- * canlı bağlantının aboneliği (yoksa yalnız REST). personal / personalStopwatch: kişisel sayaçlar; ortak sayaç
+ * canlı bağlantının aboneliği (yoksa yalnız REST). listenResync(fn): canlı bağlantı yeniden kurulunca fn çağrılır
+ * (kaçan olaylar için sayaç REST'ten okunur). personal / personalStopwatch: kişisel sayaçlar; ortak sayaç
  * açılınca çalışan kişisel sayaç duraklar, ortak sayaçta geçen odak dakikaları bugünkü sayımına eklenir.
  * Dönüş: { active, mode, timer, stopwatch, setMode, readOnly }.
  */
-export default function useSharedRoomTimer({ room, isOwner, subscribe, personal, personalStopwatch }) {
+export default function useSharedRoomTimer({ room, isOwner, subscribe, listenResync, personal, personalStopwatch }) {
   // oda içindeyken sahip ayarı değiştirirse (ROOM_UPDATED) bu tutulur; oda nesnesi değişince ona dönülür
   const [live, setLive] = useState({ prop: room.sharedTimer === true, flag: undefined })
   if (live.prop !== (room.sharedTimer === true)) setLive({ prop: room.sharedTimer === true, flag: undefined })
@@ -39,7 +55,11 @@ export default function useSharedRoomTimer({ room, isOwner, subscribe, personal,
 
   const apply = useCallback((r) => {
     const next = timerFromApi(r)
-    if (next) setState((cur) => newerTimer(cur, next))
+    if (!next) return
+    setState((cur) => newerTimer(cur, next))
+    // görünen süre yeni hâle göre hemen hesaplansın (now yalnız çalışırken tik atar; duraklatılmışken eski kalır
+    // ve başlarken bir an "25:17" gibi fazla süre görünürdü)
+    setNow(Date.now())
   }, [])
 
   const load = useCallback(() => {
@@ -50,6 +70,22 @@ export default function useSharedRoomTimer({ room, isOwner, subscribe, personal,
       })
   }, [roomId, apply])
 
+  // Bağlantı koptu ve geri geldi: aradaki sayaç olayları ve oda ayarı (ortak ↔ kişisel) kaçmış olabilir. Sayaç
+  // okunur; okunabiliyorsa oda ortak sayaçlıdır (SHARED_TIMER_OFF: değil).
+  useEffect(() => {
+    if (!listenResync) return undefined
+    return listenResync(() =>
+      fetchRoomTimer(roomId)
+        .then((r) => {
+          setLive((l) => ({ ...l, flag: true }))
+          apply(r)
+        })
+        .catch((e) => {
+          if (e?.code === 'SHARED_TIMER_OFF') setLive((l) => ({ ...l, flag: false }))
+        }),
+    )
+  }, [listenResync, roomId, apply])
+
   // oda kanalı: sayaç değişimi ve oda ayarının değişmesi (ortak ↔ kişisel)
   useEffect(() => {
     if (!subscribe) return undefined
@@ -58,7 +94,10 @@ export default function useSharedRoomTimer({ room, isOwner, subscribe, personal,
         const flag = sharedFlagFromEvent(event)
         if (flag !== undefined) setLive((l) => ({ ...l, flag }))
         const next = roomTimerFromEvent(event)
-        if (next) setState((cur) => newerTimer(cur, next))
+        if (next) {
+          setState((cur) => newerTimer(cur, next))
+          setNow(Date.now())
+        }
       })
     } catch {
       return undefined
@@ -154,6 +193,26 @@ export default function useSharedRoomTimer({ room, isOwner, subscribe, personal,
     c.minutes = minutes
   }, [active, state, elapsed, preset.focus, addFocus])
 
+  // Geçişler: odadakilere duyuru; aşama süresi dolarak geçtiyse herkese zil ve (sekme arka plandaysa) bildirim,
+  // kişisel sayaçtaki gibi (zil düzeyi ve bildirim tercihi ambient.js / notify.js'te).
+  const [announcement, setAnnouncement] = useState(null)
+  const seen = useRef(null)
+  useEffect(() => {
+    if (!state) return
+    const step = timerTransition(seen.current, state, Date.now())
+    seen.current = state
+    if (!step) return
+    const p = PRESETS.find((x) => x.id === state.preset) ?? PRESETS[0]
+    const natural = step.natural && (step.kind === 'break' || step.kind === 'focus')
+    if (natural) {
+      chime()
+      notifyPhase(NOTIFY_TEXT[step.kind].title, NOTIFY_TEXT[step.kind].body(p))
+    }
+    if (!natural && !readOnly) return
+    const text = natural ? PHASE_TEXT[step.kind](p) : step.kind === 'mode' ? SHARED_TEXT[state.mode] : SHARED_TEXT[step.kind]
+    setAnnouncement({ id: state.version, text })
+  }, [state, readOnly])
+
   const dismissNotice = useCallback(() => setError(null), [])
   const toggle = () => send(toggleCommand(state))
 
@@ -177,7 +236,7 @@ export default function useSharedRoomTimer({ room, isOwner, subscribe, personal,
     gain: null,
     dismissNotice,
     holdNotice: noop,
-    announcement: null,
+    announcement,
     shared: true,
     readOnly,
   }
@@ -192,6 +251,7 @@ export default function useSharedRoomTimer({ room, isOwner, subscribe, personal,
     reset: () => send('RESET'),
     takeBreak: () => phase === 'focus' && !fresh && send('SKIP'),
     endBreak: () => phase === 'break' && send('RESUME'),
+    announcement,
     shared: true,
     readOnly,
   }

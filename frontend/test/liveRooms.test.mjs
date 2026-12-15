@@ -66,3 +66,35 @@ test('bağlantı yöneticisi kişisel oda kuyruğuna ve lobiye abone olabilir, b
     assert.throws(() => connection.subscribe(bad, () => {}), /Unsupported/)
   }
 })
+
+test('lobi sayfası: güncelleme ve sayı yerinde, liste değişebilecekse yeniden istek', async () => {
+  const { lobbyPageEvent, LOBBY_RESYNC } = await import('../src/site/liveRooms.js')
+  const plain = { q: '', available: false, race: 'all', sort: 'NEWEST' }
+  const page = [room(A, { insideCount: 1 }), room(B)]
+  // ROOM_UPDATED: ad ve kapasite sayfada değişir; süzgeç yoksa yeniden istek yok
+  const up = lobbyPageEvent(page, { type: 'ROOM_UPDATED', payload: api(A, { name: 'Gece', maxMembers: 3, insideCount: 1 }) }, plain, fromApi)
+  assert.equal(up.rooms[0].name, 'Gece')
+  assert.equal(up.rooms[0].capacity, 3)
+  assert.equal(up.refetch, false)
+  // aramayla süzülmüşken ad değişince oda sonuçtan çıkabilir
+  assert.equal(lobbyPageEvent(page, { type: 'ROOM_UPDATED', payload: api(A) }, { ...plain, q: 'kü' }, fromApi).refetch, true)
+  assert.equal(lobbyPageEvent(page, { type: 'ROOM_UPDATED', payload: api(A) }, { ...plain, race: 'yes' }, fromApi).refetch, true)
+  // ROOM_COUNTS: sayfadaki sayı yerinde; yalnızca "boş yeri olanlar" ya da "en kalabalık" yeniden ister
+  const counts = { type: 'ROOM_COUNTS', payload: { rooms: [{ roomId: B, insideCount: 4 }, { roomId: 'baska', insideCount: 2 }] } }
+  const c = lobbyPageEvent(page, counts, plain, fromApi)
+  assert.equal(c.rooms[1].insideCount, 4)
+  assert.equal(c.refetch, false)
+  assert.equal(lobbyPageEvent(page, counts, { ...plain, available: true }, fromApi).refetch, true)
+  assert.equal(lobbyPageEvent(page, counts, { ...plain, sort: 'POPULAR' }, fromApi).refetch, true)
+  // açılan oda sayfaya eklenmez (sırayı sunucu verir), yeniden istenir; davetli oda yok sayılır
+  const opened = lobbyPageEvent(page, { type: 'ROOM_OPENED', payload: api('33333333-3333-3333-3333-333333333333') }, plain, fromApi)
+  assert.equal(opened.rooms, page)
+  assert.equal(opened.refetch, true)
+  assert.equal(lobbyPageEvent(page, { type: 'ROOM_OPENED', payload: api('x', { visibility: 'PRIVATE' }) }, plain, fromApi).refetch, false)
+  // kapanan oda hemen çıkar, toplam için yeniden istenir
+  const closed = lobbyPageEvent(page, { type: 'ROOM_CLOSED', payload: { roomId: A } }, plain, fromApi)
+  assert.deepEqual(closed.rooms.map((r) => r.id), [B])
+  assert.equal(closed.refetch, true)
+  assert.equal(lobbyPageEvent(page, LOBBY_RESYNC, plain, fromApi).refetch, true)
+  assert.equal(lobbyPageEvent(page, { type: 'BOGUS', payload: {} }, plain, fromApi).refetch, false)
+})

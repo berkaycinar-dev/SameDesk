@@ -70,3 +70,24 @@ test('room channel events', () => {
   assert.equal(sharedFlagFromEvent({ type: 'ROOM_UPDATED', payload: { name: 'x' } }), undefined)
   assert.equal(sharedFlagFromEvent(changed), undefined)
 })
+
+test('ortak sayaç geçişi: başlat, duraklat, devam, mola, sıfırla ve tür değişimi', async () => {
+  const { timerTransition } = await import('../src/site/sharedTimer.js')
+  const s = (extra) => ({ mode: 'pomodoro', phase: 'focus', status: 'idle', endAt: 0, version: 1, ...extra })
+  const idle = s({})
+  const run = s({ status: 'running', endAt: 10_000, version: 2 })
+  assert.deepEqual(timerTransition(idle, run, 0), { kind: 'started', natural: false })
+  const paused = s({ status: 'paused', version: 3 })
+  assert.deepEqual(timerTransition(run, paused, 1000), { kind: 'paused', natural: false })
+  assert.deepEqual(timerTransition(paused, s({ status: 'running', endAt: 20_000, version: 4 }), 1000), { kind: 'resumed', natural: false })
+  // süre dolarak molaya geçti: kendiliğinden (zil); sahip atladıysa değil
+  const brk = s({ status: 'running', phase: 'break', endAt: 15_000, version: 3 })
+  assert.deepEqual(timerTransition(run, brk, 10_100), { kind: 'break', natural: true })
+  assert.deepEqual(timerTransition(run, brk, 4000), { kind: 'break', natural: false })
+  assert.deepEqual(timerTransition(run, s({ version: 3 }), 2000), { kind: 'reset', natural: false })
+  assert.deepEqual(timerTransition(idle, s({ mode: 'stopwatch', version: 2 }), 0), { kind: 'mode', natural: false })
+  // ilk okuma, eski sürüm ve boştayken süre seçimi duyurulmaz
+  assert.equal(timerTransition(null, run, 0), null)
+  assert.equal(timerTransition(run, idle, 0), null)
+  assert.equal(timerTransition(idle, s({ version: 2, preset: '50-10' }), 0), null)
+})

@@ -101,3 +101,23 @@ export function toggleCommand(s) {
   if (s.status === 'idle') return 'START'
   return s.status === 'running' ? 'PAUSE' : 'RESUME'
 }
+
+// Aşama bitişinin "kendiliğinden" sayılması için pay: sunucunun SETTLED'ı bitişten biraz önce de gelebilir (saat farkı).
+const NATURAL_SLACK_MS = 2000
+
+/**
+ * Ortak sayaçta iki hâl arasındaki geçiş (ekran okuyucu duyurusu, zil ve bildirim için): { kind, natural } | null.
+ * kind: 'started' | 'resumed' | 'paused' | 'break' | 'focus' | 'reset' | 'mode'. natural: pomodoro aşaması süresi
+ * dolarak geçti (sahibin komutuyla değil); kişisel sayaçtaki gibi yalnız o zaman zil çalar. prev yoksa (ilk okuma)
+ * ya da duyurulacak bir şey yoksa (ör. boştayken süre seçimi) null.
+ */
+export function timerTransition(prev, next, now = Date.now()) {
+  if (!prev || !next || next.version <= prev.version) return null
+  if (next.mode !== prev.mode) return { kind: 'mode', natural: false }
+  const expired = prev.mode === 'pomodoro' && prev.status === 'running' && now >= prev.endAt - NATURAL_SLACK_MS
+  if (next.status === 'idle') return prev.status === 'idle' ? null : { kind: 'reset', natural: expired }
+  if (next.phase !== prev.phase) return { kind: next.phase, natural: expired }
+  if (next.status === prev.status) return null
+  if (next.status === 'paused') return { kind: 'paused', natural: false }
+  return { kind: prev.status === 'idle' ? 'started' : 'resumed', natural: false }
+}

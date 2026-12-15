@@ -43,5 +43,9 @@ export function previewFromApi(r) {
     full: capacity > 0 && members >= capacity,
     race: r?.raceEnabled === true,
     commitBonus: r?.commitBonusEnabled === true,
+    // shortcut: sunucunun önizlemesi (InvitePreviewResponse) bugün açıklama ve ortak sayacı göndermiyor; alanlar
+    // gelince kartta görünür. Sunucu eklemezse bu iki satır boş kalır.
+    description: typeof r?.description === 'string' ? r.description.trim() : '',
+    sharedTimer: r?.sharedTimer === true,
   }
 }

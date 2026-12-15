@@ -53,3 +53,36 @@ export function applyLobbyEvent(rooms, event, fromApi) {
       return rooms
   }
 }
+
+// Bağlantı yeniden kurulunca Site bu olayı lobi dinleyicilerine iletir: kaçan olaylar için liste yeniden okunur.
+export const LOBBY_RESYNC = { type: 'RESYNC' }
+
+/**
+ * Lobi'de gösterilen süzgeçli sayfaya canlı olayı uygular. Dönüş: { rooms, refetch }.
+ * rooms: sayfadaki odalar, yerinde güncel (ad, tema, kapasite, yarış, ortak sayaç ve içerideki sayı). Yeni oda
+ * buraya eklenmez; sayfanın sırası ve boyu sunucunundur. refetch: sayfanın üyeleri ya da toplamı değişmiş
+ * olabilir, sunucudan yeniden istenmeli: oda açıldı ya da kapandı; ad, yarış ya da kapasite süzgeci varken oda
+ * değişti; "boş yeri olanlar" ya da "en kalabalık" seçiliyken bir odanın sayısı değişti; bağlantı yeniden kuruldu.
+ * filters: { q, available, race, sort } (roomStore.DEFAULT_ROOM_FILTERS biçimi).
+ */
+export function lobbyPageEvent(rooms, event, filters, fromApi) {
+  const p = event?.payload
+  switch (event?.type) {
+    case 'RESYNC':
+      return { rooms, refetch: true }
+    case 'ROOM_OPENED':
+      return { rooms, refetch: isId(p?.id) && p.visibility === 'PUBLIC' }
+    case 'ROOM_CLOSED':
+      return { rooms: applyLobbyEvent(rooms, event, fromApi), refetch: isId(p?.roomId) }
+    case 'ROOM_UPDATED': {
+      const narrowed = Boolean(filters.q.trim()) || filters.race !== 'all' || filters.available
+      return { rooms: applyLobbyEvent(rooms, event, fromApi), refetch: isId(p?.id) && narrowed }
+    }
+    case 'ROOM_COUNTS': {
+      const changed = Array.isArray(p?.rooms) && p.rooms.length > 0
+      return { rooms: applyLobbyEvent(rooms, event, fromApi), refetch: changed && (filters.available || filters.sort === 'POPULAR') }
+    }
+    default:
+      return { rooms, refetch: false }
+  }
+}

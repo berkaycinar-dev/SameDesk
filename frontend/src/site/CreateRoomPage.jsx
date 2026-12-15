@@ -8,7 +8,7 @@ import { MIN_MEMBERS } from './roomStore'
 import { ThemeShot } from './RoomShot'
 import Dotted from './Dotted'
 import { ACCESS, ACCESS_IDS, sceneLabel } from './access'
-import { GithubIcon } from './RoomDialogs'
+import { CapacityStepper, CommitIcon, RaceIcon, SharedTimerIcon } from './RoomFormParts'
 import { GITHUB_COPY } from './github'
 import Notice from './Notice'
 import { t, tk } from '../i18n/index.js'
@@ -30,25 +30,6 @@ function AccessIcon({ id }) {
   )
 }
 
-// Puan yarışı seçeneğinin simgesi: kupa (açık; seçilince bir kez parlar) / çizgi (kapalı)
-function RaceIcon({ on }) {
-  const common = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }
-  if (!on)
-    return (
-      <svg {...common}>
-        <circle cx="12" cy="12" r="9" />
-        <path d="M8 12h8" />
-      </svg>
-    )
-  return (
-    <svg {...common} overflow="visible">
-      <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3" />
-      {/* seçilince bir kez parlayan ışınlar (site.css .race-spark) */}
-      <path className="race-spark" d="M12 -3v2.5M3 0l1.8 1.8M21 0l-1.8 1.8M-1 11h2.5M25 11h-2.5" />
-    </svg>
-  )
-}
-
 // Oda sayacı seçeneği: herkes kendi sayacıyla (varsayılan) ya da sahibin yönettiği tek ortak sayaç. Sonra oda
 // ayarlarından değişir.
 const TIMER_COPY = {
@@ -57,24 +38,6 @@ const TIMER_COPY = {
   get personalNote() { return t('Herkes kendi pomodorosunu ya da kronometresini kullanır.') },
   get shared() { return t('Ortak sayaç') },
   get sharedNote() { return t('Sayacı sen yönetirsin; odadaki herkes aynı sayaçla çalışır.') },
-}
-
-// Oda sayacı seçeneğinin simgesi: tek saat (kişisel) / saat ve kişiler (ortak)
-function SharedTimerIcon({ on }) {
-  const common = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }
-  if (!on)
-    return (
-      <svg {...common}>
-        <circle cx="12" cy="13" r="8" />
-        <path d="M12 9v4l2.5 2.5M10 2h4" />
-      </svg>
-    )
-  return (
-    <svg {...common}>
-      <circle cx="12" cy="9" r="6" />
-      <path d="M12 6v3l2 2M3 21a4 4 0 0 1 4-4M21 21a4 4 0 0 0-4-4M9 21a3 3 0 0 1 6 0" />
-    </svg>
-  )
 }
 
 // Puan yarışı ayarının metinleri. Puan kuralları sunucudadır (app.race); buradaki özet onlarla aynı.
@@ -110,17 +73,6 @@ const COMMIT_COPY = {
   get note() { return [GITHUB_COPY.rule, t('Odaya yalnızca GitHub’ı bağlı olanlar girebilir; kurmak için senin de bağlı olman gerekir.')] },
 }
 
-// Commit bonusu seçeneğinin simgesi: GitHub (açık) / çizgi (kapalı)
-function CommitIcon({ on }) {
-  if (on) return <GithubIcon size={20} />
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="9" />
-      <path d="M8 12h8" />
-    </svg>
-  )
-}
-
 const DEFAULT_THEME = 'library'
 const DEFAULT_CAPACITY = 4
 const FORM_ID = 'create-room-form'
@@ -132,32 +84,6 @@ const EMOJI_NOTE = tk('Tabelaya emoji yazılamaz; harf, rakam ve noktalama kulla
 
 // Oda oluşturulamadığında, sunucu bir neden vermediyse
 const FAILURE_TEXT = tk('Oda oluşturulamadı, beklenmeyen bir hata oldu. Seçimlerin duruyor; tekrar dene.')
-
-// Kapasite adım seçici: − / + ve kişi ikonları (dolu: oda kapasitesi, soluk: temanın üst sınırına kadar).
-function CapacityStepper({ value, max, onChange }) {
-  return (
-    <div className="stepper" role="group" aria-labelledby="capacity-label">
-      <button type="button" className="stepper__btn" onClick={() => onChange(value - 1)} disabled={value <= MIN_MEMBERS} aria-label={t('Bir kişi azalt')}>
-        <Icon name="minus" size={20} />
-      </button>
-      <div className="stepper__value">
-        <output className="stepper__count" aria-live="polite">
-          {value} <span>{t('kişilik')}</span>
-        </output>
-        <span className="stepper__people" aria-hidden="true">
-          {Array.from({ length: max }, (_, i) => (
-            <span key={i} className={i < value ? 'stepper__person stepper__person--on' : 'stepper__person'}>
-              <Icon name="body" size={15} />
-            </span>
-          ))}
-        </span>
-      </div>
-      <button type="button" className="stepper__btn" onClick={() => onChange(value + 1)} disabled={value >= max} aria-label={t('Bir kişi artır')}>
-        <Icon name="plus" size={20} />
-      </button>
-    </div>
-  )
-}
 
 // Oda oluşturma: seçilen odanın canlı 3D sahnesi sayfanın kahramanı; oda adı sahnenin üstüne asılı kapı
 // tabelasına yazılır. Kapasite / erişim / oluştur düğmesi sahnenin yanındaki rafta; tema kartları ikisinin
