@@ -25,6 +25,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,6 +46,8 @@ public class RoomService {
     static final int DEFAULT_MAX_MEMBERS = 8;
     static final String ROOM_NOT_FOUND = "ROOM_NOT_FOUND";
     public static final int MAX_OWNED_ROOMS = 3;
+    /** GET /rooms page size: the default is also the maximum, so a client that sends no size keeps getting up to this many. */
+    public static final int MAX_PAGE_SIZE = 100;
     public static final int MAX_JOINED_ROOMS = 5;
 
     /** No 0/O/1/I so a code read aloud or typed by hand is harder to get wrong. */
@@ -123,12 +128,38 @@ public class RoomService {
         return RoomResponse.of(room, memberCount, 0, RoomRole.OWNER);
     }
 
-    /** PUBLIC: all public rooms. MINE: rooms the caller created and private rooms they are a member of. */
+    /**
+     * PUBLIC: public rooms, newest first, one page (page below 0 becomes 0, size is clamped into 1..100).
+     * MINE: rooms the caller created and private rooms they are a member of; that list is short (room and join
+     * limits) so it is not paged.
+     */
     @Transactional(readOnly = true)
-    public List<RoomResponse> list(UUID userId, RoomScope scope) {
-        List<Room> found = scope == RoomScope.MINE
-                ? rooms.findMine(userId)
-                : rooms.findByVisibilityOrderByCreatedAtDesc(RoomVisibility.PUBLIC);
+    public RoomList list(UUID userId, RoomScope scope, int page, int size) {
+        return list(userId, scope, page, size, RoomQuery.ALL);
+    }
+
+    /** Same with the search of {@link RoomQuery} (PUBLIC only; MINE ignores it). */
+    @Transactional(readOnly = true)
+    public RoomList list(UUID userId, RoomScope scope, int page, int size, RoomQuery query) {
+        if (scope == RoomScope.MINE) {
+            return RoomList.whole(describe(userId, rooms.findMine(userId)));
+        }
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(Math.max(1, size), MAX_PAGE_SIZE);
+        Page<Room> found;
+        if (query == null || query.equals(RoomQuery.ALL)) {
+            Sort newestFirst = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
+            found = rooms.findByVisibility(RoomVisibility.PUBLIC, PageRequest.of(safePage, safeSize, newestFirst));
+        } else {
+            PageRequest paging = PageRequest.of(safePage, safeSize);
+            found = query.sortOrDefault() == RoomSort.POPULAR
+                    ? rooms.searchPublicPopular(query.namePattern(), query.raceMode(), query.available(), paging)
+                    : rooms.searchPublicNewest(query.namePattern(), query.raceMode(), query.available(), paging);
+        }
+        return new RoomList(describe(userId, found.getContent()), found.getTotalElements(), safePage, safeSize);
+    }
+
+    private List<RoomResponse> describe(UUID userId, List<Room> found) {
         if (found.isEmpty()) {
             return List.of();
         }

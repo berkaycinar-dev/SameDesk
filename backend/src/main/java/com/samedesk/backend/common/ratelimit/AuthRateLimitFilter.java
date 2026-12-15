@@ -1,5 +1,6 @@
 package com.samedesk.backend.common.ratelimit;
 
+import com.samedesk.backend.common.observability.SecurityMetrics;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -39,13 +40,19 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
 
     private final RateLimitProperties props;
     private final FixedWindowRateLimiter limiter;
+    private final SecurityMetrics metrics;
     private final AntPathMatcher matcher = new AntPathMatcher();
     /** Paths with a wildcard, checked after the exact ones. */
     private final List<String> patterns;
 
     public AuthRateLimitFilter(RateLimitProperties props, FixedWindowRateLimiter limiter) {
+        this(props, limiter, SecurityMetrics.noop());
+    }
+
+    public AuthRateLimitFilter(RateLimitProperties props, FixedWindowRateLimiter limiter, SecurityMetrics metrics) {
         this.props = props;
         this.limiter = limiter;
+        this.metrics = metrics;
         this.patterns = props.limits().keySet().stream().filter(p -> p.contains("*")).sorted().toList();
     }
 
@@ -72,6 +79,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             retryAfter = limiter.tryAcquire("GET " + path + "|" + clientIp(request), props.readLimits().get(path));
         }
         boolean write = !READ_METHODS.contains(request.getMethod());
+        boolean ipLimited = retryAfter > 0;
         if (retryAfter == 0 && write && props.userWrites() > 0) {
             String user = signedInUser();
             if (user != null) {
@@ -81,6 +89,11 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
         if (retryAfter == 0) {
             chain.doFilter(request, response);
             return;
+        }
+        if (ipLimited) {
+            metrics.rateLimitedByIp();
+        } else {
+            metrics.rateLimitedByUser();
         }
         response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
         response.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(retryAfter));

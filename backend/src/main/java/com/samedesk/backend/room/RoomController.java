@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -21,6 +22,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/rooms")
 public class RoomController {
 
+    static final String TOTAL_COUNT = "X-Total-Count";
+    static final String PAGE = "X-Page";
+    static final String PAGE_SIZE = "X-Page-Size";
+
     private final RoomService roomService;
 
     public RoomController(RoomService roomService) {
@@ -28,9 +33,22 @@ public class RoomController {
     }
 
     @GetMapping
-    public List<RoomResponse> list(@AuthenticationPrincipal Jwt jwt,
-                                   @RequestParam(defaultValue = "PUBLIC") RoomScope scope) {
-        return roomService.list(userId(jwt), scope);
+    public ResponseEntity<List<RoomResponse>> list(@AuthenticationPrincipal Jwt jwt,
+                                                   @RequestParam(defaultValue = "PUBLIC") RoomScope scope,
+                                                   @RequestParam(defaultValue = "0") int page,
+                                                   @RequestParam(defaultValue = "" + RoomService.MAX_PAGE_SIZE) int size,
+                                                   @RequestParam(required = false) String q,
+                                                   @RequestParam(defaultValue = "false") boolean available,
+                                                   @RequestParam(required = false) Boolean race,
+                                                   @RequestParam(required = false) RoomSort sort) {
+        RoomQuery query = new RoomQuery(q, available, race, sort);
+        RoomList found = roomService.list(userId(jwt), scope, page, size, query);
+        // The body stays an array so existing clients keep working; the paging position is in the headers.
+        return ResponseEntity.ok()
+                .header(TOTAL_COUNT, Long.toString(found.totalItems()))
+                .header(PAGE, Integer.toString(found.page()))
+                .header(PAGE_SIZE, Integer.toString(found.size()))
+                .body(found.items());
     }
 
     @PostMapping

@@ -57,4 +57,7 @@ services:
         sync: false
       - key: APP_URL
         value: https://samedesk.vercel.app
+      # Bearer token for GET /actuator/prometheus (metrics). Empty = the path answers 404. See backend/OPERATIONS.md.
+      - key: METRICS_TOKEN
+        sync: false
       # Do not add JAVA_TOOL_OPTIONS here: it would replace the JVM flags in the Dockerfile.

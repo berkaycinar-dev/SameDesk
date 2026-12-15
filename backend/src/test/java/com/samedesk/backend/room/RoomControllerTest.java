@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.samedesk.backend.common.error.BusinessRuleException;
@@ -96,17 +97,48 @@ class RoomControllerTest {
 
     @Test
     void listDefaultsToPublicScope() throws Exception {
-        when(roomService.list(ME, RoomScope.PUBLIC)).thenReturn(List.of(sample(null, null)));
+        when(roomService.list(ME, RoomScope.PUBLIC, 0, 100, RoomQuery.ALL))
+                .thenReturn(new RoomList(List.of(sample(null, null)), 1, 0, 100));
 
         mockMvc.perform(get("/api/v1/rooms"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].name").value("Algoritma"));
-        verify(roomService).list(ME, RoomScope.PUBLIC);
+        verify(roomService).list(ME, RoomScope.PUBLIC, 0, 100, RoomQuery.ALL);
+    }
+
+    @Test
+    void listKeepsTheBodyAnArrayAndPutsThePagingInHeaders() throws Exception {
+        when(roomService.list(ME, RoomScope.PUBLIC, 2, 10, RoomQuery.ALL))
+                .thenReturn(new RoomList(List.of(sample(null, null)), 31, 2, 10));
+
+        mockMvc.perform(get("/api/v1/rooms").param("page", "2").param("size", "10"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Total-Count", "31"))
+                .andExpect(header().string("X-Page", "2"))
+                .andExpect(header().string("X-Page-Size", "10"))
+                .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void listPassesTheSearchAndFiltersOn() throws Exception {
+        RoomQuery wanted = new RoomQuery("odak", true, false, RoomSort.POPULAR);
+        when(roomService.list(ME, RoomScope.PUBLIC, 0, 100, wanted)).thenReturn(new RoomList(List.of(), 0, 0, 100));
+
+        mockMvc.perform(get("/api/v1/rooms").param("q", "odak").param("available", "true")
+                        .param("race", "false").param("sort", "POPULAR"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Total-Count", "0"));
+        verify(roomService).list(ME, RoomScope.PUBLIC, 0, 100, wanted);
+    }
+
+    @Test
+    void listRefusesAnUnknownSort() throws Exception {
+        mockMvc.perform(get("/api/v1/rooms").param("sort", "RANDOM")).andExpect(status().isBadRequest());
     }
 
     @Test
     void listAcceptsMineScope() throws Exception {
-        when(roomService.list(ME, RoomScope.MINE)).thenReturn(List.of());
+        when(roomService.list(ME, RoomScope.MINE, 0, 100, RoomQuery.ALL)).thenReturn(new RoomList(List.of(), 0, 0, 0));
 
         mockMvc.perform(get("/api/v1/rooms").param("scope", "MINE"))
                 .andExpect(status().isOk())

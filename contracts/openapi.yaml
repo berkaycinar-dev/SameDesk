@@ -873,8 +873,22 @@ paths:
       operationId: listRooms
       summary: List rooms
       description: |
-        `scope=PUBLIC` (default): all public rooms, newest first.
-        `scope=MINE`: rooms the signed-in user belongs to (public and private).
+        `scope=PUBLIC` (default): public rooms, newest first, one page at a time.
+        `scope=MINE`: rooms the signed-in user belongs to (public and private); short list, never paged.
+
+        **Paging (PUBLIC).** The response body is still a plain array, as before; the position is in the
+        headers `X-Total-Count` (all public rooms), `X-Page` and `X-Page-Size`. `page` counts from 0 and a
+        value below 0 becomes 0; `size` is clamped into 1..100 and defaults to 100, so a client that sends
+        neither parameter gets the first 100 rooms (everything, while there are at most 100). A client that
+        wants more reads `X-Total-Count` and asks for `page=1`, `page=2`, ... Rooms are ordered by creation
+        time, newest first, ties by id, so pages do not overlap. For `scope=MINE` the headers are sent too
+        (`X-Page` 0, `X-Page-Size` = number of rooms).
+
+        **Search and filters (PUBLIC only; all optional and combinable, ignored for `scope=MINE`).** `q`: part of
+        the room name, any case (`%` and `_` are ordinary characters). `available=true`: only rooms with a free
+        seat (people inside fewer than `maxMembers`). `race=true` / `race=false`: only rooms with / without a
+        score race (leave out for both). `sort`: `NEWEST` (default) or `POPULAR` (most people inside first, then
+        newest). `X-Total-Count` counts the rooms that match. An unknown `sort` value is a 400.
       security:
         - bearerAuth: []
       parameters:
@@ -885,9 +899,68 @@ paths:
             type: string
             enum: [PUBLIC, MINE]
             default: PUBLIC
+        - name: page
+          in: query
+          required: false
+          description: Page number from 0. Ignored for `scope=MINE`.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          required: false
+          description: Rooms per page, clamped into 1..100. Ignored for `scope=MINE`.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 100
+        - name: q
+          in: query
+          required: false
+          description: Part of the room name (any case). Public rooms only.
+          schema:
+            type: string
+            maxLength: 60
+        - name: available
+          in: query
+          required: false
+          description: "`true` = only rooms with a free seat. Public rooms only."
+          schema:
+            type: boolean
+            default: false
+        - name: race
+          in: query
+          required: false
+          description: "`true` = only rooms with a score race, `false` = only rooms without. Public rooms only."
+          schema:
+            type: boolean
+        - name: sort
+          in: query
+          required: false
+          description: "`POPULAR` = most people inside first, then newest. Public rooms only."
+          schema:
+            type: string
+            enum: [NEWEST, POPULAR]
+            default: NEWEST
       responses:
         "200":
           description: Rooms (empty array if none)
+          headers:
+            X-Total-Count:
+              description: Number of rooms matching the query, over all pages.
+              schema:
+                type: integer
+                format: int64
+            X-Page:
+              description: The page returned (from 0).
+              schema:
+                type: integer
+            X-Page-Size:
+              description: The page size used (after clamping).
+              schema:
+                type: integer
           content:
             application/json:
               schema:

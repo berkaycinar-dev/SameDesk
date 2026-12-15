@@ -53,7 +53,8 @@ class AuthServiceTest {
         RateLimitProperties props = new RateLimitProperties(true, 60, "", 1, Map.of(), LOGIN_PER_EMAIL, 900, 0);
         LoginAttemptLimiter loginLimiter = new LoginAttemptLimiter(props, new FixedWindowRateLimiter(clock, 900));
         service = new AuthService(users, encoder, tokens, clock, loginLimiter,
-                mock(org.springframework.context.ApplicationEventPublisher.class));
+                mock(org.springframework.context.ApplicationEventPublisher.class),
+                com.samedesk.backend.common.observability.SecurityMetrics.noop());
     }
 
     @Test

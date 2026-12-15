@@ -333,9 +333,13 @@ class RoomSessionServiceTest {
     @Test
     void closeStaleClosesWithTimeoutReason() {
         Instant cutoff = NOW.minusSeconds(60);
-        when(sessions.closeStale(cutoff, SessionEndReason.TIMEOUT)).thenReturn(2);
+        RoomSession a = new RoomSession(ROOM, ME, NOW.minusSeconds(300));
+        RoomSession b = new RoomSession(ROOM, UUID.randomUUID(), NOW.minusSeconds(200));
+        when(sessions.findStaleForUpdate(cutoff)).thenReturn(List.of(a, b));
 
         assertThat(service.closeStale(cutoff)).isEqualTo(2);
+        assertThat(a.getEndReason()).isEqualTo(SessionEndReason.TIMEOUT);
+        assertThat(b.getEndReason()).isEqualTo(SessionEndReason.TIMEOUT);
     }
 
     // ---------- helpers ----------

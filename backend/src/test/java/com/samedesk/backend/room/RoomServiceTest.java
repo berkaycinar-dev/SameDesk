@@ -454,11 +454,12 @@ class RoomServiceTest {
     void listFillsCountsAndMyRoleWithOneLookupEach() {
         Room a = room(RoomVisibility.PUBLIC, null, 8);
         Room b = room(RoomVisibility.PUBLIC, null, 8);
-        when(rooms.findByVisibilityOrderByCreatedAtDesc(RoomVisibility.PUBLIC)).thenReturn(List.of(a, b));
+        when(rooms.findByVisibility(eq(RoomVisibility.PUBLIC), any(org.springframework.data.domain.Pageable.class)))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(a, b)));
         when(sessions.countInsideByRoomIds(anyCollection())).thenReturn(List.of(count(a.getId(), 3)));
 
-        List<RoomResponse> asOwner = service.list(OTHER, RoomScope.PUBLIC);
-        List<RoomResponse> asGuest = service.list(ME, RoomScope.PUBLIC);
+        List<RoomResponse> asOwner = service.list(OTHER, RoomScope.PUBLIC, 0, 100).items();
+        List<RoomResponse> asGuest = service.list(ME, RoomScope.PUBLIC, 0, 100).items();
 
         assertThat(asOwner).hasSize(2);
         assertThat(asOwner.get(0).insideCount()).isEqualTo(3);
@@ -475,22 +476,41 @@ class RoomServiceTest {
         when(members.findByUserIdAndRoomIdIn(eq(ME), anyCollection()))
                 .thenReturn(List.of(new RoomMember(a.getId(), ME, RoomRole.MEMBER, NOW, 1)));
 
-        List<RoomResponse> res = service.list(ME, RoomScope.MINE);
+        List<RoomResponse> res = service.list(ME, RoomScope.MINE, 0, 100).items();
 
         assertThat(res).singleElement().satisfies(r -> {
             assertThat(r.memberCount()).isEqualTo(2);
             assertThat(r.myRole()).isEqualTo(RoomRole.MEMBER);
             assertThat(r.inviteCode()).isNull();
         });
-        verify(rooms, never()).findByVisibilityOrderByCreatedAtDesc(any());
+        verify(rooms, never()).findByVisibility(any(), any());
     }
 
     @Test
     void listWithNoRoomsSkipsOtherQueries() {
-        when(rooms.findByVisibilityOrderByCreatedAtDesc(RoomVisibility.PUBLIC)).thenReturn(List.of());
+        when(rooms.findByVisibility(eq(RoomVisibility.PUBLIC), any(org.springframework.data.domain.Pageable.class)))
+                .thenReturn(org.springframework.data.domain.Page.empty());
 
-        assertThat(service.list(ME, RoomScope.PUBLIC)).isEmpty();
+        assertThat(service.list(ME, RoomScope.PUBLIC, 0, 100).items()).isEmpty();
         verify(members, never()).countByRoomIds(any());
+    }
+
+    @Test
+    void listClampsPageAndSizeAndReportsTheTotal() {
+        Room a = room(RoomVisibility.PUBLIC, null, 8);
+        when(rooms.findByVisibility(eq(RoomVisibility.PUBLIC), any(org.springframework.data.domain.Pageable.class)))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(a),
+                        org.springframework.data.domain.PageRequest.of(0, 100), 205));
+
+        RoomList list = service.list(ME, RoomScope.PUBLIC, -3, 5000);
+
+        assertThat(list.page()).isZero();
+        assertThat(list.size()).isEqualTo(100);
+        assertThat(list.totalItems()).isEqualTo(205);
+        var paging = org.mockito.ArgumentCaptor.forClass(org.springframework.data.domain.Pageable.class);
+        verify(rooms).findByVisibility(eq(RoomVisibility.PUBLIC), paging.capture());
+        assertThat(paging.getValue().getPageSize()).isEqualTo(100);
+        assertThat(paging.getValue().getSort().toString()).contains("createdAt: DESC");
     }
 
     /** A private room owned by OTHER that ME is about to join with code CODE2345 (memberCount members now). */
