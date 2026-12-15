@@ -70,7 +70,7 @@ Build arg'larına parola veya token eklemeyin.
    Main'e girmiş migration dosyalarını değiştirmeyin. Kolon silme/yeniden adlandırma gibi
    uyumsuz işlemlerde önce geçiş planı gereklidir.
 4. Gerçek veriye dokunan yayında mevcut yedeğin ve geri yükleme yolunun kullanılabilirliğini
-   kontrol edin. Bu kılavuz yedek oluşturmaz; harici yedek depolaması henüz kurulmamıştır.
+   kontrol edin. Günlük harici yedek ve geri yükleme yolu: `BACKUP_RESTORE.md` → "Canlı yedek".
 
 ## Yayın sonrası kontrol
 

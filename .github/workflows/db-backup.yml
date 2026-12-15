@@ -1,0 +1,212 @@
+# Canlı veritabanının günlük şifreli yedeği ve aylık geri yükleme denemesi.
+# Kurulum ve gereken secret'lar: backend/BACKUP_RESTORE.md → "Canlı yedek".
+# Zamanlanmış çalışma `BACKUP_ENABLED` repo değişkeni `true` olana kadar atlanır;
+# elle çalıştırma (workflow_dispatch) her zaman çalışır.
+name: Database backup
+
+on:
+  schedule:
+    # Her gün 02:30 UTC: yedek.
+    - cron: '30 2 * * *'
+    # Her ayın 1'i 04:00 UTC: son yedeği geri yükleme denemesi.
+    - cron: '0 4 1 * *'
+  workflow_dispatch:
+    inputs:
+      task:
+        description: 'backup ya da restore-check'
+        required: true
+        default: backup
+        type: choice
+        options:
+          - backup
+          - restore-check
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+env:
+  # Neon'daki sunucu sürümünden küçük olmamalı; pg_dump 17 eski sürümleri de okur.
+  PG_MAJOR: '17'
+  BACKUP_PREFIX: samedesk/daily
+  BACKUP_RETENTION_DAYS: '30'
+
+jobs:
+  backup:
+    name: Dump, encrypt and upload
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '30 2 * * *' && vars.BACKUP_ENABLED == 'true')
+      || (github.event_name == 'workflow_dispatch' && inputs.task == 'backup')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
+      BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+      BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ${{ vars.BACKUP_S3_REGION || 'auto' }}
+    steps:
+      - name: Check required secrets
+        run: |
+          missing=()
+          for name in BACKUP_DATABASE_URL BACKUP_AGE_RECIPIENT BACKUP_S3_BUCKET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+            [ -n "${!name}" ] || missing+=("$name")
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Eksik secret: ${missing[*]} (AWS_* adları BACKUP_S3_* secret'larından gelir)"
+            exit 1
+          fi
+
+      - name: Install pg_dump and age
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql-common age
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q "postgresql-client-$PG_MAJOR"
+          "/usr/lib/postgresql/$PG_MAJOR/bin/pg_dump" --version
+
+      - name: Dump and encrypt
+        run: |
+          set -euo pipefail
+          umask 077
+          stamp=$(date -u +%Y-%m-%dT%H%M%SZ)
+          echo "BACKUP_NAME=samedesk-$stamp.dump.age" >> "$GITHUB_ENV"
+          # Şifrelenmemiş döküm diske yazılmaz: pg_dump çıktısı doğrudan age'e akar.
+          "/usr/lib/postgresql/$PG_MAJOR/bin/pg_dump" \
+              --format=custom --no-owner --no-acl \
+              --dbname="$BACKUP_DATABASE_URL" \
+            | age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" --output "samedesk-$stamp.dump.age"
+          size=$(stat -c %s "samedesk-$stamp.dump.age")
+          # Boş ya da hatalı döküm yüklenmesin (custom biçim başlığı + şifreleme ek yükü).
+          if [ "$size" -lt 2048 ]; then
+            echo "::error::Yedek beklenmedik derecede küçük: $size bayt"
+            exit 1
+          fi
+          sha256sum "samedesk-$stamp.dump.age" | tee "samedesk-$stamp.dump.age.sha256"
+          echo "Boyut: $size bayt"
+
+      - name: Upload
+        run: |
+          set -euo pipefail
+          endpoint=()
+          [ -n "$BACKUP_S3_ENDPOINT" ] && endpoint=(--endpoint-url "$BACKUP_S3_ENDPOINT")
+          aws "${endpoint[@]}" s3 cp --only-show-errors "$BACKUP_NAME" "s3://$BACKUP_S3_BUCKET/$BACKUP_PREFIX/$BACKUP_NAME"
+          aws "${endpoint[@]}" s3 cp --only-show-errors "$BACKUP_NAME.sha256" "s3://$BACKUP_S3_BUCKET/$BACKUP_PREFIX/$BACKUP_NAME.sha256"
+
+      - name: Delete backups older than retention
+        run: |
+          set -euo pipefail
+          endpoint=()
+          [ -n "$BACKUP_S3_ENDPOINT" ] && endpoint=(--endpoint-url "$BACKUP_S3_ENDPOINT")
+          cutoff=$(date -u -d "-$BACKUP_RETENTION_DAYS days" +%Y-%m-%d)
+          # Dosya adındaki tarihe göre; bugünkü yedek hiçbir zaman silinmez.
+          { aws "${endpoint[@]}" s3 ls "s3://$BACKUP_S3_BUCKET/$BACKUP_PREFIX/" || true; } \
+            | awk '{print $4}' \
+            | while read -r key; do
+                day=$(echo "$key" | sed -n 's/^samedesk-\([0-9-]\{10\}\)T.*/\1/p')
+                if [ -n "$day" ] && [[ "$day" < "$cutoff" ]]; then
+                  aws "${endpoint[@]}" s3 rm --only-show-errors "s3://$BACKUP_S3_BUCKET/$BACKUP_PREFIX/$key"
+                  echo "Silindi: $key"
+                fi
+              done
+
+  restore-check:
+    name: Restore latest backup into a throwaway database
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '0 4 1 * *' && vars.BACKUP_ENABLED == 'true')
+      || (github.event_name == 'workflow_dispatch' && inputs.task == 'restore-check')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    services:
+      postgres:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_DB: restored
+          POSTGRES_USER: restore
+          POSTGRES_PASSWORD: restore-check-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U restore -d restored"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    env:
+      BACKUP_AGE_IDENTITY: ${{ secrets.BACKUP_AGE_IDENTITY }}
+      BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+      BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ${{ vars.BACKUP_S3_REGION || 'auto' }}
+      PGPASSWORD: restore-check-only
+    steps:
+      - name: Check required secrets
+        run: |
+          missing=()
+          for name in BACKUP_AGE_IDENTITY BACKUP_S3_BUCKET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+            [ -n "${!name}" ] || missing+=("$name")
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Eksik secret: ${missing[*]}"
+            exit 1
+          fi
+
+      - name: Install pg_restore and age
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql-common age
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q "postgresql-client-$PG_MAJOR"
+
+      - name: Download, verify and decrypt latest backup
+        run: |
+          set -euo pipefail
+          umask 077
+          endpoint=()
+          [ -n "$BACKUP_S3_ENDPOINT" ] && endpoint=(--endpoint-url "$BACKUP_S3_ENDPOINT")
+          latest=$({ aws "${endpoint[@]}" s3 ls "s3://$BACKUP_S3_BUCKET/$BACKUP_PREFIX/" || true; } \
+            | awk '{print $4}' | { grep '\.dump\.age$' || true; } | sort | tail -n 1)
+          if [ -z "$latest" ]; then
+            echo "::error::Yedek bulunamadı"
+            exit 1
+          fi
+          echo "Son yedek: $latest"
+          aws "${endpoint[@]}" s3 cp --only-show-errors "s3://$BACKUP_S3_BUCKET/$BACKUP_PREFIX/$latest" backup.dump.age
+          aws "${endpoint[@]}" s3 cp --only-show-errors "s3://$BACKUP_S3_BUCKET/$BACKUP_PREFIX/$latest.sha256" backup.sha256
+          [ "$(cut -d' ' -f1 backup.sha256)" = "$(sha256sum backup.dump.age | cut -d' ' -f1)" ]
+          printf '%s\n' "$BACKUP_AGE_IDENTITY" > identity.txt
+          age --decrypt --identity identity.txt --output backup.dump backup.dump.age
+          rm -f identity.txt backup.dump.age
+          "/usr/lib/postgresql/$PG_MAJOR/bin/pg_restore" --list backup.dump > /dev/null
+
+      - name: Restore and check row counts
+        run: |
+          set -euo pipefail
+          "/usr/lib/postgresql/$PG_MAJOR/bin/pg_restore" \
+            --exit-on-error --single-transaction --no-owner --no-acl \
+            --host=127.0.0.1 --username=restore --dbname=restored backup.dump
+          psql() { "/usr/lib/postgresql/$PG_MAJOR/bin/psql" --host=127.0.0.1 --username=restore --dbname=restored -v ON_ERROR_STOP=1 -At "$@"; }
+          echo "Son Flyway sürümü: $(psql -c "select max(version::int) from flyway_schema_history where success")"
+          for table in users rooms room_sessions point_events; do
+            echo "$table: $(psql -c "select count(*) from $table")"
+          done
+          users=$(psql -c "select count(*) from users")
+          if [ "$users" -lt 1 ]; then
+            echo "::error::Geri yüklenen veritabanında kullanıcı yok"
+            exit 1
+          fi
+
+      - name: Remove decrypted dump
+        if: always()
+        run: rm -f backup.dump identity.txt backup.dump.age
