@@ -61,6 +61,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
+    @ExceptionHandler(ServiceUnavailableException.class)
+    public ProblemDetail handleServiceUnavailable(ServiceUnavailableException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
+        problem.setTitle("Service unavailable");
+        problem.setProperty("code", ex.getCode());
+        return problem;
+    }
+
     /** Same body and Retry-After header as the per-IP limit in AuthRateLimitFilter. */
     @ExceptionHandler(RateLimitedException.class)
     public ResponseEntity<ProblemDetail> handleRateLimited(RateLimitedException ex) {

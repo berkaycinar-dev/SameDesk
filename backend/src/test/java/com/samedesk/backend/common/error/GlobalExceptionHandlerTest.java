@@ -54,6 +54,11 @@ class GlobalExceptionHandlerTest {
             throw new DataIntegrityViolationException("duplicate key value violates unique constraint \"secret_idx\"");
         }
 
+        @GetMapping("/probe/off")
+        String off() {
+            throw new ServiceUnavailableException("MAIL_DISABLED", "E-mail is not set up on this server.");
+        }
+
         @GetMapping("/probe/boom")
         String boom() {
             throw new IllegalStateException("internal detail that must not leak");
@@ -137,5 +142,12 @@ class GlobalExceptionHandlerTest {
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
                 .andExpect(jsonPath("$.detail").value(Matchers.not(Matchers.containsString("internal detail"))));
+    }
+
+    @Test
+    void aSwitchedOffFeatureIs503WithItsCode() throws Exception {
+        mvc.perform(get("/probe/off"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("MAIL_DISABLED"));
     }
 }
