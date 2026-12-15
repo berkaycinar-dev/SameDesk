@@ -2,6 +2,9 @@ spring:
   application:
     name: samedesk-backend
 
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
   # @Scheduled jobs share this pool. Spring's default is one thread: the GitHub events poller (outside HTTP calls)
   # would then hold back the 2-second presence snapshots and the session sweeper.
   task:
@@ -29,6 +32,9 @@ spring:
 
 server:
   port: ${PORT:8080}
+  # On SIGTERM (deploy, restart) stop taking new requests and let running ones finish, at most
+  # spring.lifecycle.timeout-per-shutdown-phase. Render waits 30 seconds before killing the process.
+  shutdown: graceful
 
 management:
   endpoint:

@@ -37,6 +37,10 @@ Bu HTTP kaydı parola, JWT, cookie, istek/yanıt gövdesi, query string, gerçek
 
 `/actuator/health` ve WebSocket mesajları bu HTTP tamamlanma filtresinin kapsamı dışındadır. Sağlık yoklamaları logu doldurmaz. STOMP olaylarındaki mevcut `eventId` ayrı bir olay kimliğidir; bu teslim dağıtık tracing, kalıcı log saklama, alarm veya WebSocket başına izleme eklemez.
 
+## Kapanma (deploy ve yeniden başlatma)
+
+`server.shutdown: graceful` ve `spring.lifecycle.timeout-per-shutdown-phase: 20s` açıkça yazılıdır. SIGTERM gelince uygulama yeni istek almaz, süren istekler en çok 20 saniye içinde biter; Render süreci 30 saniye sonra öldürür. Bellek içi STOMP bağlantıları kapanışta düşer, istemci yeniden bağlanır.
+
 ## Doğrulama
 
 `./mvnw verify` takip numarasının üretimini, aynı thread'de kimlik karışmamasını, hata durumlarını ve filtre kaydının hassas verileri içermemesini sınar.
