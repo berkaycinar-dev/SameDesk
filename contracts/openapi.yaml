@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: SameDesk API
-  version: 0.1.0
+  version: 0.2.0
   description: |
     REST contract for the SameDesk backend. Owner: C (backend business logic).
 
@@ -24,7 +24,7 @@ tags:
     description: Health and diagnostics
   - name: auth
     description: |
-      Accounts and tokens. DRAFT for review by D and A; decisions below are proposals until merged.
+      Accounts and tokens.
 
       **Access token.** Signed JWT (HS256), valid 15 minutes. Claims: `iss` = `samedesk-backend`,
       `sub` = user id (UUID), `iat`, `exp`, `jti`, `username`. No roles inside the token:
@@ -44,7 +44,7 @@ tags:
       environment variable (at least 32 bytes).
   - name: rooms
     description: |
-      Study rooms and who belongs to them. DRAFT for review by D and A.
+      Study rooms and who belongs to them.
 
       **Visibility.** `PUBLIC` rooms are listed for everyone who is signed in. `PRIVATE` rooms are not
       listed and need the invite code to join. For a user who is not a member, a private room looks
