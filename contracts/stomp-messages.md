@@ -1,6 +1,6 @@
 # STOMP mesaj sözleşmesi
 
-Sürüm 6 · Sahip D · Güncel oda görünürlüğü, kişisel sayaç, heartbeat ve yük doğrulaması
+Sürüm 7 · Sahip D · Güncel oda görünürlüğü, kişisel sayaç, heartbeat, yük doğrulaması ve oda olayları MEMBER_LEFT, ROOM_DELETED
 
 ## Bağlantı ve yetki
 
@@ -57,6 +57,43 @@ Odaya erişimi olan kullanıcılar `/topic/rooms/{roomId}/events` adresine abone
 ```
 
 `eventId` ve UTC zamanını sunucu üretir. `MEMBER_JOINED` kalıcı oda üyeliği olayıdır. Spring'in bellek içi broker'ı mevcut abonelere yayın yapar. Yeniden bağlanınca güncel üyelik REST'ten okunabilir.
+
+### MEMBER_LEFT ve ROOM_DELETED
+
+Aynı kanal ve aynı zarf (`schemaVersion`, `eventId`, `type`, `roomId`, `occurredAt`, `payload`). Üç olay da veritabanı işlemi başarıyla bittikten sonra yayınlanır.
+
+`MEMBER_LEFT`: özel odanın üyesi odadan ayrıldı (`POST /api/v1/rooms/{roomId}/leave`). Açık oturumu varsa `LEFT_ROOM` ile kapanmıştır. Sahip ayrılamaz (409 `OWNER_CANNOT_LEAVE`), herkese açık odada üyelik olmadığı için olay yayınlanmaz. `payload` `MEMBER_JOINED` ile aynı alanları taşır:
+
+```json
+{
+  "schemaVersion": 1,
+  "eventId": "0b8d5a2e-6c7f-4e43-9d0a-3f1c2b9e7a10",
+  "type": "MEMBER_LEFT",
+  "roomId": "d7aa307f-34e1-4435-bc7f-7338520b552d",
+  "occurredAt": "2026-11-09T12:30:00Z",
+  "payload": {
+    "roomId": "d7aa307f-34e1-4435-bc7f-7338520b552d",
+    "userId": "21711231-00d4-4ffc-bc72-c96190465cf3",
+    "username": "arda",
+    "role": "MEMBER"
+  }
+}
+```
+
+`ROOM_DELETED`: sahip odayı sildi (yumuşak silme). Odadaki açık oturumlar kapanmış, üyelikler silinmiştir. `payload` diğer olaylardan farklı olarak yalnız `roomId` taşır. Odanın içindeki istemci lobiye döner; kanal artık erişilemez olduğundan yeniden abone olunmaz.
+
+```json
+{
+  "schemaVersion": 1,
+  "eventId": "5a9f1c34-8b2d-4d6e-a7c0-9e41d3b6f258",
+  "type": "ROOM_DELETED",
+  "roomId": "d7aa307f-34e1-4435-bc7f-7338520b552d",
+  "occurredAt": "2026-11-09T13:00:00Z",
+  "payload": {
+    "roomId": "d7aa307f-34e1-4435-bc7f-7338520b552d"
+  }
+}
+```
 
 ## Aktif katılımcı listesi
 

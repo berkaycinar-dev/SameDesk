@@ -1,0 +1,32 @@
+meta {
+  name: Change avatar
+  type: http
+  seq: 1
+}
+
+put {
+  url: {{baseUrl}}/api/v1/users/me/avatar
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "skin": "s2",
+    "hair": "short",
+    "glasses": true
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Avatar düz bir nesnedir: alan adı harf ve rakam (en çok 32 karakter), değer en çok 40 karakterlik metin ya da true/false, en çok 64 alan.
+  Hangi kimliklerin olduğunu frontend bilir; sunucu denetlemez. Geçersizse INVALID_AVATAR. Yanıt güncel kullanıcıdır.
+}

@@ -1,0 +1,24 @@
+meta {
+  name: Unlink GitHub
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/integrations/github
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+assert {
+  res.status: eq 204
+}
+
+docs {
+  Bağlantıyı ve saklanan GitHub kullanıcı token'ını siler. İki kez çalıştırmak sorun değildir (yine 204).
+  GitHub tarafındaki yetki iptal edilmez. Commit bonuslu odanın içindekiler çalışmaya devam eder ama odaya geri giremez.
+}

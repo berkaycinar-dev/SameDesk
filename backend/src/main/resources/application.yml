@@ -60,6 +60,9 @@ management:
         include: health,info
 
 app:
+  docs:
+    # GET /api/v1/docs/openapi.yaml serves the API contract. false = the path answers 404 (env API_DOCS_ENABLED).
+    enabled: ${API_DOCS_ENABLED:true}
   websocket:
     # STOMP connection liveness, negotiated with the client; separate from room session heartbeats.
     heartbeat-ms: 10000

@@ -1,0 +1,1966 @@
+openapi: 3.0.3
+info:
+  title: SameDesk API
+  version: 0.2.0
+  description: |
+    REST contract for the SameDesk backend. Owner: C (backend business logic).
+
+    Workflow for every new endpoint:
+      1. Add it here first and open a PR (frontend can start against this file).
+      2. Implement it in backend/ with unit tests.
+      3. Add a matching request to backend/bruno/.
+
+    Conventions:
+      * All paths start with /api/v1
+      * JSON field names are camelCase
+      * Times are ISO-8601 UTC strings, e.g. 2026-10-29T20:00:00Z
+      * Every error uses the ErrorResponse shape below
+servers:
+  - url: http://localhost:8080
+    description: Local development
+
+tags:
+  - name: system
+    description: Health and diagnostics
+  - name: auth
+    description: |
+      Accounts and tokens.
+
+      **Access token.** Signed JWT (HS256), valid 15 minutes. Claims: `iss` = `samedesk-backend`,
+      `sub` = user id (UUID), `iat`, `exp`, `jti`, `username`. No roles inside the token:
+      room roles are looked up on the server (room membership), so a role change applies at once.
+
+      **How it is sent.** REST: `Authorization: Bearer <accessToken>`. STOMP: the same value in the
+      CONNECT frame's `Authorization` header (never in the URL). No cookies.
+
+      **Refresh token.** Opaque random value (not a JWT), valid 14 days, stored only as a hash,
+      replaced on every use. Reusing an already-used refresh token revokes all refresh tokens of that user.
+
+      **Revocation.** Logout revokes the refresh token. Access tokens are not blacklisted; they end by
+      themselves within 15 minutes.
+
+      **Validation on the server.** One Spring app, so D's STOMP interceptor uses the same `JwtDecoder`
+      bean that C exposes; there is no second auth system. The signing key comes from the `JWT_SECRET`
+      environment variable (at least 32 bytes).
+  - name: rooms
+    description: |
+      Study rooms and who belongs to them.
+
+      **Visibility.** `PUBLIC` rooms are listed for everyone who is signed in. `PRIVATE` rooms are not
+      listed and need the invite code to join. For a user who is not a member, a private room looks
+      like it does not exist (404 `ROOM_NOT_FOUND`), so ids cannot be probed.
+
+      **Membership only in private rooms.** A public room has no members: anyone signed in enters while
+      a seat is free (409 `ROOM_FULL` otherwise), works and leaves; `join`/`leave` change nothing there.
+      A private room keeps members: you join once with the invite code and stay a member until you
+      leave. A member who is not inside (closed the app, in another room) is still listed in the room,
+      as `AWAY` at their own seat (`ActiveMemberResponse.online` false).
+
+      **Limits.** A user creates at most 3 rooms (409 `ROOM_LIMIT`) and is a member of at most 5 other
+      people's private rooms (409 `JOIN_LIMIT`). The client then asks the user to delete or leave a room.
+
+      **Deleting.** Only the owner deletes a room (`DELETE /api/v1/rooms/{roomId}`; 409 `NOT_ROOM_OWNER`
+      otherwise). Memberships go with it, past visits stay as history (soft delete); `ROOM_DELETED` is published so people inside go back.
+
+      **Roles (not in the JWT).** `OWNER` (the creator, `ownerId`) and `MEMBER` (a private room's member).
+      The owner sees the invite code; members do not. Roles are read from the database on every check,
+      so a change applies at once. D's STOMP checks call `RoomAccessChecker` (`canAccess`: any public
+      room, a private room as a member; `roleOf`).
+
+      **Capacity.** `maxMembers` is 2 to 10 (default 8): people inside a public room, members of a
+      private room. Past it the answer is 409 `ROOM_FULL`.
+
+      **Events.** On a first join the server publishes `MEMBER_JOINED` through `RoomEventPublisher`
+      with payload `{roomId, userId, username, role}`. When a member gives up membership (`leave`) it
+      publishes `MEMBER_LEFT` with the same payload. Events are published after the database commit,
+      so a rolled-back change is never announced.
+
+      **Sessions (H4).** Membership says who belongs to a room; a session says who is inside it now.
+      A member opens a session (`POST .../sessions`), keeps it alive with heartbeats
+      (`POST .../sessions/current/heartbeat`, every 15 to 20 seconds is fine) and closes it
+      (`DELETE .../sessions/current`). If no heartbeat arrives for 60 seconds the server closes the
+      session by itself (end reason `TIMEOUT`, time after the last heartbeat is not counted). A session
+      whose last heartbeat is older than that is treated the same way on any call, also before the
+      background job has closed it (server asleep or restarting): it is closed at its last heartbeat first.
+      Every session is kept as a row; time spent and points are computed from them.
+      `RoomAccessChecker.hasActiveSession` tells D's real-time side whether a user is inside a room.
+
+  - name: users
+    description: |
+      The signed-in user's profile.
+
+      **Avatar.** A flat JSON object of option ids (text) and switches (true/false), e.g.
+      `{"body":"female","hairStyle":"bun","bangs":true}`. The frontend owns the option lists, so the
+      server does not check which ids exist; it only keeps the object small and flat (1 to 64 fields,
+      names are letters and digits up to 32 characters, text up to 40 characters). Everyone in a room
+      sees it: `avatar` is part of `UserResponse` and `ActiveMemberResponse` (also in presence snapshots).
+      `null` means the user never saved one; the frontend then draws a default.
+
+  - name: timer
+    description: |
+      The signed-in user's personal Pomodoro timer. The server is the source of truth; clients show it and
+      send commands. The server does not tick: it stores the end time (`endsAt`) and works out the rest
+      when the timer is read or a command arrives.
+
+      **State.** `status` is `IDLE`, `RUNNING` or `PAUSED`. `phase` is `FOCUS` or `BREAK`. `IDLE` always means
+      a fresh `FOCUS` block is ready. `remainingSeconds` is the time left now. `endsAt` is set only while
+      `RUNNING`. `serverTime` lets a client correct clock drift. Presets: `25-5`, `50-10`, `90-15`
+      (focus minutes - break minutes).
+
+      **Phases follow each other.** While the user is around, a finished `FOCUS` starts the `BREAK` and a
+      finished `BREAK` starts the next `FOCUS`, counted from the exact end time (no drift). If the next phase
+      has also ended already (nobody was there), the timer goes back to `IDLE` and waits for a new start.
+      Each `FOCUS` that ends by running out increments `completedFocusBlocks`. A skipped block does not count.
+
+      **Commands.** `START` (from `IDLE`), `PAUSE` (from `RUNNING`), `RESUME` (from `PAUSED`), `SKIP`
+      (from `RUNNING` or `PAUSED`; the next phase starts at once, nothing is counted), `RESET` (from anywhere,
+      back to `IDLE`), `SET_PRESET` (from anywhere; also resets to `IDLE`). Every command carries:
+      `commandId`, a new UUID per user action, and `expectedVersion`, the `version` the client last saw.
+      A wrong `expectedVersion` gives 409 `STALE_VERSION`: read the timer again and decide. Sending the same
+      `commandId` again (a retry after a lost response) changes nothing and returns the result of the first
+      time; no event is published twice. Command ids are remembered for 24 hours.
+
+      **Events.** Published through `UserEventPublisher`, after the database commit, to the user's own
+      `/user/queue/timers` STOMP subscriptions, including outside a room. Never sent to room topics. Payload:
+      `{userId, preset, phase, endsAt, remainingSeconds, version, occurredAt}`.
+      `TIMER_STARTED` (start, resume, skip; `phase` is the phase now running), `TIMER_PAUSED`,
+      `TIMER_RESET` (reset, set preset), `TIMER_FINISHED` (a phase ran out; `phase` is the phase that ended,
+      `endsAt` is when it ended, `remainingSeconds` is 0). A client can compare `endsAt` with the time it
+      received the event to tell a live finish from one found late.
+
+  - name: points
+    description: |
+      Points the signed-in user has earned. Points come from the timer and are never edited by clients.
+
+      **What earns points.** A `FOCUS` block that runs out by itself. A skipped or reset block earns nothing.
+      One finished block is credited exactly once, even if it is found late (the timer settles it when it is
+      next read) or a request is retried.
+
+      **How many.** `basePoints` = focus minutes x 1. `bonusPoints` depends on the preset: `25-5` gives 0,
+      `50-10` gives 10, `90-15` gives 25. So one block earns 25, 60 or 115 points. The numbers are server
+      settings (`app.points`), not part of the contract; clients read `points`, `basePoints` and `bonusPoints`
+      from the responses.
+
+      **Who is eligible.** The user must have been inside a room (any room, one visit or several, see `rooms`)
+      for at least 80% of the block (`app.points.min-block-share`), from its start (end minus focus length)
+      to its end: joining a few minutes late still counts, walking in at the last minute does not. Otherwise
+      the block earns nothing; the timer still counts it in `completedFocusBlocks`. Eligibility sits behind one interface on the server, so the
+      later "at the desk" rule can replace it without changing this contract.
+
+      **Today.** `todayPoints` counts the current day in the server's time zone (default `Europe/Istanbul`).
+      Points are kept for good; no row is deleted.
+
+  - name: integrations
+    description: |
+      GitHub commit bonus. A GitHub App links a SameDesk account to one GitHub account (OAuth user
+      authorization) and sends `push` webhooks for the repositories it is installed on.
+
+      **Linking.** `POST .../authorize` gives the URL to send the browser to, with a signed `state` (valid
+      10 minutes, bound to the caller). GitHub sends the user back to the frontend page `/github-baglandi`
+      with `code` and `state`; the frontend posts both to `POST .../link`. The GitHub user id and login
+      are kept, and so is the GitHub App user token (access and refresh token, encrypted with AES-GCM and
+      bound to the user, see "Late commit credit" below). The token is deleted when the account is unlinked
+      or another one is linked; the grant on GitHub's side is not revoked by unlinking. One GitHub account per SameDesk account and the
+      other way round (409 `GITHUB_ALREADY_LINKED`). Server without GitHub settings: 409 `GITHUB_NOT_CONFIGURED`.
+
+      **Commit-bonus rooms.** Chosen when the room is created (`commitBonusEnabled`, only together with
+      `raceEnabled`). Creating, joining or entering such a room without a linked GitHub account: 409
+      `GITHUB_NOT_LINKED`, the owner included; the frontend then asks the user to link and brings them back
+      to the room. Coming back to an open session (page reload) is checked too: someone who unlinks while
+      inside keeps working until they leave or reload. On a server without GitHub settings (`configured`
+      false in `GET /api/v1/integrations/github`) such rooms cannot be created (409 `GITHUB_NOT_CONFIGURED`).
+
+      **App installation.** GitHub sends `push` webhooks only for repositories the App is installed on, so a
+      linked account also needs the App installed (`installUrl`). `installed` in `GET .../github` says whether
+      it is: the server asks GitHub as the App (`GET /users/{login}/installation`; 404 = not installed), keeps
+      the answer about 90 seconds and updates it at once on the `installation` and `installation_repositories`
+      webhooks. Joining or entering a commit-bonus room linked but without the App: 409
+      `GITHUB_APP_NOT_INSTALLED` (checked after `GITHUB_NOT_LINKED`; creating the room is not refused, entering
+      it is). The frontend sends the user to `installUrl` in the same tab; the App's Setup URL brings them back to
+      the frontend page `/github-kuruldu` (`installation_id`, `setup_action`), which reads the status again and
+      returns to the room. `installed` is null when not linked or unknown (the App's private key or slug not set,
+      GitHub unreachable): then nobody is blocked. Dev mode's stand-in account counts as installed.
+
+      **Late commit credit.** Pushes to repositories without the App (a teammate's, an organization's) are also
+      found in the person's GitHub events with the GitHub App user token kept from linking (encrypted, renewed
+      with its refresh token) and credited at the push time GitHub recorded, by the same rules (focus at that
+      time from the server's focus record, unique sha, 5 minute gap, daily cap, no merge/bot/tiny commits). Only
+      public activity is visible this way; private repositories count only through the App's webhook. GitHub's
+      events can be minutes to hours late. `lateCredit` in `GET .../github` is true when this works for the
+      caller; then `GITHUB_APP_NOT_INSTALLED` is not given (installing stays optional, e.g. for instant credit
+      and private repositories). Accounts linked before tokens were kept get `lateCredit` false until they link
+      again.
+
+      **When a commit counts (all checked on the server; the client cannot report commits).**
+      The webhook must carry a valid `X-Hub-Signature-256` (HMAC-SHA256 of the raw body with the webhook
+      secret). The pusher (`sender.id`) is a linked account, the commit is new to the repository
+      (`distinct`), its author is the same GitHub login, it is not a bot or merge commit and it touches at
+      least one file; with the App's private key set, the server also reads the commit from GitHub: more
+      than one parent (merge) or fewer than 3 changed lines does not count. The person must be inside a
+      commit-bonus room and in `FOCUS` when the server receives the push, or the push arrives at most
+      10 minutes after their focus ended. A commit (SHA) counts once. At most 1 commit per 5 minutes and
+      100 per day (race time zone) count. Each counted commit adds 5 points to the room's current race
+      period. The time is when the server received the webhook, never the commit date. The numbers are
+      server settings (`app.github.commit`), not part of the contract.
+
+paths:
+  /api/v1/ping:
+    get:
+      tags: [system]
+      operationId: ping
+      summary: Check that the API is up (goes through controller and service)
+      responses:
+        "200":
+          description: API is reachable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PingResponse"
+              example:
+                message: pong
+                serverTime: "2026-10-29T20:00:00Z"
+
+  /api/v1/docs/openapi.yaml:
+    get:
+      tags: [system]
+      operationId: getOpenApiDocument
+      summary: This contract as a file, served by the running API
+      description: |
+        The same document as `contracts/openapi.yaml`, packed into the server (no token needed; it describes the
+        API and holds no data). The server can turn it off with `API_DOCS_ENABLED=false`; then this path answers
+        404 `NOT_FOUND`.
+      security: []
+      responses:
+        "200":
+          description: The OpenAPI document
+          content:
+            application/yaml:
+              schema:
+                type: string
+
+  /api/v1/auth/register:
+    post:
+      tags: [auth]
+      operationId: register
+      summary: Create an account and sign in
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: Account created. Tokens are returned, so the client is signed in at once.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "409":
+          description: Email or username is already taken, or the password is longer than 72 bytes (`code` is EMAIL_TAKEN, USERNAME_TAKEN or PASSWORD_TOO_LONG).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 409
+                title: Business rule violated
+                detail: Email is already registered
+                code: EMAIL_TAKEN
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Sign in with email and password
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          description: |
+            Wrong email or password (`code` is INVALID_CREDENTIALS). The answer is the same for an
+            unknown email and a wrong password, so it does not reveal which accounts exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 401
+                title: Unauthorized
+                detail: Email or password is wrong
+                code: INVALID_CREDENTIALS
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/auth/me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: Return the signed-in user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The user the access token belongs to
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  /api/v1/auth/refresh:
+    post:
+      tags: [auth]
+      operationId: refreshToken
+      summary: Exchange a refresh token for a new token pair
+      description: The old refresh token stops working after this call. Using an already-used token again revokes all refresh tokens of that user.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "200":
+          description: New access token and new refresh token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Refresh token is unknown, expired or already used (`code` is REFRESH_TOKEN_INVALID).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 401
+                title: Unauthorized
+                detail: Refresh token is not valid
+                code: REFRESH_TOKEN_INVALID
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Revoke a refresh token
+      description: Always answers 204, even for an unknown token.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "204":
+          description: Refresh token revoked (or it never existed)
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/users/me/avatar:
+    put:
+      tags: [users]
+      operationId: changeAvatar
+      summary: Replace the signed-in user's avatar
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Avatar"
+      responses:
+        "200":
+          description: Avatar saved; the updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          description: Avatar is not a small flat object (`code` is INVALID_AVATAR).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 409
+                title: Business rule violated
+                detail: Avatar values are text (at most 40 characters) or true/false.
+                code: INVALID_AVATAR
+
+  /api/v1/rooms:
+    get:
+      tags: [rooms]
+      operationId: listRooms
+      summary: List rooms
+      description: |
+        `scope=PUBLIC` (default): all public rooms, newest first.
+        `scope=MINE`: rooms the signed-in user belongs to (public and private).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: scope
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [PUBLIC, MINE]
+            default: PUBLIC
+      responses:
+        "200":
+          description: Rooms (empty array if none)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RoomResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+    post:
+      tags: [rooms]
+      operationId: createRoom
+      summary: Create a room
+      description: |
+        The caller becomes the `OWNER`. A private room gets an invite code and the owner as its first
+        member (public rooms have no members). A user creates at most 3 rooms.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRoomRequest"
+      responses:
+        "201":
+          description: Room created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          description: |
+            The caller already created 3 rooms (`code` is ROOM_LIMIT); delete one first. Or
+            `commitBonusEnabled` is true and GitHub linking is not set up on this server (`code` is
+            GITHUB_NOT_CONFIGURED) or the caller has no linked GitHub account (`code` is GITHUB_NOT_LINKED).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/rooms/{roomId}:
+    get:
+      tags: [rooms]
+      operationId: getRoom
+      summary: Get one room
+      description: Public rooms are visible to everyone signed in. Private rooms only to their members.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      responses:
+        "200":
+          description: The room
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/RoomNotFound"
+    delete:
+      tags: [rooms]
+      operationId: deleteRoom
+      summary: Delete a room (owner only)
+      description: |
+        Deletes the room. Only the owner can. The room disappears for everyone (404 `ROOM_NOT_FOUND`
+        afterwards, also for a second delete) and its memberships are removed; open visits are closed
+        (`LEFT_ROOM`). Past visits, race scores and commit credits are kept as history (soft delete,
+        the row is never removed). `ROOM_DELETED` is published after the commit; people inside go back
+        to the lobby.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      responses:
+        "204":
+          description: Room deleted
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/RoomNotFound"
+        "409":
+          description: The caller is not the owner (`code` is NOT_ROOM_OWNER).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/rooms/{roomId}/join:
+    post:
+      tags: [rooms]
+      operationId: joinRoom
+      summary: Join a room
+      description: |
+        Public room: no body needed. Private room: send the invite code. Joining a room you already
+        belong to is allowed and changes nothing (200). A wrong or missing invite code gives 404,
+        the same as an unknown room.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JoinRoomRequest"
+      responses:
+        "200":
+          description: The caller is now a member
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/RoomNotFound"
+        "409":
+          description: |
+            Room is full (`code` is ROOM_FULL), the caller is already in 5 other people's private rooms
+            (`code` is JOIN_LIMIT), or the room has the commit bonus and the caller (owner included) has no
+            linked GitHub account (`code` is GITHUB_NOT_LINKED; for a private room checked after the invite code)
+            or is linked but the GitHub App is not installed on it and `lateCredit` is false (`code` is GITHUB_APP_NOT_INSTALLED).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 409
+                title: Business rule violated
+                detail: Room is full
+                code: ROOM_FULL
+
+  /api/v1/rooms/join-by-code:
+    post:
+      tags: [rooms]
+      operationId: joinRoomByCode
+      summary: Join a private room with only its invite code
+      description: |
+        For people who got an invite code but cannot see the room (a private room is hidden from
+        non-members). The server finds the room the code belongs to and joins it with the same rules as
+        `joinRoom`: already a member changes nothing (200), a full room gives 409 `ROOM_FULL`. Spaces and
+        letter case are ignored. An unknown code gives 404 `ROOM_NOT_FOUND`. Rate limited per IP
+        (default 10 per minute) to slow down guessing.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JoinByCodeRequest"
+      responses:
+        "200":
+          description: The caller is now a member; use the returned room id to enter it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/RoomNotFound"
+        "409":
+          description: |
+            Room is full (`code` is ROOM_FULL), the caller is already in 5 other people's private rooms
+            (`code` is JOIN_LIMIT), or the room has the commit bonus and the caller (owner included) has no
+            linked GitHub account (`code` is GITHUB_NOT_LINKED; for a private room checked after the invite code)
+            or is linked but the GitHub App is not installed on it and `lateCredit` is false (`code` is GITHUB_APP_NOT_INSTALLED).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 409
+                title: Business rule violated
+                detail: Room is full
+                code: ROOM_FULL
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/rooms/{roomId}/leave:
+    post:
+      tags: [rooms]
+      operationId: leaveRoom
+      summary: Give up membership of a room
+      description: |
+        Removes the caller from the room, closes their open session (end reason `LEFT_ROOM`) and
+        publishes `MEMBER_LEFT`. The `OWNER` cannot leave (409 `OWNER_CANNOT_LEAVE`). Leaving a public
+        room you are not in changes nothing (204). A private room you are not in looks unknown (404).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      responses:
+        "204":
+          description: The caller is no longer a member
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/RoomNotFound"
+        "409":
+          description: The caller is the owner (`code` is OWNER_CANNOT_LEAVE).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 409
+                title: Business rule violated
+                detail: The owner cannot leave the room.
+                code: OWNER_CANNOT_LEAVE
+
+  /api/v1/rooms/{roomId}/sessions:
+    post:
+      tags: [rooms]
+      operationId: enterRoom
+      summary: Enter a room (open a session)
+      description: |
+        Public room: anyone signed in, while a seat is free (409 `ROOM_FULL` otherwise); the seat of the
+        last visit is given again when free. Private room: members only (404 for others), at their member
+        seat. If the caller already has an open session in this room it is kept and refreshed, so a page
+        reload does not create a second one. A person is inside one room at a time: an open session in
+        another room is closed first with end reason `MOVED` (its last focus is counted; unlike `exitRoom`,
+        a public race room keeps the points there, so coming back within the reconnect grace of 5 minutes
+        carries them on, later they start from zero; they are not listed while the person is away). A
+        session there whose connection was already lost closes as a timeout at its last heartbeat. The old
+        room's later heartbeats and status changes answer 409 `SESSION_MOVED` while the person is still
+        inside the new room: the client should stop and not enter the old room again by itself (that would
+        move the new room's session back, and two tabs would take turns). A commit-bonus room (`commitBonusEnabled`) needs a linked
+        GitHub account, the owner included and also when an open session is refreshed (409
+        `GITHUB_NOT_LINKED`, then 409 `GITHUB_APP_NOT_INSTALLED` when the GitHub App is not installed on it; see the
+        `integrations` tag).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      responses:
+        "200":
+          description: The open session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomSessionResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/RoomNotFound"
+        "409":
+          description: |
+            The room is full (`code` is ROOM_FULL), or it has the commit bonus and the caller has no linked
+            GitHub account (`code` is GITHUB_NOT_LINKED) or the GitHub App is not installed on it (`code` is
+            GITHUB_APP_NOT_INSTALLED), or the caller entered another room at the same moment (`code` is
+            SESSION_CONFLICT; nothing changed, enter again).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 409
+                title: Business rule violated
+                detail: Link your GitHub account first.
+                code: GITHUB_NOT_LINKED
+
+  /api/v1/rooms/{roomId}/sessions/current/heartbeat:
+    post:
+      tags: [rooms]
+      operationId: heartbeatSession
+      summary: Keep the open session alive
+      description: |
+        Send it every 15 to 20 seconds while the user is in the room. After 60 seconds without one
+        the session is closed by the server. If that happened, this call answers 404
+        `SESSION_NOT_FOUND` and the client should enter the room again. A heartbeat that arrives after
+        the timeout closes the session itself (at the last heartbeat) and answers the same 404, so the gap
+        is never counted as focus.
+
+        **Moved.** If the session was closed because the person entered another room (`enterRoom`
+        there, e.g. in another tab) and they are still inside that room (its last heartbeat within the
+        timeout), the answer is 409 `SESSION_MOVED` with `roomId` = the room they are in now. The client
+        stops heartbeating and does not enter again by itself; entering this room again on purpose moves
+        the person back. Once the other room is left or timed out, this answers 404 `SESSION_NOT_FOUND` again.
+
+        **Focus cap.** One uninterrupted `FOCUS` counts at most 240 minutes
+        (`app.room-sessions.max-focus-minutes`). After that the server sets the person `IDLE` itself
+        (`statusSince` = the cap moment) and counts no more focus until the client sends `FOCUS` again.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      responses:
+        "204":
+          description: Session refreshed
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          description: The caller has no open session in this room (`code` is SESSION_NOT_FOUND).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 404
+                title: Not found
+                detail: No open session in this room.
+                code: SESSION_NOT_FOUND
+        "409":
+          description: |
+            The caller went to another room and is still inside it (`code` is SESSION_MOVED, `roomId` is
+            that room). Do not enter again by itself.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 409
+                title: Business rule violated
+                detail: You are in another room now.
+                code: SESSION_MOVED
+                roomId: 7b1e6a52-3c0f-4f7e-9a51-2d8c4e0f9b13
+
+  /api/v1/rooms/{roomId}/sessions/current/status:
+    put:
+      tags: [rooms]
+      operationId: changeSessionStatus
+      summary: Tell the room what you are doing (and where you are on a break)
+      description: |
+        Sets the caller's status in the room: `IDLE` (at the desk, timer stopped), `FOCUS`, `BREAK` or
+        `AWAY`. On `BREAK` the client sends the break spot it walked to (`spot`, the room furniture id)
+        and how many people fit there (`spotCapacity`, default 2; the frontend knows the room layout),
+        and may say which place it would like (`slot`). The server gives the place: the asked one if free,
+        otherwise the lowest free one, and returns it; the client moves the avatar there. So every screen
+        shows each person at the same place. Everyone in the room sees it in `ActiveMemberResponse`
+        (REST and presence snapshots).
+
+        **Full spot.** If the other people on a break at that spot already fill it, the answer is 409
+        `SPOT_TAKEN` and nothing changes; the client picks another spot and sends again. The room row is
+        locked while counting, so when two people pick the last place at the same moment only the first
+        gets it. A spot is kept only on `BREAK` (any other status clears it). `statusSince` moves only
+        when the status changes. Counts as a heartbeat.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeStatusRequest"
+      responses:
+        "200":
+          description: Status saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionStatusResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          description: The room does not exist or the caller has no open session in it (`code` is ROOM_NOT_FOUND or SESSION_NOT_FOUND).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: |
+            The break spot is full (`code` is SPOT_TAKEN), or the caller went to another room and is still
+            inside it (`code` is SESSION_MOVED, `roomId` is that room; see `heartbeatSession`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 409
+                title: Business rule violated
+                detail: This break spot is full. Pick another one.
+                code: SPOT_TAKEN
+
+  /api/v1/rooms/{roomId}/sessions/current:
+    delete:
+      tags: [rooms]
+      operationId: exitRoom
+      summary: Exit a room (close the open session)
+      description: |
+        Calling it with no open session is allowed and changes nothing (204). Exiting on purpose clears
+        the caller's points in a public race room (moving to another room through `enterRoom` does not).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      responses:
+        "204":
+          description: No open session remains
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  /api/v1/rooms/{roomId}/sessions/active:
+    get:
+      tags: [rooms]
+      operationId: listActiveMembers
+      summary: Who is inside the room now
+      description: |
+        People with an open session, the longest-inside first. Members only
+        (same 404 / 409 rules as entering).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      responses:
+        "200":
+          description: People inside the room
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActiveMemberResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/RoomNotFound"
+        "409":
+          description: The caller is not a member of this public room (`code` is NOT_A_MEMBER).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 409
+                title: Business rule violated
+                detail: Join the room before entering it.
+                code: NOT_A_MEMBER
+
+  /api/v1/rooms/{roomId}/race:
+    get:
+      tags: [rooms]
+      operationId: getRoomRace
+      summary: The room's score race standings
+      description: |
+        Rooms created with `raceEnabled` hold a score race. The server counts focus time itself from the
+        `FOCUS` status (status changes, heartbeats and exit), so points cannot be typed in by a client.
+        One uninterrupted `FOCUS` counts at most 240 minutes, and no time after the last heartbeat counts.
+
+        **Points.** 1 point for every whole minute of focus in the room. A pomodoro that runs out by itself
+        (reported with `completedPreset`) adds 10 (25-5), 25 (50-10) or 50 (90-15). Every 30 minutes of
+        stopwatch focus in the period add 10. So 25 minutes = 35, 50 = 75, 90 = 140, stopwatch 30 = 40.
+        In a commit-bonus room every counted GitHub commit adds 5 (rules: `integrations` tag).
+
+        **Periods.** Public room: daily, among the people inside now; exiting the room clears your
+        points (a dropped connection keeps them for 5 minutes). Invite room: weekly (Monday 00:00), among
+        all members; points stay when you exit and go when you leave the room for good.
+
+        Public room: anyone signed in may look. Invite room: members only (404 for others). A room
+        without the race answers 200 with `enabled` false.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      responses:
+        "200":
+          description: Standings, best first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RaceResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/RoomNotFound"
+
+  /api/v1/integrations/github:
+    get:
+      tags: [integrations]
+      operationId: getGithubLink
+      summary: The caller's GitHub link
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Linked or not
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GithubStatusResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+    delete:
+      tags: [integrations]
+      operationId: unlinkGithub
+      summary: Remove the GitHub link
+      description: |
+        Doing it twice changes nothing. Someone inside a commit-bonus room keeps working but cannot come back
+        in (or reload the room) until they link again.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Unlinked
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  /api/v1/integrations/github/authorize:
+    post:
+      tags: [integrations]
+      operationId: authorizeGithub
+      summary: Start linking (URL to send the browser to)
+      description: |
+        Real mode: the GitHub authorize URL with the App's client id, the callback URL and a fresh signed
+        `state`. Dev mode (`devMode` true, no App configured): the frontend callback page with `code=dev`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Where to go
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GithubAuthorizeResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          description: GitHub linking is not set up on this server (`code` is GITHUB_NOT_CONFIGURED).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/integrations/github/link:
+    post:
+      tags: [integrations]
+      operationId: linkGithub
+      summary: Finish linking with the code and state from the callback URL
+      description: Linking again replaces the caller's previous GitHub account.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GithubLinkRequest"
+      responses:
+        "200":
+          description: Linked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GithubStatusResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          description: |
+            `code` is GITHUB_STATE_INVALID (state forged, someone else's or older than 10 minutes),
+            GITHUB_LINK_FAILED (GitHub refused the code or could not be reached), GITHUB_ALREADY_LINKED
+            (this GitHub account belongs to another SameDesk account) or GITHUB_NOT_CONFIGURED.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/integrations/github/dev/push:
+    post:
+      tags: [integrations]
+      operationId: devGithubPush
+      summary: Simulate a push of one new commit (dev mode only)
+      description: |
+        Local testing without a GitHub App. Goes through the same room, focus and limit rules as a real push.
+        404 when the server is not in dev mode (always on a server: the `prod` profile turns it off).
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: What happened to the commit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DevPushResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          description: Not in dev mode.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/integrations/github/webhook:
+    post:
+      tags: [integrations]
+      operationId: githubWebhook
+      summary: GitHub App webhook (called by GitHub)
+      description: |
+        No bearer token: trusted only through `X-Hub-Signature-256` over the raw body. `ping` is answered,
+        `push` credits commits (rules: `integrations` tag), `installation` (created, deleted, suspend, unsuspend,
+        new_permissions_accepted) and `installation_repositories` (added, removed) update whether the App is
+        installed on a linked account (202 when the account is not linked), every other event is ignored (202).
+        GitHub sends the installation events to every App without subscribing. The App's webhook content type
+        must be `application/json`.
+      security: []
+      parameters:
+        - name: X-GitHub-Event
+          in: header
+          required: true
+          schema:
+            type: string
+            example: push
+        - name: X-Hub-Signature-256
+          in: header
+          required: true
+          schema:
+            type: string
+            example: sha256=6f1ed002ab5595859014ebf0951522d9
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: GitHub's push payload (sender, repository, installation, commits).
+      responses:
+        "200":
+          description: Handled (`ping` or `push`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GithubWebhookResponse"
+        "202":
+          description: Accepted but nothing to do (other event, pusher not linked)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GithubWebhookResponse"
+        "400":
+          description: Signed but not JSON
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GithubWebhookResponse"
+        "401":
+          description: Missing or wrong signature
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GithubWebhookResponse"
+        "403":
+          description: Webhooks are not configured on this server (no webhook secret)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GithubWebhookResponse"
+
+  /api/v1/timer:
+    get:
+      tags: [timer]
+      operationId: getTimer
+      summary: Read the caller's timer
+      description: |
+        Creates an idle timer (preset `25-5`) the first time. If a phase has run out since the last
+        call, it is settled first (phase change, `completedFocusBlocks`, events).
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The current timer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimerStateResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  /api/v1/timer/commands:
+    post:
+      tags: [timer]
+      operationId: sendTimerCommand
+      summary: Change the caller's timer
+      description: See the "timer" tag for the commands, `commandId` and `expectedVersion`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TimerCommandRequest"
+      responses:
+        "200":
+          description: The timer after the command (or the first result, for a repeated `commandId`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimerStateResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          description: |
+            `code` is `STALE_VERSION` (the timer changed; read it again), `INVALID_TIMER_TRANSITION`
+            (the command does not fit the current status) or `INVALID_PRESET` (unknown preset, or
+            `SET_PRESET` without one).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 409
+                title: Business rule violated
+                detail: The timer changed. Read it again.
+                code: STALE_VERSION
+
+  /api/v1/points/me:
+    get:
+      tags: [points]
+      operationId: getMyPoints
+      summary: Totals of the caller's points
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Totals (zero for a user who has earned nothing yet)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PointSummaryResponse"
+              example:
+                totalPoints: 170
+                todayPoints: 60
+                completedBlocks: 3
+                focusSeconds: 6000
+                serverTime: "2026-11-10T13:00:55Z"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  /api/v1/points/me/events:
+    get:
+      tags: [points]
+      operationId: listMyPointEvents
+      summary: History of the caller's points, newest first
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          description: Zero-based page number. Below 0 is treated as 0.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          description: Items per page. Out-of-range values are clamped into 1 to 100.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: One page of point events
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PointEventPage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token from register, login or refresh.
+
+  parameters:
+    RoomId:
+      name: roomId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    RoomNotFound:
+      description: Room does not exist, or it is private and the caller is not a member (`code` is ROOM_NOT_FOUND).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            status: 404
+            title: Not found
+            detail: Room not found
+            code: ROOM_NOT_FOUND
+    ValidationError:
+      description: Request body failed validation (`code` is VALIDATION_ERROR, see `fieldErrors`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            status: 400
+            title: Validation error
+            detail: Request validation failed
+            code: VALIDATION_ERROR
+            fieldErrors:
+              password: size must be between 8 and 72
+    RateLimited:
+      description: |
+        Too many requests from this IP to this endpoint (`code` is RATE_LIMITED). Wait `Retry-After`
+        seconds. Default limits per minute: login 10, register 5, refresh 30, logout 30, join-by-code 10.
+        Login also has a limit per email, whatever the IP (default 10 attempts per 15 minutes); it gives
+        this same answer, for registered and unknown emails alike.
+      headers:
+        Retry-After:
+          description: Seconds until the limit resets
+          schema:
+            type: integer
+            example: 42
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            status: 429
+            title: Too many requests
+            detail: Too many requests. Try again in 42 seconds.
+            code: RATE_LIMITED
+    Unauthenticated:
+      description: Missing, malformed or expired access token (`code` is UNAUTHENTICATED).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            status: 401
+            title: Unauthorized
+            detail: Access token is missing or expired
+            code: UNAUTHENTICATED
+
+  schemas:
+    PingResponse:
+      type: object
+      required: [message, serverTime]
+      properties:
+        message:
+          type: string
+          example: pong
+        serverTime:
+          type: string
+          format: date-time
+          description: Server's current time (UTC). Clients may use it to correct clock drift for timers.
+
+    ErrorResponse:
+      type: object
+      description: |
+        Shared error body (RFC 9457 problem details). Returned with 4xx/5xx statuses.
+        Frontend should branch on `code`, not on `detail` text.
+
+        Codes every endpoint can return besides its own: `VALIDATION_ERROR` (400: body field, wrong
+        parameter type such as an unknown enum or a malformed UUID, or a missing parameter; `fieldErrors`
+        names them), `MALFORMED_REQUEST` (400: body missing or not valid JSON), `UNAUTHENTICATED` (401),
+        `NOT_FOUND` (404: unknown path), `METHOD_NOT_ALLOWED` (405, with an `Allow` header),
+        `UNSUPPORTED_MEDIA_TYPE` (415), `CONFLICT` (409: two requests raced for the same row; try again),
+        `RATE_LIMITED` (429) and `INTERNAL_ERROR` (500: no details; the server log has them under the
+        response's `X-Request-ID`).
+      required: [status, title, code]
+      properties:
+        status:
+          type: integer
+          example: 409
+        title:
+          type: string
+          example: Business rule violated
+        detail:
+          type: string
+          example: Room is full
+        code:
+          type: string
+          description: Stable machine-readable error code
+          example: ROOM_FULL
+        fieldErrors:
+          type: object
+          description: Only for VALIDATION_ERROR. Field name -> message.
+          additionalProperties:
+            type: string
+          example:
+            name: must not be blank
+        roomId:
+          type: string
+          format: uuid
+          description: Only for SESSION_MOVED. The room the caller is inside now.
+
+    RegisterRequest:
+      type: object
+      required: [email, username, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: Stored in lower case. Must be unique.
+          example: ada@example.com
+        username:
+          type: string
+          pattern: "^[A-Za-z0-9_]{3,30}$"
+          description: 3-30 letters, digits or underscore. Unique ignoring case.
+          example: ada_l
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+          description: At most 72 characters (the limit of the password hash).
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          example: ada@example.com
+        password:
+          type: string
+          format: password
+
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken:
+          type: string
+
+    UserResponse:
+      type: object
+      required: [id, email, username, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        username:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        avatar:
+          allOf:
+            - $ref: "#/components/schemas/Avatar"
+          nullable: true
+          description: The saved avatar, or null if never saved.
+
+    Avatar:
+      type: object
+      minProperties: 1
+      maxProperties: 64
+      description: Flat object of avatar option ids (see tag "users"). Field names match `^[A-Za-z][A-Za-z0-9]{0,31}$`.
+      additionalProperties:
+        oneOf:
+          - type: string
+            maxLength: 40
+          - type: boolean
+      example:
+        body: female
+        hairStyle: bun
+        hairColor: brown
+        bangs: true
+
+    AuthResponse:
+      type: object
+      required: [user, accessToken, refreshToken, tokenType, expiresIn]
+      properties:
+        user:
+          $ref: "#/components/schemas/UserResponse"
+        accessToken:
+          type: string
+          description: "JWT. Send it as the header `Authorization: Bearer <accessToken>`."
+        refreshToken:
+          type: string
+          description: Opaque value. Keep it safe; it is valid 14 days and works once.
+        tokenType:
+          type: string
+          enum: [Bearer]
+        expiresIn:
+          type: integer
+          description: Access token lifetime in seconds.
+          example: 900
+
+    RoomVisibility:
+      type: string
+      enum: [PUBLIC, PRIVATE]
+
+    RoomRole:
+      type: string
+      enum: [OWNER, MEMBER]
+
+    CreateRoomRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          example: Algoritma çalışma odası
+        description:
+          type: string
+          maxLength: 200
+        visibility:
+          $ref: "#/components/schemas/RoomVisibility"
+          default: PUBLIC
+        maxMembers:
+          type: integer
+          minimum: 2
+          maximum: 10
+          default: 8
+        raceEnabled:
+          type: boolean
+          default: false
+          description: |
+            Turns on the score race between the people of the room (cannot be changed later). Public rooms
+            race per day and only among the people inside (exiting clears your points); invite rooms race
+            per week among all members.
+        commitBonusEnabled:
+          type: boolean
+          default: false
+          description: |
+            GitHub commits pushed while focusing also earn race points (cannot be changed later). Ignored
+            without `raceEnabled`. Needs GitHub linking set up on the server (409 `GITHUB_NOT_CONFIGURED`).
+            The owner needs a linked GitHub account (409 `GITHUB_NOT_LINKED`), and so does everyone who enters.
+
+    JoinRoomRequest:
+      type: object
+      properties:
+        inviteCode:
+          type: string
+          description: Needed only for private rooms.
+
+    JoinByCodeRequest:
+      type: object
+      required: [inviteCode]
+      properties:
+        inviteCode:
+          type: string
+          maxLength: 32
+          description: The private room's invite code (8 characters, e.g. K7MP3QXA). Spaces and case are ignored.
+
+    RoomResponse:
+      type: object
+      required: [id, name, visibility, maxMembers, memberCount, ownerId, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        visibility:
+          $ref: "#/components/schemas/RoomVisibility"
+        maxMembers:
+          type: integer
+        memberCount:
+          type: integer
+          description: Members of a private room (public rooms have none, 0).
+        insideCount:
+          type: integer
+          description: People inside the room now (open sessions).
+        ownerId:
+          type: string
+          format: uuid
+        myRole:
+          allOf:
+            - $ref: "#/components/schemas/RoomRole"
+          nullable: true
+          description: The caller's role, or null if the caller is not a member.
+        inviteCode:
+          type: string
+          nullable: true
+          description: Only for the OWNER of a private room, otherwise null.
+        createdAt:
+          type: string
+          format: date-time
+        raceEnabled:
+          type: boolean
+          description: The room has a score race (standings at GET /api/v1/rooms/{roomId}/race).
+        commitBonusEnabled:
+          type: boolean
+          description: Commits count in the race; entering needs a linked GitHub account (409 GITHUB_NOT_LINKED)
+            with the GitHub App installed (409 GITHUB_APP_NOT_INSTALLED).
+
+    RoomSessionResponse:
+      type: object
+      required: [id, roomId, startedAt, lastSeenAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        roomId:
+          type: string
+          format: uuid
+        startedAt:
+          type: string
+          format: date-time
+        lastSeenAt:
+          type: string
+          format: date-time
+          description: Time of the last heartbeat (or of entering).
+
+    ActiveMemberResponse:
+      type: object
+      required: [userId, username, role, startedAt]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        role:
+          $ref: "#/components/schemas/RoomRole"
+        startedAt:
+          type: string
+          format: date-time
+          description: When this person entered the room.
+        avatar:
+          allOf:
+            - $ref: "#/components/schemas/Avatar"
+          nullable: true
+          description: This person's saved avatar, or null if they never saved one.
+        online:
+          type: boolean
+          description: |
+            True when inside now. A private room's member who is not inside is listed with online false,
+            status AWAY, startedAt null and statusSince = when they left.
+        seat:
+          type: integer
+          nullable: true
+          description: |
+            Desk seat (0-based), given on enter (lowest free seat) and kept for the whole visit, so every
+            screen shows the person at the same desk. Null only for sessions opened before seats existed.
+        status:
+          $ref: "#/components/schemas/PresenceStatus"
+        spot:
+          type: string
+          nullable: true
+          description: Break spot id while on BREAK, otherwise null.
+        slot:
+          type: integer
+          nullable: true
+          description: Which place of the break spot (0-based) the server gave; set together with spot.
+        statusSince:
+          type: string
+          format: date-time
+          description: When the current status started.
+
+    PresenceStatus:
+      type: string
+      enum: [IDLE, FOCUS, BREAK, AWAY]
+      description: "What a person inside a room is doing. IDLE: at the desk, timer stopped."
+
+    ChangeStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          $ref: "#/components/schemas/PresenceStatus"
+        spot:
+          type: string
+          nullable: true
+          pattern: "^[A-Za-z0-9_-]{1,40}$"
+          description: Break spot id (room furniture, e.g. sofa or sofa-2). Used only with BREAK.
+        spotCapacity:
+          type: integer
+          minimum: 1
+          maximum: 8
+          nullable: true
+          description: How many people fit at the spot. Default 2.
+        slot:
+          type: integer
+          minimum: 0
+          maximum: 7
+          nullable: true
+          description: The place the client would like (0-based). The server gives it if free, otherwise the lowest free place.
+        mode:
+          allOf:
+            - $ref: "#/components/schemas/FocusMode"
+          nullable: true
+          description: The timer in use while `FOCUS` (race bonus). Default POMODORO. Ignored for the other statuses.
+        completedPreset:
+          type: string
+          enum: ["25-5", "50-10", "90-15"]
+          nullable: true
+          description: |
+            Set when a pomodoro focus block just ran out by itself (not skipped), with the preset it ran on.
+            In a race room it earns the pomodoro bonus only if the server counted at least 80% of the
+            block's focus time in this visit; otherwise it is ignored (no error).
+
+    FocusMode:
+      type: string
+      enum: [POMODORO, STOPWATCH]
+
+    RacePeriod:
+      type: string
+      enum: [DAILY, WEEKLY]
+      description: "DAILY: public rooms (midnight to midnight). WEEKLY: invite rooms (Monday to Monday). Europe/Istanbul."
+
+    RaceResponse:
+      type: object
+      required: [roomId, enabled, period, periodStart, resetsAt, entries, serverTime]
+      properties:
+        roomId:
+          type: string
+          format: uuid
+        enabled:
+          type: boolean
+          description: False when the room was created without the race (entries is then empty).
+        period:
+          $ref: "#/components/schemas/RacePeriod"
+        periodStart:
+          type: string
+          format: date
+          description: First day of the current race (a Monday for weekly races).
+        resetsAt:
+          type: string
+          format: date-time
+          description: When the scores start again.
+        entries:
+          type: array
+          description: "Best first. Public room: the people inside now. Invite room: every member."
+          items:
+            $ref: "#/components/schemas/RaceEntryResponse"
+        serverTime:
+          type: string
+          format: date-time
+
+    RaceEntryResponse:
+      type: object
+      required: [rank, userId, username, points, focusMinutes, pomodoros, stopwatchBonuses, commits, inside, me]
+      properties:
+        rank:
+          type: integer
+          description: 1 = leader. Equal points share a rank (1, 1, 3).
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        points:
+          type: integer
+        focusMinutes:
+          type: integer
+          description: Whole minutes of focus in this room in the period (1 point each).
+        pomodoros:
+          type: integer
+          description: Pomodoros that ran out in this room in the period (bonus by length).
+        stopwatchBonuses:
+          type: integer
+          description: Stopwatch bonuses (one per 30 stopwatch minutes in the period).
+        commits:
+          type: integer
+          description: Counted GitHub commits in this room in the period (0 outside commit-bonus rooms).
+        inside:
+          type: boolean
+          description: In the room now (invite rooms also list members who are away).
+        me:
+          type: boolean
+
+    SessionStatusResponse:
+      type: object
+      required: [status, statusSince]
+      properties:
+        status:
+          $ref: "#/components/schemas/PresenceStatus"
+        spot:
+          type: string
+          nullable: true
+        slot:
+          type: integer
+          nullable: true
+          description: The place of the spot the server gave (may differ from the one asked for). Move the avatar there.
+        statusSince:
+          type: string
+          format: date-time
+
+    TimerPhase:
+      type: string
+      enum: [FOCUS, BREAK]
+
+    TimerStatus:
+      type: string
+      enum: [IDLE, RUNNING, PAUSED]
+
+    TimerCommandType:
+      type: string
+      enum: [START, PAUSE, RESUME, SKIP, RESET, SET_PRESET]
+
+    TimerStateResponse:
+      type: object
+      required: [preset, phase, status, remainingSeconds, totalSeconds, version, completedFocusBlocks, serverTime]
+      properties:
+        preset:
+          type: string
+          enum: ["25-5", "50-10", "90-15"]
+        phase:
+          $ref: "#/components/schemas/TimerPhase"
+        status:
+          $ref: "#/components/schemas/TimerStatus"
+        endsAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the running phase ends. Null unless `status` is RUNNING.
+        remainingSeconds:
+          type: integer
+          description: Seconds left in the current phase, as of `serverTime`.
+        totalSeconds:
+          type: integer
+          description: Length of the current phase.
+        version:
+          type: integer
+          format: int64
+          description: Goes up by one on every change. Send it back as `expectedVersion`.
+        completedFocusBlocks:
+          type: integer
+          description: Focus blocks that ended by running out, since the timer was created.
+        serverTime:
+          type: string
+          format: date-time
+
+    TimerCommandRequest:
+      type: object
+      required: [commandId, expectedVersion, type]
+      properties:
+        commandId:
+          type: string
+          format: uuid
+          description: A new UUID for every user action. Reuse it only to retry the same action.
+        expectedVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        type:
+          $ref: "#/components/schemas/TimerCommandType"
+        preset:
+          type: string
+          enum: ["25-5", "50-10", "90-15"]
+          description: Needed only for SET_PRESET.
+
+    PointKind:
+      type: string
+      enum: [FOCUS_BLOCK]
+      description: Why the points were given. Only a finished focus block for now.
+
+    PointSummaryResponse:
+      type: object
+      required: [totalPoints, todayPoints, completedBlocks, focusSeconds, serverTime]
+      properties:
+        totalPoints:
+          type: integer
+          format: int64
+        todayPoints:
+          type: integer
+          format: int64
+          description: Points earned today, in the server's time zone.
+        completedBlocks:
+          type: integer
+          format: int64
+          description: Focus blocks that earned points (not the same as the timer's `completedFocusBlocks`).
+        focusSeconds:
+          type: integer
+          format: int64
+          description: Total focus time of the blocks that earned points.
+        serverTime:
+          type: string
+          format: date-time
+
+    PointEventResponse:
+      type: object
+      required: [id, kind, points, basePoints, bonusPoints, focusSeconds, preset, earnedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/PointKind"
+        points:
+          type: integer
+          description: basePoints + bonusPoints
+        basePoints:
+          type: integer
+        bonusPoints:
+          type: integer
+        focusSeconds:
+          type: integer
+          description: Length of the focus block.
+        preset:
+          type: string
+          enum: ["25-5", "50-10", "90-15"]
+        earnedAt:
+          type: string
+          format: date-time
+          description: When the focus block ended (not when the server found out).
+
+    PointEventPage:
+      type: object
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PointEventResponse"
+        page:
+          type: integer
+        size:
+          type: integer
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+
+    GithubStatusResponse:
+      type: object
+      required: [linked, devMode, configured, lateCredit]
+      properties:
+        linked:
+          type: boolean
+        login:
+          type: string
+          nullable: true
+          description: The GitHub login, null when not linked.
+        linkedAt:
+          type: string
+          format: date-time
+          nullable: true
+        installUrl:
+          type: string
+          nullable: true
+          description: Page to install the GitHub App on repositories (null when the App's slug is not set).
+        devMode:
+          type: boolean
+          description: Local testing without a GitHub App (stand-in account, POST .../dev/push). Never true on a server.
+        configured:
+          type: boolean
+          description: |
+            Linking works on this server (GitHub App OAuth settings, or dev mode). When false, `authorize` and
+            `link` give 409 GITHUB_NOT_CONFIGURED and commit-bonus rooms cannot be created; the frontend
+            disables the commit bonus option and the link buttons.
+        installed:
+          type: boolean
+          nullable: true
+          description: |
+            The GitHub App is installed on the linked account (asked from GitHub on every call). false:
+            commit-bonus rooms give 409 GITHUB_APP_NOT_INSTALLED (unless `lateCredit`) and the frontend asks to
+            install (`installUrl`). null when not linked or unknown (App key or slug not set, GitHub unreachable):
+            nobody is blocked.
+        lateCredit:
+          type: boolean
+          description: |
+            Pushes are also credited late from the caller's GitHub events (public repositories without the App,
+            e.g. an organization's). When true, a missing installation does not block commit-bonus rooms. false
+            when not linked, late credit is off on this server (dev mode, no OAuth settings) or no user token is
+            kept (linked before; link again).
+
+    GithubAuthorizeResponse:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          example: https://github.com/login/oauth/authorize?client_id=Iv1.abc&redirect_uri=...&state=...
+
+    GithubLinkRequest:
+      type: object
+      required: [code, state]
+      properties:
+        code:
+          type: string
+          maxLength: 200
+        state:
+          type: string
+          maxLength: 512
+
+    CommitOutcome:
+      type: string
+      enum: [CREDITED, ALREADY_COUNTED, NOT_LINKED, NOT_IN_COMMIT_ROOM, NOT_FOCUSING, TOO_SOON, DAILY_LIMIT, IGNORED]
+
+    DevPushResponse:
+      type: object
+      required: [outcome, points]
+      properties:
+        outcome:
+          $ref: "#/components/schemas/CommitOutcome"
+        points:
+          type: integer
+          description: Points earned (0 unless CREDITED).
+        roomId:
+          type: string
+          format: uuid
+          nullable: true
+          description: The room the points went to.
+
+    GithubWebhookResponse:
+      type: object
+      properties:
+        result:
+          type: string
+          example: ok
+        credited:
+          type: integer
+          description: Commits of this push that earned points.

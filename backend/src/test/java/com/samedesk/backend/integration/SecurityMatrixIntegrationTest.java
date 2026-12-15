@@ -31,6 +31,7 @@ class SecurityMatrixIntegrationTest extends PostgresIntegrationTest {
     /** "METHOD path" of every endpoint reachable without a token. */
     private static final Set<String> PUBLIC = Set.of(
             "GET /api/v1/ping",
+            "GET /api/v1/docs/openapi.yaml",
             "POST /api/v1/auth/register",
             "POST /api/v1/auth/login",
             "POST /api/v1/auth/refresh",

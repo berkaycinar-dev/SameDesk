@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: SameDesk API
-  version: 0.1.0
+  version: 0.2.0
   description: |
     REST contract for the SameDesk backend. Owner: C (backend business logic).
 
@@ -24,7 +24,7 @@ tags:
     description: Health and diagnostics
   - name: auth
     description: |
-      Accounts and tokens. DRAFT for review by D and A; decisions below are proposals until merged.
+      Accounts and tokens.
 
       **Access token.** Signed JWT (HS256), valid 15 minutes. Claims: `iss` = `samedesk-backend`,
       `sub` = user id (UUID), `iat`, `exp`, `jti`, `username`. No roles inside the token:
@@ -44,7 +44,7 @@ tags:
       environment variable (at least 32 bytes).
   - name: rooms
     description: |
-      Study rooms and who belongs to them. DRAFT for review by D and A.
+      Study rooms and who belongs to them.
 
       **Visibility.** `PUBLIC` rooms are listed for everyone who is signed in. `PRIVATE` rooms are not
       listed and need the invite code to join. For a user who is not a member, a private room looks
@@ -157,8 +157,10 @@ tags:
 
       **Linking.** `POST .../authorize` gives the URL to send the browser to, with a signed `state` (valid
       10 minutes, bound to the caller). GitHub sends the user back to the frontend page `/github-baglandi`
-      with `code` and `state`; the frontend posts both to `POST .../link`. Only the GitHub user id and login
-      are kept; the OAuth token is used once and thrown away. One GitHub account per SameDesk account and the
+      with `code` and `state`; the frontend posts both to `POST .../link`. The GitHub user id and login
+      are kept, and so is the GitHub App user token (access and refresh token, encrypted with AES-GCM and
+      bound to the user, see "Late commit credit" below). The token is deleted when the account is unlinked
+      or another one is linked; the grant on GitHub's side is not revoked by unlinking. One GitHub account per SameDesk account and the
       other way round (409 `GITHUB_ALREADY_LINKED`). Server without GitHub settings: 409 `GITHUB_NOT_CONFIGURED`.
 
       **Commit-bonus rooms.** Chosen when the room is created (`commitBonusEnabled`, only together with
@@ -217,6 +219,24 @@ paths:
               example:
                 message: pong
                 serverTime: "2026-10-29T20:00:00Z"
+
+  /api/v1/docs/openapi.yaml:
+    get:
+      tags: [system]
+      operationId: getOpenApiDocument
+      summary: This contract as a file, served by the running API
+      description: |
+        The same document as `contracts/openapi.yaml`, packed into the server (no token needed; it describes the
+        API and holds no data). The server can turn it off with `API_DOCS_ENABLED=false`; then this path answers
+        404 `NOT_FOUND`.
+      security: []
+      responses:
+        "200":
+          description: The OpenAPI document
+          content:
+            application/yaml:
+              schema:
+                type: string
 
   /api/v1/auth/register:
     post:

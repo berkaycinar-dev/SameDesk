@@ -1,0 +1,19 @@
+meta {
+  name: OpenAPI document
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/docs/openapi.yaml
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  API sözleşmesini (contracts/openapi.yaml) çalışan sunucudan verir; token gerekmez. Sunucuda API_DOCS_ENABLED=false ise 404.
+}
