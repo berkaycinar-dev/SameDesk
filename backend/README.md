@@ -96,7 +96,19 @@ mesajları (istemci yalnız kendi kişisel ve oda kanallarına abone olur, uygul
 okuma uçları; istisnalar herkese açık `GET users/username-availability` (IP başına 30) ve `GET users/me/export` (5), `app.rate-limit.read-limits`.
 E-posta bağlantısı gönderen istekler ayrıca adres başına saatte 3 ile sınırlıdır (`app.account.mails-per-email-per-hour`).
 Sınır aşılırsa cevap `429`, `code: RATE_LIMITED` ve
-`Retry-After` başlığıdır. Sayaç bellektedir: tek sunucu için yeterli, yeniden başlatınca sıfırlanır.
+`Retry-After` başlığıdır.
+
+**Sayaç nerede (R10, R31):** `REDIS_URL` (`app.redis.url`, ör. `redis://:<parola>@host:6379`, TLS için `rediss://`) verilirse
+bütün sınırlar (IP, kullanıcı, login e-postası, e-posta gönderimi) Redis'te sayılır: birden çok sunucu tek sayacı
+paylaşır, yeniden başlatma sıfırlamaz. Pencereler saate hizalıdır (ör. dakika başı), her sayaç `INCR` + ilk sayımda
+`EXPIRE` ile tek atomik adımda artar ve pencere bitince kendiliğinden silinir. Anahtar `samedesk:rl:<kapsam>:<pencere>:<SHA-256>`:
+IP ve e-posta Redis'e açık yazılmaz. Redis yoksa ya da cevap vermezse (komut sınırı 250 ms, `app.redis.timeout-ms`)
+istek **bellekteki sayaçla** sayılır ve Redis 10 sn (`app.redis.retry-seconds`) sorulmaz: sınır kalkmaz, kimse
+beklemez, yalnız o süre sunucu başına sayılır. `REDIS_URL` boşsa (varsayılan) sayaç yalnız bellektedir: tek sunucu
+için yeterli, yeniden başlatınca sıfırlanır. Redis'te kalıcı veri yok: puan ve tekilleştirme PostgreSQL'de kalır.
+İkinci sunucu açmadan önce istek sınırı dışında kalanlar: STOMP broker bellek içi (`enableSimpleBroker`; bir sunucuya
+bağlı kişi diğerinin yayınını almaz, broker relay gerekir), `@Scheduled` işlerin kilidi yok (çoğu idempotent ama
+iki kez çalışır; ShedLock gibi), GitHub kurulum/ETag/App token önbellekleri ve STOMP erişim önbelleği sunucu başına.
 Proxy arkasında IP `X-Forwarded-For` başlığından **sondan** sayılarak okunur: güvenilir proxy'ler
 listenin sonuna ekler, istemcinin yazdığı değerler solda kalır ve okunmaz. Render'da iki proxy var
 (Cloudflare istemciyi, Render'ın dengeleyicisi Cloudflare kenar adresini ekler), bu yüzden istemci sondan

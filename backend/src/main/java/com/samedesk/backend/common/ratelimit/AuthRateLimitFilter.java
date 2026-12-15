@@ -39,17 +39,17 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     private static final Set<String> READ_METHODS = Set.of("GET", "HEAD", "OPTIONS", "TRACE");
 
     private final RateLimitProperties props;
-    private final FixedWindowRateLimiter limiter;
+    private final RateLimiter limiter;
     private final SecurityMetrics metrics;
     private final AntPathMatcher matcher = new AntPathMatcher();
     /** Paths with a wildcard, checked after the exact ones. */
     private final List<String> patterns;
 
-    public AuthRateLimitFilter(RateLimitProperties props, FixedWindowRateLimiter limiter) {
+    public AuthRateLimitFilter(RateLimitProperties props, RateLimiter limiter) {
         this(props, limiter, SecurityMetrics.noop());
     }
 
-    public AuthRateLimitFilter(RateLimitProperties props, FixedWindowRateLimiter limiter, SecurityMetrics metrics) {
+    public AuthRateLimitFilter(RateLimitProperties props, RateLimiter limiter, SecurityMetrics metrics) {
         this.props = props;
         this.limiter = limiter;
         this.metrics = metrics;
