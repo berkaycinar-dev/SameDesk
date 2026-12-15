@@ -12,14 +12,14 @@ public class LoginAttemptLimiter {
 
     private final boolean enabled;
     private final int limit;
-    private final FixedWindowRateLimiter limiter;
+    private final RateLimiter limiter;
     private final SecurityMetrics metrics;
 
-    public LoginAttemptLimiter(RateLimitProperties props, FixedWindowRateLimiter limiter) {
+    public LoginAttemptLimiter(RateLimitProperties props, RateLimiter limiter) {
         this(props, limiter, SecurityMetrics.noop());
     }
 
-    public LoginAttemptLimiter(RateLimitProperties props, FixedWindowRateLimiter limiter, SecurityMetrics metrics) {
+    public LoginAttemptLimiter(RateLimitProperties props, RateLimiter limiter, SecurityMetrics metrics) {
         this.enabled = props.enabled() && props.loginPerEmail() > 0;
         this.limit = props.loginPerEmail();
         this.limiter = limiter;

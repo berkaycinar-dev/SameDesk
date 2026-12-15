@@ -5,9 +5,10 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Counts requests per key in fixed windows (for example 10 per minute). In memory, so
- * the count is per app instance and starts over after a restart; enough for one server.
+ * the count is per app instance and starts over after a restart; enough for one server. With REDIS_URL set the
+ * limits are shared through {@link RedisRateLimiter}, which falls back to this class while Redis is unreachable.
  */
-public class FixedWindowRateLimiter {
+public class FixedWindowRateLimiter implements RateLimiter {
 
     /** Above this many keys, finished windows are dropped so memory stays bounded. */
     static final int EVICT_THRESHOLD = 10_000;
@@ -24,11 +25,7 @@ public class FixedWindowRateLimiter {
         this.windowSeconds = windowSeconds;
     }
 
-    /**
-     * Counts one request for {@code key}.
-     *
-     * @return 0 when the request is allowed, otherwise the seconds until the window resets (at least 1)
-     */
+    @Override
     public long tryAcquire(String key, int limit) {
         long now = clock.instant().getEpochSecond();
         long[] retryAfter = {0};

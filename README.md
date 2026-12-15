@@ -1,8 +1,12 @@
 # SameDesk
 
-Kamerasız sanal birlikte çalışma odaları. Bu adım **D0.1 lokal bağımlılıklarını**
-kurar: PostgreSQL ve Redis. Aşağıdaki komut backend veya frontend'i başlatmaz.
-Tüm uygulamayı tek komutla çalıştırma, uygulamalar hazır olduğunda D0.5 kapsamındadır.
+Kamerasız sanal birlikte çalışma odaları. Depo kökündeki tek `docker-compose.yml` iki şekilde çalışır:
+
+- **Yalnız bağımlılıklar** (PostgreSQL, Redis): `docker compose up -d --wait`. Backend ve frontend bilgisayarda
+  çalışır (`backend/README.md`, `frontend/README.md`).
+- **Tüm uygulama tek komutla (D0.5):** `docker compose --profile app up -d --wait --build`. Ek olarak backend
+  (`http://localhost:8080`, yerel varsayılanlar, Redis'li istek sınırı) ve frontend (Vite, `http://localhost:5173`)
+  container'da açılır. İlk build Maven bağımlılıklarını indirdiği için birkaç dakika sürer.
 
 ## Mevcut backend ile uyum
 
@@ -77,11 +81,13 @@ Yerel değerleri değiştirirseniz backend sürecinde de `DB_URL`, `DB_USER`,
 `DB_PASSWORD` ayarlayın. Compose `.env` dosyasını okur; bilgisayarda başlatılan
 Java süreci bu dosyayı kendiliğinden okumaz.
 
-**C'nin dalındaki `backend/docker-compose.yml` ile kökteki Compose'u aynı anda
-başlatmayın.** İkisi 5432 portunu kullanabilir ve farklı volume'lere sahiptir.
-Mevcut backend verileri bu dosyaya otomatik taşınmaz. Ortak dosyanın kökte
-kullanılması, C'nin dalı birleştirilirken birlikte kararlaştırılmalıdır.
-Bu adım C'nin Compose dosyasını silmez veya değiştirmez.
+Eskiden `backend/docker-compose.yml` ayrı bir `db` servisi (volume `samedesk-db-data`) tanımlıyordu; kaldırıldı,
+tek dosya kökteki bu dosyadır. O volume'deki yerel veri kendiliğinden taşınmaz: gerekiyorsa eski container'dan
+`pg_dump` alıp yenisine yükleyin, gerekmiyorsa `docker volume rm backend_samedesk-db-data`.
+
+Bilgisayarda 5432'yi başka bir PostgreSQL tutuyorsa `.env` içinde `POSTGRES_PORT=5433` verin ve bilgisayarda
+çalışan backend'e `DB_URL=jdbc:postgresql://localhost:5433/samedesk` geçin. `--profile app` ile açılan backend
+container içinden bağlandığı için bu ayardan etkilenmez. Diğer portlar: `REDIS_PORT`, `BACKEND_PORT`, `FRONTEND_PORT`.
 
 ## Veri politikası ve durdurma
 
@@ -89,7 +95,7 @@ Bu adım C'nin Compose dosyasını silmez veya değiştirmez.
   proje adı `samedesk-local` olduğu için volume adı genellikle
   `samedesk-local_postgres-data` olur.
 - `docker compose stop` / `start` ve `down` / `up` PostgreSQL volume'ünü korur.
-- Redis yalnızca geçici durum içindir: RDB ve AOF kapalıdır, Compose içinde kalıcı volume tanımlanmaz.
+- Redis yalnızca geçici durum içindir (istek sınırı sayaçları, `REDIS_URL`): RDB ve AOF kapalıdır, Compose içinde kalıcı volume tanımlanmaz.
   Yeniden başlatıldığında durumun kaybolması beklenir. Kazanılmış puan veya
   kalıcı webhook tekilleştirme kaydı yalnızca Redis'te tutulmamalıdır.
 - Lokal volume yedek değildir. Canlı veritabanının günlük şifreli yedeği: `backend/BACKUP_RESTORE.md` → "Canlı yedek".
@@ -119,8 +125,8 @@ bir parola değiştirme yöntemi olarak kullanılmamalıdır.
 - **Docker motoruna bağlanılamıyor / pipe bulunamadı:** Docker Desktop'ı açın,
   Linux motoru hazır olana kadar bekleyin, `docker info` ile kontrol edin.
   WSL/virtualization hatası varsa Docker Desktop'ın hata açıklamasını izleyin.
-- **Port kullanımda:** Önce başka PostgreSQL/Redis veya C'nin Compose'u çalışıyor
-  mu kontrol edin. Mevcut sistemi kapatmak yerine `.env` portlarını değiştirebilirsiniz;
+- **Port kullanımda:** Önce başka PostgreSQL/Redis ya da bilgisayarda çalışan backend/Vite var
+  mı kontrol edin. Mevcut sistemi kapatmak yerine `.env` portlarını değiştirebilirsiniz;
   uygulamanın bağlantı adresini de güncelleyin.
 - **DB_PASSWORD eksik:** Kök `.env` dosyasını `.env.example` üzerinden oluşturun.
 - **PostgreSQL unhealthy:** `docker compose logs --tail 80 postgres` ile inceleyin.
