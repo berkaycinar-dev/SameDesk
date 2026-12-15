@@ -5,6 +5,7 @@ import com.samedesk.backend.common.error.RateLimitedException;
 import com.samedesk.backend.common.error.UnauthorizedException;
 import com.samedesk.backend.mail.Mailer;
 import com.samedesk.backend.user.User;
+import com.samedesk.backend.user.ExistingEmailRegistrationEvent;
 import com.samedesk.backend.user.UserRegisteredEvent;
 import com.samedesk.backend.user.UserRepository;
 import java.time.Clock;
@@ -59,6 +60,28 @@ public class EmailVerificationService {
         users.findById(event.userId()).ifPresent(user -> {
             if (mailLimiter.allow(user.getEmail())) {
                 send(user);
+            }
+        });
+    }
+
+    /**
+     * Private registration with an address that already has an account (R17): the owner hears about it instead of the
+     * caller. A pending (never verified) account gets a fresh verification link, so registering again also works as
+     * "send the link again". Same per-address mail limit; over it nothing is sent.
+     */
+    @EventListener
+    public void onRegisterAttemptOnExistingEmail(ExistingEmailRegistrationEvent event) {
+        if (!mailer.enabled()) {
+            return;
+        }
+        users.findById(event.userId()).filter(u -> u.getDeletedAt() == null).ifPresent(user -> {
+            if (!mailLimiter.allow(user.getEmail())) {
+                return;
+            }
+            if (user.isRegistrationPending()) {
+                send(user);
+            } else {
+                mailer.sendAfterCommit(mails.registerAttemptOnExistingAccount(user.getEmail(), user.getUsername()));
             }
         });
     }

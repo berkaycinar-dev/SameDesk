@@ -152,6 +152,10 @@ app:
     mails-per-email-per-hour: 3
     # Creating a room and linking GitHub need a verified e-mail (409 EMAIL_NOT_VERIFIED). Only while e-mail is on.
     require-verified-email: ${EMAIL_VERIFICATION_REQUIRED:true}
+    # Private registration (R17): register answers 202 "check your e-mail" for a new and a registered address alike,
+    # without tokens; a new account signs in only after its e-mail link. Only while e-mail is on. Needs the frontend's
+    # "check your e-mail" step, so off by default (env REGISTER_PRIVATE).
+    private-registration: ${REGISTER_PRIVATE:false}
     # How often expired link tokens are deleted (a day after they ran out).
     cleanup-interval-ms: 3600000
   mail:
@@ -215,6 +219,25 @@ app:
     zone: Europe/Istanbul
     # How often public rooms' rows of earlier days are deleted.
     cleanup-interval-ms: 3600000
+  retention:
+    # How long history is kept (report item 44; reasons in README.md "Saklama süreleri"). Days; 0 = keep for ever.
+    # A nightly job deletes older rows in batches. false = nothing is deleted.
+    enabled: ${RETENTION_ENABLED:true}
+    cron: "0 30 3 * * *"
+    zone: Europe/Istanbul
+    batch-size: 5000
+    # Point history; the totals (and the weekly, monthly and all-time leaderboards) stay.
+    point-events-days: ${RETENTION_POINT_EVENTS_DAYS:730}
+    # Daily leaderboard rows.
+    point-day-totals-days: ${RETENTION_POINT_DAY_TOTALS_DAYS:400}
+    # Closed room visits with their desk absences.
+    room-sessions-days: ${RETENTION_ROOM_SESSIONS_DAYS:365}
+    # Room race scores (invite rooms' weeks).
+    race-scores-days: ${RETENTION_RACE_SCORES_DAYS:400}
+    # Counted GitHub commits.
+    commit-credits-days: ${RETENTION_COMMIT_CREDITS_DAYS:400}
+    # Private registrations whose e-mail link was never opened (hours).
+    pending-registration-hours: ${RETENTION_PENDING_REGISTRATION_HOURS:48}
   github:
     # Commit bonus: a GitHub App links accounts (OAuth) and sends push webhooks. See backend/README.md.
     # Empty client id/secret = real linking is off; empty webhook secret = webhooks are refused.
