@@ -52,4 +52,9 @@ export default {
   'Üstteki kart, kaydetmeden önce nasıl görüneceğini gösterir.': 'La tarjeta de arriba muestra cómo se verá antes de guardar.',
   'Kurşun': 'Pizarra',
   '{{name}} görünsün': 'Mostrar {{name}}',
+  'Bu profil gizli. Sahibi yalnızca kendisine ya da oda arkadaşlarına açmış.': 'Este perfil es privado. Su dueño solo lo muestra a sí mismo o a sus compañeros de sala.',
+  'Bu adla bir kullanıcı yok.': 'No hay ningún usuario con este nombre.',
+  'Profil yükleniyor…': 'Cargando perfil…',
+  'Profil yüklenemedi. Tekrar dene.': 'No se pudo cargar el perfil. Inténtalo de nuevo.',
+  'Oda arkadaşların: aynı özel odanın üyeleri ya da şu an seninle aynı odada olanlar.': 'Compañeros de sala: miembros de la misma sala privada o quienes están ahora en la misma sala que tú.',
 }

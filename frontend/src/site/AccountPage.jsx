@@ -355,7 +355,7 @@ const PROFILE_COPY = {
   get failed() { return t('Kaydedilemedi. Tekrar dene.') },
 }
 
-// Görünen ad bu tarayıcıda, kullanıcı adı sunucuda değişir; ikisi tek Kaydet'le. Önce kullanıcı adı: reddedilirse
+// Görünen ad (profil) ve kullanıcı adı sunucuda, ayrı uçlarda değişir; ikisi tek Kaydet'le. Önce kullanıcı adı: reddedilirse
 // (USERNAME_TAKEN) görünen ad da kaydedilmez, form olduğu gibi kalır.
 export function ProfileCard({ user, onUserChange }) {
   const f = useForm({ displayName: user.displayName, username: user.username })
@@ -385,9 +385,9 @@ export function ProfileCard({ user, onUserChange }) {
         return
       }
     }
-    f.setBusy(false)
     // Görünen ad yalnızca değiştiyse yazılır: hiç seçilmemişse kullanıcı adını izlemeye devam eder (eski adda kalmaz).
-    const res = f.form.displayName.trim() !== user.displayName ? updateProfile(f.form) : { user: currentUser() }
+    const res = f.form.displayName.trim() !== user.displayName ? await updateProfile(f.form) : { user: currentUser() }
+    f.setBusy(false)
     if (res.error) {
       f.setErrors(res.error)
       return

@@ -465,8 +465,8 @@ function Seats({ room }) {
   )
 }
 
-// Odadaki tek kişi: portresi (avatarı yoksa baş harfli renkli kutu), @kullanıcı adı ve ne zamandır içeride
-// olduğu.
+// Odadaki tek kişi: portresi (avatarı yoksa baş harfli renkli kutu), görünen adı (yoksa @kullanıcı adı) ve ne
+// zamandır içeride olduğu.
 function Person({ person }) {
   const avatar = useMemo(() => (person.avatar ? sanitizeAvatar(person.avatar) : null), [person.avatar])
   return (
@@ -475,7 +475,7 @@ function Person({ person }) {
         {avatar ? <PortraitShot avatar={avatar} size={80} framed={false} className="person-card__shot portrait-mini" /> : person.username[0]?.toLocaleUpperCase('tr')}
       </span>
       <span className="lobby-person__text">
-        <strong>@{person.username}</strong>
+        <strong>{person.displayName || `@${person.username}`}</strong>
         <span>{LOBBY_COPY.since(minutesSince(person.startedAt))}</span>
       </span>
     </li>

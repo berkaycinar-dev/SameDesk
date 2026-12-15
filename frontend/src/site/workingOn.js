@@ -1,45 +1,27 @@
-import { useCallback, useSyncExternalStore } from 'react'
+import { useCallback } from 'react'
+import { currentUser } from './auth'
+import { saveMyProfile, useMyProfile } from './profileStore'
 
-// "Ne üzerinde çalışıyorum" satırı: kullanıcının kendi yazdığı kısa metin. Şimdilik yalnızca bu
-// tarayıcıda durur (sunucuda alan yok); boş kaydetmek siler. Sekmeler arasında storage olayıyla eşitlenir.
+// "Ne üzerinde çalışıyorum" satırı: kullanıcının kendi yazdığı kısa metin. Sunucuda, profilin parçası
+// (PUT /users/me/profile, workingOn); oda arkadaşları oda listesinde görür. Boş kaydetmek siler.
 export const WORKING_ON_MAX = 60
-const keyOf = (username) => `samedesk.working-on.${username}`
-const CHANGED = 'samedesk:working-on'
 
-function read(username) {
-  if (!username) return ''
-  try {
-    return localStorage.getItem(keyOf(username)) ?? ''
-  } catch {
-    return ''
-  }
-}
-
-function subscribe(cb) {
-  window.addEventListener('storage', cb)
-  window.addEventListener(CHANGED, cb)
-  return () => {
-    window.removeEventListener('storage', cb)
-    window.removeEventListener(CHANGED, cb)
-  }
-}
-
-/** [metin ('' = yok), kaydet(metin)]; metin kırpılır ve WORKING_ON_MAX karakterde kesilir. */
+/**
+ * [metin ('' = yok), kaydet(metin)]: oturumdaki kullanıcının satırı. Metin kırpılır ve WORKING_ON_MAX karakterde
+ * kesilir. kaydet bir Promise döner; sunucu reddederse (ağ, sınır) hata fırlatır, satır eski hâlinde kalır.
+ */
 export default function useWorkingOn(username) {
-  const text = useSyncExternalStore(subscribe, () => read(username))
+  const me = currentUser()
+  const mine = !!username && me?.username === username
+  const profile = useMyProfile(mine ? me.id : null)
+  const text = (mine && profile?.workingOn) || ''
   const save = useCallback(
-    (value) => {
-      if (!username) return
+    async (value) => {
+      if (!mine) return
       const clean = String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, WORKING_ON_MAX)
-      try {
-        if (clean) localStorage.setItem(keyOf(username), clean)
-        else localStorage.removeItem(keyOf(username))
-      } catch {
-        /* depolama kapalıysa satır bu oturumda da boş kalır */
-      }
-      window.dispatchEvent(new Event(CHANGED))
+      await saveMyProfile({ workingOn: clean })
     },
-    [username],
+    [mine],
   )
   return [text, save]
 }

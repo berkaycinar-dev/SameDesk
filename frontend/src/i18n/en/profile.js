@@ -52,4 +52,9 @@ export default {
   'Üstteki kart, kaydetmeden önce nasıl görüneceğini gösterir.': 'The card above shows how it will look before you save.',
   'Kurşun': 'Slate',
   '{{name}} görünsün': 'Show {{name}}',
+  'Bu profil gizli. Sahibi yalnızca kendisine ya da oda arkadaşlarına açmış.': 'This profile is private. Its owner shows it only to themselves or to room mates.',
+  'Bu adla bir kullanıcı yok.': 'There is no user with this name.',
+  'Profil yükleniyor…': 'Loading profile…',
+  'Profil yüklenemedi. Tekrar dene.': 'Couldn’t load the profile. Try again.',
+  'Oda arkadaşların: aynı özel odanın üyeleri ya da şu an seninle aynı odada olanlar.': 'Room mates: members of the same private room, or people in the same room as you right now.',
 }

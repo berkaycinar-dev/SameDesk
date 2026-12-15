@@ -10,8 +10,6 @@ export default {
   'Ses düzeyi': 'Volume',
   Sessiz: 'Silent',
   'Seçilen mola noktası:': 'Selected break spot:',
-  'Seçim şimdilik bu tarayıcıda saklanır. Profiller başkalarına açıldığında geçerli olacak.':
-    'For now the choice is stored in this browser. It will apply once profiles are visible to others.',
   'Seçtiğin dil bu tarayıcıda saklanır.': 'Your language choice is stored in this browser.',
   Sil: 'Delete',
   'Site dili': 'Site language',
@@ -56,7 +54,6 @@ export default {
   Tema: 'Theme',
   'Temasını, kaç kişilik olacağını ve kimlerin gireceğini sen seç.': 'You choose its theme, how many people it holds and who can enter.',
   'Test commit’i gönder': 'Send test commit',
-  'Tez yazıyorum; pomodoro olmadan olmuyor.': 'Writing my thesis; can’t do it without pomodoro.',
   'Tüm aktif odaları gör': 'See all active rooms',
   'Türkçe harf olmaz ({{found}}); yerine {{plain}} yaz.': 'No Turkish letters ({{found}}); use {{plain}} instead.',
   Uzaktayım: 'I’m away',
@@ -185,8 +182,6 @@ export default {
   Önceki: 'Previous',
   Öneri: 'Suggestion',
   'Örn. sunum taslağı': 'e.g. presentation draft',
-  'Örnek profil: başkalarının profili henüz sunucudan gelmiyor; bu sayfa nasıl görüneceğini gösterir.':
-    'Sample profile: other people’s profiles don’t come from the server yet; this page shows how they will look.',
   Özel: 'Custom',
   'Özel günlük hedef, saat': 'Custom daily goal, hours',
   'Özel haftalık hedef, saat': 'Custom weekly goal, hours',

@@ -52,4 +52,9 @@ export default {
   'Üstteki kart, kaydetmeden önce nasıl görüneceğini gösterir.': 'Карточка выше показывает, как всё будет выглядеть до сохранения.',
   'Kurşun': 'Графит',
   '{{name}} görünsün': 'Показывать: {{name}}',
+  'Bu profil gizli. Sahibi yalnızca kendisine ya da oda arkadaşlarına açmış.': 'Этот профиль закрыт. Владелец показывает его только себе или соседям по комнате.',
+  'Bu adla bir kullanıcı yok.': 'Пользователя с таким именем нет.',
+  'Profil yükleniyor…': 'Загрузка профиля…',
+  'Profil yüklenemedi. Tekrar dene.': 'Не удалось загрузить профиль. Попробуй ещё раз.',
+  'Oda arkadaşların: aynı özel odanın üyeleri ya da şu an seninle aynı odada olanlar.': 'Соседи по комнате: участники той же закрытой комнаты или те, кто сейчас в одной комнате с тобой.',
 }

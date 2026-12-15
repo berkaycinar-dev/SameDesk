@@ -89,7 +89,8 @@ function useLiveMates(roomId, meId, onGone) {
         .filter((m) => m.userId !== meId)
         .map((m) => ({
           id: m.userId,
-          name: m.username,
+          name: m.displayName || m.username,
+          workingOn: m.workingOn ?? null,
           avatar: m.avatar ?? null,
           seat: Number.isInteger(m.seat) ? m.seat : null,
           joinedAt: Date.parse(m.startedAt) || null,
@@ -756,8 +757,8 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
       return { id, anchor, via, from: 'scene', prefer: 'top' }
     })
   }, [])
-  // Kartın satırları: seninki sayaçtan ve kendi yazdığından; başkalarınınki sunucudan (odada süre) ve
-  // sunucuda olmayan alanlar için geçici değerlerden (placeholders.js).
+  // Kartın satırları: seninki sayaçtan ve kendi yazdığından; başkalarınınki sunucudan (odada süre, ne üzerinde
+  // çalıştığı) ve sunucuda olmayan alanlar için geçici değerlerden (placeholders.js).
   const cardPerson = (() => {
     const p = cardShown && people.find((x) => x.id === card.id)
     if (!p) return null
@@ -771,7 +772,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
       avatar: p.avatar,
       status: p.status,
       focusMin: p.status === 'focus' ? mins(PLACEHOLDER.focusSince(p)) : null,
-      workingOn: PLACEHOLDER.workingOn(p),
+      workingOn: mates.find((m) => `user-${m.id}` === p.id)?.workingOn ?? null,
       inRoomMin: mins(p.joinedAt),
     }
   })()
