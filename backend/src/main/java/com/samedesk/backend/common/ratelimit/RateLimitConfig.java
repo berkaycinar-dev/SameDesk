@@ -1,5 +1,6 @@
 package com.samedesk.backend.common.ratelimit;
 
+import com.samedesk.backend.common.observability.SecurityMetrics;
 import java.time.Clock;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -19,18 +20,19 @@ import org.springframework.core.Ordered;
 public class RateLimitConfig {
 
     @Bean
-    FilterRegistrationBean<AuthRateLimitFilter> authRateLimitFilter(RateLimitProperties props, Clock clock) {
+    FilterRegistrationBean<AuthRateLimitFilter> authRateLimitFilter(RateLimitProperties props, Clock clock,
+                                                                  SecurityMetrics metrics) {
         FixedWindowRateLimiter limiter = new FixedWindowRateLimiter(clock, props.windowSeconds());
         FilterRegistrationBean<AuthRateLimitFilter> registration =
-                new FilterRegistrationBean<>(new AuthRateLimitFilter(props, limiter));
+                new FilterRegistrationBean<>(new AuthRateLimitFilter(props, limiter, metrics));
         registration.addUrlPatterns("/api/v1/*");
         registration.setOrder(Ordered.LOWEST_PRECEDENCE);
         return registration;
     }
 
     @Bean
-    LoginAttemptLimiter loginAttemptLimiter(RateLimitProperties props, Clock clock) {
+    LoginAttemptLimiter loginAttemptLimiter(RateLimitProperties props, Clock clock, SecurityMetrics metrics) {
         return new LoginAttemptLimiter(props,
-                new FixedWindowRateLimiter(clock, props.loginPerEmailWindowSeconds()));
+                new FixedWindowRateLimiter(clock, props.loginPerEmailWindowSeconds()), metrics);
     }
 }

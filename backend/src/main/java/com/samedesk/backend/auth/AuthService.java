@@ -2,6 +2,7 @@ package com.samedesk.backend.auth;
 
 import com.samedesk.backend.common.error.BusinessRuleException;
 import com.samedesk.backend.common.error.UnauthorizedException;
+import com.samedesk.backend.common.observability.SecurityMetrics;
 import com.samedesk.backend.common.ratelimit.LoginAttemptLimiter;
 import com.samedesk.backend.user.User;
 import com.samedesk.backend.user.UserRegisteredEvent;
@@ -30,17 +31,19 @@ public class AuthService {
     private final Clock clock;
     private final LoginAttemptLimiter loginLimiter;
     private final ApplicationEventPublisher events;
+    private final SecurityMetrics metrics;
     /** Hash of a throw-away password. Login compares against it when the email is unknown, so timing stays similar. */
     private final String dummyHash;
 
     public AuthService(UserRepository users, PasswordEncoder passwordEncoder, TokenService tokens, Clock clock,
-            LoginAttemptLimiter loginLimiter, ApplicationEventPublisher events) {
+            LoginAttemptLimiter loginLimiter, ApplicationEventPublisher events, SecurityMetrics metrics) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.tokens = tokens;
         this.clock = clock;
         this.loginLimiter = loginLimiter;
         this.events = events;
+        this.metrics = metrics;
         this.dummyHash = passwordEncoder.encode("not-a-real-password");
     }
 
@@ -82,6 +85,7 @@ public class AuthService {
         String hash = user != null ? user.getPasswordHash() : dummyHash;
         boolean matches = passwordEncoder.matches(request.password(), hash);
         if (user == null || !matches) {
+            metrics.loginFailed();
             // Same answer for "no such email" and "wrong password": do not leak which emails exist.
             throw new UnauthorizedException("INVALID_CREDENTIALS", "Email or password is wrong.");
         }

@@ -41,6 +41,31 @@ Bu HTTP kaydı parola, JWT, cookie, istek/yanıt gövdesi, query string, gerçek
 
 `server.shutdown: graceful` ve `spring.lifecycle.timeout-per-shutdown-phase: 20s` açıkça yazılıdır. SIGTERM gelince uygulama yeni istek almaz, süren istekler en çok 20 saniye içinde biter; Render süreci 30 saniye sonra öldürür. Bellek içi STOMP bağlantıları kapanışta düşer, istemci yeniden bağlanır.
 
+## Metrikler ve alarm
+
+`GET /actuator/prometheus` Prometheus biçiminde metrik verir. Açık değildir: `METRICS_TOKEN` (en az 32 rastgele karakter, yalnız ortam değişkeni) boşsa yol 404 döner; doluysa `Authorization: Bearer <METRICS_TOKEN>` ister (yoksa ya da yanlışsa 401). Kullanıcı JWT'si geçmez. Render'da tek port açık olduğu için ayrı yönetim portu yerine bu yol seçildi. Token üretmek: `openssl rand -hex 32`, Render'da `METRICS_TOKEN` olarak gir (`render.yaml`'da `sync: false`).
+
+Hazır gelenler (Micrometer): `http_server_requests_seconds_*` (durum ve şablon yola göre; 5xx oranı ve webhook 4xx/5xx buradan, `uri="/api/v1/integrations/github/webhook"`), `hikaricp_connections_*` (`pending`, `acquire`, `timeout`: havuz bekleme süresi ve tükenme), JVM ve işlem metrikleri. Bu çalışmada eklenenler:
+
+| Metrik | Anlamı |
+|---|---|
+| `samedesk_rooms_active` | İçinde en az bir kişi olan oda sayısı (her taramada tek sayım sorgusu) |
+| `samedesk_stomp_connections` | CONNECT'ten geçmiş açık STOMP bağlantısı |
+| `samedesk_auth_login_failures_total` | Yanlış e-posta ya da parola ile reddedilen giriş |
+| `samedesk_ratelimit_rejected_total{scope}` | 429 sayısı; `scope` = `ip`, `user`, `login_email` |
+
+Etiketlerde e-posta, IP ya da yol yoktur; her metrikte `application="samedesk-backend"` etiketi vardır.
+
+Önerilen alarm kuralları (kurulumu bir kez elle yapılır; kod tarafı hazır):
+
+- 5xx oranı: `sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m])) / sum(rate(http_server_requests_seconds_count[5m])) > 0.05` 5 dk boyunca.
+- Havuz tükenmesi: `hikaricp_connections_pending > 0` 2 dk boyunca ya da `increase(hikaricp_connections_timeout_total[5m]) > 0`.
+- Webhook hatası: `sum(rate(http_server_requests_seconds_count{uri="/api/v1/integrations/github/webhook",status=~"[45].."}[10m])) > 0`.
+- Giriş saldırısı: `rate(samedesk_auth_login_failures_total[5m]) > 1` ya da `rate(samedesk_ratelimit_rejected_total{scope="login_email"}[5m]) > 0.2`.
+- Bağlantı sayısı: `samedesk_stomp_connections` beklenmedik düşüş (deploy dışında) ve `up == 0`.
+
+Bağlanacak dış hesap Berkay'ındır: Grafana Cloud (ücretsiz katman; Alloy/Agent ya da `remote_write`) ya da herhangi bir Prometheus, hedef `https://<backend>/actuator/prometheus` + bearer token. Render ücretsiz planı uyuduğunda hedef de yanıt vermez; `up == 0` alarmı bu yüzden uyku saatlerinde gürültü yapabilir. Hata takibi (Sentry vb.) bu işe dahil değildir.
+
 ## Doğrulama
 
 `./mvnw verify` takip numarasının üretimini, aynı thread'de kimlik karışmamasını, hata durumlarını ve filtre kaydının hassas verileri içermemesini sınar.

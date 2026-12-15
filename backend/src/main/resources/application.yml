@@ -57,9 +57,17 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        # prometheus: scraped with the bearer token app.metrics.token; 404 while no token is set (MetricsAccessFilter).
+        include: health,info,prometheus
+  metrics:
+    tags:
+      application: samedesk-backend
 
 app:
+  metrics:
+    # Bearer token for GET /actuator/prometheus (env METRICS_TOKEN, at least 32 random characters). Empty = the
+    # path answers 404, so the metrics are off. A secret: only in the environment, never in a file.
+    token: ${METRICS_TOKEN:}
   docs:
     # GET /api/v1/docs/openapi.yaml serves the API contract. false = the path answers 404 (env API_DOCS_ENABLED).
     enabled: ${API_DOCS_ENABLED:true}

@@ -24,6 +24,10 @@ public interface RoomSessionRepository extends JpaRepository<RoomSession, UUID> 
     /** Every room the person is inside now (at most one since V14). */
     List<RoomSession> findByUserIdAndEndedAtIsNull(UUID userId);
 
+    /** Rooms with at least one open visit (the samedesk.rooms.active metric). */
+    @Query("select count(distinct s.roomId) from RoomSession s where s.endedAt is null")
+    long countActiveRooms();
+
     /** Everyone inside the room now (open visits). */
     List<RoomSession> findByRoomIdAndEndedAtIsNull(UUID roomId);
 

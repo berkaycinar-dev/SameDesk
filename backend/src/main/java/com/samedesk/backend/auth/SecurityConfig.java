@@ -15,6 +15,8 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
@@ -46,6 +48,8 @@ public class SecurityConfig {
                         // Sign-up form: is this user name free? (limited per IP, app.rate-limit.read-limits)
                         .requestMatchers(HttpMethod.GET, "/api/v1/users/username-availability").permitAll()
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
+                        // Metrics: open here, guarded by its own bearer token (MetricsAccessFilter, 404 without one).
+                        .requestMatchers(HttpMethod.GET, "/actuator/prometheus").permitAll()
                         // GitHub calls it; trusted only through its HMAC signature (GithubWebhookService).
                         .requestMatchers(HttpMethod.POST, "/api/v1/integrations/github/webhook").permitAll()
                         // WebSocket handshake cannot carry a header from a browser;
@@ -55,8 +59,18 @@ public class SecurityConfig {
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(jsonUnauthorized()))
                 .oauth2ResourceServer(oauth -> oauth
                         .authenticationEntryPoint(jsonUnauthorized())
+                        .bearerTokenResolver(metricsAwareBearerTokenResolver())
                         .jwt(Customizer.withDefaults()));
         return http.build();
+    }
+
+    /**
+     * The metrics scrape carries its own fixed bearer token (MetricsAccessFilter), which is not a JWT. Without this,
+     * the resource server would try to decode it and answer 401 before the path's permitAll applies.
+     */
+    private BearerTokenResolver metricsAwareBearerTokenResolver() {
+        DefaultBearerTokenResolver delegate = new DefaultBearerTokenResolver();
+        return request -> "/actuator/prometheus".equals(request.getRequestURI()) ? null : delegate.resolve(request);
     }
 
     @Bean

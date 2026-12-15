@@ -157,6 +157,11 @@ class StompRoomAccess implements ChannelInterceptor {
         return match.matches() && rooms.canAccess(identity.userId(), UUID.fromString(match.group(1)));
     }
 
+    /** Open STOMP connections that passed CONNECT (the samedesk.stomp.connections metric). */
+    int connectionCount() {
+        return sessions.size();
+    }
+
     static Optional<UUID> presenceRoom(String destination) {
         if (destination == null) {
             return Optional.empty();
