@@ -3,6 +3,7 @@ package com.samedesk.backend.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.samedesk.backend.auth.RefreshTokenRepository;
 import com.samedesk.backend.race.FocusSpanRepository;
 import com.samedesk.backend.race.RaceScoreRepository;
 import com.samedesk.backend.room.RoomRepository;
@@ -53,6 +54,9 @@ class RepositoryIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     RoomRepository rooms;
+
+    @Autowired
+    RefreshTokenRepository refreshTokens;
 
     @Test
     void raceScoreUpsertAddsUpAndKeepsConcurrentRequests() throws Exception {
@@ -160,6 +164,27 @@ class RepositoryIntegrationTest extends PostgresIntegrationTest {
                 .isOne();
         // The code is free again for a live room.
         privateRoom(user, code);
+    }
+
+    @Test
+    void expiredRefreshTokensAreDeletedLiveOnesStay() {
+        UUID user = user();
+        Instant now = Instant.now();
+        UUID expired = refreshToken(user, now.minus(3, ChronoUnit.DAYS), true);
+        UUID usedButLive = refreshToken(user, now.plus(10, ChronoUnit.DAYS), true);
+        UUID live = refreshToken(user, now.plus(14, ChronoUnit.DAYS), false);
+
+        tx.execute(s -> refreshTokens.deleteExpiredBefore(now.minus(1, ChronoUnit.DAYS)));
+
+        assertThat(jdbc.queryForList("select id from refresh_tokens where user_id = ?", UUID.class, user))
+                .containsExactlyInAnyOrder(usedButLive, live).doesNotContain(expired);
+    }
+
+    private UUID refreshToken(UUID user, Instant expires, boolean used) {
+        return jdbc.queryForObject("""
+                insert into refresh_tokens (user_id, token_hash, expires_at, used_at) values (?, ?, ?, ?) returning id""",
+                UUID.class, user, UUID.randomUUID().toString().replace("-", ""), Timestamp.from(expires),
+                used ? Timestamp.from(expires.minus(1, ChronoUnit.DAYS)) : null);
     }
 
     private UUID user() {

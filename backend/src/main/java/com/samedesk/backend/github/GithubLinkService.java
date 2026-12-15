@@ -16,6 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Linking a SameDesk account to a GitHub account (one to one), and the dev-mode test push.
@@ -44,11 +45,13 @@ public class GithubLinkService {
     private final GithubInstallationService installations;
     private final GithubTokenService tokens;
     private final Clock clock;
+    private final TransactionTemplate tx;
     private final SecureRandom random = new SecureRandom();
 
     public GithubLinkService(GithubLinkRepository links, UserRepository users, GithubOAuthClient github,
                              GithubLinkState states, CommitCreditService commits, GithubProperties properties,
-                             GithubInstallationService installations, GithubTokenService tokens, Clock clock) {
+                             GithubInstallationService installations, GithubTokenService tokens, Clock clock,
+                             TransactionTemplate tx) {
         this.links = links;
         this.users = users;
         this.github = github;
@@ -58,6 +61,7 @@ public class GithubLinkService {
         this.installations = installations;
         this.tokens = tokens;
         this.clock = clock;
+        this.tx = tx;
     }
 
     /** 409 GITHUB_NOT_LINKED, for actions that need a linked GitHub account (commit-bonus rooms). */
@@ -100,8 +104,10 @@ public class GithubLinkService {
      * Finishes the linking. The state must be this user's and fresh. A GitHub account already linked to
      * someone else: 409 GITHUB_ALREADY_LINKED. Linking again replaces the caller's previous account. The
      * authorization's user token is kept (encrypted) for late commit credit when late credit is on.
+     * <p>
+     * The calls to GitHub (code exchange, then the installation check in the answer) run outside the database
+     * transaction, so a slow GitHub does not hold one of the few pool connections; only the writes are in it.
      */
-    @Transactional
     public GithubStatusResponse link(UUID userId, GithubLinkRequest request) {
         states.verify(request.state(), userId);
         GithubOAuthClient.GithubAccount account;
@@ -112,7 +118,12 @@ public class GithubLinkService {
         } else {
             throw notConfigured();
         }
+        GithubLink link = tx.execute(s -> store(userId, account));
+        log.info("github linked user={}", userId);
+        return response(link);
+    }
 
+    private GithubLink store(UUID userId, GithubOAuthClient.GithubAccount account) {
         Optional<GithubLink> taken = links.findByGithubUserId(account.id());
         if (taken.isPresent() && !taken.get().getUserId().equals(userId)) {
             throw new BusinessRuleException(ALREADY_LINKED,
@@ -127,8 +138,7 @@ public class GithubLinkService {
             links.flush(); // the token row refers to the link
             tokens.save(userId, account.token());
         }
-        log.info("github linked user={}", userId);
-        return response(link);
+        return link;
     }
 
     /** Removes the link. Doing it twice changes nothing. Someone inside a commit-bonus room keeps working but cannot come back in. */

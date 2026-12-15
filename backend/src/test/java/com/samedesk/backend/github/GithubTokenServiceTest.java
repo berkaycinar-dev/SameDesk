@@ -16,6 +16,8 @@ import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -30,7 +32,8 @@ class GithubTokenServiceTest {
     private final GithubTokenCipher cipher =
             new GithubTokenCipher(GithubTestData.properties(false, "Iv1.abc"), "jwt-secret-0123456789abcdef0123456789");
     private final GithubTokenService service =
-            new GithubTokenService(tokens, cipher, oauth, Clock.fixed(NOW, ZoneOffset.UTC));
+            new GithubTokenService(tokens, cipher, oauth, Clock.fixed(NOW, ZoneOffset.UTC),
+                    new TransactionTemplate(mock(PlatformTransactionManager.class)));
 
     @Test
     void savedTokensAreEncrypted() {

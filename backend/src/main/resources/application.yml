@@ -2,6 +2,17 @@ spring:
   application:
     name: samedesk-backend
 
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+  # @Scheduled jobs share this pool. Spring's default is one thread: the GitHub events poller (outside HTTP calls)
+  # would then hold back the 2-second presence snapshots and the session sweeper.
+  task:
+    scheduling:
+      pool:
+        size: ${SCHEDULING_POOL_SIZE:4}
+      thread-name-prefix: scheduling-
+
   # Values after ":" are local defaults (matching docker-compose.yml).
   # On a server, set DB_URL / DB_USER / DB_PASSWORD as environment variables instead.
   datasource:
@@ -21,6 +32,9 @@ spring:
 
 server:
   port: ${PORT:8080}
+  # On SIGTERM (deploy, restart) stop taking new requests and let running ones finish, at most
+  # spring.lifecycle.timeout-per-shutdown-phase. Render waits 30 seconds before killing the process.
+  shutdown: graceful
 
 management:
   endpoint:
@@ -61,6 +75,9 @@ app:
     issuer: samedesk-backend
     access-ttl-seconds: 900
     refresh-ttl-days: 14
+    # Refresh tokens that ran out more than this long ago are deleted (hourly job).
+    refresh-cleanup-grace-hours: 24
+    refresh-cleanup-interval-ms: 3600000
   rate-limit:
     # Limits on the public auth endpoints and on invite-code joins (slows down code guessing),
     # per client IP, per window. Over the limit = 429.
