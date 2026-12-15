@@ -12,8 +12,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The caller's personal Pomodoro timer: read it, and change it with commands.
- * The rules live in {@link TimerState}; this class adds the database, the command-id memory and the events.
+ * The caller's personal timer (pomodoro or stopwatch): read it, and change it with commands.
+ * The rules live in {@link TimerClock}; this class adds the database, the command-id memory and the events.
  *
  * Every call locks the user's timer row first, so requests of one user run one after the other.
  */
@@ -43,7 +43,7 @@ public class TimerService {
     public TimerStateResponse get(UUID userId) {
         Instant now = clock.instant();
         TimerState state = lockOrCreate(userId);
-        List<TimerState.Finished> finished = state.settle(now);
+        List<TimerClock.Finished> finished = state.settle(now);
         awardPoints(state, finished);
         publishFinished(state, state.getPreset(), finished, now);
         return TimerStateResponse.of(state, now);
@@ -58,12 +58,12 @@ public class TimerService {
         Instant now = clock.instant();
         TimerState state = lockOrCreate(userId);
 
-        TimerCommand done = commands.findByUserIdAndCommandId(userId, request.commandId()).orElse(null);
+        TimerCommand done = commands.findByUserIdAndCommandIdAndRoomIdIsNull(userId, request.commandId()).orElse(null);
         if (done != null) {
             return TimerStateResponse.of(done, now);
         }
 
-        List<TimerState.Finished> finished = state.settle(now);
+        List<TimerClock.Finished> finished = state.settle(now);
         if (state.getVersion() != request.expectedVersion()) {
             throw new BusinessRuleException(STALE_VERSION, "The timer changed. Read it again.");
         }
@@ -71,12 +71,12 @@ public class TimerService {
         // announced before the command (which may be SET_PRESET) is applied.
         String settledPreset = state.getPreset();
         awardPoints(state, finished);
-        TimerState.Change change = state.apply(request.type(), request.preset(), now);
+        TimerClock.Change change = state.apply(request.type(), request.preset(), request.mode(), now);
         commands.save(new TimerCommand(request.commandId(), request.type(), state, now));
 
         publishFinished(state, settledPreset, finished, now);
         publish(userId, eventTypeOf(change), new TimerEvent(userId, state.getPreset(), state.getPhase(),
-                state.getEndsAt(), state.remainingAt(now), state.getVersion(), now));
+                state.getEndsAt(), state.remainingAt(now), state.getVersion(), now, state.getMode()));
         return TimerStateResponse.of(state, now);
     }
 
@@ -93,19 +93,19 @@ public class TimerService {
     }
 
     /** Every focus block that ran out by itself earns points (if the user was inside a room, see PointService). */
-    private void awardPoints(TimerState state, List<TimerState.Finished> finished) {
+    private void awardPoints(TimerState state, List<TimerClock.Finished> finished) {
         int focusSeconds = TimerPreset.of(state.getPreset()).focusSeconds();
-        for (TimerState.Finished f : finished) {
+        for (TimerClock.Finished f : finished) {
             if (f.phase() == TimerPhase.FOCUS) {
                 points.awardFocusBlock(state.getUserId(), state.getPreset(), focusSeconds, f.endedAt());
             }
         }
     }
 
-    private void publishFinished(TimerState state, String preset, List<TimerState.Finished> finished, Instant now) {
-        for (TimerState.Finished f : finished) {
+    private void publishFinished(TimerState state, String preset, List<TimerClock.Finished> finished, Instant now) {
+        for (TimerClock.Finished f : finished) {
             publish(state.getUserId(), TimerEvent.FINISHED, new TimerEvent(state.getUserId(), preset,
-                    f.phase(), f.endedAt(), 0, state.getVersion(), now));
+                    f.phase(), f.endedAt(), 0, state.getVersion(), now, TimerMode.POMODORO));
         }
     }
 
@@ -114,7 +114,7 @@ public class TimerService {
         AfterCommit.run(() -> events.publish(userId, type, payload));
     }
 
-    private static String eventTypeOf(TimerState.Change change) {
+    private static String eventTypeOf(TimerClock.Change change) {
         return switch (change) {
             case STARTED -> TimerEvent.STARTED;
             case PAUSED -> TimerEvent.PAUSED;

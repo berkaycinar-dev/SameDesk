@@ -20,7 +20,8 @@ body:json {
     "description": "",
     "theme": "cabin",
     "maxMembers": 6,
-    "raceEnabled": true
+    "raceEnabled": true,
+    "sharedTimer": true
   }
 }
 
@@ -34,4 +35,5 @@ docs {
   Yalnız sahip düzenler (başkası 409 NOT_ROOM_OWNER). Gönderilmeyen alan aynı kalır, boş açıklama silinir.
   Tema izinli listeden (library, cabin, office, teagarden, camp, space, underwater, bar, treehouse, cyber), başka değer 400.
   Kapasite odadaki kişi sayısının altına inemez: 409 CAPACITY_BELOW_MEMBERS. Odadakilere ROOM_UPDATED gider.
+  sharedTimer: true ortak sayaç (yalnız sahip yönetir, GET /rooms/{roomId}/timer), false herkesin kendi sayacı.
 }

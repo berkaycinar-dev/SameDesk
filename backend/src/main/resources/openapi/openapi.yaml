@@ -197,7 +197,17 @@ tags:
       `TIMER_STARTED` (start, resume, skip; `phase` is the phase now running), `TIMER_PAUSED`,
       `TIMER_RESET` (reset, set preset), `TIMER_FINISHED` (a phase ran out; `phase` is the phase that ended,
       `endsAt` is when it ended, `remainingSeconds` is 0). A client can compare `endsAt` with the time it
-      received the event to tell a live finish from one found late.
+      received the event to tell a live finish from one found late. Since V32 the payload also has `mode`.
+
+      **Stopwatch (`mode` STOPWATCH).** `SET_MODE` with `mode` switches between POMODORO and STOPWATCH and resets
+      to `IDLE`. A stopwatch counts up: `startedAt` while `RUNNING`, `elapsedSeconds` as of `serverTime`; `endsAt`
+      stays null and nothing runs out (no `TIMER_FINISHED`, no focus-block points). One run stops by itself after
+      240 minutes. `SKIP` is the break: from focus it stops and keeps the time (`BREAK`, `PAUSED`); `SKIP` or
+      `RESUME` from the break runs on from where it stopped.
+
+      **Room's shared timer.** A room created or edited with `sharedTimer: true` has one timer that only its owner
+      runs (`/api/v1/rooms/{roomId}/timer`, same commands and rules). Its changes go to the room channel as
+      `ROOM_TIMER_CHANGED` (a full snapshot, see contracts/stomp-messages.md). It earns no points by itself.
 
   - name: points
     description: |
@@ -2166,8 +2176,8 @@ paths:
         "409":
           description: |
             `code` is `STALE_VERSION` (the timer changed; read it again), `INVALID_TIMER_TRANSITION`
-            (the command does not fit the current status) or `INVALID_PRESET` (unknown preset, or
-            `SET_PRESET` without one).
+            (the command does not fit the current status), `INVALID_PRESET` (unknown preset, or
+            `SET_PRESET` without one) or `INVALID_TIMER_MODE` (`SET_MODE` without a mode).
           content:
             application/problem+json:
               schema:
@@ -2177,6 +2187,81 @@ paths:
                 title: Business rule violated
                 detail: The timer changed. Read it again.
                 code: STALE_VERSION
+
+  /api/v1/rooms/{roomId}/timer:
+    get:
+      tags: [timer]
+      operationId: getRoomTimer
+      summary: Read a room's shared timer
+      description: |
+        Only in a room with `sharedTimer` (otherwise 409 `SHARED_TIMER_OFF`). Anyone who may see the room reads it;
+        a private room is 404 to a non-member. Creates an idle timer the first time; a phase that ran out since the
+        last look is settled first and announced on the room channel (`ROOM_TIMER_CHANGED`, change `SETTLED`).
+        The shared timer earns no points itself: each person's focus counts through their own room session.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      responses:
+        "200":
+          description: The room's timer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimerStateResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/RoomNotFound"
+        "409":
+          description: "`code` is `SHARED_TIMER_OFF`: the room uses everyone's own timer."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/rooms/{roomId}/timer/commands:
+    post:
+      tags: [timer]
+      operationId: sendRoomTimerCommand
+      summary: Run a room's shared timer (owner only)
+      description: |
+        Same commands, `commandId` and `expectedVersion` rules as the caller's own timer. Only the owner (409
+        `NOT_ROOM_OWNER`); only with `sharedTimer` (409 `SHARED_TIMER_OFF`). After the commit the new state goes to
+        everyone on the room channel as `ROOM_TIMER_CHANGED`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TimerCommandRequest"
+      responses:
+        "200":
+          description: The room's timer after the command (or the first result, for a repeated `commandId`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimerStateResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/RoomNotFound"
+        "409":
+          description: |
+            `code` is `NOT_ROOM_OWNER`, `SHARED_TIMER_OFF`, `STALE_VERSION`, `INVALID_TIMER_TRANSITION`,
+            `INVALID_PRESET` or `INVALID_TIMER_MODE`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/points/me:
     get:
@@ -3138,6 +3223,12 @@ components:
             The owner needs a linked GitHub account (409 `GITHUB_NOT_LINKED`), and so does everyone who enters.
         theme:
           $ref: "#/components/schemas/RoomTheme"
+        sharedTimer:
+          type: boolean
+          default: false
+          description: |
+            `true`: the room has one shared timer that only the owner runs and everyone inside sees
+            (`/api/v1/rooms/{roomId}/timer`). `false`: everyone uses their own timer. The owner may change it (PATCH).
 
     RoomTheme:
       type: string
@@ -3171,6 +3262,9 @@ components:
         commitBonusEnabled:
           type: boolean
           description: Kept only with the race; turning it on needs the owner's linked GitHub.
+        sharedTimer:
+          type: boolean
+          description: Switches between everyone's own timer (false) and one shared timer run by the owner (true).
 
     JoinRoomRequest:
       type: object
@@ -3259,6 +3353,9 @@ components:
             with the GitHub App installed (409 GITHUB_APP_NOT_INSTALLED).
         theme:
           $ref: "#/components/schemas/RoomTheme"
+        sharedTimer:
+          type: boolean
+          description: The owner runs one timer for everyone (GET /api/v1/rooms/{roomId}/timer); false = everyone's own.
 
     RoomSessionResponse:
       type: object
@@ -3475,11 +3572,20 @@ components:
 
     TimerCommandType:
       type: string
-      enum: [START, PAUSE, RESUME, SKIP, RESET, SET_PRESET]
+      enum: [START, PAUSE, RESUME, SKIP, RESET, SET_PRESET, SET_MODE]
+
+    TimerMode:
+      type: string
+      enum: [POMODORO, STOPWATCH]
+      description: |
+        POMODORO counts a focus block down, then a break (`preset`). STOPWATCH counts up with no end; one run stops by
+        itself after 240 minutes (a forgotten stopwatch does not count for hours). In STOPWATCH, SKIP is the break:
+        from focus it stops and keeps the time (phase BREAK, status PAUSED); from the break it runs on (RESUME too).
 
     TimerStateResponse:
       type: object
-      required: [preset, phase, status, remainingSeconds, totalSeconds, version, completedFocusBlocks, serverTime]
+      required: [preset, phase, status, remainingSeconds, totalSeconds, version, completedFocusBlocks, serverTime, mode,
+                 elapsedSeconds]
       properties:
         preset:
           type: string
@@ -3509,6 +3615,16 @@ components:
         serverTime:
           type: string
           format: date-time
+        mode:
+          $ref: "#/components/schemas/TimerMode"
+        startedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: STOPWATCH only, while RUNNING - when the current run started. Null otherwise.
+        elapsedSeconds:
+          type: integer
+          description: STOPWATCH only - seconds counted, as of `serverTime`. Always 0 for a pomodoro.
 
     TimerCommandRequest:
       type: object
@@ -3528,6 +3644,8 @@ components:
           type: string
           enum: ["25-5", "50-10", "90-15"]
           description: Needed only for SET_PRESET.
+        mode:
+          $ref: "#/components/schemas/TimerMode"
 
     PointKind:
       type: string

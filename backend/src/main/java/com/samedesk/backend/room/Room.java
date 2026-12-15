@@ -64,6 +64,10 @@ public class Room {
     @Column(name = "commit_bonus_enabled", nullable = false)
     private boolean commitBonusEnabled;
 
+    // Shared timer (V32): false = everyone uses their own timer (default), true = the owner drives one timer for all.
+    @Column(name = "shared_timer", nullable = false)
+    private boolean sharedTimer;
+
     // Soft delete (V15). Set once; the row is then invisible to every query through this entity.
     @Column(name = "deleted_at")
     private Instant deletedAt;
@@ -139,6 +143,14 @@ public class Room {
 
     public String getTheme() {
         return theme;
+    }
+
+    public boolean isSharedTimer() {
+        return sharedTimer;
+    }
+
+    void useSharedTimer(boolean sharedTimer) {
+        this.sharedTimer = sharedTimer;
     }
 
     /** The owner's edit (PATCH /rooms/{id}); the service has checked every value. */

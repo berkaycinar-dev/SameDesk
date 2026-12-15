@@ -58,7 +58,7 @@ class TimerControllerTest {
 
     private static TimerStateResponse running() {
         return new TimerStateResponse("25-5", TimerPhase.FOCUS, TimerStatus.RUNNING, NOW.plusSeconds(1500),
-                1500, 1500, 1, 0, NOW);
+                1500, 1500, 1, 0, NOW, TimerMode.POMODORO, null, 0);
     }
 
     @Test

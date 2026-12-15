@@ -140,6 +140,7 @@ public class RoomService {
         Room room = new Room(name, description, visibility, inviteCode, maxMembers, userId, clock.instant(),
                 raceEnabled, commitBonus);
         room.useTheme(theme != null ? theme : RoomTheme.DEFAULT);
+        room.useSharedTimer(Boolean.TRUE.equals(request.sharedTimer()));
         room = rooms.saveAndFlush(room);
         long memberCount = 0;
         if (visibility == RoomVisibility.PRIVATE) {
@@ -216,7 +217,7 @@ public class RoomService {
     }
 
     /**
-     * The owner edits the room: name, description, theme, seats, race and commit bonus (null fields stay). Only the
+     * The owner edits the room: name, description, theme, seats, race, commit bonus and shared timer (null fields stay). Only the
      * owner (409 NOT_ROOM_OWNER; to a non-member a private room does not exist). Seats may not go below the people
      * in it now, members of a private room or people inside a public one (409 CAPACITY_BELOW_MEMBERS). Turning the
      * commit bonus on has the same checks as creating with it. The race keeps its scores when it is turned off (they
@@ -239,6 +240,9 @@ public class RoomService {
         }
         if (request.theme() != null) {
             room.useTheme(request.theme());
+        }
+        if (request.sharedTimer() != null) {
+            room.useSharedTimer(request.sharedTimer());
         }
         long memberCount = room.getVisibility() == RoomVisibility.PRIVATE ? members.countByRoomId(roomId) : 0;
         long inside = sessions.countByRoomIdAndEndedAtIsNull(roomId);
