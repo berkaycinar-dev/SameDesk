@@ -72,6 +72,19 @@ Bu, commit bonusu için **küçük bir risktir**, çünkü:
 Bu yüzden 7/24 açık tutma (ücretli plan ya da dışarıdan periyodik ping) **gerekmez**. Dışarıdan ping ile
 uyanık tutmak ücretsiz kotanın (ayda 750 instance saati) neredeyse tamamını tek servise harcar; önerilmez.
 
+**Kaçan teslimatları bulmak ve yeniden göndermek:** `node backend/scripts/github-deliveries.mjs` GitHub'ın
+başarısız teslimatlarını listeler (`GITHUB_APP_ID` ve `GITHUB_APP_PRIVATE_KEY` ortamdan okunur, Render'dakiyle
+aynı değerler; hiçbir yere yazılmaz). `--redeliver` yalnız son `--max-age` (varsayılan 15 dk) içindeki başarısız
+`push` teslimatlarını yeniden gönderir. Aynı commit iki kez sayılmaz. Bunu ancak uyku ya da deploy kesintisinden
+hemen sonra, kişiler hâlâ odadayken kullanın (aşağıdaki not).
+
+**Sunucu tarafında zaten yapılanlar:** webhook yanıtı hızlı döner (yalnız imza, ön kontrol ve en çok birkaç
+GitHub çağrısı; GitHub çağrıları 3 sn bağlantı, 5 sn okuma zaman aşımlı, bir commit sayılınca döngü biter), aynı
+SHA ikinci kez gelirse zararsızdır (`github_commit_credits` birincil anahtarı), kapanışta (SIGTERM) çalışan istekler
+bitirilir (`server.shutdown: graceful`), frontend site açılınca `GET /api/v1/ping` ile sunucuyu uyandırır ve uyanma
+bandı gösterir. `GET /api/v1/ping` veritabanına dokunmaz: dışarıdan uyandırma/ping kullanılırsa bu adres seçilmeli
+(sağlık ucu `/actuator/health/readiness` veritabanını da uyandırır ve Neon'un ücretsiz hesaplama süresini harcar).
+
 **Elle yeniden gönderme (Redeliver) hakkında:** Puan zamanı, webhook'un sunucuya *geldiği* andır. Saatler
 sonra yeniden gönderilen bir push o anki odak durumuna göre değerlendirilir; çoğu zaman sayılmaz. Redeliver
 yalnızca secret düzeltildikten hemen sonra, kişi hâlâ odaktayken anlamlıdır. Aynı commit iki kez gelirse bir
@@ -120,9 +133,10 @@ Hiçbir secret repoya, issue'ya, PR açıklamasına, sohbet mesajına veya CI lo
 
 ## 6. Bilinen sınırlar
 
-- Webhook ucu herkese açıktır ve istek gövdesini imzayı kontrol etmeden önce belleğe okur; henüz bir gövde
-  boyutu sınırı yoktur. GitHub'ın gövdeleri en fazla 25 MB'dır. Bir sınır eklemek backend koduna dokunur;
-  commit bonusu sahibiyle (C) birlikte ayrı bir iş olarak ele alınacak.
+- Webhook ucu herkese açıktır ve gövdeyi imzayı kontrol etmeden önce okur. Gövde en çok 5 MB'tır
+  (`app.github.webhook-max-bytes`); fazlası 413 alır, bellekte 5 MB'tan fazlası tutulmaz. GitHub'ın gövdeleri
+  en fazla 25 MB olabilir; 5 MB'ı aşan bir push (binlerce commit) bu yüzden sayılmaz. IP başına dakikada 300
+  istek sınırı da vardır (`app.rate-limit.limits`).
 - Geç kredi poller'ının durumu (ETag, okunan push'lar) bellektedir. Yeniden başlatmada push'lar tekrar okunur;
   benzersiz SHA tekrar puanı engeller. Tek sunucu varsayılır; çok sunuculu kurulumda her sunucu ayrı okur.
 - Gizli repolardaki push'lar yalnızca App o repoya kuruluysa webhook'la gelir.
