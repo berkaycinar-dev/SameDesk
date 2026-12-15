@@ -4,6 +4,11 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 
 public record ChangeUsernameRequest(
-        @NotBlank @Pattern(regexp = UserService.USERNAME_PATTERN, message = "must be 3-30 letters, digits or underscore")
+        @NotBlank @Pattern(regexp = UsernameRules.INPUT_PATTERN, message = UsernameRules.MESSAGE)
         String username) {
+
+    /** Lowercased here, like at sign-up. */
+    public ChangeUsernameRequest {
+        username = UsernameRules.normalize(username);
+    }
 }

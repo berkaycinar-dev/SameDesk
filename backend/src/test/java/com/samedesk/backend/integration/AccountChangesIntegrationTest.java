@@ -66,6 +66,37 @@ class AccountChangesIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void oneUsernameRuleLowercasesNewNamesAndLeavesLegacyNamesAlone() throws Exception {
+        AccountApi api = new AccountApi(mvc);
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        String email = "rule-" + suffix + "@example.test";
+        MockHttpServletResponse tooLong = api.send(post("/api/v1/auth/register"), null,
+                "{\"email\":\"" + email + "\",\"username\":\"" + "a".repeat(21) + "\",\"password\":\"" + AccountApi.PASSWORD + "\"}");
+        assertThat(tooLong.getStatus()).isEqualTo(400);
+
+        MockHttpServletResponse created = api.send(post("/api/v1/auth/register"), null,
+                "{\"email\":\"" + email + "\",\"username\":\"Mixed_" + suffix + "\",\"password\":\"" + AccountApi.PASSWORD + "\"}");
+        assertThat(created.getStatus()).isEqualTo(201);
+        assertThat(AccountApi.field(created, "username")).isEqualTo("mixed_" + suffix);
+
+        // A legacy name (upper case, longer than 20) written before the rule still logs in and is not re-checked.
+        AccountApi.Account old = api.register();
+        String legacy = "Legacy_" + suffix + "_Name_xyz";
+        jdbc.update("update users set username = ? where id = ?::uuid", legacy, old.id());
+        MockHttpServletResponse login = api.send(post("/api/v1/auth/login"), null,
+                "{\"email\":\"" + old.email() + "\",\"password\":\"" + AccountApi.PASSWORD + "\"}");
+        assertThat(login.getStatus()).isEqualTo(200);
+        assertThat(AccountApi.field(login, "username")).isEqualTo(legacy);
+
+        // A change must follow the rule: upper case is lowercased, too long is refused.
+        assertThat(api.send(put("/api/v1/users/me/username"), old.accessToken(), "{\"username\":\"" + "b".repeat(21) + "\"}")
+                .getStatus()).isEqualTo(400);
+        MockHttpServletResponse changed = api.send(put("/api/v1/users/me/username"), old.accessToken(),
+                "{\"username\":\"New_" + suffix + "\"}");
+        assertThat(AccountApi.field(changed, "username")).isEqualTo("new_" + suffix);
+    }
+
+    @Test
     void theNewEmailTakesOverOnlyThroughTheLinkSentToIt() throws Exception {
         AccountApi api = new AccountApi(mvc);
         AccountApi.Account ada = api.register();
@@ -82,8 +113,9 @@ class AccountChangesIntegrationTest extends PostgresIntegrationTest {
 
         String token = links.issue(UUID.fromString(ada.id()), AccountTokenPurpose.EMAIL_CHANGE, newEmail,
                 Duration.ofHours(24));
-        assertThat(api.send(post("/api/v1/auth/email/verify"), null, "{\"token\":\"" + token + "\"}").getStatus())
-                .isEqualTo(204);
+        MockHttpServletResponse verified = api.send(post("/api/v1/auth/email/verify"), null, "{\"token\":\"" + token + "\"}");
+        assertThat(verified.getStatus()).isEqualTo(200);
+        assertThat(AccountApi.field(verified, "purpose")).isEqualTo("EMAIL_CHANGE");
 
         MockHttpServletResponse me = api.send(get("/api/v1/auth/me"), ada.accessToken(), null);
         assertThat(AccountApi.field(me, "email")).isEqualTo(newEmail);

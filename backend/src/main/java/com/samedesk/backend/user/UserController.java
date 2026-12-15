@@ -52,8 +52,8 @@ public class UserController {
     /** Public (sign-up form): is this user name still free? */
     @GetMapping("/username-availability")
     public UsernameAvailabilityResponse usernameAvailability(
-            @RequestParam @Pattern(regexp = UserService.USERNAME_PATTERN, message = "must be 3-30 letters, digits or underscore")
+            @RequestParam @Pattern(regexp = UsernameRules.INPUT_PATTERN, message = UsernameRules.MESSAGE)
             String username) {
-        return userService.usernameAvailable(username);
+        return userService.usernameAvailable(UsernameRules.normalize(username));
     }
 }

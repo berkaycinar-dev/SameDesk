@@ -521,6 +521,7 @@ const VERIFY_COPY = {
   get title() { return t('E-posta doğrulama') },
   get working() { return t('E-posta adresin doğrulanıyor…') },
   get done() { return t('E-posta adresin doğrulandı.') },
+  get changed() { return t('E-posta adresin değiştirildi.') },
   get failed() { return t('E-posta adresin doğrulanamadı.') },
   get home() { return t('Sayfama git') },
   get login() { return t('Giriş yap') },
@@ -537,8 +538,9 @@ export function VerifyEmailPage({ user, onVerified, onGo }) {
     if (!token || started.current) return
     started.current = true
     verifyEmail(token)
-      .then(() => {
-        setState({ done: true })
+      .then((res) => {
+        // Sunucu bağlantının türünü söyler: SIGNUP (doğrulama) ya da EMAIL_CHANGE (yeni adres onaylandı)
+        setState({ done: true, changed: res?.purpose === 'EMAIL_CHANGE' })
         onVerified?.()
       })
       .catch((e) => setState({ error: errorText(e, VERIFY_COPY.failed) }))
@@ -551,7 +553,7 @@ export function VerifyEmailPage({ user, onVerified, onGo }) {
       </div>
       <div className="auth__form">
         {state.busy && <Notice busy>{VERIFY_COPY.working}</Notice>}
-        {state.done && <Notice kind="success">{VERIFY_COPY.done}</Notice>}
+        {state.done && <Notice kind="success">{state.changed ? VERIFY_COPY.changed : VERIFY_COPY.done}</Notice>}
         {state.error && <Notice kind="error">{state.error}</Notice>}
         {state.error && user?.emailVerified === false && <ResendVerification />}
         {!state.busy && (

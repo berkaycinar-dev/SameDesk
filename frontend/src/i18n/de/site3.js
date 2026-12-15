@@ -307,4 +307,6 @@ export default {
     'Wird gelöscht…',
   'Hesap silinemedi. Tekrar dene.':
     'Das Konto konnte nicht gelöscht werden. Versuche es erneut.',
+  'E-posta adresin değiştirildi.':
+    'Deine E-Mail-Adresse wurde geändert.',
 }

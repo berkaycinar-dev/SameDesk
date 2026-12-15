@@ -110,7 +110,10 @@ tags:
       `MAIL_DISABLED` on these endpoints) nothing is blocked. Resetting the password through a mailed link also
       verifies the e-mail.
 
-      **User name.** `PUT /users/me/username` (same rule as registration; someone else's name, ignoring case:
+      **User name.** One rule for sign-up and `PUT /users/me/username`: 3-20 characters, letters a-z, digits and
+      underscore. The server lowercases the name before checking and storing it (`Ada_L` becomes `ada_l`), so upper
+      case in the request is accepted. Names created before this rule (up to 30 characters, upper case) keep working
+      and stay as they are; only a new sign-up or a change must follow the rule. Someone else's name, ignoring case:
       409 `USERNAME_TAKEN`; changing only the case of one's own name is allowed). `GET /users/username-availability`
       is public (sign-up form), limited to 30 requests per minute per IP. Room members see a new name on their
       next presence refresh; the `username` claim of older access tokens stays old until the next refresh.
@@ -602,7 +605,8 @@ paths:
       description: |
         Works signed out too (the link may be opened on another device). The token is the part after `#token=`.
         Valid only while the address it was sent to is still the account's e-mail. For an e-mail change link
-        (`POST /users/me/email`) the new address becomes the account's e-mail, verified.
+        (`POST /users/me/email`) the new address becomes the account's e-mail, verified. The answer's `purpose`
+        is `SIGNUP` (verification link) or `EMAIL_CHANGE` (change link), so the page can show the right message.
       security: []
       requestBody:
         required: true
@@ -611,8 +615,12 @@ paths:
             schema:
               $ref: "#/components/schemas/VerifyEmailRequest"
       responses:
-        "204":
-          description: E-mail verified
+        "200":
+          description: E-mail verified (or the new address confirmed); `purpose` says which kind of link it was
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerifyEmailResponse"
         "400":
           $ref: "#/components/responses/ValidationError"
         "409":
@@ -692,7 +700,7 @@ paths:
       tags: [users]
       operationId: usernameAvailability
       summary: Is this user name still free?
-      description: Public (sign-up form). Case is ignored, like the uniqueness rule. 30 requests per minute per IP.
+      description: Public (sign-up form). Case is ignored, like the uniqueness rule; the answer carries the lowercased name. 30 requests per minute per IP.
       security: []
       parameters:
         - name: username
@@ -700,7 +708,7 @@ paths:
           required: true
           schema:
             type: string
-            pattern: "^[A-Za-z0-9_]{3,30}$"
+            pattern: "^[A-Za-z0-9_]{3,20}$"
       responses:
         "200":
           description: Whether the name is free
@@ -1937,7 +1945,7 @@ components:
         e-mail change) to the same address is limited to 3 per hour.
       headers:
         Retry-After:
-          description: Seconds until the limit resets
+          description: Seconds until the limit resets. Exposed to browsers through CORS (`Access-Control-Expose-Headers`), so the site can show the remaining time.
           schema:
             type: integer
             example: 42
@@ -2039,8 +2047,8 @@ components:
           example: ada@example.com
         username:
           type: string
-          pattern: "^[A-Za-z0-9_]{3,30}$"
-          description: 3-30 letters, digits or underscore. Unique ignoring case.
+          pattern: "^[A-Za-z0-9_]{3,20}$"
+          description: 3-20 letters, digits or underscore. Lowercased by the server. Unique ignoring case.
           example: ada_l
         password:
           type: string
@@ -2094,6 +2102,14 @@ components:
           format: password
           minLength: 8
           maxLength: 72
+
+    VerifyEmailResponse:
+      type: object
+      required: [purpose]
+      properties:
+        purpose:
+          type: string
+          enum: [SIGNUP, EMAIL_CHANGE]
 
     VerifyEmailRequest:
       type: object
@@ -2212,7 +2228,7 @@ components:
       properties:
         username:
           type: string
-          pattern: "^[A-Za-z0-9_]{3,30}$"
+          pattern: "^[A-Za-z0-9_]{3,20}$"
 
     UsernameAvailabilityResponse:
       type: object

@@ -347,4 +347,6 @@ export default {
     'Удаляем…',
   'Hesap silinemedi. Tekrar dene.':
     'Не удалось удалить аккаунт. Попробуй ещё раз.',
+  'E-posta adresin değiştirildi.':
+    'Твой адрес электронной почты изменён.',
 }

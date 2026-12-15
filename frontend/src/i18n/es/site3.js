@@ -329,4 +329,6 @@ export default {
     'Eliminando…',
   'Hesap silinemedi. Tekrar dene.':
     'No se pudo eliminar la cuenta. Inténtalo de nuevo.',
+  'E-posta adresin değiştirildi.':
+    'Tu correo electrónico se ha cambiado.',
 }
