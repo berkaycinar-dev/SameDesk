@@ -3,6 +3,7 @@
 
 import { THEMES } from '../rooms/themes'
 import { api } from './api'
+import { normalizeCode, previewFromApi } from './invite'
 import { roomThemeOf } from './roomSettings'
 
 const JOINED_PREFIX = 'samedesk.joined.'
@@ -102,6 +103,22 @@ export async function joinRoomByCode(code) {
   return fromApi(r)
 }
 
+/**
+ * Sahip davetli odanın davet kodunu yeniler: eski kod ve bağlantı hemen geçersiz olur, üyeler kalır.
+ * Dönüş: sitenin oda biçimi (yeni kodla). Hata: ApiError (NOT_ROOM_OWNER, ROOM_NOT_PRIVATE).
+ */
+export async function renewInviteCode(roomId) {
+  return fromApi(await api(`/api/v1/rooms/${roomId}/invite-code`, { method: 'POST' }))
+}
+
+/**
+ * Davet bağlantısının önizlemesi (oturum gerekmez): { name, theme, members, capacity, full, race, commitBonus }.
+ * Üye listesi, oda kimliği ya da sahip dönmez. Hata: ApiError (ROOM_NOT_FOUND: kod yok ya da yenilenmiş, RATE_LIMITED).
+ */
+export async function fetchInvitePreview(code) {
+  return previewFromApi(await api(`/api/v1/rooms/invite/${encodeURIComponent(code)}`, { auth: false }))
+}
+
 // Odada bulunma (room_sessions): girince oturum açılır, açıkken düzenli "buradayım" denir,
 // çıkınca kapanır. Sunucu 60 sn sinyal almazsa oturumu kendisi kapatır.
 export const HEARTBEAT_MS = 20_000
@@ -195,15 +212,6 @@ export function forgetJoin(user, roomId) {
   write(JOINED_PREFIX + user.username, next)
   return next
 }
-
-// Kodlar yalnızca A-Z, 0-9 ve tire içerir; Türkçe harfler karşılığına çevrilir (ş → S), böylece
-// hangi klavyeyle yazılırsa yazılsın aynı kod eşleşir.
-const TR_MAP = { Ç: 'C', Ğ: 'G', İ: 'I', I: 'I', Ö: 'O', Ş: 'S', Ü: 'U' }
-export const normalizeCode = (code) =>
-  code
-    .trim()
-    .toLocaleUpperCase('tr')
-    .replace(/[ÇĞİIÖŞÜ]/g, (c) => TR_MAP[c])
 
 /** Davet kodu kontrolü: büyük/küçük harf, Türkçe harf ve baştaki/sondaki boşluk önemsenmez. */
 export const codeMatches = (room, code) => !!room.code && normalizeCode(room.code) === normalizeCode(code)

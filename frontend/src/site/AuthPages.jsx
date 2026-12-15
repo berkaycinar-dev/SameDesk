@@ -12,7 +12,7 @@ import { t, tJsx, tk } from '../i18n/index.js'
 
 // Marka paneli: madde listesi yerine odanın kendisi. Görsel süstür. Uzun formda (kayıt) panel de
 // uzar; boş kalmasın diye ikinci bir oda eklenir. Telefonda panel formun üstünde ince bir satırdır.
-function AuthShell({ rooms = ['cabin'], children }) {
+export function AuthShell({ rooms = ['cabin'], children }) {
   return (
     <div className="auth">
       <section className="auth__brand" aria-label={t('SameDesk hakkında')}>

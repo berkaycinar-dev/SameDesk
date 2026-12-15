@@ -34,7 +34,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Business rules for rooms: create, list, read, edit, join, leave, remove a member and delete.
+ * Business rules for rooms: create, list, read, edit, renew the invite code, preview an invite, join, leave, remove a
+ * member and delete.
  *
  * Public rooms have no members: anyone enters while there is a free seat, works and leaves
  * (RoomSessionService). Private (invite) rooms keep members: you join once with the invite code and stay
@@ -320,6 +321,43 @@ public class RoomService {
     }
 
     /**
+     * The owner renews a private room's invite code: the old code stops working at once (joining with it gives
+     * ROOM_NOT_FOUND), members stay. Only the owner (409 NOT_ROOM_OWNER; to a non-member a private room does not
+     * exist). A public room has no code (409 ROOM_NOT_PRIVATE). INVITE_CODE_RENEWED goes to the owner's own queue
+     * after the commit, so their other tabs show the new code.
+     */
+    @Transactional
+    public RoomResponse renewInviteCode(UUID userId, UUID roomId) {
+        Room room = rooms.findByIdForUpdate(roomId).orElseThrow(RoomService::notFound);
+        requireOwner(room, userId, "Only the owner can renew the invite code.");
+        if (room.getVisibility() != RoomVisibility.PRIVATE) {
+            throw new BusinessRuleException("ROOM_NOT_PRIVATE", "A public room has no invite code.");
+        }
+        // The old code is still in the table, so newInviteCode never hands it out again.
+        room.replaceInviteCode(newInviteCode());
+        rooms.flush();
+        InviteCodeRenewedEvent event = new InviteCodeRenewedEvent(roomId, room.getInviteCode());
+        AfterCommit.run(() -> userEvents.publish(UserQueue.ROOMS, userId, InviteCodeRenewedEvent.TYPE, event));
+        return RoomResponse.of(room, members.countByRoomId(roomId), sessions.countByRoomIdAndEndedAtIsNull(roomId),
+                RoomRole.OWNER);
+    }
+
+    /**
+     * What an invite link shows before joining (no sign-in needed): name, theme, members and seats, race and commit
+     * bonus. A code that is malformed, unknown or renewed gives ROOM_NOT_FOUND; a malformed one is refused before
+     * the database is asked. Guessing is slowed per IP (app.rate-limit.read-limits).
+     */
+    @Transactional(readOnly = true)
+    public InvitePreviewResponse invitePreview(String inviteCode) {
+        String code = normalizeCode(inviteCode);
+        if (!isWellFormedCode(code)) {
+            throw notFound();
+        }
+        Room room = rooms.findByInviteCode(code).orElseThrow(RoomService::notFound);
+        return InvitePreviewResponse.of(room, members.countByRoomId(room.getId()));
+    }
+
+    /**
      * Gives up membership of a private room: the open session (if any) ends with LEFT_ROOM and MEMBER_LEFT
      * is published. The OWNER cannot leave (409 OWNER_CANNOT_LEAVE; they delete the room instead).
      * Public rooms have no membership: nothing changes. Leaving a private room you are not in looks like
@@ -460,6 +498,15 @@ public class RoomService {
         return MessageDigest.isEqual(
                 expected.getBytes(StandardCharsets.UTF_8),
                 normalizeCode(given).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * CODE_LENGTH letters and digits (A-Z, 0-9): the shape of every code the server has made. Not narrowed to
+     * CODE_ALPHABET, so a code made before that alphabet would still be found.
+     */
+    static boolean isWellFormedCode(String code) {
+        return code.length() == CODE_LENGTH
+                && code.chars().allMatch(c -> (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'));
     }
 
     /** Spaces removed, upper case. Locale.ROOT: on a Turkish JVM "i" must not become "İ". */

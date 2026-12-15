@@ -1,13 +1,13 @@
 # STOMP mesaj sözleşmesi
 
-Sürüm 9 · Sahip D · Güncel oda görünürlüğü, kişisel sayaç, heartbeat, yük doğrulaması, oda olayları MEMBER_LEFT, ROOM_DELETED, ROOM_UPDATED, MEMBER_REMOVED, kişisel oda kuyruğu ve token iptali
+Sürüm 10 · Sahip D · Güncel oda görünürlüğü, kişisel sayaç, heartbeat, yük doğrulaması, oda olayları MEMBER_LEFT, ROOM_DELETED, ROOM_UPDATED, MEMBER_REMOVED, kişisel oda kuyruğu (REMOVED_FROM_ROOM, INVITE_CODE_RENEWED) ve token iptali
 
 ## Bağlantı ve yetki
 
 - WebSocket adresi `/ws`. Yayın ortamında WSS kullanılır. Tarayıcı bağlantıları aynı origin veya `CORS_ORIGINS` içindeki açıkça belirtilen origin üzerinden açılır.
 - İstemci STOMP 1.2 `CONNECT` çerçevesinde `Authorization: Bearer <accessToken>` başlığını gönderir. Token URL'ye yazılmaz. HTTP el sıkışmasından sonra kimlik doğrulanır.
 - REST ve STOMP aynı `JwtDecoder` kullanır. JWT imzası, `iss` ve süre doğrulanır. Kimlik `sub` alanındaki kullanıcı UUID'sidir. Claim ve refresh davranışı [REST sözleşmesinde](openapi.yaml) tanımlanır.
-- Oda kanallarını `RoomAccessChecker.canAccess` tarafından erişimi doğrulanan kullanıcı dinleyebilir. PUBLIC odalar giriş yapmış kullanıcılara, PRIVATE odalar yalnızca üyelere açıktır. Oda kimliği küçük harfli UUID olarak yazılır. Kişisel kanal olarak yalnızca `/user/queue/timers` (sayaç), `/user/queue/points` (puan) ve `/user/queue/rooms` (odadan çıkarılma) adresleri açıktır; kimlik JWT'den gelir. Wildcard, ham `/queue/...`, başka kullanıcı kimliği içeren ve diğer abonelik adresleri reddedilir.
+- Oda kanallarını `RoomAccessChecker.canAccess` tarafından erişimi doğrulanan kullanıcı dinleyebilir. PUBLIC odalar giriş yapmış kullanıcılara, PRIVATE odalar yalnızca üyelere açıktır. Oda kimliği küçük harfli UUID olarak yazılır. Kişisel kanal olarak yalnızca `/user/queue/timers` (sayaç), `/user/queue/points` (puan) ve `/user/queue/rooms` (odadan çıkarılma, davet kodu yenileme) adresleri açıktır; kimlik JWT'den gelir. Wildcard, ham `/queue/...`, başka kullanıcı kimliği içeren ve diğer abonelik adresleri reddedilir.
 - İstemci `CONNECT`, `SUBSCRIBE`, `UNSUBSCRIBE` ve `DISCONNECT` kullanır. Odaya katılma ve oturum heartbeat'i REST üzerinden yapılır. İstemciden `SEND` kabul edilmez.
 - Token süresi dolduğunda açık aboneliğe olay teslimi durur. Sonraki abonelik işlemi de reddedilir. İstemci access token'ı REST üzerinden yenileyip tekrar bağlanır ve abone olur. Üyelik teslim anında yeniden kontrol edilir. Bu kontrolün olumlu sonucu (kişi-oda) en çok 10 saniye hatırlanır (`app.websocket.access-cache-seconds`, 0 = her seferinde sorulur); `MEMBER_LEFT`, `MEMBER_REMOVED` ve `ROOM_DELETED` yayınında oda için hemen unutulur. Başka yoldan silinen üyelik (hesap silme) en geç bu süre sonunda teslimi keser. Olumsuz sonuç hiç hatırlanmaz, yani yeni katılan beklemez.
 - Token iptali: access token hesabın token sürümünü (`ver`) taşır. "Her yerden çık", şifre değişikliği/sıfırlama ve hesap silme bu sürümü artırır; o cihazdan çıkış (`DELETE /api/v1/auth/sessions/{id}`, diğer cihazlardan çıkış ya da logout) da token'ın oturumunu (`sid`) kapatır ve aynı sonucu doğurur; o andan sonra bağlantıya teslim durur, sonraki `SUBSCRIBE`/`UNSUBSCRIBE` `ERROR` `UNAUTHENTICATED` alır, eski token'la yeni `CONNECT` de reddedilir. İstemci REST'te 401 alıp oturumu kapatır (refresh token'ları da iptal edilmiştir).
@@ -136,6 +136,24 @@ Sahip odayı düzenledi (`PATCH /api/v1/rooms/{roomId}`). Aynı kanal ve zarf, i
   "payload": {
     "roomId": "d7aa307f-34e1-4435-bc7f-7338520b552d",
     "roomName": "Algoritma gece odası"
+  }
+}
+```
+
+### INVITE_CODE_RENEWED
+
+Sahip davetli odanın davet kodunu yeniledi (`POST /api/v1/rooms/{roomId}/invite-code`). Kod yalnızca sahibe görünür; bu yüzden olay oda kanalına değil, yalnız sahibin kişisel kuyruğuna `/user/queue/rooms` gider (sahibin öbür sekmeleri ve cihazları yeni kodu gösterir). Zarf `REMOVED_FROM_ROOM` ile aynıdır; `payload` `{ "roomId", "inviteCode" }`. İşlem bittikten sonra yayınlanır. Eski kod o andan itibaren katılma ve önizlemede 404 `ROOM_NOT_FOUND` alır; üyeler üye kalır.
+
+```json
+{
+  "schemaVersion": 1,
+  "eventId": "7b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e",
+  "type": "INVITE_CODE_RENEWED",
+  "userId": "0b9e8d7c-6a5b-4c3d-9e2f-1a0b9c8d7e6f",
+  "occurredAt": "2026-12-15T12:10:00Z",
+  "payload": {
+    "roomId": "d7aa307f-34e1-4435-bc7f-7338520b552d",
+    "inviteCode": "K7MP3QXA"
   }
 }
 ```

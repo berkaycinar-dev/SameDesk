@@ -42,6 +42,8 @@ class SecurityMatrixIntegrationTest extends PostgresIntegrationTest {
             "POST /api/v1/auth/email/verify",
             // Sign-up form: is this user name free?
             "GET /api/v1/users/username-availability",
+            // Invite link preview: a signed-out person sees the room before signing up (limited per IP).
+            "GET /api/v1/rooms/invite/{code}",
             // GitHub calls it; trusted only through its HMAC signature.
             "POST /api/v1/integrations/github/webhook");
 

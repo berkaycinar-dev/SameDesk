@@ -23,7 +23,8 @@ import org.springframework.boot.context.properties.bind.ConstructorBinding;
  * @param userWrites                 allowed writing requests (POST, PUT, PATCH, DELETE) per signed-in user per
  *                                   {@code windowSeconds}, whatever the IP; 0 or less = no per-user limit
  * @param readLimits                 request path -> allowed GET requests per client IP per window, for the few
- *                                   reads worth limiting (the public username check); exact paths only
+ *                                   reads worth limiting (the public username check, the invite link preview);
+ *                                   a path may hold a * for one segment, all such paths share one counter
  */
 @ConfigurationProperties(prefix = "app.rate-limit")
 public record RateLimitProperties(

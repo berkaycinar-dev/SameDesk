@@ -23,6 +23,7 @@ import { useAutoAway } from './autoAway'
 import useShortcut from './useShortcut'
 import Notice from './Notice'
 import { roomUrl } from './links'
+import { inviteLink } from './invite'
 import { t, tk } from '../i18n/index.js'
 
 // Odadaki gerçek kişiler (ve molaya kalkan, uzağa geçen) bu aralıkla sunucudan tazelenir. Kendi durumun
@@ -608,7 +609,7 @@ function StatusMenu({ status, away, onAway, spotName, aside, children }) {
   )
 }
 
-function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, onTimerModeChange, onLeave, onDelete, onSettings, onGone, focusMode, onFocusModeChange, arriving, githubDevMode = false, visit = 0 }) {
+function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, onTimerModeChange, onLeave, onDelete, onRenewCode, onSettings, onGone, focusMode, onFocusModeChange, arriving, githubDevMode = false, visit = 0 }) {
   const [spot, setSpot] = useState(null)
   const [spots, setSpots] = useState([])
   const [names, setNames] = useState(false)
@@ -810,12 +811,14 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
     }
     flash('failed', 8000)
   }
-  // davet kodu (özel oda) ya da odanın adresi (genel oda); ikisi aynı odada olmaz, kopyalama durumu ortak
-  const copyText = (text) => {
+  // davet kodu ya da davet bağlantısı (özel oda), odanın adresi (genel oda); kopyalama durumu ortak,
+  // done hangi düğmenin onay göstereceği ('ok': kod / oda adresi, 'invite': davet bağlantısı)
+  const copyText = (text, done = 'ok') => {
     if (!navigator.clipboard?.writeText) return copyFailed()
-    navigator.clipboard.writeText(text).then(() => flash('ok', 1600), copyFailed)
+    navigator.clipboard.writeText(text).then(() => flash(done, 1600), copyFailed)
   }
   const copyCode = () => copyText(room.code)
+  const copyInvite = () => copyText(inviteLink(room.code, window.location.origin), 'invite')
   const copyLink = () => copyText(new URL(roomUrl(room.id), window.location.origin).href)
 
   // Mola yeri seçmek molayı başlatmaz: molada o yere yürünür, değilse sıradaki molada.
@@ -844,6 +847,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
   const canCopyLink = room.access === 'public'
   const canDelete = room.myRole === 'OWNER' && !!onDelete
   const canEdit = room.myRole === 'OWNER' && !!onSettings
+  const canRenew = room.myRole === 'OWNER' && !!room.code && !!onRenewCode
   const panel = (
     <>
       <div className="stage-card desk">
@@ -871,8 +875,23 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
                   {copy === 'ok' ? t('Kopyalandı') : t('Kopyala')}
                 </span>
               </button>
+              <button type="button" className="icon-btn" onClick={copyInvite} aria-label={t('Davet bağlantısını kopyala')} data-done={copy === 'invite' || undefined}>
+                <Icon name={copy === 'invite' ? 'check' : 'link'} size={16} />
+                <span className="icon-btn__tip" aria-hidden="true">
+                  {copy === 'invite' ? t('Kopyalandı') : t('Bağlantıyı kopyala')}
+                </span>
+              </button>
+              {canRenew && (
+                <button type="button" className="icon-btn" onClick={onRenewCode} aria-label={t('Davet kodunu yenile')}>
+                  <Icon name="reset" size={16} />
+                  <span className="icon-btn__tip" aria-hidden="true">
+                    {t('Yenile')}
+                  </span>
+                </button>
+              )}
               <span className={copy === 'failed' ? 'invite-code__msg' : 'sr-only'} role="status">
                 {copy === 'ok' && t('Davet kodu kopyalandı.')}
+                {copy === 'invite' && t('Davet bağlantısı kopyalandı.')}
                 {copy === 'failed' && t('Kopyalanamadı. Kod seçili; elle kopyalayabilirsin.')}
               </span>
             </p>

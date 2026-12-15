@@ -77,6 +77,18 @@ public class RoomController {
         roomService.removeMember(userId(jwt), roomId, userId);
     }
 
+    /** The owner renews a private room's invite code; the old code stops working. */
+    @PostMapping("/{roomId}/invite-code")
+    public RoomResponse renewInviteCode(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID roomId) {
+        return roomService.renewInviteCode(userId(jwt), roomId);
+    }
+
+    /** What an invite link shows before joining. Open without sign-in (SecurityConfig), limited per IP. */
+    @GetMapping("/invite/{code}")
+    public InvitePreviewResponse invitePreview(@PathVariable String code) {
+        return roomService.invitePreview(code);
+    }
+
     @PostMapping("/{roomId}/join")
     public RoomResponse join(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID roomId,
                              @Valid @RequestBody(required = false) JoinRoomRequest request) {

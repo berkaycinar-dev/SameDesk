@@ -111,6 +111,43 @@ class RoomFlowIntegrationTest extends PostgresIntegrationTest {
                 .isOne();
     }
 
+    @Test
+    void anInviteLinkPreviewsSignedOutAndARenewedCodeStopsTheOldOne() throws Exception {
+        String owner = register();
+        String guest = register();
+        MockHttpServletResponse created = send(post("/api/v1/rooms"), owner,
+                "{\"name\":\"Gece\",\"visibility\":\"PRIVATE\",\"maxMembers\":5,\"theme\":\"cabin\"}");
+        String roomId = field(created, "id");
+        String oldCode = field(created, "inviteCode");
+
+        // Signed out, the link shows only what joining needs.
+        MockHttpServletResponse preview = send(get("/api/v1/rooms/invite/" + oldCode.toLowerCase()), null, null);
+        assertThat(preview.getStatus()).isEqualTo(200);
+        assertThat(preview.getContentAsString())
+                .contains("\"name\":\"Gece\"", "\"theme\":\"cabin\"", "\"memberCount\":1", "\"maxMembers\":5")
+                .doesNotContain(roomId, "ownerId", "inviteCode", "username");
+        assertThat(send(get("/api/v1/rooms/invite/NOPE2345"), null, null).getStatus()).isEqualTo(404);
+
+        // Only the owner renews; the old code then neither previews nor joins, the new one does.
+        assertThat(send(post("/api/v1/rooms/" + roomId + "/invite-code"), guest, null).getStatus()).isEqualTo(404);
+        MockHttpServletResponse renewed = send(post("/api/v1/rooms/" + roomId + "/invite-code"), owner, null);
+        assertThat(renewed.getStatus()).isEqualTo(200);
+        String newCode = field(renewed, "inviteCode");
+        assertThat(newCode).isNotEqualTo(oldCode).hasSize(8);
+        assertThat(send(get("/api/v1/rooms/invite/" + oldCode), null, null).getStatus()).isEqualTo(404);
+        assertThat(send(post("/api/v1/rooms/join-by-code"), guest, "{\"inviteCode\":\"" + oldCode + "\"}").getStatus())
+                .isEqualTo(404);
+        assertThat(send(post("/api/v1/rooms/join-by-code"), guest, "{\"inviteCode\":\"" + newCode + "\"}").getStatus())
+                .isEqualTo(200);
+        assertThat(send(get("/api/v1/rooms/invite/" + newCode), null, null).getContentAsString())
+                .contains("\"memberCount\":2");
+
+        // A public room has no code to renew.
+        String open = field(send(post("/api/v1/rooms"), owner, "{\"name\":\"Açık\"}"), "id");
+        assertThat(send(post("/api/v1/rooms/" + open + "/invite-code"), owner, null).getContentAsString())
+                .contains("ROOM_NOT_PRIVATE");
+    }
+
     private String register() throws Exception {
         return register("f" + UUID.randomUUID().toString().replace("-", "").substring(0, 10));
     }
