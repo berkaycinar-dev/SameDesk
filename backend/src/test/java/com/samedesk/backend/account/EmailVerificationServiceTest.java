@@ -34,9 +34,10 @@ class EmailVerificationServiceTest {
     private final AccountTokenService links = mock(AccountTokenService.class);
     private final Mailer mailer = mock(Mailer.class);
     private final AccountProperties props = new AccountProperties(30, 24, 3, true);
+    private final EmailChangeService emailChange = mock(EmailChangeService.class);
     private final EmailVerificationService service = new EmailVerificationService(users, links, mailer,
             new AccountMails(new Mailer(m -> { }, true, "https://app.example")), new AccountMailLimiter(props, CLOCK),
-            props, CLOCK);
+            props, emailChange, CLOCK);
     private final User ada = new User("ada@example.com", "ada_l", "hash", NOW);
 
     EmailVerificationServiceTest() {
@@ -78,13 +79,13 @@ class EmailVerificationServiceTest {
 
     @Test
     void verifyMarksTheAddressOnlyWhileItIsStillTheAccountsAddress() {
-        when(links.consume("old", AccountTokenPurpose.EMAIL_VERIFY)).thenReturn(Optional.of(
+        when(links.consumeAny("old", java.util.Set.of(AccountTokenPurpose.EMAIL_VERIFY, AccountTokenPurpose.EMAIL_CHANGE))).thenReturn(Optional.of(
                 new AccountToken(ada.getId(), AccountTokenPurpose.EMAIL_VERIFY, "h", "old@example.com", NOW, NOW)));
         assertThatThrownBy(() -> service.verify("old")).isInstanceOf(BusinessRuleException.class)
                 .extracting("code").isEqualTo(PasswordService.TOKEN_INVALID);
         assertThat(ada.isEmailVerified()).isFalse();
 
-        when(links.consume("good", AccountTokenPurpose.EMAIL_VERIFY)).thenReturn(Optional.of(
+        when(links.consumeAny("good", java.util.Set.of(AccountTokenPurpose.EMAIL_VERIFY, AccountTokenPurpose.EMAIL_CHANGE))).thenReturn(Optional.of(
                 new AccountToken(ada.getId(), AccountTokenPurpose.EMAIL_VERIFY, "h", "ada@example.com", NOW, NOW)));
         service.verify("good");
         assertThat(ada.getEmailVerifiedAt()).isEqualTo(NOW);

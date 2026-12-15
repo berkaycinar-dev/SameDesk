@@ -86,14 +86,16 @@ değişken yüzünden geliştirme değeri sessizce kullanılmasın. Repodaki gel
 ### İstek sınırı (rate limit)
 
 IP başına, uç başına dakikada sınırlı olanlar (hepsi `POST`): `auth/login` 10, `register` 5, `refresh` 30,
-`logout` 30, `rooms/join-by-code` 10, `rooms/{id}/join` 20 (davet kodu tahmininin ikinci kapısı; oda kimliği
+`logout` 30, `auth/password/forgot` 5, `auth/password/reset` 10, `auth/email/verify` 10, `rooms/join-by-code` 10, `rooms/{id}/join` 20 (davet kodu tahmininin ikinci kapısı; oda kimliği
 değişse de sayaç ortak), `integrations/github/authorize` 10, `.../link` 10 ve herkese açık `.../webhook` 300
 (GitHub birkaç adresten çağırır, yalnız seli keser). Sınırlar `app.rate-limit.limits` altındadır; anahtarda `*`
 tek bir yol parçasının yerini tutar. Ayrıca **giriş yapmış kullanıcı başına** yazan istekler (POST, PUT, PATCH,
 DELETE; okumalar sayılmaz) dakikada 120 ile sınırlıdır, bütün uçlar toplam (`RATE_LIMIT_USER_WRITES`, `0` = kapalı).
 Heartbeat dakikada yaklaşık 4 istektir, normal kullanım bunun çok altında kalır. Kapsam dışı: WebSocket/STOMP
 mesajları (istemci yalnız kendi kişisel ve oda kanallarına abone olur, uygulama hedeflerine yayın yapamaz) ve
-okuma uçları. Sınır aşılırsa cevap `429`, `code: RATE_LIMITED` ve
+okuma uçları; tek istisna herkese açık `GET users/username-availability` (IP başına 30, `app.rate-limit.read-limits`).
+E-posta bağlantısı gönderen istekler ayrıca adres başına saatte 3 ile sınırlıdır (`app.account.mails-per-email-per-hour`).
+Sınır aşılırsa cevap `429`, `code: RATE_LIMITED` ve
 `Retry-After` başlığıdır. Sayaç bellektedir: tek sunucu için yeterli, yeniden başlatınca sıfırlanır.
 Proxy arkasında IP `X-Forwarded-For` başlığından **sondan** sayılarak okunur: güvenilir proxy'ler
 listenin sonuna ekler, istemcinin yazdığı değerler solda kalır ve okunmaz. Render'da iki proxy var
@@ -224,7 +226,7 @@ com.samedesk.backend
 ├── point/           H6: puan servisi (point_events), toplam ve geçmiş uçları
 ├── github/          GitHub commit bonusu: hesap bağlama, imzalı push webhook'u, commit kuralları
 ├── mail/            e-posta: MailSender (Resend HTTP API ya da log), Mailer (commit sonrası, arka planda)
-├── account/         hesap yaşam döngüsü: e-posta bağlantı token'ları, şifre sıfırlama/değiştirme, e-posta doğrulama
+├── account/         hesap yaşam döngüsü: e-posta bağlantı token'ları, şifre sıfırlama/değiştirme, e-posta doğrulama ve değiştirme
 └── ...
 ```
 
@@ -266,6 +268,7 @@ STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan
 | `SecurityMatrixIntegrationTest` | Gerçek güvenlik zinciri: her `/api` ucu tokensız ve sahte tokenla 401, yalnız listedeki uçlar açık; actuator yalnız `health` ve `info` | Docker (Testcontainers, PostgreSQL 16) |
 | `RepositoryIntegrationTest` | Native SQL ve kısıtlar: yarış upsert'i (20 eşzamanlı istek), odak aralığı uzatma, `closeStale`, kişi başına tek açık oturum (V14), silinmiş odanın gizlenmesi (V15) | Docker |
 | `RoomFlowIntegrationTest` | Uçtan uca: kayıt, özel oda, davet kodu, giriş, heartbeat, FOCUS, çıkış, silme | Docker |
+| `AccountChangesIntegrationTest` | Kullanıcı adı kontrolü (herkese açık) ve değiştirme; e-posta değiştirme yalnız yeni adrese giden bağlantıyla | Docker |
 | `EmailVerificationIntegrationTest` | Kayıtta doğrulama bağlantısı, doğrulama tek kullanım, yeniden gönderince eski bağlantı geçersiz | Docker |
 | `PasswordIntegrationTest` | Şifre sıfırlama (kayıtlı/kayıtsız aynı yanıt, yalnız özet saklanır, tek kullanım, bütün oturumlar kapanır) ve değiştirme | Docker |
 | `SignOutEverywhereIntegrationTest` | "Her yerden çık" sonrası bütün access ve refresh token'lar 401, başka hesap etkilenmez | Docker |
@@ -275,6 +278,7 @@ STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan
 | `TokenServiceTest` | JWT alanları, refresh token döndürme ve yeniden kullanım algılama | Hiçbir şey (repository sahte) |
 | `TokenVersionsTest` | Token sürümü kontrolü: önbellek, `forget` ile anında iptal, silinmiş hesap | Hiçbir şey (repository sahte) |
 | `AccountTokenServiceTest`, `PasswordServiceTest` | E-posta bağlantı token'ı (özet, tek kullanım, süre, amaç); şifre sıfırlama/değiştirme kuralları, adres başına e-posta sınırı | Hiçbir şey |
+| `EmailChangeServiceTest`, `UserServiceTest` | E-posta değiştirme (şifre, aynı/alınmış adres, iki e-posta, onay) ve kullanıcı adı değiştirme/uygunluk | Hiçbir şey |
 | `EmailVerificationServiceTest`, `EmailVerificationGateTest` | Doğrulama bağlantısı, eski adrese giden bağlantının reddi, yeniden gönderme sınırı; doğrulanmamış hesabın engellenmesi ve e-posta kapalıyken serbest kalması | Hiçbir şey |
 | `MailConfigTest`, `MailerTest`, `ResendMailSenderTest` | Sağlayıcı seçimi ve eksik ayarda açılmama, `log`'un `prod`'da reddi, arka planda gönderim, Resend isteğinin biçimi | Hiçbir şey (Resend yerine yerel HTTP sunucusu) |
 | `AuthServiceTest` | Kayıt/giriş iş kuralları (e-posta küçük harf, tekrar eden kayıt, 72 bayt sınırı) | Hiçbir şey |
@@ -286,7 +290,7 @@ STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan
 - **Access token:** JWT, HS256, 15 dakika. İçinde `sub` (kullanıcı id), `username`, `jti`, `iss`, `iat`, `exp`, `ver` var. Rol yok; oda rolleri veritabanından okunur.
 - **Token iptali (`token_version`, V17):** `ver`, token verildiği andaki `users.token_version` değeridir. `JwtDecoder` imza, süre ve `iss`'ten sonra bu değeri hesabın güncel değeriyle karşılaştırır (`TokenVersions`, 30 sn bellek önbelleği; artıran kod önbelleği hemen ve commit sonrası siler, tek sunucuda iptal anında etkilidir). STOMP bağlantısı her çerçevede ve her teslimde aynı kontrolü yapar. Değeri `POST /auth/logout-all` ("her yerden çık"), çalıntı refresh token algılanması ve sonraki hesap işleri (şifre değişikliği, hesap silme) artırır; refresh token'lar da birlikte iptal edilir (`TokenService.signOutEverywhere`). `ver` taşımayan eski token'lar 0 sayılır.
 - **Refresh token:** rastgele, 14 gün, **tek kullanımlık**. Veritabanında yalnızca SHA-256 özeti durur. Kullanılmış bir token tekrar gelirse kullanıcı her yerden çıkarılır (tüm refresh token'ları iptal, token sürümü artar); istisna: ilk kullanımdan sonraki 10 saniye içinde (`app.jwt.refresh-reuse-grace-seconds`, iki sekmenin aynı anda yenilemesi) gelen ikinci istek yalnız 401 alır, hiçbir şey iptal edilmez. Süresi dolalı 24 saatten fazla olan satırları saatlik `RefreshTokenCleanup` siler (`app.jwt.refresh-cleanup-grace-hours`, V16 `expires_at` index'i); süresi dolmamış kullanılmış token'lar yeniden kullanım algılaması için kalır.
-- Herkese açık uçlar: `ping`, `docs/openapi.yaml`, `auth/register`, `auth/login`, `auth/refresh`, `auth/logout`, `auth/password/forgot`, `auth/password/reset`, `auth/email/verify`, `actuator/health`. Gerisi token ister.
+- Herkese açık uçlar: `ping`, `docs/openapi.yaml`, `auth/register`, `auth/login`, `auth/refresh`, `auth/logout`, `auth/password/forgot`, `auth/password/reset`, `auth/email/verify`, `GET users/username-availability`, `actuator/health`. Gerisi token ister.
 - `JwtDecoder` bean'i ortaktır. STOMP CONNECT kontrolü (D) aynı bean'i enjekte edip `Authorization` başlığındaki token'ı doğrular.
 - Bruno: `bruno/auth/` altında sırayla Register → Login → Me → Refresh → Logout. Token'lar ortam değişkenine otomatik yazılır. `LogoutAll` her yerden çıkarır (sonra yeniden Login gerekir).
 | `RoomServiceTest` | Oda kuralları: varsayılanlar, özel oda gizleme, davet kodu, doluluk, tekrar katılma | Hiçbir şey |
@@ -311,7 +315,9 @@ STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan
 - Şifre değişince ya da sıfırlanınca kullanıcı her yerden çıkarılır (`TokenService.signOutEverywhere`: refresh token'lar iptal, token sürümü artar), açık sıfırlama bağlantıları kullanılmış sayılır ve "şifren değişti" e-postası gider. Değiştirmede yanıt bu cihaz için yeni token çiftidir.
 - **E-posta doğrulama (V19 `users.email_verified_at`):** kayıt doğrulama bağlantısı gönderir (`UserRegisteredEvent` → `EmailVerificationService`, 24 saat). `POST /auth/email/verify` token'la adresi doğrular (oturumsuz da çalışır); token gönderildiği adres hâlâ hesabın adresiyse geçerlidir. `POST /users/me/email/verification` yeni bağlantı (doğrulanmışsa 409 `EMAIL_ALREADY_VERIFIED`, adres başına saatte 3'ü geçince 429). Şifreyi e-postadaki bağlantıyla sıfırlamak da adresi doğrular. `UserResponse.emailVerified` durumu gösterir.
 - **Doğrulanmamış hesap:** oda oluşturamaz ve GitHub bağlayamaz (409 `EMAIL_NOT_VERIFIED`, `EmailVerificationGate`); odaya girme ve katılma serbest. Kural yalnız e-posta açıkken geçerlidir (`MAIL_PROVIDER=none` iken kimse doğrulayamaz, engel yok) ve `EMAIL_VERIFICATION_REQUIRED=false` ile kapanır. Migration öncesi hesaplar doğrulanmamış başlar; bağlantıyı yeniden isteyerek doğrularlar. Yerelde (`log`) de kural açıktır: bağlantı backend logundadır. Entegrasyon testlerinde kapalıdır (`PostgresIntegrationTest`).
-- Bruno: `auth/ForgotPassword`, `auth/ResetPassword` (token yerelde backend logundaki e-postadan, `resetToken` ortam değişkeni), `users/ChangePassword`, `auth/VerifyEmail` (`verifyToken`), `users/ResendVerification`.
+- **Kullanıcı adı:** `PUT /users/me/username` (kayıttaki kural; başkasının adı, harf büyüklüğü fark etmeden, 409 `USERNAME_TAKEN`; yarışı benzersiz index çözer). `GET /users/username-availability?username=` herkese açık (kayıt formu), IP başına dakikada 30 (`app.rate-limit.read-limits`; okuma uçları için ilk sınır).
+- **E-posta değiştirme:** `POST /users/me/email` mevcut şifreyi ister, yeni adrese `EMAIL_CHANGE` bağlantısı (24 saat) ve eski adrese bilgi gider. Değişiklik bağlantının token'ı `POST /auth/email/verify`'a gelince olur (`EmailChangeService.confirm`): yeni adres doğrulanmış sayılır, eski adrese giden sıfırlama/doğrulama bağlantıları geçersiz olur, oturumlar açık kalır, eski adrese "değişti" bilgisi gider. Arada adres başkası tarafından alınmışsa 409 `EMAIL_TAKEN`.
+- Bruno: `auth/ForgotPassword`, `auth/ResetPassword` (token yerelde backend logundaki e-postadan, `resetToken` ortam değişkeni), `users/ChangePassword`, `auth/VerifyEmail` (`verifyToken`), `users/ResendVerification`, `users/CheckUsername`, `users/ChangeUsername`, `users/ChangeEmail`.
 
 ## Odalar (H3)
 

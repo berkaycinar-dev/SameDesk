@@ -9,6 +9,7 @@ import com.samedesk.backend.user.UserRegisteredEvent;
 import com.samedesk.backend.user.UserRepository;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,16 +34,19 @@ public class EmailVerificationService {
     private final AccountMails mails;
     private final AccountMailLimiter mailLimiter;
     private final AccountProperties props;
+    private final EmailChangeService emailChange;
     private final Clock clock;
 
     public EmailVerificationService(UserRepository users, AccountTokenService links, Mailer mailer, AccountMails mails,
-                                    AccountMailLimiter mailLimiter, AccountProperties props, Clock clock) {
+                                    AccountMailLimiter mailLimiter, AccountProperties props,
+                                    EmailChangeService emailChange, Clock clock) {
         this.users = users;
         this.links = links;
         this.mailer = mailer;
         this.mails = mails;
         this.mailLimiter = mailLimiter;
         this.props = props;
+        this.emailChange = emailChange;
         this.clock = clock;
     }
 
@@ -80,12 +84,17 @@ public class EmailVerificationService {
 
     /**
      * Marks the address as proven with a mailed link's token. 409 TOKEN_INVALID when it is unknown, run out, used,
-     * or the account's address changed since. Opening a link of an already verified account just uses it up.
+     * or the account's address changed since. Opening a link of an already verified account just uses it up. An
+     * e-mail change link (EmailChangeService) makes its address the account's e-mail instead.
      */
     @Transactional
     public void verify(String token) {
-        AccountToken link = links.consume(token, AccountTokenPurpose.EMAIL_VERIFY)
+        AccountToken link = links.consumeAny(token, Set.of(AccountTokenPurpose.EMAIL_VERIFY, AccountTokenPurpose.EMAIL_CHANGE))
                 .orElseThrow(EmailVerificationService::invalidToken);
+        if (link.getPurpose() == AccountTokenPurpose.EMAIL_CHANGE) {
+            emailChange.confirm(link);
+            return;
+        }
         User user = users.findById(link.getUserId()).orElseThrow(EmailVerificationService::invalidToken);
         if (!user.getEmail().equals(link.getEmail())) {
             throw invalidToken();

@@ -112,6 +112,9 @@ app:
       "[/api/v1/integrations/github/link]": 10
       # Public; GitHub calls it from a few addresses. Wide on purpose, it only stops floods.
       "[/api/v1/integrations/github/webhook]": 300
+    # GET paths limited per IP (exact paths). The public user name check: enough for typing, too few to list names.
+    read-limits:
+      "[/api/v1/users/username-availability]": 30
     # Writing requests (POST, PUT, PATCH, DELETE) per signed-in user per window, all endpoints together.
     # Heartbeats are about 4 a minute, so normal use stays far below. 0 = off.
     user-writes: ${RATE_LIMIT_USER_WRITES:120}

@@ -1,0 +1,30 @@
+meta {
+  name: Change username
+  type: http
+  seq: 5
+}
+
+put {
+  url: {{baseUrl}}/api/v1/users/me/username
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "username": "ada_l"
+  }
+}
+
+docs {
+  Başkasının adı (büyük/küçük harf fark etmez) 409 USERNAME_TAKEN. Kendi adının yalnız harf büyüklüğünü değiştirmek serbest.
+  Örnek mevcut adı yeniden yazar, koleksiyon bozulmasın.
+}
+
+assert {
+  res.status: eq 200
+}

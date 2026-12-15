@@ -101,6 +101,17 @@ tags:
       `MAIL_DISABLED` on these endpoints) nothing is blocked. Resetting the password through a mailed link also
       verifies the e-mail.
 
+      **User name.** `PUT /users/me/username` (same rule as registration; someone else's name, ignoring case:
+      409 `USERNAME_TAKEN`; changing only the case of one's own name is allowed). `GET /users/username-availability`
+      is public (sign-up form), limited to 30 requests per minute per IP. Room members see a new name on their
+      next presence refresh; the `username` claim of older access tokens stays old until the next refresh.
+
+      **E-mail change.** `POST /users/me/email` with the current password mails a link to the new address (24 hours,
+      works once) and a notice to the old one. Nothing changes until the link is opened: its token goes to
+      `POST /auth/email/verify` like a verification link, then the new address is the account's e-mail, verified
+      (the old one gets a notice). Sessions stay signed in. Open reset and verification links of the old address
+      stop working.
+
       **Password.** `PUT /users/me/password` needs the current password (wrong: 409 `WRONG_PASSWORD`; the
       attempts count against the same per-email limit as login, 429). A new password signs the account out
       everywhere; the answer carries a new token pair for this device. A signed-out user asks for a reset link
@@ -488,7 +499,8 @@ paths:
       summary: Verify the e-mail address with a mailed link's token
       description: |
         Works signed out too (the link may be opened on another device). The token is the part after `#token=`.
-        Valid only while the address it was sent to is still the account's e-mail.
+        Valid only while the address it was sent to is still the account's e-mail. For an e-mail change link
+        (`POST /users/me/email`) the new address becomes the account's e-mail, verified.
       security: []
       requestBody:
         required: true
@@ -502,7 +514,9 @@ paths:
         "400":
           $ref: "#/components/responses/ValidationError"
         "409":
-          description: The token is unknown, expired or already used, or the address changed since (`code` TOKEN_INVALID).
+          description: |
+            The token is unknown, expired or already used, or the address changed since (`code` TOKEN_INVALID). For an
+            e-mail change link: the new address was registered by someone else meanwhile (EMAIL_TAKEN).
           content:
             application/problem+json:
               schema:
@@ -529,6 +543,101 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "409":
           description: The e-mail is already verified (`code` EMAIL_ALREADY_VERIFIED).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/MailDisabled"
+
+  /api/v1/users/me/username:
+    put:
+      tags: [users]
+      operationId: changeUsername
+      summary: Change the signed-in user's name
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeUsernameRequest"
+      responses:
+        "200":
+          description: The updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          description: Someone else has this name, ignoring case (`code` USERNAME_TAKEN).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/users/username-availability:
+    get:
+      tags: [users]
+      operationId: usernameAvailability
+      summary: Is this user name still free?
+      description: Public (sign-up form). Case is ignored, like the uniqueness rule. 30 requests per minute per IP.
+      security: []
+      parameters:
+        - name: username
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: "^[A-Za-z0-9_]{3,30}$"
+      responses:
+        "200":
+          description: Whether the name is free
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsernameAvailabilityResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/users/me/email:
+    post:
+      tags: [users]
+      operationId: changeEmail
+      summary: Ask to change the signed-in user's e-mail
+      description: |
+        Mails a confirmation link to the new address and a notice to the current one. The new address takes over
+        when the link's token is posted to `POST /auth/email/verify`. A newer request replaces an older one.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeEmailRequest"
+      responses:
+        "202":
+          description: The confirmation link is on its way to the new address
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          description: |
+            `code` is WRONG_PASSWORD, EMAIL_UNCHANGED (already the account's address) or EMAIL_TAKEN (another account
+            has it).
           content:
             application/problem+json:
               schema:
@@ -1482,9 +1591,11 @@ components:
         join by room id 20 (all rooms together), GitHub authorize 10, GitHub link 10, GitHub webhook 300; and per
         signed-in user, 120 writing requests (POST, PUT, PATCH, DELETE) per minute across all endpoints
         (reads are not counted), so any writing endpoint can answer 429.
+        The public user name check (GET) is limited to 30 per minute per IP.
         Login also has a limit per email, whatever the IP (default 10 attempts per 15 minutes); it gives
         this same answer, for registered and unknown emails alike. Checking the current password (password change)
-        counts against the same per-email limit.
+        counts against the same per-email limit (password change, e-mail change). A link mail (verification,
+        e-mail change) to the same address is limited to 3 per hour.
       headers:
         Retry-After:
           description: Seconds until the limit resets
@@ -1645,6 +1756,36 @@ components:
           type: string
           maxLength: 128
           description: The value after `#token=` in the mailed link.
+
+    ChangeUsernameRequest:
+      type: object
+      required: [username]
+      properties:
+        username:
+          type: string
+          pattern: "^[A-Za-z0-9_]{3,30}$"
+
+    UsernameAvailabilityResponse:
+      type: object
+      required: [username, available]
+      properties:
+        username:
+          type: string
+        available:
+          type: boolean
+
+    ChangeEmailRequest:
+      type: object
+      required: [newEmail, currentPassword]
+      properties:
+        newEmail:
+          type: string
+          format: email
+          maxLength: 254
+        currentPassword:
+          type: string
+          format: password
+          maxLength: 128
 
     ChangePasswordRequest:
       type: object

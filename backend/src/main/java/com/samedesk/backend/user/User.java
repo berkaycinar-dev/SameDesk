@@ -109,6 +109,17 @@ public class User {
         tokenVersion++;
     }
 
+    /** A new user name (format and uniqueness checked by the caller and the DB index). */
+    public void changeUsername(String username) {
+        this.username = username;
+    }
+
+    /** A new e-mail address (lower case), proven at {@code verifiedAt} by the link sent to it. */
+    public void changeEmail(String email, Instant verifiedAt) {
+        this.email = email;
+        this.emailVerifiedAt = verifiedAt;
+    }
+
     /** Sets a new BCrypt hash; the caller signs the user out everywhere. */
     public void changePasswordHash(String passwordHash) {
         this.passwordHash = passwordHash;

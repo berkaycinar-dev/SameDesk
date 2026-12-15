@@ -25,6 +25,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *   <li>Per client IP, for the POST paths in {@code app.rate-limit.limits}: the public auth endpoints, both ways
  *       of joining with an invite code, the GitHub link calls and the public webhook. Slows down password and
  *       invite-code guessing and mass sign-ups.</li>
+ *   <li>Per client IP, for the few GET paths in {@code app.rate-limit.read-limits} (the public username check, so
+ *       it cannot be used to list taken names quickly).</li>
  *   <li>Per signed-in user, for every writing request (POST, PUT, PATCH, DELETE) anywhere: one account or bot
  *       cannot flood the database. Reads are not counted. Needs the security chain to have run first, which
  *       is why this filter is registered last.</li>
@@ -49,7 +51,13 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !props.enabled() || READ_METHODS.contains(request.getMethod());
+        return !props.enabled()
+                || (READ_METHODS.contains(request.getMethod()) && !isLimitedRead(request));
+    }
+
+    /** A GET of a path in {@code app.rate-limit.read-limits} (exact path). */
+    private boolean isLimitedRead(HttpServletRequest request) {
+        return "GET".equals(request.getMethod()) && props.readLimits().containsKey(request.getRequestURI());
     }
 
     @Override
@@ -60,8 +68,11 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
         String rule = "POST".equals(request.getMethod()) ? ruleFor(path) : null;
         if (rule != null) {
             retryAfter = limiter.tryAcquire(rule + "|" + clientIp(request), props.limits().get(rule));
+        } else if (isLimitedRead(request)) {
+            retryAfter = limiter.tryAcquire("GET " + path + "|" + clientIp(request), props.readLimits().get(path));
         }
-        if (retryAfter == 0 && props.userWrites() > 0) {
+        boolean write = !READ_METHODS.contains(request.getMethod());
+        if (retryAfter == 0 && write && props.userWrites() > 0) {
             String user = signedInUser();
             if (user != null) {
                 retryAfter = limiter.tryAcquire("user|" + user, props.userWrites());

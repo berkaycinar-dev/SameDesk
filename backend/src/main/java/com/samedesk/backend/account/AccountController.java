@@ -23,10 +23,13 @@ public class AccountController {
 
     private final PasswordService passwords;
     private final EmailVerificationService verification;
+    private final EmailChangeService emailChange;
 
-    public AccountController(PasswordService passwords, EmailVerificationService verification) {
+    public AccountController(PasswordService passwords, EmailVerificationService verification,
+                             EmailChangeService emailChange) {
         this.passwords = passwords;
         this.verification = verification;
+        this.emailChange = emailChange;
     }
 
     @PostMapping("/auth/password/forgot")
@@ -56,5 +59,11 @@ public class AccountController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public void resendVerification(@AuthenticationPrincipal Jwt jwt) {
         verification.resend(UUID.fromString(jwt.getSubject()));
+    }
+
+    @PostMapping("/users/me/email")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public void changeEmail(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ChangeEmailRequest request) {
+        emailChange.request(UUID.fromString(jwt.getSubject()), request.newEmail(), request.currentPassword());
     }
 }

@@ -1,0 +1,32 @@
+meta {
+  name: Change email
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/v1/users/me/email
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "newEmail": "ada.new@example.com",
+    "currentPassword": "password123"
+  }
+}
+
+docs {
+  Yeni adrese onay bağlantısı, eski adrese bilgi e-postası gider. Değişiklik, bağlantıdaki token auth/VerifyEmail ile
+  gönderilince olur (yerelde token backend logunda). Hatalar: WRONG_PASSWORD, EMAIL_UNCHANGED, EMAIL_TAKEN (409),
+  e-posta kapalıysa 503 MAIL_DISABLED.
+}
+
+assert {
+  res.status: eq 202
+}

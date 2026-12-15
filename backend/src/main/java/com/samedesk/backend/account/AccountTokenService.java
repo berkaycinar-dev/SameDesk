@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,12 +50,18 @@ public class AccountTokenService {
      */
     @Transactional
     public Optional<AccountToken> consume(String raw, AccountTokenPurpose purpose) {
+        return consumeAny(raw, Set.of(purpose));
+    }
+
+    /** Like {@link #consume(String, AccountTokenPurpose)}, for a token that may have any of the purposes. */
+    @Transactional
+    public Optional<AccountToken> consumeAny(String raw, Set<AccountTokenPurpose> purposes) {
         if (raw == null || raw.isBlank()) {
             return Optional.empty();
         }
         Instant now = clock.instant();
         return tokens.findByTokenHash(hash(raw))
-                .filter(t -> t.getPurpose() == purpose)
+                .filter(t -> purposes.contains(t.getPurpose()))
                 .filter(t -> t.getUsedAt() == null && t.getExpiresAt().isAfter(now))
                 .filter(t -> tokens.markUsed(t.getId(), now) == 1);
     }

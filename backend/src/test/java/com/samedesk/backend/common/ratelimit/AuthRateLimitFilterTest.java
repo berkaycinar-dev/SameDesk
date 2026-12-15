@@ -81,6 +81,29 @@ class AuthRateLimitFilterTest {
     }
 
     @Test
+    void listedReadsAreLimitedPerIpAndCountNoUserWrites() throws Exception {
+        String check = "/api/v1/users/username-availability";
+        RateLimitProperties props = new RateLimitProperties(true, 60, "", 1, Map.of(LOGIN, 2), 0, 900, 1,
+                Map.of(check, 2));
+        AuthRateLimitFilter filter = new AuthRateLimitFilter(props, new FixedWindowRateLimiter(clock, 60));
+        signIn("reader");
+        try {
+            for (int i = 0; i < 2; i++) {
+                MockHttpServletRequest get = new MockHttpServletRequest("GET", check);
+                get.setRemoteAddr("1.1.1.1");
+                assertThat(run(filter, get).getStatus()).isEqualTo(200);
+            }
+            MockHttpServletRequest third = new MockHttpServletRequest("GET", check);
+            third.setRemoteAddr("1.1.1.1");
+            assertThat(run(filter, third).getStatus()).isEqualTo(429);
+            // The reads did not use up the user's write budget (1).
+            assertThat(run(filter, post("/api/v1/rooms", "1.1.1.1")).getStatus()).isEqualTo(200);
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
     void disabledLetsEverythingThrough() throws Exception {
         AuthRateLimitFilter filter = filter(false, "");
         for (int i = 0; i < 5; i++) {

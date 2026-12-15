@@ -51,4 +51,28 @@ public class AccountMails {
                         + mailer.link(VERIFY_PAGE, token) + "\n\n"
                         + "SameDesk'e sen kaydolmadıysan bu e-postayı yok say." + SIGNATURE);
     }
+
+    MailMessage confirmNewEmail(String to, String username, String token, long ttlHours) {
+        return new MailMessage(to, "SameDesk yeni e-posta adresini onayla",
+                "Merhaba " + username + ",\n\n"
+                        + "SameDesk hesabının e-posta adresini bu adresle değiştirmek için bağlantıyı aç (" + ttlHours
+                        + " saat geçerli, bir kez kullanılır):\n"
+                        + mailer.link(VERIFY_PAGE, token) + "\n\n"
+                        + "Bu isteği sen yapmadıysan bu e-postayı yok say; hiçbir şey değişmez." + SIGNATURE);
+    }
+
+    MailMessage emailChangeRequested(String to, String username, String newEmail) {
+        return new MailMessage(to, "SameDesk e-posta değişikliği istendi",
+                "Merhaba " + username + ",\n\n"
+                        + "Hesabının e-posta adresini " + newEmail + " olarak değiştirme isteği geldi. Değişiklik, yeni "
+                        + "adrese giden bağlantı açılınca olur.\n"
+                        + "Bunu sen yapmadıysan şifreni değiştir: " + mailer.page(FORGOT_PAGE) + SIGNATURE);
+    }
+
+    MailMessage emailChanged(String to, String username, String newEmail) {
+        return new MailMessage(to, "SameDesk e-posta adresin değişti",
+                "Merhaba " + username + ",\n\n"
+                        + "Hesabının e-posta adresi " + newEmail + " oldu. Bu adres artık giriş için kullanılmaz.\n"
+                        + "Bunu sen yapmadıysan SameDesk ekibine haber ver." + SIGNATURE);
+    }
 }

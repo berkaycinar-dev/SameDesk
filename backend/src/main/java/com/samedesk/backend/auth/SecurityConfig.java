@@ -43,6 +43,8 @@ public class SecurityConfig {
                         // Signed-out flows from an e-mail link; the token in the body is the proof.
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/password/forgot",
                                 "/api/v1/auth/password/reset", "/api/v1/auth/email/verify").permitAll()
+                        // Sign-up form: is this user name free? (limited per IP, app.rate-limit.read-limits)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/users/username-availability").permitAll()
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
                         // GitHub calls it; trusted only through its HMAC signature (GithubWebhookService).
                         .requestMatchers(HttpMethod.POST, "/api/v1/integrations/github/webhook").permitAll()
