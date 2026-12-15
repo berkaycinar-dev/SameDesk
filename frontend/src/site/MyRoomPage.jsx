@@ -15,6 +15,7 @@ import useFirstVisit from './useFirstVisit'
 import { activeMembers, setRoomStatus } from './roomStore'
 import PersonCard, { PortraitShot } from './PersonCard'
 import { DevPushButton, RaceInfo, RaceList, RaceSummary, TrophyIcon } from './RacePanel'
+import { SharedTimerBadge } from './RoomFormParts'
 import { RACE_COPY, listLayout, useRace } from './race'
 import WorkingOnField from './WorkingOnField'
 import useWorkingOn from './workingOn'
@@ -381,8 +382,8 @@ export default function MyRoomPage({ room, onBrowse, waiting = false, problem = 
 
 // Odanın sayacı: ortak sayaçlı odada (oda ayarı; yalnız sahip yönetir, herkes aynı sayacı görür) ortak sayaç,
 // değilse kişisel sayaçlar. Ayar oda içindeyken değişirse görünüm yeniden kurulmadan sayaç değişir.
-function RoomTimers({ room, timer, stopwatch, timerMode, onTimerModeChange, subscribeLive, ...rest }) {
-  const shared = useSharedRoomTimer({ room, isOwner: room.myRole === 'OWNER', subscribe: subscribeLive, personal: timer, personalStopwatch: stopwatch })
+function RoomTimers({ room, timer, stopwatch, timerMode, onTimerModeChange, subscribeLive, listenResync, ...rest }) {
+  const shared = useSharedRoomTimer({ room, isOwner: room.myRole === 'OWNER', subscribe: subscribeLive, listenResync, personal: timer, personalStopwatch: stopwatch })
   if (!shared.active) {
     return <RoomView room={room} timer={timer} stopwatch={stopwatch} timerMode={timerMode} onTimerModeChange={onTimerModeChange} {...rest} />
   }
@@ -851,7 +852,12 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
   const emptySeats = Math.max(0, (room.capacity ?? 0) - people.length)
   const peopleLayout = listLayout(people.length + emptySeats)
 
-  const timerCard = <TimerArea mode={timerMode} timer={timer} stopwatch={stopwatch} compact={focusMode} hints={hints} />
+  // ortak sayaçta sahip olmayanın kartı: sahibin adı ve odada olup olmadığı. Davetli odada liste bütün üyeleri
+  // taşır, içeride olmayanın girişi (joinedAt) yoktur; herkese açık odada çıkan listeden düşer, adı da bilinmez
+  // (not "Oda sahibi" der). Liste gelene kadar odada sayılır, "odada değil" notu yanıp sönmesin.
+  const ownerOcc = room.ownerId == null ? null : occupants.find((o) => o.id === `user-${room.ownerId}`)
+  const sharedOwner = timer.shared && timer.readOnly ? { name: ownerOcc?.name ?? null, here: ownerOcc ? ownerOcc.joinedAt != null : !loaded } : null
+  const timerCard = <TimerArea mode={timerMode} timer={timer} stopwatch={stopwatch} compact={focusMode} hints={hints} owner={sharedOwner} />
 
   // Panel tek sütunda: oda (levha, bilgi, ⋯ menüsü), sen (durum çipi ve üzerinde çalıştığın), masanın üç
   // sekmesi (Sayaç, Kişiler, yarış varsa Yarış) ve en altta odak modu, kısayollar ve Odadan çık.
@@ -869,6 +875,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
           <div className="desk__meta">
             <p className="site-muted">
               <Dotted parts={[<ThemeLabel key="t" theme={room.theme} />, t('{{capacity}} kişilik', { capacity: room.capacity }), accessLabel(room.access)]} keep />
+              {timer.shared && <SharedTimerBadge />}
             </p>
             {(canCopyLink || canDelete || canEdit) && (
               <RoomMenu onCopyLink={canCopyLink ? copyLink : null} copied={copy === 'ok'} onSettings={canEdit ? onSettings : null} onDelete={canDelete ? onDelete : null} />
@@ -880,6 +887,8 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
               <code ref={codeRef} key={copy === 'ok' ? 'copied' : 'code'} data-copied={copy === 'ok' ? '' : undefined}>
                 {room.code}
               </code>
+              {/* üç simge düğmesi tek grup: ⋯ menüsüyle sağdan hizalı; satıra sığmazsa birlikte alt satıra iner */}
+              <span className="invite-code__actions">
               <button type="button" className="icon-btn" onClick={copyCode} aria-label={t('Davet kodunu kopyala')} data-done={copy === 'ok' || undefined}>
                 <Icon name={copy === 'ok' ? 'check' : 'copy'} size={16} />
                 <span className="icon-btn__tip" aria-hidden="true">
@@ -900,6 +909,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
                   </span>
                 </button>
               )}
+              </span>
               <span className={copy === 'failed' ? 'invite-code__msg' : 'sr-only'} role="status">
                 {copy === 'ok' && t('Davet kodu kopyalandı.')}
                 {copy === 'invite' && t('Davet bağlantısı kopyalandı.')}

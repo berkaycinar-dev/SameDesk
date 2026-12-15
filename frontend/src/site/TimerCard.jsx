@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { PRESETS, formatClock, formatMinutes } from './usePomodoro'
 import useShortcut from './useShortcut'
 import useSpaceToggle from './useSpaceToggle'
+import { SharedTimerLine } from './RoomFormParts'
 import { t, tJsx } from '../i18n/index.js'
 
 const R = 104
@@ -25,8 +26,11 @@ const TIMER_COPY = {
   get undo() { return t('Geri al') },
   // seans sürerken kilitli bir süreye basınca kartın üstünde kısa not olarak çıkar
   get lock() { return t('Süreyi değiştirmek için önce sıfırla.') },
-  // ortak oda sayacında sahip olmayanın kartında düğmelerin yerinde
-  get readOnly() { return t('Sayacı oda sahibi yönetir.') },
+  // ortak oda sayacında sahip olmayanın kartında kimin yönettiğinin yanında sayacın durumu
+  get focusing() { return t('Odakta') },
+  get resting() { return t('Molada') },
+  get paused() { return t('Duraklatıldı') },
+  get waiting() { return t('Başlamadı') },
   // bugünkü sayıma eklenen dakikaların kısa yankısı (duyuru aşama metninden gelir)
   gain: (min) => t('+{{min}} dk', { min }),
 }
@@ -56,7 +60,8 @@ const RunIcon = ({ running }) => (
 
 // Halkalı pomodoro sayacı. timer: usePomodoro() dönüşü. compact: odak modunda yalnızca halka ve tek
 // eylem kalır. hints: ilk ziyarette yardım satırları görünür. title / note: kartın üst satırı (oda
-// panelinde gizli). readOnly: ortak oda sayacını yalnız sahip yönetir; ötekilerde düğmeler yerine kısa not.
+// panelinde gizli). readOnly: ortak oda sayacını yalnız sahip yönetir; ötekilerde düğmeler yerine kimin yönettiği ve durum.
+// shared: ortak sayaçta { owner } (sahibin adı, odada mı; bkz. SharedTimerLine), değilse null.
 //
 // Kısa notlar (sıfırlamayı / atlamayı geri alma, kilitli süre) kartın içinde yer açmaz; kartın altına
 // yüzen bir şerit olarak biner, altındaki satırlar kaymaz.
@@ -64,7 +69,7 @@ const RunIcon = ({ running }) => (
 // Sessiz satır sayacın durumunu izler: odak hiç başlamamışken yalnızca süreler (Sıfırla ve Atla'nın
 // yapacağı iş yok), seans başlayınca süreler kilitlenir ve yerlerini Sıfırla ile Atla alır. Aynı anda
 // ikisi görünmez; 1 / 2 / 3 kısayolu seans sürerken kilit notunu gösterir.
-export default function TimerCard({ timer, title = t('Sayaç'), note, compact = false, showStats = true, hints = false, readOnly = false, children }) {
+export default function TimerCard({ timer, title = t('Sayaç'), note, compact = false, showStats = true, hints = false, readOnly = false, shared = null, children }) {
   const isFocus = timer.phase === 'focus'
   // odak bloku süresi dolarak bitti (completed arttı): halka bir kez "done" nabzı atar, animasyon
   // bitince koşmaya döner. İlk çizimde değil, yalnızca artışta.
@@ -156,13 +161,17 @@ export default function TimerCard({ timer, title = t('Sayaç'), note, compact = 
       </span>
 
       {readOnly ? (
-        <p className="site-muted timer-card__readonly">{TIMER_COPY.readOnly}</p>
+        <SharedTimerLine
+          owner={shared?.owner}
+          status={timer.running ? (isFocus ? TIMER_COPY.focusing : TIMER_COPY.resting) : timer.fresh ? TIMER_COPY.waiting : TIMER_COPY.paused}
+        />
       ) : (
         <button type="button" className="site-btn site-btn--primary site-btn--wide timer-card__main" onClick={timer.toggle} aria-keyshortcuts="Space">
           <RunIcon running={timer.running} />
           {timer.running ? TIMER_COPY.pause : timer.fresh ? TIMER_COPY.start : TIMER_COPY.resume}
         </button>
       )}
+      {shared && !readOnly && !compact && <SharedTimerLine mine />}
 
       {!compact && !readOnly && (
         <div className="timer-card__quiet">

@@ -46,13 +46,14 @@ export function TimerModePicker({ mode, onPick, disabled = false }) {
 
 /**
  * Seçili türün kartı: pomodoro sayacı ya da kronometre. compact: odak modunda yalnızca halka ve tek eylem.
- * Ortak oda sayacında (timer.shared) başlık "Ortak sayaç"; sahip değilsen (readOnly) düğmeler yerine not çıkar.
+ * Ortak oda sayacında (timer.shared) başlık "Ortak sayaç" ve kartta ortak sayaç satırı: sahipsen "Herkes bu
+ * sayacı görüyor", değilsen (readOnly) düğmeler yerine kimin yönettiği ve durum. owner: { name, here } ya da null.
  */
-export function TimerArea({ mode, timer, stopwatch, compact = false, hints = false }) {
-  const shared = timer.shared === true
+export function TimerArea({ mode, timer, stopwatch, compact = false, hints = false, owner = null }) {
+  const shared = timer.shared === true ? { owner } : null
   return mode === 'stopwatch' ? (
-    <StopwatchCard stopwatch={stopwatch} stats={timer.stats} compact={compact} title={shared ? t('Ortak sayaç') : undefined} readOnly={stopwatch.readOnly === true} />
+    <StopwatchCard stopwatch={stopwatch} stats={timer.stats} compact={compact} title={shared ? t('Ortak sayaç') : undefined} readOnly={stopwatch.readOnly === true} shared={shared} />
   ) : (
-    <TimerCard timer={timer} title={shared ? t('Ortak sayaç') : t('Odak sayacı')} compact={compact} hints={hints} readOnly={timer.readOnly === true} />
+    <TimerCard timer={timer} title={shared ? t('Ortak sayaç') : t('Odak sayacı')} compact={compact} hints={hints} readOnly={timer.readOnly === true} shared={shared} />
   )
 }

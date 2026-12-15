@@ -16,14 +16,16 @@ export function roomThemeOf(r, themes) {
 }
 
 /**
- * Ayar formundan PATCH gövdesi: yalnız değişen alanlar. room: sitenin oda biçimi; form: { name, theme,
- * capacity, race, commitBonus, sharedTimer }. Ad kırpılır; yarış kapalıyken commit bonusu da kapalı gönderilir.
+ * Ayar formundan PATCH gövdesi: yalnız değişen alanlar. room: sitenin oda biçimi; form: { name, description,
+ * theme, capacity, race, commitBonus, sharedTimer }. Ad ve açıklama kırpılır; boş açıklama "" gider (sunucu
+ * siler). Yarış kapalıyken commit bonusu da kapalı gönderilir.
  * Değişiklik yoksa boş nesne.
  */
 export function settingsPatch(room, form) {
   const patch = {}
   const name = form.name.trim()
   if (name !== room.name) patch.name = name
+  if (typeof form.description === 'string' && form.description.trim() !== (room.description ?? '')) patch.description = form.description.trim()
   if (form.theme !== room.theme) patch.theme = form.theme
   if (form.capacity !== room.capacity) patch.maxMembers = form.capacity
   const race = form.race === true

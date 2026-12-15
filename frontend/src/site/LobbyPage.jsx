@@ -1,14 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { sanitizeAvatar } from '../avatars/options'
 import { THEMES } from '../rooms/themes'
 import WorkingOnField from './WorkingOnField'
-import { activeMembers, codeMatches, DEFAULT_ROOM_FILTERS, fetchPublicRooms, loadRoomFilters, PUBLIC_PAGE_SIZE, ROOM_QUERY_MAX, saveRoomFilters } from './roomStore'
+import { activeMembers, codeMatches, DEFAULT_ROOM_FILTERS, fetchPublicRooms, fromApi, loadRoomFilters, PUBLIC_PAGE_SIZE, ROOM_QUERY_MAX, saveRoomFilters } from './roomStore'
 import { errorText } from './api'
+import { lobbyPageEvent } from './liveRooms'
 import useShortcut from './useShortcut'
 import RoomShot from './RoomShot'
 import Dotted from './Dotted'
 import { GithubBadge } from './RoomDialogs'
 import { RaceBadge } from './RacePanel'
+import { SharedTimerBadge } from './RoomFormParts'
 import { GITHUB_COPY } from './github'
 import ThemeLabel from './ThemeLabel'
 import { revealEl } from './scroll'
@@ -233,6 +235,8 @@ const SEARCH_COPY = {
   get raceYes() { return t('Yarışlı') },
   get raceNo() { return t('Yarışsız') },
   get sort() { return t('Sırala') },
+  get filter() { return t('Filtrele') },
+  activeCount: (count) => t('{{count}} filtre etkin', { count }),
   get newest() { return t('En yeni') },
   get popular() { return t('En kalabalık') },
   get retry() { return t('Tekrar dene') },
@@ -420,6 +424,8 @@ const PEOPLE_SHOWN = 6
 const PAGE_SIZE = 5
 // arama yazmayı bırakınca sunucuya sorulur (AuthPages'taki kullanıcı adı kontrolü gibi)
 const SEARCH_MS = 350
+// canlı olay sayfanın üyelerini değiştirebilecekse yeniden istek; art arda gelen olaylar tek isteğe iner
+const LIVE_REFETCH_MS = 600
 // sayfa numarası düğmeleri: çok sayfada şimdiki sayfanın çevresindeki bu kadarı (dar ekranda taşmasın)
 const PAGER_NUMS = 5
 const PEOPLE_REFRESH_MS = 30_000
@@ -519,6 +525,7 @@ function RoomCard({ room, people, onOpen, onRemove }) {
                 <Dotted text={room.name} />
               </span>
               {room.race && <RaceBadge />}
+              {room.sharedTimer && <SharedTimerBadge />}
               {/* commit bonuslu oda: girmek için GitHub bağlı olmalı */}
               {room.commitBonus && <GithubBadge title={GITHUB_COPY.badgeTitle} />}
             </h3>
@@ -622,31 +629,90 @@ function Pager({ page, count, total, size, onGo, label }) {
   )
 }
 
-// Açık odaların süzgeci: boş yeri olanlar, yarış (hepsi / yarışlı / yarışsız) ve sıralama. Arama kutusu
-// Lobi başlığında; o da buraya bağlı.
-function RoomFilters({ filters, onChange }) {
+const FilterIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+    <path d="M4 6h16M7 12h10M10 18h4" />
+  </svg>
+)
+
+// Açık odaların süzgeç çubuğu: solda arama (davetli odaları da süzer), sağda boş yer çipi, yarış (hepsi /
+// yarışlı / yarışsız) ve sıralama. Telefonda süzgeçler "Filtrele" düğmesinin açtığı panele toplanır. Süzgeç
+// etkinse altta sayısı ve "Filtreleri temizle".
+function RoomFilters({ filters, onChange, query, onQuery, searchRef, onClear }) {
+  const [open, setOpen] = useState(false)
   const races = [['all', SEARCH_COPY.raceAll], ['yes', SEARCH_COPY.raceYes], ['no', SEARCH_COPY.raceNo]]
   const sorts = [['NEWEST', SEARCH_COPY.newest], ['POPULAR', SEARCH_COPY.popular]]
+  // arama kutusu kendisi görünür; sayıya panelin içindekiler girer
+  const active = (filters.available ? 1 : 0) + (filters.race !== 'all' ? 1 : 0)
+  const any = active > 0 || Boolean(query.trim())
   return (
     <div className="lobby-filters">
-      <label className="auth-check lobby-filters__check">
-        <input type="checkbox" checked={filters.available} onChange={(e) => onChange({ available: e.target.checked })} />
-        <span>{SEARCH_COPY.available}</span>
-      </label>
-      <div className="segmented" role="group" aria-label={SEARCH_COPY.race}>
-        {races.map(([value, label]) => (
-          <button key={value} type="button" aria-pressed={filters.race === value} onClick={() => onChange({ race: value })}>
-            {label}
-          </button>
-        ))}
+      <div className="lobby-search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-4-4" />
+        </svg>
+        <label className="sr-only" htmlFor="lobbySearch">
+          {t('Oda ara')}
+        </label>
+        <input
+          ref={searchRef}
+          id="lobbySearch"
+          type="search"
+          value={query}
+          onChange={(e) => onQuery(e.target.value)}
+          maxLength={ROOM_QUERY_MAX}
+          placeholder={t('Oda ara')}
+          aria-keyshortcuts="/"
+          title={SEARCH_COPY.key}
+        />
       </div>
-      <div className="segmented" role="group" aria-label={SEARCH_COPY.sort}>
-        {sorts.map(([value, label]) => (
-          <button key={value} type="button" aria-pressed={filters.sort === value} onClick={() => onChange({ sort: value })}>
-            {label}
+      <button type="button" className="site-btn lobby-filters__toggle" aria-expanded={open} aria-controls="lobbyFilterPanel" onClick={() => setOpen((o) => !o)}>
+        <FilterIcon />
+        <span className="lobby-filters__toggle-text">{SEARCH_COPY.filter}</span>
+        {active > 0 && <span className="lobby-filters__badge">{active}</span>}
+      </button>
+      <div id="lobbyFilterPanel" className="lobby-filters__panel" data-open={open || undefined}>
+        <div className="segmented">
+          <button type="button" className="lobby-filters__chip" aria-pressed={filters.available} onClick={() => onChange({ available: !filters.available })}>
+            {filters.available && <Icon name="check" size={16} />}
+            {SEARCH_COPY.available}
           </button>
-        ))}
+        </div>
+        <div className="segmented" role="group" aria-label={SEARCH_COPY.race}>
+          {races.map(([value, label]) => (
+            <button key={value} type="button" aria-pressed={filters.race === value} onClick={() => onChange({ race: value })}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {/* sıralama bir seçim: etiketli açılır liste (oda sayfasındaki yer seçimiyle aynı alan) */}
+        <div className="lobby-filters__sort">
+          <label htmlFor="lobbySort" className="lobby-filters__label">
+            {SEARCH_COPY.sort}:
+          </label>
+          <span className="spot-picker__field">
+            <select id="lobbySort" className="spot-picker__select" value={filters.sort} onChange={(e) => onChange({ sort: e.target.value })}>
+              {sorts.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <svg className="spot-picker__chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </span>
+        </div>
       </div>
+      {any && (
+        <div className="lobby-filters__active">
+          {active > 0 && <span>{SEARCH_COPY.activeCount(active)}</span>}
+          <button type="button" className="link-btn" onClick={onClear}>
+            {SEARCH_COPY.clearFilters}
+          </button>
+        </div>
+      )}
     </div>
   )
 }
@@ -654,7 +720,7 @@ function RoomFilters({ filters, onChange }) {
 // Oda bölümü: başlık, en fazla PAGE_SIZE kart (solda görsel, sağda bilgiler) ve bölümün kendi sayfa
 // düğmeleri. Sayfa değişince bölümün başı görünür alana gelir.
 // total verilirse rooms sunucunun verdiği sayfadır (sunucuda sayfalama), verilmezse sayfa burada kesilir.
-function RoomSection({ id, title, icon, rooms, total, size = PAGE_SIZE, page, onPage, people, onOpen, onRemove, pagerLabel, tools, busy, children }) {
+function RoomSection({ id, title, icon, badge, rooms, total, size = PAGE_SIZE, page, onPage, people, onOpen, onRemove, pagerLabel, tools, busy, children }) {
   const ref = useRef(null)
   const count = total ?? rooms.length
   const pageCount = Math.max(1, Math.ceil(count / size))
@@ -670,6 +736,8 @@ function RoomSection({ id, title, icon, rooms, total, size = PAGE_SIZE, page, on
         <h2 id={id}>
           {icon}
           {title}
+          {/* sonuç sayısı (sunucunun X-Total-Count'u): başlıkla birlikte okunur */}
+          {badge != null && <span className="lobby-section__count">{badge}</span>}
         </h2>
       </div>
       {tools}
@@ -685,7 +753,7 @@ function RoomSection({ id, title, icon, rooms, total, size = PAGE_SIZE, page, on
 // oluştur. Solda üstte herkese açık odalar (kalabalıktan sessize), altta davetli odalar; ikisi de kart
 // (solda görsel, sağda ad, doluluk, içeridekiler ve tek eylem), bölüm başına sayfada en fazla PAGE_SIZE
 // oda. Sağda "ne üzerinde çalışıyorum", davet koduyla giriş ve son girilen odalar.
-export default function LobbyPage({ rooms, joined, username, waking = false, current = null, onResume, receipt, onCloseReceipt, onEnter, onEnterByCode, onForget, onCreate, onRemove }) {
+export default function LobbyPage({ rooms, joined, username, waking = false, current = null, onResume, receipt, onCloseReceipt, onEnter, onEnterByCode, onForget, onCreate, onRemove, listenLobby }) {
   const [asking, setAsking] = useState(null)
   // açık odaların süzgeci (sunucuda); sekme oturumunda saklanır (roomStore: loadRoomFilters)
   const [filters, setFilters] = useState(() => loadRoomFilters(username))
@@ -714,14 +782,29 @@ export default function LobbyPage({ rooms, joined, username, waking = false, cur
     return () => clearTimeout(timer)
   }, [query, filters.q])
 
-  // Açık odalar sunucudan sayfa sayfa. Site'ın listesi tazelenince (oda kuruldu, silindi, içeride sayısı
-  // değişti) bu sayfa da tazelenir.
+  // Açık odalar sunucudan sayfa sayfa. Canlı lobi olayı (Site: listenLobby) gösterilen sayfadaki odaları yerinde
+  // günceller; sayfanın üyeleri ya da toplamı değişebilecekse (liveRooms.lobbyPageEvent) sayfa kısa bir
+  // beklemeyle bir kez yeniden istenir.
   const { q: searchQ, available, race, sort } = filters
   const filtered = Boolean(searchQ.trim()) || available || race !== 'all'
   const key = JSON.stringify([searchQ.trim(), available, race, sort, publicPage])
-  const roomsSig = open.map((r) => `${r.id}:${r.insideCount}`).join()
   const [listed, setListed] = useState(null)
   const [retry, setRetry] = useState(0)
+  const [liveTick, setLiveTick] = useState(0)
+  const liveTimer = useRef(0)
+  const onLobbyEvent = useEffectEvent((event) => {
+    setListed((l) => {
+      if (!l?.rooms) return l
+      const next = lobbyPageEvent(l.rooms, event, filters, fromApi).rooms
+      return next === l.rooms ? l : { ...l, rooms: next }
+    })
+    if (lobbyPageEvent([], event, filters, fromApi).refetch) {
+      clearTimeout(liveTimer.current)
+      liveTimer.current = setTimeout(() => setLiveTick((n) => n + 1), LIVE_REFETCH_MS)
+    }
+  })
+  useEffect(() => listenLobby?.(onLobbyEvent), [listenLobby])
+  useEffect(() => () => clearTimeout(liveTimer.current), [])
   useEffect(() => {
     let alive = true
     fetchPublicRooms({ q: searchQ, available, race, sort }, publicPage).then(
@@ -736,7 +819,7 @@ export default function LobbyPage({ rooms, joined, username, waking = false, cur
     return () => {
       alive = false
     }
-  }, [key, searchQ, available, race, sort, publicPage, roomsSig, retry])
+  }, [key, searchQ, available, race, sort, publicPage, liveTick, retry])
   const loading = listed?.key !== key
   const fresh = listed && !listed.error ? listed : null
   // sunucu cevabı gelene kadar (ya da sunucu uyurken) süzgeçsiz ilk sayfa Site'ın kayıtlı listesinden
@@ -787,29 +870,6 @@ export default function LobbyPage({ rooms, joined, username, waking = false, cur
           <h1 id="lobiBaslik">{LOBBY_COPY.title}</h1>
         </div>
         <div className="lobby-head__actions">
-          <div className="lobby-search">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="7" />
-              <path d="M20 20l-4-4" />
-            </svg>
-            <label className="sr-only" htmlFor="lobbySearch">
-              {t('Oda ara')}
-            </label>
-            <input
-              ref={searchRef}
-              id="lobbySearch"
-              type="search"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value)
-                setInvitePage(0)
-              }}
-              maxLength={ROOM_QUERY_MAX}
-              placeholder={t('Oda ara')}
-              aria-keyshortcuts="/"
-              title={SEARCH_COPY.key}
-            />
-          </div>
           <QuickJoin rooms={open} onEnter={onEnter} />
           <button type="button" className="site-btn site-btn--lg" onClick={onCreate}>
             <PlusIcon />
@@ -847,9 +907,20 @@ export default function LobbyPage({ rooms, joined, username, waking = false, cur
             onRemove={onRemove}
             pagerLabel={LOBBY_COPY.pagerPublic}
             busy={loading}
+            badge={loading && !fresh ? null : shown.total}
             tools={
               <>
-                <RoomFilters filters={filters} onChange={changeFilters} />
+                <RoomFilters
+                  filters={filters}
+                  onChange={changeFilters}
+                  query={query}
+                  onQuery={(v) => {
+                    setQuery(v)
+                    setInvitePage(0)
+                  }}
+                  searchRef={searchRef}
+                  onClear={clearFilters}
+                />
                 <p className="sr-only" role="status">
                   {touched && !loading && !failed ? SEARCH_COPY.found(shown.total) : ''}
                 </p>

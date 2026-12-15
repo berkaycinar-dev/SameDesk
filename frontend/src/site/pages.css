@@ -835,22 +835,126 @@
   gap: 14px;
 }
 
-/* davet bağlantısı önizlemesi: odanın adı ve tek satır bilgi */
-.invite-preview__room {
+/* davet bağlantısı önizlemesi (InvitePage): oda kartı. Üstte tema görseli ve etiketi, altta ad, açıklama ve
+   simgeli bilgi satırları (üye / koltuk, yarış, commit, ortak sayaç). Geniş ekranda tema görseli soldaki büyük
+   panelde olduğu için kartta görsel yok; telefonda panel yerine kartın görseli çıkar. */
+.invite-card {
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--card-edge);
+}
+
+.invite-card__shot {
+  position: relative;
+  display: none;
+  min-height: 140px;
+  background: radial-gradient(circle at 50% 45%, var(--surface), var(--surface-sunken));
+}
+
+.invite-card__shot img {
+  display: block;
+  width: 100%;
+  max-height: 200px;
+  object-fit: contain;
+}
+
+.invite-card__theme {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  padding: 2px 8px;
+  border-radius: var(--radius-control-sm);
+  background: var(--lobby-label-bg, var(--surface));
+  font-size: var(--text-meta);
+  font-weight: 600;
+}
+
+.invite-card__body {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 10px;
+  padding: 18px 20px 20px;
 }
 
-.invite-preview__room p {
+.site .invite-card__name {
   margin: 0;
-}
-
-.invite-preview__name {
   color: var(--text);
+  font-family: var(--font-body);
   font-size: var(--text-title-s);
   font-weight: 600;
+  line-height: 1.3;
   overflow-wrap: anywhere;
+}
+
+.invite-card__desc {
+  margin: 0;
+  color: var(--text-2);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.invite-card__facts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.invite-card__facts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: var(--text-2);
+  font-size: var(--text-label);
+}
+
+.invite-card__facts li > svg,
+.invite-card__facts li > .icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.invite-card__sub {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+
+.invite-card__seats {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  color: var(--glyph-off);
+}
+
+.invite-card__full {
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: var(--text-meta);
+  font-weight: 700;
+}
+
+.invite-card--skeleton .invite-card__body {
+  gap: 12px;
+  padding-block: 22px;
+}
+
+@media (max-width: 560px) {
+  .invite-card__shot {
+    display: block;
+  }
+
+  /* davet sayfasında üstteki küçük oda şeridi kartın görseliyle aynı: gizli */
+  .auth:has(.invite-preview) .auth__brand {
+    display: none;
+  }
 }
 
 .auth__row {
@@ -2526,6 +2630,16 @@ p.invite-code {
   margin-top: 8px;
   color: var(--muted);
   font-size: var(--text-label);
+}
+
+/* kopyala, bağlantı ve yenile: bölünmez grup, sağa yaslı. Simge kutusu 40 px, ⋯ düğmesi 36 px: sağ kenarlar
+   aynı çizgide dursun diye grup 2 px dışarı taşar. */
+.invite-code__actions {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+  margin-left: auto;
+  margin-right: -2px;
 }
 
 /* kopyala simge düğmesi: 40 px hedef, satırı yükseltmez */
@@ -4760,13 +4874,57 @@ p.account__saved {
   color: var(--muted);
 }
 
-/* ortak oda sayacı, sahip olmayan: düğmenin yerinde aynı yükseklikte kısa not */
-.timer-card__readonly {
+/* ortak oda sayacı: sahip olmayanda düğmenin yerinde kimin yönettiği ve durum (düğme gibi kutulu değil, tek
+   satır yazı); sahipte birincil düğmenin altında "Herkes bu sayacı görüyor" */
+.timer-card__shared-wrap {
   display: grid;
-  place-items: center;
-  min-height: 44px;
+  gap: 2px;
+  justify-items: center;
+  width: 100%;
+}
+
+.timer-card__shared {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   margin: 0;
+  color: var(--text-2);
+  font-size: var(--text-label);
+  line-height: 1.4;
   text-align: center;
+  text-wrap: balance;
+}
+
+.timer-card__shared svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.timer-card__shared-state {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.timer-card__shared-state::before {
+  content: '·';
+  margin: 0 6px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.timer-card__shared--mine {
+  margin-top: -4px;
+  color: var(--muted);
+}
+
+.timer-card__shared-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-label);
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: pretty;
 }
 
 /* bugünkü sayıma eklenen dakikalar: sayının yanında yükselip söner */
@@ -5079,11 +5237,6 @@ p.account__nochange {
   color: var(--text);
 }
 
-/* başlık satırı: tabela solda; arama, Hızlı gir ve Oda oluştur sağda */
-.lobby-head__actions .lobby-search {
-  width: 260px;
-}
-
 /* Kim çalışıyor: solda oda kartları (kalabalıktan sessize), sağda "ne üzerinde çalışıyorum", anahtar ve
    son girilen odalar; geniş ekranda sağ sütun kaydırırken yerinde kalır */
 .lobby-people {
@@ -5115,16 +5268,198 @@ p.account__nochange {
   gap: 8px;
 }
 
-/* açık odaların süzgeci: boş yer onayı, yarış ve sıralama şeritleri tek satırda; dar ekranda alt alta kayar */
+/* bölüm başlığının yanında sonuç sayısı: sayı hapı */
+.lobby-section__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text-2);
+  font: 700 var(--text-label) var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+}
+
+/* açık odaların süzgeç çubuğu: solda arama, sağda boş yer çipi, yarış ve sıralama. Hepsi 44 px'lik tek hizada;
+   dar ekranda arama tam satıra, süzgeçler alt satıra sarılır; telefonda süzgeçler "Filtrele" paneline toplanır. */
 .lobby-filters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  gap: 10px 8px;
+  padding: 10px;
+  container-type: inline-size;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--card-edge);
 }
 
-.lobby-filters .lobby-filters__check {
-  margin: 0;
+.lobby-filters .lobby-search {
+  flex: 1 1 170px;
+  width: auto;
+  min-width: 0;
+}
+
+.lobby-filters__panel {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px 8px;
+  margin-left: auto;
+}
+
+.lobby-filters .segmented {
+  flex-wrap: nowrap;
+}
+
+.lobby-filters .segmented button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+
+/* seçili seçenek: terracotta kâğıdı dolgu ve voxel yüzü (DESIGN.md segmented-option-on); çerçeve yok */
+.lobby-filters .segmented button[aria-pressed='true'] {
+  background: var(--chip-on-bg);
+  box-shadow: var(--voxel-face);
+  color: var(--chip-on-fg);
+  font-weight: 600;
+}
+
+.lobby-filters__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lobby-filters .spot-picker__select {
+  min-height: 44px;
+  padding-left: 12px;
+}
+
+/* en dar telefonda (320 px) "Filtrele" yazısı görünmez, ekran okuyucuya kalır: arama kutusuna yer açılır */
+@container (max-width: 280px) {
+  .lobby-filters__toggle-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* çubuk tek satıra sığmıyorsa düzenli iki satır: arama üstte tam genişlikte, altta süzgeçler solda, sıralama sağda */
+@container (max-width: 760px) {
+  .lobby-filters .lobby-search {
+    flex-basis: 100%;
+  }
+
+  .lobby-filters__panel {
+    flex-basis: 100%;
+    justify-content: flex-start;
+    margin-left: 0;
+  }
+
+  .lobby-filters__sort {
+    margin-left: auto;
+  }
+}
+
+.lobby-filters__label {
+  color: var(--muted);
+  font-size: var(--text-label);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* telefonda paneli açan düğme; geniş ekranda süzgeçler hep görünür */
+.lobby-filters__toggle {
+  display: none;
+}
+
+.lobby-filters__badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--chip-on-bg);
+  color: var(--chip-on-fg);
+  font-size: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.lobby-filters__active {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: var(--text-label);
+}
+
+/* dokunma ekranı ölçüsü (site.css: segmented 44 px) */
+@media (max-width: 900px) {
+  .lobby-filters .segmented button {
+    min-height: 44px;
+  }
+
+  .lobby-filters .lobby-search input,
+  .lobby-filters .spot-picker__select {
+    min-height: 50px;
+  }
+}
+
+@media (max-width: 560px) {
+  .lobby-filters .lobby-search {
+    flex: 1 1 0;
+  }
+
+  .lobby-filters__toggle {
+    display: inline-flex;
+    min-height: 50px;
+    padding: 0 12px;
+  }
+
+  .lobby-filters__panel:not([data-open]) {
+    display: none;
+  }
+
+  /* açık panel: her şerit tam genişlikte, seçenekler eşit pay */
+  .lobby-filters__panel {
+    flex: 1 1 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .lobby-filters .segmented {
+    display: flex;
+  }
+
+  .lobby-filters .segmented button {
+    flex: 1 1 0;
+    padding: 0 8px;
+  }
+
+  .lobby-filters__sort {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    margin-left: 0;
+  }
 }
 
 /* sayfa düğmeleri: solda hangi odaların gösterildiği, sağda Önceki · numaralar · Sonraki */
@@ -5416,11 +5751,6 @@ p.account__nochange {
 
   .lobby-people__side {
     position: static;
-  }
-
-  .lobby-head__actions .lobby-search {
-    flex: 1 1 100%;
-    width: auto;
   }
 }
 
@@ -7555,8 +7885,83 @@ ul.create-room__race-note li::before {
   justify-self: end;
 }
 
-/* Oda ayarları penceresi (RoomSettingsDialog): kabuk code-dialog, üye listesi room-limit satırları */
-.room-settings__select {
+/* Oda ayarları penceresi (RoomSettingsDialog): kabuk code-dialog; denetimler kurma sayfasınınkiler (tema kartları,
+   adım seçici, seçenek kartları), üye listesi room-limit satırları. Uzun pencerede başlık ve alt düğmeler yerinde
+   kalır, ortası kayar. */
+.room-settings {
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(820px, calc(100dvh - 32px));
+  overflow: hidden;
+}
+
+.room-settings[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.room-settings .room-settings__panel {
+  flex: 1;
+  gap: 0;
+  min-height: 0;
+  padding: 0;
+}
+
+.room-settings__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 20px 14px 28px;
+  border-bottom: 1px solid var(--line);
+}
+
+.room-settings__x {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-control-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.room-settings__x:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.room-settings__body {
+  flex: 1;
+  min-height: 0;
+  padding: 20px 28px 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  container: room-settings / inline-size;
+}
+
+.room-settings__foot {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 28px 20px;
+  border-top: 1px solid var(--line);
+}
+
+.room-settings__foot .code-dialog__foot {
+  align-items: center;
+  margin-top: 0;
+}
+
+.room-settings__unchanged {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: var(--text-label);
+}
+
+.room-settings__input {
   width: 100%;
   min-height: 46px;
   padding: 0 14px;
@@ -7567,25 +7972,164 @@ ul.create-room__race-note li::before {
   font: inherit;
 }
 
-.room-settings__note {
+.room-settings__name {
   display: block;
-  margin-top: 6px;
-  font-size: var(--text-label);
+  padding: 10px 14px;
+  overflow: hidden;
+  line-height: 1.5;
+  resize: none;
 }
 
-.room-settings__check {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 0 14px;
+.room-settings__textarea {
+  display: block;
+  padding: 10px 14px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.room-settings__input[aria-invalid='true'] {
+  border-color: var(--danger);
+  box-shadow: inset 0 0 0 1px var(--danger);
+}
+
+.room-settings__note {
+  min-height: 1.4em;
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: var(--text-label);
+  line-height: 1.4;
+}
+
+.room-settings__note:empty {
+  display: none;
+}
+
+/* tema kartlarının pencere boyu: beş sütun, dar pencerede üç */
+.room-settings .theme-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 8px;
+}
+
+@container room-settings (min-width: 440px) {
+  .room-settings .theme-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.room-settings .theme-option__shot {
+  margin-bottom: 4px;
+}
+
+.room-settings .theme-option__name {
+  overflow: hidden;
+  font-size: var(--text-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.room-settings .theme-option__check {
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
 }
 
 .room-settings__members {
-  margin: 8px 0 18px;
+  margin: 0 0 18px;
 }
 
-.room-settings__member {
+.site .room-settings__members h3 {
+  margin: 0 0 8px;
+  font-family: var(--font-body);
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+
+/* onay grubu dar pencerede kendi içinde sarılır, satırdan taşmaz */
+.room-settings__row .room-limit__ask {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+}
+
+/* üye satırı: portre, ad ve @kullanıcı adı solda (kısalır), Çıkar sağda; onay sığmazsa alt satıra iner */
+.room-settings__row {
+  flex-wrap: wrap;
+  padding: 8px 8px 8px 10px;
+}
+
+.room-settings__who {
+  display: flex;
+  flex: 1 1 120px;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.room-settings__av {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--surface-sunken);
+  color: var(--text-2);
+  font-weight: 700;
+}
+
+.room-settings__av .person-card__shot {
+  width: 100%;
+  height: 100%;
+}
+
+.room-settings__names {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.room-settings__names strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.room-settings__display,
+.room-settings__handle {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.room-settings__handle {
+  color: var(--muted);
+  font-size: var(--text-label);
+}
+
+.room-settings__tag {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text-2);
+  font-size: var(--text-meta);
+  font-weight: 600;
+}
+
+@media (max-width: 480px) {
+  .room-settings__head {
+    padding: 14px 12px 10px 20px;
+  }
+
+  .room-settings__body {
+    padding: 16px 20px 4px;
+  }
+
+  .room-settings__foot {
+    padding: 12px 20px 16px;
+  }
 }

@@ -28,6 +28,8 @@ export function fromApi(r) {
     // şu an içeride olan kişi sayısı (doluluk bununla gösterilir)
     insideCount: Number.isFinite(r.insideCount) ? r.insideCount : 0,
     myRole: r.myRole ?? null,
+    // sahibin kullanıcı kimliği (ortak sayaç kartında "Sayacı X yönetir" için odadakilerden bulunur)
+    ownerId: r.ownerId ?? null,
     // puan yarışı (oda kurulurken seçilir): açık odada günlük, davetli odada haftalık
     race: r.raceEnabled === true,
     // commit bonusu (yalnızca yarışla): commit'ler puan sayılır, girmek için GitHub bağlı olmalı

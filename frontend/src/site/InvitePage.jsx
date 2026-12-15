@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import { AuthShell } from './AuthPages'
-import Dotted from './Dotted'
+import Icon from './AvatarIcons'
 import Notice from './Notice'
+import { GithubIcon } from './RoomDialogs'
+import { RaceIcon, SharedTimerIcon } from './RoomFormParts'
+import { ThemeShot } from './RoomShot'
 import ThemeLabel from './ThemeLabel'
 import { errorText } from './api'
 import { inviteCodeOf } from './invite'
@@ -20,7 +23,10 @@ const INVITE_COPY = {
   get race() { return t('Haftalık puan yarışı') },
   get commitBonus() { return t('Commit bonusu (GitHub)') },
   get commitNote() { return t('Bu odada commit’ler puan sayılır; girmek için GitHub hesabını bağlaman gerekir.') },
-  get full() { return t('Oda dolu.') },
+  get fullTag() { return t('Dolu') },
+  get fullNote() { return t('Bir üye ayrılınca ya da sahip kapasiteyi artırınca katılabilirsin.') },
+  get shared() { return t('Ortak sayaç: sayacı oda sahibi yönetir, herkes aynı sayaçla çalışır.') },
+  get seats() { return t('Koltuklar') },
   get join() { return t('Odaya katıl') },
   get joining() { return t('Katılınıyor…') },
   get signedOut() { return t('Katılmak için giriş yap ya da hesap oluştur.') },
@@ -32,9 +38,9 @@ const INVITE_COPY = {
 
 /**
  * code: adresteki ham kod. user: oturum (yoksa giriş / kayıt düğmeleri). onJoin(code): Promise<hata metni | null>
- * (başarıda oda açılır). onAuth(page): giriş ya da kayıt sayfasına, dönüş bu bağlantı olacak şekilde. onGo: gezinme.
+ * (başarıda oda açılır). isDark: tema görseli. onAuth(page): giriş ya da kayıt sayfasına, dönüş bu bağlantı olacak şekilde. onGo: gezinme.
  */
-export default function InvitePage({ code: rawCode, user, onJoin, onAuth, onGo }) {
+export default function InvitePage({ code: rawCode, user, isDark = false, onJoin, onAuth, onGo }) {
   const code = inviteCodeOf(rawCode)
   const [state, setState] = useState(code ? { loading: true } : { missing: true })
   const [busy, setBusy] = useState(false)
@@ -71,19 +77,74 @@ export default function InvitePage({ code: rawCode, user, onJoin, onAuth, onGo }
         <h1>{INVITE_COPY.title}</h1>
       </div>
       <div className="auth__form invite-preview">
-        {state.loading && <Notice busy>{INVITE_COPY.loading}</Notice>}
+        {state.loading && (
+          <>
+            <Notice busy>{INVITE_COPY.loading}</Notice>
+            {/* kartın yeri tutulur: önizleme gelince sayfa zıplamaz */}
+            <div className="invite-card invite-card--skeleton" aria-hidden="true">
+              <div className="invite-card__shot" />
+              <div className="invite-card__body">
+                <span className="lobby-skeleton__bar lobby-skeleton__bar--title" />
+                <span className="lobby-skeleton__bar lobby-skeleton__bar--meta" />
+              </div>
+            </div>
+          </>
+        )}
         {state.missing && <Notice kind="warn">{INVITE_COPY.invalid}</Notice>}
         {state.error && <Notice kind="error">{state.error}</Notice>}
         {p && (
           <>
-            <div className="invite-preview__room" data-room-theme={p.theme}>
-              <p className="invite-preview__name">{p.name}</p>
-              <p className="site-muted">
-                <Dotted parts={[<ThemeLabel key="t" theme={p.theme} />, INVITE_COPY.members(p.members, p.capacity), p.race ? INVITE_COPY.race : null, p.commitBonus ? INVITE_COPY.commitBonus : null]} keep />
-              </p>
-            </div>
-            {p.commitBonus && <p className="site-muted">{INVITE_COPY.commitNote}</p>}
-            {p.full && <Notice kind="warn">{INVITE_COPY.full}</Notice>}
+            {/* oda kartı: tema görseli ve etiketi, ad, açıklama; altında üye / koltuk, yarış, commit ve ortak sayaç */}
+            <article className="invite-card" aria-labelledby="inviteRoomName" data-room-theme={p.theme}>
+              <div className="invite-card__shot">
+                <ThemeShot theme={p.theme} dark={isDark} eager />
+                <span className="invite-card__theme">
+                  <ThemeLabel theme={p.theme} />
+                </span>
+              </div>
+              <div className="invite-card__body">
+                <h2 id="inviteRoomName" className="invite-card__name">
+                  {p.name}
+                </h2>
+                {p.description && <p className="invite-card__desc">{p.description}</p>}
+                <ul className="invite-card__facts">
+                  <li>
+                    <Icon name="body" size={18} />
+                    <span>{INVITE_COPY.members(p.members, p.capacity)}</span>
+                    <span className="invite-card__seats" role="img" aria-label={`${INVITE_COPY.seats}: ${INVITE_COPY.members(p.members, p.capacity)}`}>
+                      {Array.from({ length: p.capacity }, (_, i) => (
+                        <span key={i} className={i < p.members ? 'stepper__person stepper__person--on' : 'stepper__person'}>
+                          <Icon name="body" size={14} />
+                        </span>
+                      ))}
+                    </span>
+                    {p.full && <span className="invite-card__full">{INVITE_COPY.fullTag}</span>}
+                  </li>
+                  {p.race && (
+                    <li>
+                      <RaceIcon on />
+                      <span>{INVITE_COPY.race}</span>
+                    </li>
+                  )}
+                  {p.commitBonus && (
+                    <li>
+                      <GithubIcon size={18} />
+                      <span>
+                        {INVITE_COPY.commitBonus}
+                        <span className="invite-card__sub">{INVITE_COPY.commitNote}</span>
+                      </span>
+                    </li>
+                  )}
+                  {p.sharedTimer && (
+                    <li>
+                      <SharedTimerIcon on size={18} />
+                      <span>{INVITE_COPY.shared}</span>
+                    </li>
+                  )}
+                </ul>
+              </div>
+            </article>
+            {p.full && <Notice kind="warn">{INVITE_COPY.fullNote}</Notice>}
             {joinError && (
               <Notice kind="error" id="inviteJoinErr">
                 {joinError}
