@@ -108,15 +108,16 @@ public class EmailVerificationService {
     /**
      * Marks the address as proven with a mailed link's token. 409 TOKEN_INVALID when it is unknown, run out, used,
      * or the account's address changed since. Opening a link of an already verified account just uses it up. An
-     * e-mail change link (EmailChangeService) makes its address the account's e-mail instead.
+     * e-mail change link (EmailChangeService) makes its address the account's e-mail instead. The answer says which
+     * kind of link it was (SIGNUP or EMAIL_CHANGE) so the site can show the right message.
      */
     @Transactional
-    public void verify(String token) {
+    public VerifyEmailResponse verify(String token) {
         AccountToken link = links.consumeAny(token, Set.of(AccountTokenPurpose.EMAIL_VERIFY, AccountTokenPurpose.EMAIL_CHANGE))
                 .orElseThrow(EmailVerificationService::invalidToken);
         if (link.getPurpose() == AccountTokenPurpose.EMAIL_CHANGE) {
             emailChange.confirm(link);
-            return;
+            return new VerifyEmailResponse(VerifyEmailResponse.EMAIL_CHANGE);
         }
         User user = users.findById(link.getUserId()).orElseThrow(EmailVerificationService::invalidToken);
         if (!user.getEmail().equals(link.getEmail())) {
@@ -124,6 +125,7 @@ public class EmailVerificationService {
         }
         user.markEmailVerified(clock.instant());
         log.info("email verified user={}", user.getId());
+        return new VerifyEmailResponse(VerifyEmailResponse.SIGNUP);
     }
 
     private void send(User user) {

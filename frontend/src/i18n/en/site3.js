@@ -283,4 +283,6 @@ export default {
     'Deleting…',
   'Hesap silinemedi. Tekrar dene.':
     'Couldn’t delete the account. Try again.',
+  'E-posta adresin değiştirildi.':
+    'Your email address was changed.',
 }

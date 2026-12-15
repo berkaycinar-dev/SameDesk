@@ -330,4 +330,6 @@ export default {
     'Suppression…',
   'Hesap silinemedi. Tekrar dene.':
     'Impossible de supprimer le compte. Réessaie.',
+  'E-posta adresin değiştirildi.':
+    'Ton adresse e-mail a été modifiée.',
 }

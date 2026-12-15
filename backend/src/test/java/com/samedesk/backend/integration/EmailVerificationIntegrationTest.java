@@ -40,8 +40,9 @@ class EmailVerificationIntegrationTest extends PostgresIntegrationTest {
         // The raw token is only in the mail; make one the same way to open it.
         String token = links.issue(UUID.fromString(ada.id()), AccountTokenPurpose.EMAIL_VERIFY, ada.email(),
                 Duration.ofHours(24));
-        assertThat(api.send(post("/api/v1/auth/email/verify"), null, "{\"token\":\"" + token + "\"}").getStatus())
-                .isEqualTo(204);
+        MockHttpServletResponse verified = api.send(post("/api/v1/auth/email/verify"), null, "{\"token\":\"" + token + "\"}");
+        assertThat(verified.getStatus()).isEqualTo(200);
+        assertThat(AccountApi.field(verified, "purpose")).isEqualTo("SIGNUP");
 
         assertThat(api.send(get("/api/v1/auth/me"), ada.accessToken(), null).getContentAsString())
                 .contains("\"emailVerified\":true");
