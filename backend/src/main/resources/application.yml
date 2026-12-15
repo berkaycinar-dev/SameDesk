@@ -56,6 +56,8 @@ app:
     # On a server, set JWT_SECRET (at least 32 bytes). The default is for local development only:
     # the prod profile has no default, and refuses this value.
     secret: ${JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
+    # During a JWT_SECRET rotation: the old value, so access tokens signed with it stay valid until they run out.
+    previous-secret: ${JWT_SECRET_PREVIOUS:}
     issuer: samedesk-backend
     access-ttl-seconds: 900
     refresh-ttl-days: 14

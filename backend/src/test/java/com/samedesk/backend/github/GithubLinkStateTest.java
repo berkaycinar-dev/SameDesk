@@ -16,7 +16,7 @@ class GithubLinkStateTest {
 
     private static final Instant NOW = Instant.parse("2026-12-01T10:00:00Z");
     private static final UUID ME = UUID.randomUUID();
-    private static final JwtProperties JWT = new JwtProperties("test-secret-0123456789abcdef0123456789", "t", 900, 14);
+    private static final JwtProperties JWT = new JwtProperties("test-secret-0123456789abcdef0123456789", "t", 900, 14, "");
 
     private final GithubLinkState states = new GithubLinkState(JWT, Clock.fixed(NOW, ZoneOffset.UTC));
 
@@ -46,7 +46,7 @@ class GithubLinkStateTest {
     void aChangedOrForeignStateIsRefused() {
         String state = states.issue(ME);
         GithubLinkState otherKey = new GithubLinkState(
-                new JwtProperties("another-secret-0123456789abcdef012345", "t", 900, 14), Clock.fixed(NOW, ZoneOffset.UTC));
+                new JwtProperties("another-secret-0123456789abcdef012345", "t", 900, 14, ""), Clock.fixed(NOW, ZoneOffset.UTC));
 
         assertInvalid(() -> otherKey.verify(state, ME));
         assertInvalid(() -> states.verify(state.substring(1), ME));

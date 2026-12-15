@@ -3,7 +3,13 @@ package com.samedesk.backend.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Clock;
+import java.util.UUID;
+import javax.crypto.SecretKey;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.env.MockEnvironment;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtException;
 
 class JwtConfigTest {
 
@@ -37,5 +43,47 @@ class JwtConfigTest {
     @Test
     void prodAcceptsStrongSecret() {
         assertThat(JwtConfig.secretKey(STRONG, true).getAlgorithm()).isEqualTo("HmacSHA256");
+    }
+
+    private static final String OLD = "old-secret-0123456789abcdef0123456789abcdef";
+    private static final String OTHER = "other-secret-0123456789abcdef0123456789abcd";
+
+    private static String token(String secret) {
+        SecretKey key = JwtConfig.secretKey(secret, false);
+        TokenService tokens = new TokenService(new JwtConfig().jwtEncoder(key), props(secret, ""), null,
+                Clock.systemUTC());
+        return tokens.createAccessToken(UUID.randomUUID(), "ada_l");
+    }
+
+    private static JwtProperties props(String secret, String previous) {
+        return new JwtProperties(secret, "samedesk-backend", 900, 14, previous);
+    }
+
+    private static JwtDecoder decoder(String secret, String previous) {
+        return new JwtConfig().jwtDecoder(JwtConfig.secretKey(secret, false), props(secret, previous),
+                new MockEnvironment());
+    }
+
+    @Test
+    void tokensNameTheirKey() {
+        JwtDecoder decoder = decoder(STRONG, "");
+
+        assertThat(decoder.decode(token(STRONG)).getHeaders().get("kid"))
+                .isEqualTo(JwtConfig.keyId(JwtConfig.secretKey(STRONG, false)));
+    }
+
+    @Test
+    void duringARotationTokensSignedWithThePreviousSecretStillPass() {
+        String old = token(OLD);
+
+        assertThat(decoder(STRONG, OLD).decode(old).getClaimAsString("username")).isEqualTo("ada_l");
+        assertThat(decoder(STRONG, OLD).decode(token(STRONG)).getClaimAsString("username")).isEqualTo("ada_l");
+        assertThatThrownBy(() -> decoder(STRONG, "").decode(old)).isInstanceOf(JwtException.class);
+        assertThatThrownBy(() -> decoder(STRONG, OLD).decode(token(OTHER))).isInstanceOf(JwtException.class);
+    }
+
+    @Test
+    void aShortPreviousSecretIsRefused() {
+        assertThatThrownBy(() -> decoder(STRONG, "short")).isInstanceOf(IllegalStateException.class);
     }
 }

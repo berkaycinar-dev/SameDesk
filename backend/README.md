@@ -58,6 +58,7 @@ Bruno ile: Bruno'da **Open Collection** → `backend/bruno` → ortam olarak **l
 | `PORT` | `8080` | |
 | `CORS_ORIGINS` | `http://localhost:5173` | Frontend adresleri (virgülle ayrılır) |
 | `JWT_SECRET` | yerel geliştirme değeri | JWT imza anahtarı, **en az 32 bayt**. Sunucuda mutlaka değiştir; kısaysa uygulama açılmaz |
+| `JWT_SECRET_PREVIOUS` | boş | `JWT_SECRET` döndürülürken eski değer. Eski anahtarla imzalanmış access token'lar süreleri dolana kadar (15 dk) geçerli kalır; token başlığındaki `kid` hangi anahtarın imzaladığını gösterir. Geçişten sonra silin. **Gizli** |
 | `RATE_LIMIT_ENABLED` | `true` | `false` olursa auth uçlarındaki istek sınırı kapanır |
 | `SPRING_PROFILES_ACTIVE` | boş | Sunucuda `prod` (Docker image bunu kendisi ayarlar). Aşağıya bak |
 

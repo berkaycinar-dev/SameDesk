@@ -107,7 +107,7 @@ Bir secret sızdıysa ya da emin değilseniz hemen değiştirin. Sıra önemlidi
   deploy bitince eskisini GitHub'dan silin. Kesinti olmaz.
 - **Private key:** GitHub bir App'e birden çok anahtar tanımlamaya izin verir. Yenisini üretin → Render'a girin
   → deploy bitince eskisini GitHub'dan silin.
-- **`JWT_SECRET`:** Herkesin oturumu kapanır. Saklanan GitHub token'ları etkilenmez (`GITHUB_TOKEN_KEY` ayrı). Ancak
+- **`JWT_SECRET`:** Eski değeri `JWT_SECRET_PREVIOUS`'a, yenisini `JWT_SECRET`'a girin; açık oturumlar kapanmaz (refresh token'lar anahtardan bağımsız, eski access token'lar 15 dk içinde biter). 15 dakika sonra `JWT_SECRET_PREVIOUS`'u silin. `JWT_SECRET_PREVIOUS` olmadan döndürmede herkesin access token'ı hemen geçersiz olur, istemci refresh ile yenisini alır. Saklanan GitHub token'ları etkilenmez (`GITHUB_TOKEN_KEY` ayrı). Ancak
   ayrıştırmadan önce saklanmış ve henüz yeni anahtarla yeniden yazılmamış token'lar eski `JWT_SECRET`'tan türetilmiş
   anahtarla okunur; o token'lar geçersiz olur (kullanıcı GitHub'ı yeniden bağlar).
 - **`GITHUB_TOKEN_KEY`:** Eski değeri `GITHUB_TOKEN_KEYS_PREVIOUS`'a taşıyın, yenisini `GITHUB_TOKEN_KEY`'e girin.
