@@ -15,6 +15,53 @@ public interface RoomRepository extends JpaRepository<Room, UUID> {
 
     Page<Room> findByVisibility(RoomVisibility visibility, Pageable pageable);
 
+    /**
+     * Public rooms for the search form (Y5). {@code pattern} is a LIKE pattern on the lower-cased name (see
+     * {@link RoomQuery#namePattern()}); {@code availableOnly} keeps rooms with fewer people inside than seats;
+     * {@code raceMode} is 0 either, 1 race rooms, 2 rooms without a race. Newest first.
+     */
+    @Query(value = """
+            select r from Room r
+            where r.visibility = com.samedesk.backend.room.RoomVisibility.PUBLIC
+              and lower(r.name) like :pattern escape '\\'
+              and (:raceMode = 0 or (:raceMode = 1 and r.raceEnabled = true) or (:raceMode = 2 and r.raceEnabled = false))
+              and (:availableOnly = false or
+                   (select count(s) from RoomSession s where s.roomId = r.id and s.endedAt is null) < r.maxMembers)
+            order by r.createdAt desc, r.id desc
+            """,
+            countQuery = """
+            select count(r) from Room r
+            where r.visibility = com.samedesk.backend.room.RoomVisibility.PUBLIC
+              and lower(r.name) like :pattern escape '\\'
+              and (:raceMode = 0 or (:raceMode = 1 and r.raceEnabled = true) or (:raceMode = 2 and r.raceEnabled = false))
+              and (:availableOnly = false or
+                   (select count(s) from RoomSession s where s.roomId = r.id and s.endedAt is null) < r.maxMembers)
+            """)
+    Page<Room> searchPublicNewest(@Param("pattern") String pattern, @Param("raceMode") int raceMode,
+                                  @Param("availableOnly") boolean availableOnly, Pageable pageable);
+
+    /** Same filters, the rooms with the most people inside first, then newest. */
+    @Query(value = """
+            select r from Room r
+            where r.visibility = com.samedesk.backend.room.RoomVisibility.PUBLIC
+              and lower(r.name) like :pattern escape '\\'
+              and (:raceMode = 0 or (:raceMode = 1 and r.raceEnabled = true) or (:raceMode = 2 and r.raceEnabled = false))
+              and (:availableOnly = false or
+                   (select count(s) from RoomSession s where s.roomId = r.id and s.endedAt is null) < r.maxMembers)
+            order by (select count(s2) from RoomSession s2 where s2.roomId = r.id and s2.endedAt is null) desc,
+                     r.createdAt desc, r.id desc
+            """,
+            countQuery = """
+            select count(r) from Room r
+            where r.visibility = com.samedesk.backend.room.RoomVisibility.PUBLIC
+              and lower(r.name) like :pattern escape '\\'
+              and (:raceMode = 0 or (:raceMode = 1 and r.raceEnabled = true) or (:raceMode = 2 and r.raceEnabled = false))
+              and (:availableOnly = false or
+                   (select count(s) from RoomSession s where s.roomId = r.id and s.endedAt is null) < r.maxMembers)
+            """)
+    Page<Room> searchPublicPopular(@Param("pattern") String pattern, @Param("raceMode") int raceMode,
+                                   @Param("availableOnly") boolean availableOnly, Pageable pageable);
+
     boolean existsByInviteCode(String inviteCode);
 
     Optional<Room> findByInviteCode(String inviteCode);

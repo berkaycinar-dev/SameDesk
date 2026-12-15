@@ -1,0 +1,24 @@
+meta {
+  name: Search public rooms
+  type: http
+  seq: 30
+}
+
+get {
+  url: {{baseUrl}}/api/v1/rooms?scope=PUBLIC&q=odak&available=true&race=false&sort=POPULAR&page=0&size=20
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Ad araması (q), boş koltuk (available), yarışlı/yarışsız (race) ve sıralama (sort) birlikte kullanılabilir.
+  Hepsi isteğe bağlı; yalnız scope=PUBLIC için çalışır. Konum X-Total-Count / X-Page / X-Page-Size başlıklarında.
+}

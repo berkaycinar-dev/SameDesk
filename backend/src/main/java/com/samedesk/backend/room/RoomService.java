@@ -135,13 +135,27 @@ public class RoomService {
      */
     @Transactional(readOnly = true)
     public RoomList list(UUID userId, RoomScope scope, int page, int size) {
+        return list(userId, scope, page, size, RoomQuery.ALL);
+    }
+
+    /** Same with the search of {@link RoomQuery} (PUBLIC only; MINE ignores it). */
+    @Transactional(readOnly = true)
+    public RoomList list(UUID userId, RoomScope scope, int page, int size, RoomQuery query) {
         if (scope == RoomScope.MINE) {
             return RoomList.whole(describe(userId, rooms.findMine(userId)));
         }
         int safePage = Math.max(0, page);
         int safeSize = Math.min(Math.max(1, size), MAX_PAGE_SIZE);
-        Sort newestFirst = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
-        Page<Room> found = rooms.findByVisibility(RoomVisibility.PUBLIC, PageRequest.of(safePage, safeSize, newestFirst));
+        Page<Room> found;
+        if (query == null || query.equals(RoomQuery.ALL)) {
+            Sort newestFirst = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
+            found = rooms.findByVisibility(RoomVisibility.PUBLIC, PageRequest.of(safePage, safeSize, newestFirst));
+        } else {
+            PageRequest paging = PageRequest.of(safePage, safeSize);
+            found = query.sortOrDefault() == RoomSort.POPULAR
+                    ? rooms.searchPublicPopular(query.namePattern(), query.raceMode(), query.available(), paging)
+                    : rooms.searchPublicNewest(query.namePattern(), query.raceMode(), query.available(), paging);
+        }
         return new RoomList(describe(userId, found.getContent()), found.getTotalElements(), safePage, safeSize);
     }
 

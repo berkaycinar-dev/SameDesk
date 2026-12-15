@@ -883,6 +883,12 @@ paths:
         wants more reads `X-Total-Count` and asks for `page=1`, `page=2`, ... Rooms are ordered by creation
         time, newest first, ties by id, so pages do not overlap. For `scope=MINE` the headers are sent too
         (`X-Page` 0, `X-Page-Size` = number of rooms).
+
+        **Search and filters (PUBLIC only; all optional and combinable, ignored for `scope=MINE`).** `q`: part of
+        the room name, any case (`%` and `_` are ordinary characters). `available=true`: only rooms with a free
+        seat (people inside fewer than `maxMembers`). `race=true` / `race=false`: only rooms with / without a
+        score race (leave out for both). `sort`: `NEWEST` (default) or `POPULAR` (most people inside first, then
+        newest). `X-Total-Count` counts the rooms that match. An unknown `sort` value is a 400.
       security:
         - bearerAuth: []
       parameters:
@@ -910,6 +916,34 @@ paths:
             minimum: 1
             maximum: 100
             default: 100
+        - name: q
+          in: query
+          required: false
+          description: Part of the room name (any case). Public rooms only.
+          schema:
+            type: string
+            maxLength: 60
+        - name: available
+          in: query
+          required: false
+          description: "`true` = only rooms with a free seat. Public rooms only."
+          schema:
+            type: boolean
+            default: false
+        - name: race
+          in: query
+          required: false
+          description: "`true` = only rooms with a score race, `false` = only rooms without. Public rooms only."
+          schema:
+            type: boolean
+        - name: sort
+          in: query
+          required: false
+          description: "`POPULAR` = most people inside first, then newest. Public rooms only."
+          schema:
+            type: string
+            enum: [NEWEST, POPULAR]
+            default: NEWEST
       responses:
         "200":
           description: Rooms (empty array if none)

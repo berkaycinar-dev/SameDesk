@@ -36,8 +36,13 @@ public class RoomController {
     public ResponseEntity<List<RoomResponse>> list(@AuthenticationPrincipal Jwt jwt,
                                                    @RequestParam(defaultValue = "PUBLIC") RoomScope scope,
                                                    @RequestParam(defaultValue = "0") int page,
-                                                   @RequestParam(defaultValue = "" + RoomService.MAX_PAGE_SIZE) int size) {
-        RoomList found = roomService.list(userId(jwt), scope, page, size);
+                                                   @RequestParam(defaultValue = "" + RoomService.MAX_PAGE_SIZE) int size,
+                                                   @RequestParam(required = false) String q,
+                                                   @RequestParam(defaultValue = "false") boolean available,
+                                                   @RequestParam(required = false) Boolean race,
+                                                   @RequestParam(required = false) RoomSort sort) {
+        RoomQuery query = new RoomQuery(q, available, race, sort);
+        RoomList found = roomService.list(userId(jwt), scope, page, size, query);
         // The body stays an array so existing clients keep working; the paging position is in the headers.
         return ResponseEntity.ok()
                 .header(TOTAL_COUNT, Long.toString(found.totalItems()))
