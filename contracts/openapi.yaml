@@ -1287,6 +1287,14 @@ components:
       description: |
         Shared error body (RFC 9457 problem details). Returned with 4xx/5xx statuses.
         Frontend should branch on `code`, not on `detail` text.
+
+        Codes every endpoint can return besides its own: `VALIDATION_ERROR` (400: body field, wrong
+        parameter type such as an unknown enum or a malformed UUID, or a missing parameter; `fieldErrors`
+        names them), `MALFORMED_REQUEST` (400: body missing or not valid JSON), `UNAUTHENTICATED` (401),
+        `NOT_FOUND` (404: unknown path), `METHOD_NOT_ALLOWED` (405, with an `Allow` header),
+        `UNSUPPORTED_MEDIA_TYPE` (415), `CONFLICT` (409: two requests raced for the same row; try again),
+        `RATE_LIMITED` (429) and `INTERNAL_ERROR` (500: no details; the server log has them under the
+        response's `X-Request-ID`).
       required: [status, title, code]
       properties:
         status:

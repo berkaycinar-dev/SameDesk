@@ -200,7 +200,7 @@ Her özellik paketi aynı kalıbı izler:
 
 1. **Önce sözleşme.** Yeni uç önce `contracts/openapi.yaml` dosyasına yazılır ve PR açılır.
 2. **Zaman için `Clock`.** Servislerde `Instant.now()` kullanılmaz, `Clock` enjekte edilir. Böylece testlerde zaman sabitlenebilir.
-3. **Hatalar fırlatılır.** Servis `NotFoundException` (404) ya da `BusinessRuleException("ROOM_FULL", ...)` (409) fırlatır. JSON gövdesini `GlobalExceptionHandler` üretir.
+3. **Hatalar fırlatılır.** Servis `NotFoundException` (404) ya da `BusinessRuleException("ROOM_FULL", ...)` (409) fırlatır. JSON gövdesini `GlobalExceptionHandler` üretir. Spring MVC'nin kendi hataları (bozuk JSON `MALFORMED_REQUEST`, yanlış tip/eksik parametre `VALIDATION_ERROR`, 405, 415, bilinmeyen yol) ve beklenmeyen hatalar (500 `INTERNAL_ERROR`, ayrıntısız; stack trace logda) da aynı gövdeyle ve `code` alanıyla döner. Kod listesi: `contracts/openapi.yaml` → `ErrorResponse`.
 4. **Şema = Flyway.** Tablolar yalnızca `db/migration/V<n>__aciklama.sql` dosyalarıyla değişir. Main'e giren migration dosyası bir daha düzenlenmez.
 5. **Gerçek zamanlı yayın:** Oda olayları `RoomEventPublisher`, kişisel sayaç olayları `UserEventPublisher` üzerinden, veritabanı commit'inden sonra gönderilir.
 6. **Her servis** birim testi ve bir Bruno isteğiyle gelir.
