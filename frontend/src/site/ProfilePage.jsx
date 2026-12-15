@@ -222,6 +222,18 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
   const [draft, setDraft] = useState(null)
   const editing = draft != null
   const setEditing = (on) => setDraft(on ? { ...profile, name: user.displayName } : null)
+  // Kaydet / Vazgeç: düzenleyici kapanınca üst karta dön, odak düzenle düğmesine (klavyede yer kaybolmasın)
+  const heroRef = useRef(null)
+  const editBtn = useRef(null)
+  const wasEditing = useRef(false)
+  useEffect(() => {
+    if (wasEditing.current && !editing) {
+      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      heroRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+      editBtn.current?.focus({ preventScroll: true })
+    }
+    wasEditing.current = editing
+  }, [editing])
   const [work] = useWorkingOn(mine ? user.username : null)
   // sunucudaki puan ve toplam odak (her cihazdan); gelmezse yerel geçmiş kullanılır
   const [points, setPoints] = useState(null)
@@ -254,7 +266,7 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
 
   return (
     <div className="profile" data-accent={accent}>
-      <header className="site-card profile__hero">
+      <header ref={heroRef} className="site-card profile__hero">
         <div className="profile__cover" data-cover={DEFAULT_COVER} aria-hidden="true" />
         {/* geniş ekranda iki sütun: kimlik solda, avatar sağda; dar ekranda avatar ad satırının altında (CSS order) */}
         <div className="profile__top">
@@ -271,10 +283,18 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
                     </span>
                   )}
                 </div>
-                <p>@{view.handle}</p>
+                <p className="profile__handle">
+                  <span>@{view.handle}</span>
+                  {mine && user.createdAt && (
+                    <span className="profile__joined">
+                      <Icon name="calendar" size={16} />
+                      {COPY.joined(new Date(user.createdAt).toLocaleDateString(dateLocale(), { month: 'long', year: 'numeric' }))}
+                    </span>
+                  )}
+                </p>
               </div>
             </div>
-            <IdentityChips points={mine ? points?.totalPoints : null} joined={mine ? user.createdAt : null} github={view.githubLinked} featured={shownBadges} />
+            <IdentityChips points={mine ? points?.totalPoints : null} github={view.githubLinked} featured={shownBadges} />
             {bio ? (
               <p className="profile__bio">{bio}</p>
             ) : (
@@ -301,7 +321,7 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
         {/* kartın sağ üst köşesi, kapağın hemen altı: genişte avatarın üstündeki boşluk, darda portrenin yanı */}
         {mine && !editing && (
           <div className="profile__actions">
-            <button type="button" className="icon-btn" onClick={() => setEditing(true)} aria-label={COPY.edit}>
+            <button ref={editBtn} type="button" className="icon-btn" onClick={() => setEditing(true)} aria-label={COPY.edit}>
               <Icon name="pencil" />
               <span className="icon-btn__tip" aria-hidden="true">
                 {COPY.edit}
@@ -370,19 +390,39 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
   )
 }
 
-// ad altındaki küçük işaretler: rozetler, puan, katılma, GitHub (yalnızca bilinenler; "şu an odakta" adın yanında)
-function IdentityChips({ points, joined, github, featured = [] }) {
-  const when = joined ? new Date(joined).toLocaleDateString(dateLocale(), { month: 'long', year: 'numeric' }) : null
-  if (points == null && !when && !github && !featured.length) return null
+// ad altındaki işaretler: öne çıkan rozetler (kademe renginde madalya; adı balonda ve ekran okuyucuda), puan,
+// GitHub. Katılma tarihi kullanıcı adının yanında, "şu an odakta" adın yanında.
+function IdentityChips({ points, github, featured = [] }) {
+  // dokunmatikte hover yok: dokununca adın balonu açılır; dışarı dokunma ya da Esc kapatır
+  const [open, setOpen] = useState(null)
+  useEffect(() => {
+    if (!open) return undefined
+    const close = (e) => {
+      if (e.type === 'keydown' ? e.key === 'Escape' : !e.target.closest?.('.profile__badge')) setOpen(null)
+    }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', close)
+    return () => {
+      document.removeEventListener('pointerdown', close)
+      document.removeEventListener('keydown', close)
+    }
+  }, [open])
+  if (points == null && !github && !featured.length) return null
   return (
     <ul className="profile__chips">
-      {featured.map((b) => (
-        <li key={b.id} className="profile__chip profile__chip--badge" data-tier={b.tierId}>
-          <Icon name={BADGE_ICONS[b.id]} size={16} />
-          {b.label}
-          {tierName(b) && <span className="profile__chip-tier">{tierName(b)}</span>}
-        </li>
-      ))}
+      {featured.map((b) => {
+        const name = tierName(b) ? `${b.label} · ${tierName(b)}` : b.label
+        return (
+          <li key={b.id}>
+            <button type="button" className="profile__badge" data-tier={b.tierId} data-open={open === b.id || undefined} aria-label={name} onClick={() => setOpen(open === b.id ? null : b.id)}>
+              <Icon name={BADGE_ICONS[b.id]} size={18} />
+              <span className="profile__badge-tip" aria-hidden="true">
+                {name}
+              </span>
+            </button>
+          </li>
+        )
+      })}
       {points != null && (
         <li className="profile__chip">
           <Icon name="star" size={16} />
@@ -393,12 +433,6 @@ function IdentityChips({ points, joined, github, featured = [] }) {
         <li className="profile__chip">
           <Icon name="github" size={16} />
           {COPY.github}
-        </li>
-      )}
-      {when && (
-        <li className="profile__chip">
-          <Icon name="calendar" size={16} />
-          {COPY.joined(when)}
         </li>
       )}
     </ul>

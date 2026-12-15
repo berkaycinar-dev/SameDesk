@@ -62,10 +62,11 @@
 
 /* ---------- üst kart: kapak, portre, ad ---------- */
 .site .profile__hero {
+  --stack: 18px; /* kimlik bloğunda satırlar arası (yazıdan, halkadan, kutudan ölçülür) */
   position: relative; /* düğmeler sağ üstte */
   display: grid;
   grid-template-columns: minmax(0, 1fr); /* içerik (uzun çip satırı) sütunu kartın dışına genişletmesin */
-  gap: 14px;
+  gap: var(--stack);
   padding: 0 0 24px;
   overflow: hidden;
 }
@@ -90,7 +91,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 16px 20px;
+  gap: var(--stack) 20px; /* alt alta: kimlik bloğundaki öteki satırlarla aynı aralık */
   margin-top: -56px; /* portre kapağın üstüne biner; ad ve düğmeler kapağın altından başlar, aşağı uzar */
   padding: 0 24px;
 }
@@ -102,6 +103,7 @@
   height: 128px;
   border-radius: var(--radius-card, 16px);
   box-shadow: 0 0 0 4px var(--surface), 0 0 0 6px var(--accent), 0 10px 24px -12px rgba(40, 25, 10, 0.45);
+  margin-bottom: 6px; /* halka kutunun dışına çizilir: alttaki satırla aralık halkadan ölçülsün */
 }
 
 /* 3B avatar (ProfileStage): kutu yok, tuval şeffaf; ayaklar portre çerçevesinden podyumda. --h sahnenin
@@ -113,6 +115,14 @@
   position: relative;
   height: var(--h);
   margin: 0 24px;
+}
+
+/* dar ekranda ad ile rozetler arasında: tuvalde avatarın üstünde ve podyumun altında boş pay var, aralık
+   görünen avatardan ölçülsün diye kırpılır (uzun şapka için üstte biraz pay kalır) */
+@media (max-width: 860px) {
+  .profile__stage {
+    margin-block: -30px -6px;
+  }
 }
 
 .profile__stage .avatar-preview {
@@ -191,7 +201,7 @@
     display: flex;
     flex-direction: column;
     align-self: start;
-    gap: 14px;
+    gap: var(--stack);
   }
 
   .profile__intro > .profile__level {
@@ -228,6 +238,21 @@
 .profile__names p {
   margin: 2px 0 0;
   color: var(--muted);
+}
+
+/* kullanıcı adı ve katılma tarihi tek satırda, sığmazsa tarih alta iner */
+.profile__handle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+}
+
+.profile__joined {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-meta);
 }
 
 /* düzenle ve ayarlar: kartın sağ üstünde, kapağın hemen altında simge düğmeleri (balonları kapağın üstüne açılır).
@@ -281,6 +306,19 @@
 .profile__working .icon {
   flex: none;
   margin-top: 3px;
+}
+
+/* Satırlar arası boşluk yazının kendisinden ölçülsün: satır yüksekliğinin üst / alt boşluğu kırpılır
+   (büyük harf üstü, taban çizgisi). Simge kırpılmış satırın ortasında; desteklemeyen tarayıcıda eski hâli. */
+@supports (text-box: trim-both cap alphabetic) {
+  .site .profile__bio,
+  .profile__working > span {
+    text-box: trim-both cap alphabetic;
+  }
+
+  .profile__working .icon {
+    margin-block: -3.5px;
+  }
 }
 
 .profile__working strong {
@@ -765,7 +803,8 @@
 .profile__chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  align-items: center;
+  gap: 8px;
   margin: 0;
   padding: 0 24px;
   list-style: none;
@@ -789,15 +828,69 @@
   color: var(--muted);
 }
 
-.profile__chip--badge {
-  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
-  background: var(--accent-soft);
-  color: var(--text);
-  font-weight: 600;
+/* öne çıkan rozet: kademe renginde madalya (bronz, gümüş, altın, elmas; tek kademeli rozet vurgu renginde).
+   Yüzde üstten ışık, altta koyu kenar (voxel yüzü gibi), dışta kart yüzeyi ve kademe rengi halkası. */
+.profile__badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--tier-face, var(--accent));
+  box-shadow:
+    inset 0 -3px 0 rgba(0, 0, 0, 0.2),
+    inset 0 2px 0 rgba(255, 255, 255, 0.4),
+    0 0 0 2px var(--surface),
+    0 0 0 3px color-mix(in srgb, var(--tier, var(--accent)) 70%, #000);
+  position: relative;
+  margin: 3px; /* dış halka kutunun dışına çizilir: komşuya değmesin */
+  padding: 0;
+  border: 0;
+  color: #fff;
+  cursor: pointer;
 }
 
-.profile__chip--badge .icon {
-  color: var(--accent);
+.profile__badge:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 5px;
+}
+
+.profile__chips > li {
+  display: flex;
+}
+
+/* ad balonu: fareyle üstte, klavye odağında ya da dokununca (data-open). Soldan hizalı: kartın sol
+   kenarındaki madalyada kesilmesin. */
+.profile__badge-tip {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: -3px;
+  z-index: 4;
+  padding: 5px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--text);
+  box-shadow: 0 6px 14px -8px rgba(40, 26, 12, 0.5);
+  color: var(--surface);
+  font-size: var(--text-label);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(3px);
+  transition: opacity var(--dur-press) var(--ease-standard), transform var(--dur-fast) var(--ease-out);
+}
+
+.profile__badge:hover .profile__badge-tip,
+.profile__badge:focus-visible .profile__badge-tip,
+.profile__badge[data-open] .profile__badge-tip {
+  opacity: 1;
+  transform: none;
+}
+
+.profile__badge .icon {
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.25));
 }
 
 .profile__chip--live {
@@ -1282,7 +1375,7 @@
 
   .profile__stage {
     --h: 220px;
-    margin: 0 16px;
+    margin-inline: 16px;
   }
 
   /* ad portrenin altında tam satır; portrenin yanı (kapağın altı) düğmelere kalır */
@@ -1358,7 +1451,6 @@
 }
 
 .profile__trophy-tier,
-.profile__chip-tier,
 .profile__medal-tier {
   margin-inline-start: 6px;
   color: var(--tier, var(--muted));
@@ -1391,14 +1483,6 @@
   background: var(--tier);
 }
 
-.profile__chip--badge[data-tier] {
-  border-color: color-mix(in srgb, var(--tier) 50%, transparent);
-  background: var(--tier-soft);
-}
-
-.profile__chip--badge[data-tier] .icon {
-  color: var(--tier);
-}
 
 .profile__medal[data-tier] .profile__medal-tier {
   display: block;
