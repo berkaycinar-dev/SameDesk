@@ -64,6 +64,8 @@ public class AccountExportService {
                 where s.user_id = ? order by s.started_at""", userId));
         out.put("focusSpans", rows("""
                 select room_id, started_at, ended_at from focus_spans where user_id = ? order by started_at""", userId));
+        out.put("soloFocus", rows("""
+                select started_at, ended_at, mode from solo_focus where user_id = ? order by started_at""", userId));
         out.put("points", rows("""
                 select kind, points, base_points, bonus_points, focus_seconds, preset, earned_at
                 from point_events where user_id = ? order by earned_at""", userId));

@@ -20,6 +20,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param feedbackDays             messages from the help page feedback form (W19)
  * @param focusDaysDays            the daily focus summary of the profile (Y9); default 0 = kept, the calendar,
  *                                 streaks and level read it (earned badges stay either way, user_badges)
+ * @param soloFocusDays            stretches of focus outside a room (Y10, POST /focus/solo); their time stays in
+ *                                 focus_days, only the stretch rows (kept against double counting) go
  */
 @ConfigurationProperties(prefix = "app.retention")
 public record RetentionProperties(
@@ -34,5 +36,6 @@ public record RetentionProperties(
         @DefaultValue("400") int commitCreditsDays,
         @DefaultValue("48") int pendingRegistrationHours,
         @DefaultValue("365") int feedbackDays,
-        @DefaultValue("0") int focusDaysDays) {
+        @DefaultValue("0") int focusDaysDays,
+        @DefaultValue("400") int soloFocusDays) {
 }

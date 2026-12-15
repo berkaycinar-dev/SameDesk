@@ -248,6 +248,7 @@ app:
     # Daily focus summary of the profile (calendar, streaks, level). 0 = kept: one small row per active day, and the
     # level and streaks would drop if old days went. Earned badges stay either way.
     focus-days-days: ${RETENTION_FOCUS_DAYS_DAYS:0}
+    solo-focus-days: ${RETENTION_SOLO_FOCUS_DAYS:400}
   feedback:
     # Messages one person may send per hour (0 = no limit); over it 429 with Retry-After.
     per-hour: ${FEEDBACK_PER_HOUR:5}

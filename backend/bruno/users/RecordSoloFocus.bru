@@ -1,0 +1,39 @@
+meta {
+  name: Record solo focus
+  type: http
+  seq: 17
+}
+
+post {
+  url: {{baseUrl}}/api/v1/focus/solo
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+script:pre-request {
+  const now = Date.now();
+  bru.setVar("soloFrom", new Date(now - 10 * 60 * 1000).toISOString());
+  bru.setVar("soloTo", new Date(now).toISOString());
+}
+
+body:json {
+  {
+    "startedAt": "{{soloFrom}}",
+    "endedAt": "{{soloTo}}",
+    "mode": "POMODORO"
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Oda dışı odak (Y10): son 10 dakikayı gönderir. Sunucu yalnız son aralığın bitişinden sonrasını sayar
+  (ikinci çalıştırmada countedSeconds küçük ya da 0), en çok 240 dk sayar, 15 dakikadan eski bitişi
+  409 SOLO_FOCUS_TOO_LATE ile reddeder; odadayken 409 IN_ROOM. Süre GET /users/me/stats'a girer, puana girmez.
+}

@@ -63,6 +63,10 @@ public class RetentionService {
             deleted.put("focus_days", batches("focus_days", "day < ?",
                     Date.valueOf(now.atZone(zone).toLocalDate().minusDays(props.focusDaysDays()))));
         }
+        if (props.soloFocusDays() > 0) {
+            deleted.put("solo_focus", batches("solo_focus", "ended_at < ?",
+                    Timestamp.from(now.minus(Duration.ofDays(props.soloFocusDays())))));
+        }
         if (props.feedbackDays() > 0) {
             deleted.put("feedback", batches("feedback", "created_at < ?",
                     Timestamp.from(now.minus(Duration.ofDays(props.feedbackDays())))));
