@@ -2287,6 +2287,12 @@ components:
       description: |
         Free-form JSON object. At most 16 KB as compact JSON (UTF-8) and 8 levels of objects/arrays; unknown keys are
         kept as sent.
+
+        The site (prefsSync.js) keeps these keys: `v` (document version, 1), `lang`, `mode`, `quality`, `sunShafts`,
+        `chime`, `notify`, `autoAway` (text values), `myRoom` (object) and `presets` (list of 3 outfits, null = empty
+        slot). It reads the document before writing and changes only the keys the person changed, so keys of other
+        devices and unknown keys survive the whole-document PUT. localStorage stays as a cache: the server wins at
+        sign-in; when the server has none, what the browser had is uploaded once.
       additionalProperties: true
       example:
         language: tr
