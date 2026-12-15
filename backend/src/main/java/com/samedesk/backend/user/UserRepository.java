@@ -15,8 +15,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     boolean existsByUsernameIgnoreCase(String username);
 
-    /** The account's current token version (V17), or empty when the account does not exist. */
-    @Query("select u.tokenVersion from User u where u.id = :id")
+    /** The account's current token version (V17), or empty when the account does not exist or was deleted (V20). */
+    @Query("select u.tokenVersion from User u where u.id = :id and u.deletedAt is null")
     Optional<Integer> findTokenVersion(@Param("id") UUID id);
 
     /**

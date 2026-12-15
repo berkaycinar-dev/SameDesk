@@ -53,7 +53,7 @@ public class AuthService {
         if (users.existsByEmail(email)) {
             throw new BusinessRuleException("EMAIL_TAKEN", "This email is already registered.");
         }
-        if (users.existsByUsernameIgnoreCase(username)) {
+        if (User.isReservedUsername(username) || users.existsByUsernameIgnoreCase(username)) {
             throw new BusinessRuleException("USERNAME_TAKEN", "This username is already taken.");
         }
 

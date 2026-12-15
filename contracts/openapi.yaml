@@ -40,8 +40,9 @@ tags:
       **Revocation.** Logout revokes the refresh token. Every access token carries the account's token version
       (`ver`); raising it ends all access tokens of the account at once, on REST (401 `UNAUTHENTICATED`) and on
       STOMP (deliveries stop, the next frame gets `ERROR` `UNAUTHENTICATED`). It is raised by
-      `POST /auth/logout-all` (sign out everywhere) and when a used refresh token is presented again after the
-      10 second window (stolen token: all refresh tokens are revoked too).
+      `POST /auth/logout-all` (sign out everywhere), a password change or reset, account deletion and when a used
+      refresh token is presented again after the 10 second window (stolen token: all refresh tokens are revoked
+      too).
 
       **Validation on the server.** One Spring app, so D's STOMP interceptor uses the same `JwtDecoder`
       bean that C exposes; there is no second auth system. The signing key comes from the `JWT_SECRET`
@@ -111,6 +112,15 @@ tags:
       `POST /auth/email/verify` like a verification link, then the new address is the account's e-mail, verified
       (the old one gets a notice). Sessions stay signed in. Open reset and verification links of the old address
       stop working.
+
+      **Account deletion.** `POST /users/me/delete` with the password (wrong: 409 `WRONG_PASSWORD`, attempts count
+      against the per-email login limit). The person leaves every room: the open visit ends, memberships of other
+      people's invite rooms end (`MEMBER_LEFT`), own rooms are deleted (`ROOM_DELETED`; other people's visits and
+      scores there are kept, like any room deletion). Points, focus history, commit credits, timer, tokens and the
+      GitHub link are deleted, and the App's authorization on GitHub is revoked. Past visits and race scores stay
+      in rooms under an anonymous name (`silinmis_...`); the e-mail and user name are free again at once. Every
+      token and STOMP connection ends; a notice goes to the old address. Names starting with `silinmis_` are
+      reserved (409 `USERNAME_TAKEN`).
 
       **Password.** `PUT /users/me/password` needs the current password (wrong: 409 `WRONG_PASSWORD`; the
       attempts count against the same per-email limit as login, 429). A new password signs the account out
@@ -646,6 +656,36 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "503":
           $ref: "#/components/responses/MailDisabled"
+
+  /api/v1/users/me/delete:
+    post:
+      tags: [users]
+      operationId: deleteAccount
+      summary: Delete the signed-in user's account
+      description: See tag "users", account deletion. Cannot be undone. The client drops its tokens afterwards.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeleteAccountRequest"
+      responses:
+        "204":
+          description: Account deleted
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          description: The password is wrong (`code` WRONG_PASSWORD).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/users/me/password:
     put:
@@ -1756,6 +1796,15 @@ components:
           type: string
           maxLength: 128
           description: The value after `#token=` in the mailed link.
+
+    DeleteAccountRequest:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
+          format: password
+          maxLength: 128
 
     ChangeUsernameRequest:
       type: object

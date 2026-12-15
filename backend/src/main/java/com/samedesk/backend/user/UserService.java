@@ -35,7 +35,8 @@ public class UserService {
     /** Whether a user name is still free (case is ignored, like the unique index). Public: used while signing up. */
     @Transactional(readOnly = true)
     public UsernameAvailabilityResponse usernameAvailable(String username) {
-        return new UsernameAvailabilityResponse(username, !users.existsByUsernameIgnoreCase(username));
+        return new UsernameAvailabilityResponse(username,
+                !User.isReservedUsername(username) && !users.existsByUsernameIgnoreCase(username));
     }
 
     /**
@@ -51,7 +52,8 @@ public class UserService {
         if (user.getUsername().equals(username)) {
             return UserResponse.from(user);
         }
-        if (!user.getUsername().equalsIgnoreCase(username) && users.existsByUsernameIgnoreCase(username)) {
+        if (User.isReservedUsername(username)
+                || (!user.getUsername().equalsIgnoreCase(username) && users.existsByUsernameIgnoreCase(username))) {
             throw taken();
         }
         user.changeUsername(username);

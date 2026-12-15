@@ -47,4 +47,11 @@ public interface GithubOAuthClient {
      * revoked, the App's authorization removed); {@link GithubUnavailableException} when GitHub cannot be reached.
      */
     Optional<UserToken> refresh(String refreshToken);
+
+    /**
+     * Removes the person's authorization of the App on GitHub (all its tokens stop working), so GitHub no longer
+     * lists SameDesk among their authorized apps. Needs a valid user token. {@link GithubUnavailableException} when
+     * GitHub refuses or cannot be reached.
+     */
+    void revokeGrant(String accessToken);
 }

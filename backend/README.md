@@ -226,7 +226,7 @@ com.samedesk.backend
 ├── point/           H6: puan servisi (point_events), toplam ve geçmiş uçları
 ├── github/          GitHub commit bonusu: hesap bağlama, imzalı push webhook'u, commit kuralları
 ├── mail/            e-posta: MailSender (Resend HTTP API ya da log), Mailer (commit sonrası, arka planda)
-├── account/         hesap yaşam döngüsü: e-posta bağlantı token'ları, şifre sıfırlama/değiştirme, e-posta doğrulama ve değiştirme
+├── account/         hesap yaşam döngüsü: e-posta bağlantı token'ları, şifre sıfırlama/değiştirme, e-posta doğrulama ve değiştirme, hesap silme
 └── ...
 ```
 
@@ -268,6 +268,7 @@ STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan
 | `SecurityMatrixIntegrationTest` | Gerçek güvenlik zinciri: her `/api` ucu tokensız ve sahte tokenla 401, yalnız listedeki uçlar açık; actuator yalnız `health` ve `info` | Docker (Testcontainers, PostgreSQL 16) |
 | `RepositoryIntegrationTest` | Native SQL ve kısıtlar: yarış upsert'i (20 eşzamanlı istek), odak aralığı uzatma, `closeStale`, kişi başına tek açık oturum (V14), silinmiş odanın gizlenmesi (V15) | Docker |
 | `RoomFlowIntegrationTest` | Uçtan uca: kayıt, özel oda, davet kodu, giriş, heartbeat, FOCUS, çıkış, silme | Docker |
+| `AccountDeletionIntegrationTest` | Hesap silme: odalardan çıkış, kendi odasının silinmesi, kişisel satırların silinmesi, anonim satır, token'ların bitmesi, adresin yeniden kullanılması | Docker |
 | `AccountChangesIntegrationTest` | Kullanıcı adı kontrolü (herkese açık) ve değiştirme; e-posta değiştirme yalnız yeni adrese giden bağlantıyla | Docker |
 | `EmailVerificationIntegrationTest` | Kayıtta doğrulama bağlantısı, doğrulama tek kullanım, yeniden gönderince eski bağlantı geçersiz | Docker |
 | `PasswordIntegrationTest` | Şifre sıfırlama (kayıtlı/kayıtsız aynı yanıt, yalnız özet saklanır, tek kullanım, bütün oturumlar kapanır) ve değiştirme | Docker |
@@ -317,7 +318,8 @@ STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan
 - **Doğrulanmamış hesap:** oda oluşturamaz ve GitHub bağlayamaz (409 `EMAIL_NOT_VERIFIED`, `EmailVerificationGate`); odaya girme ve katılma serbest. Kural yalnız e-posta açıkken geçerlidir (`MAIL_PROVIDER=none` iken kimse doğrulayamaz, engel yok) ve `EMAIL_VERIFICATION_REQUIRED=false` ile kapanır. Migration öncesi hesaplar doğrulanmamış başlar; bağlantıyı yeniden isteyerek doğrularlar. Yerelde (`log`) de kural açıktır: bağlantı backend logundadır. Entegrasyon testlerinde kapalıdır (`PostgresIntegrationTest`).
 - **Kullanıcı adı:** `PUT /users/me/username` (kayıttaki kural; başkasının adı, harf büyüklüğü fark etmeden, 409 `USERNAME_TAKEN`; yarışı benzersiz index çözer). `GET /users/username-availability?username=` herkese açık (kayıt formu), IP başına dakikada 30 (`app.rate-limit.read-limits`; okuma uçları için ilk sınır).
 - **E-posta değiştirme:** `POST /users/me/email` mevcut şifreyi ister, yeni adrese `EMAIL_CHANGE` bağlantısı (24 saat) ve eski adrese bilgi gider. Değişiklik bağlantının token'ı `POST /auth/email/verify`'a gelince olur (`EmailChangeService.confirm`): yeni adres doğrulanmış sayılır, eski adrese giden sıfırlama/doğrulama bağlantıları geçersiz olur, oturumlar açık kalır, eski adrese "değişti" bilgisi gider. Arada adres başkası tarafından alınmışsa 409 `EMAIL_TAKEN`.
-- Bruno: `auth/ForgotPassword`, `auth/ResetPassword` (token yerelde backend logundaki e-postadan, `resetToken` ortam değişkeni), `users/ChangePassword`, `auth/VerifyEmail` (`verifyToken`), `users/ResendVerification`, `users/CheckUsername`, `users/ChangeUsername`, `users/ChangeEmail`.
+- **Hesap silme (KVKK, V20 `users.deleted_at`):** `POST /users/me/delete` şifreyle (`AccountDeletionService`). Sıra: açık ziyaret kapanır (EXIT), başkalarının davetli odalarından çıkılır (`MEMBER_LEFT`, oradaki yarış satırları gider), kendi odaları her oda silmedeki gibi yumuşak silinir (`ROOM_DELETED`, başkalarının ziyaret ve skorları kalır; R4). Kişisel satırlar silinir: `point_events`, `focus_spans`, `github_commit_credits`, `timer_commands`, `timer_states`, `refresh_tokens`, `account_tokens`, GitHub bağlantısı ve şifreli token'ı. Kullanıcı satırı silinmez, **anonimleşir** (e-posta `deleted-<id>@deleted.invalid`, ad `silinmis_<12 hex>`, şifre özeti ve avatar silinir, token sürümü artar): başkalarının oda, ziyaret ve yarış kayıtları bu satıra bağlı, `ON DELETE CASCADE` onları da silerdi. Geçmiş ziyaretler ve yarış skorları anonim adla kalır. GitHub tarafındaki App yetkisi commit'ten sonra en iyi çabayla iptal edilir (`DELETE /applications/{client_id}/grant`; R18'in hesap silme kısmı, düz unlink hâlâ iptal etmiyor). E-posta ve ad hemen yeniden kullanılabilir; `silinmis_` ile başlayan adlar ayrılmıştır. Eski adrese bilgi e-postası gider.
+- Bruno: `auth/ForgotPassword`, `auth/ResetPassword` (token yerelde backend logundaki e-postadan, `resetToken` ortam değişkeni), `users/ChangePassword`, `auth/VerifyEmail` (`verifyToken`), `users/ResendVerification`, `users/CheckUsername`, `users/ChangeUsername`, `users/ChangeEmail`, `users/DeleteAccount` (geri alınamaz; ayrı hesapla).
 
 ## Odalar (H3)
 

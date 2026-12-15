@@ -23,6 +23,10 @@ public interface RoomMemberRepository extends JpaRepository<RoomMember, UUID> {
     @Query("delete from RoomMember m where m.roomId = :roomId")
     int deleteByRoomId(@Param("roomId") UUID roomId);
 
+    /** The rooms where the user is a member with this role (account deletion leaves the MEMBER ones). */
+    @Query("select m.roomId from RoomMember m where m.userId = :userId and m.role = :role")
+    List<UUID> findRoomIdsByUserIdAndRole(@Param("userId") UUID userId, @Param("role") RoomRole role);
+
     /** How many rooms the user joined with this role (MEMBER: other people's private rooms, the limit counts these). */
     long countByUserIdAndRole(UUID userId, RoomRole role);
 

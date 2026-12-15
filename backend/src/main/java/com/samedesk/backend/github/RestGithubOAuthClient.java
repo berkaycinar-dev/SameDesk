@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -104,6 +105,26 @@ public class RestGithubOAuthClient implements GithubOAuthClient {
             return Optional.ofNullable(token);
         } catch (RestClientException | JacksonException e) {
             throw new GithubUnavailableException("github token refresh failed: " + e.getClass().getSimpleName());
+        }
+    }
+
+    @Override
+    public void revokeGrant(String accessToken) {
+        if (!properties.oauthConfigured() || accessToken == null || accessToken.isBlank()) {
+            return;
+        }
+        try {
+            http.method(HttpMethod.DELETE)
+                    .uri("https://api.github.com/applications/{clientId}/grant", properties.clientId())
+                    .headers(h -> h.setBasicAuth(properties.clientId(), properties.clientSecret()))
+                    .header("Accept", "application/vnd.github+json")
+                    .header("X-GitHub-Api-Version", "2022-11-28")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(JSON.writeValueAsString(java.util.Map.of("access_token", accessToken)))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientException | JacksonException e) {
+            throw new GithubUnavailableException("github grant not revoked: " + e.getClass().getSimpleName());
         }
     }
 

@@ -1,0 +1,31 @@
+meta {
+  name: Delete account
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/api/v1/users/me/delete
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "password": "password123"
+  }
+}
+
+docs {
+  GERİ ALINAMAZ. Hesabı siler: odalardan çıkar, kendi odalarını siler, puan/sayaç/GitHub bağlantısı gibi kişisel verileri
+  siler, kullanıcı satırını anonimleştirir, bütün token'ları bitirir. Yanlış şifre 409 WRONG_PASSWORD.
+  Koleksiyondaki ada hesabını silmemek için en son ve ayrı bir hesapla çalıştır (Register ile yeni hesap aç).
+}
+
+assert {
+  res.status: eq 204
+}

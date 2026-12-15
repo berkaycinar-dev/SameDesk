@@ -24,12 +24,14 @@ public class AccountController {
     private final PasswordService passwords;
     private final EmailVerificationService verification;
     private final EmailChangeService emailChange;
+    private final AccountDeletionService deletion;
 
     public AccountController(PasswordService passwords, EmailVerificationService verification,
-                             EmailChangeService emailChange) {
+                             EmailChangeService emailChange, AccountDeletionService deletion) {
         this.passwords = passwords;
         this.verification = verification;
         this.emailChange = emailChange;
+        this.deletion = deletion;
     }
 
     @PostMapping("/auth/password/forgot")
@@ -65,5 +67,11 @@ public class AccountController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public void changeEmail(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ChangeEmailRequest request) {
         emailChange.request(UUID.fromString(jwt.getSubject()), request.newEmail(), request.currentPassword());
+    }
+
+    @PostMapping("/users/me/delete")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteAccount(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody DeleteAccountRequest request) {
+        deletion.delete(UUID.fromString(jwt.getSubject()), request.password());
     }
 }

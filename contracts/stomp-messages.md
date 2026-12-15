@@ -63,7 +63,7 @@ Odaya erişimi olan kullanıcılar `/topic/rooms/{roomId}/events` adresine abone
 
 Aynı kanal ve aynı zarf (`schemaVersion`, `eventId`, `type`, `roomId`, `occurredAt`, `payload`). Üç olay da veritabanı işlemi başarıyla bittikten sonra yayınlanır.
 
-`MEMBER_LEFT`: özel odanın üyesi odadan ayrıldı (`POST /api/v1/rooms/{roomId}/leave`). Açık oturumu varsa `LEFT_ROOM` ile kapanmıştır. Sahip ayrılamaz (409 `OWNER_CANNOT_LEAVE`), herkese açık odada üyelik olmadığı için olay yayınlanmaz. `payload` `MEMBER_JOINED` ile aynı alanları taşır:
+`MEMBER_LEFT`: özel odanın üyesi odadan ayrıldı (`POST /api/v1/rooms/{roomId}/leave`) ya da hesabını sildi (`POST /api/v1/users/me/delete`; `username` silinmeden önceki addır). Açık oturumu varsa `LEFT_ROOM` ile kapanmıştır. Sahip ayrılamaz (409 `OWNER_CANNOT_LEAVE`), herkese açık odada üyelik olmadığı için olay yayınlanmaz. `payload` `MEMBER_JOINED` ile aynı alanları taşır:
 
 ```json
 {
@@ -81,7 +81,7 @@ Aynı kanal ve aynı zarf (`schemaVersion`, `eventId`, `type`, `roomId`, `occurr
 }
 ```
 
-`ROOM_DELETED`: sahip odayı sildi (yumuşak silme). Odadaki açık oturumlar kapanmış, üyelikler silinmiştir. `payload` diğer olaylardan farklı olarak yalnız `roomId` taşır. Odanın içindeki istemci lobiye döner; kanal artık erişilemez olduğundan yeniden abone olunmaz.
+`ROOM_DELETED`: sahip odayı sildi (yumuşak silme) ya da sahibin hesabı silindi. Odadaki açık oturumlar kapanmış, üyelikler silinmiştir. `payload` diğer olaylardan farklı olarak yalnız `roomId` taşır. Odanın içindeki istemci lobiye döner; kanal artık erişilemez olduğundan yeniden abone olunmaz.
 
 ```json
 {

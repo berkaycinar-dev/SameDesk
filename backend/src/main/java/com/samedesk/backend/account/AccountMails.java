@@ -75,4 +75,10 @@ public class AccountMails {
                         + "Hesabının e-posta adresi " + newEmail + " oldu. Bu adres artık giriş için kullanılmaz.\n"
                         + "Bunu sen yapmadıysan SameDesk ekibine haber ver." + SIGNATURE);
     }
+
+    MailMessage accountDeleted(String to, String username) {
+        return new MailMessage(to, "SameDesk hesabın silindi",
+                "Merhaba " + username + ",\n\n"
+                        + "SameDesk hesabın ve kişisel verilerin silindi. Bu adresle yeniden kaydolabilirsin." + SIGNATURE);
+    }
 }
