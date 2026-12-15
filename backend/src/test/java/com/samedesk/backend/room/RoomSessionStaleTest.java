@@ -14,6 +14,7 @@ import com.samedesk.backend.common.error.NotFoundException;
 import com.samedesk.backend.github.GithubInstallationService;
 import com.samedesk.backend.github.GithubLinkRepository;
 import com.samedesk.backend.race.RaceService;
+import com.samedesk.backend.stats.FocusDays;
 import java.lang.reflect.Method;
 import java.time.Clock;
 import java.time.Duration;
@@ -42,7 +43,8 @@ class RoomSessionStaleTest {
     private final RoomMemberRepository members = mock(RoomMemberRepository.class);
     private final RoomSessionRepository sessions = mock(RoomSessionRepository.class);
     private final RaceService race = mock(RaceService.class);
-    private final RoomSessionService service = new RoomSessionService(rooms, members, sessions, race,
+    private final FocusDays focusDays = mock(FocusDays.class);
+    private final RoomSessionService service = new RoomSessionService(rooms, members, sessions, race, focusDays,
             mock(GithubLinkRepository.class), mock(GithubInstallationService.class), Clock.fixed(NOW, ZoneOffset.UTC),
             60, 240);
     private final Room room = room();
@@ -71,6 +73,8 @@ class RoomSessionStaleTest {
         verify(race).recordFocus(eq(room), eq(ME), stretch.capture());
         assertThat(stretch.getValue().seconds()).isEqualTo(20);
         assertThat(stretch.getValue().to()).isEqualTo(open.getEndedAt());
+        // the profile's daily summary gets the same 20 s (Y9)
+        verify(focusDays).add(ME, stretch.getValue().from(), stretch.getValue().to());
     }
 
     @Test
@@ -200,6 +204,7 @@ class RoomSessionStaleTest {
         verify(race).recordFocus(eq(room), eq(ME), stretch.capture());
         assertThat(stretch.getValue().seconds()).isEqualTo(20);
         assertThat(open.getStatus()).isEqualTo(PresenceStatus.FOCUS);
+        verify(focusDays).add(ME, stretch.getValue().from(), stretch.getValue().to());
     }
 
     // ---------- helpers ----------

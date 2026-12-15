@@ -62,7 +62,7 @@ export async function syncAvatar(local) {
 
 // Kombin slotları (gardırop): üç kayıtlı görünüm; boş slot null. Ad kaydedilmez (yüklenince mevcut
 // ad kalır). Kayıtlar avatarla aynı biçimde okunur ve eski biçimler sanitizeAvatar'da çevrilir.
-const PRESETS_KEY = 'samedesk.avatar.presets'
+export const PRESETS_KEY = 'samedesk.avatar.presets'
 export const PRESET_SLOTS = 3
 
 export function loadPresets() {
@@ -84,4 +84,18 @@ export function savePresets(presets) {
   } catch {
     return false
   }
+}
+
+/** current'ın yalnız slot yuvasını value ile değiştirir (diğer yuvalar current'ta kalır). */
+export function mergeSlot(current, slot, value) {
+  return current.map((p, k) => (k === slot ? value : p))
+}
+
+/**
+ * Tek yuvayı yazar: diğer yuvalar depolamadaki güncel hâlinden alınır, böylece başka sekmede kaydedilen kombin bu
+ * sekmenin bayat listesiyle ezilmez. Dönüş: yazılan güncel liste; depolama kapalı ya da doluysa null.
+ */
+export function savePresetSlot(slot, value) {
+  const merged = mergeSlot(loadPresets(), slot, value)
+  return savePresets(merged) ? merged : null
 }

@@ -52,4 +52,9 @@ export default {
   'Üstteki kart, kaydetmeden önce nasıl görüneceğini gösterir.': 'La carte ci-dessus montre le rendu avant l’enregistrement.',
   'Kurşun': 'Ardoise',
   '{{name}} görünsün': 'Afficher {{name}}',
+  'Bu profil gizli. Sahibi yalnızca kendisine ya da oda arkadaşlarına açmış.': 'Ce profil est privé. Son propriétaire ne le montre qu’à lui-même ou à ses camarades de salle.',
+  'Bu adla bir kullanıcı yok.': 'Aucun utilisateur ne porte ce nom.',
+  'Profil yükleniyor…': 'Chargement du profil…',
+  'Profil yüklenemedi. Tekrar dene.': 'Impossible de charger le profil. Réessaie.',
+  'Oda arkadaşların: aynı özel odanın üyeleri ya da şu an seninle aynı odada olanlar.': 'Camarades de salle : membres de la même salle privée, ou personnes dans la même salle que toi en ce moment.',
 }

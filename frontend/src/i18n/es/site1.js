@@ -101,6 +101,9 @@ export default {
   'Bu oda davetli. Girmek için oda sahibinden aldığın davet kodunu yaz.':
     'Esta sala es con invitación. Escribe el código de invitación que te dio el propietario de la sala.',
   'Bu oda sahibi tarafından kapatıldı.': 'El propietario cerró esta sala.',
+  'Oda sahibi seni “{{name}}” odasından çıkardı.':
+    'El propietario te ha quitado de la sala «{{name}}».',
+  'Oda sahibi seni bir odadan çıkardı.': 'El propietario te ha quitado de una sala.',
   'Bu odada commit’ler puan sayılıyor. Girmek için önce GitHub hesabını bağla.':
     'En esta sala los commits cuentan como puntos. Conecta primero tu cuenta de GitHub para entrar.',
   'Bu odaya girmek için SameDesk’i repolarına kur.': 'Instala SameDesk en tus repositorios para entrar en esta sala.',
@@ -156,8 +159,6 @@ export default {
   'Devam et': 'Reanudar',
   'Devam etmek için koşulları kabul etmelisin.': 'Tienes que aceptar las condiciones para continuar.',
   'Değişiklik yok. Adı düzenleyince Kaydet açılır.': 'Sin cambios. Edita el nombre para activar Guardar.',
-  'Değişiklikler şimdilik yalnızca bu tarayıcıda saklanır.':
-    'Por ahora, los cambios solo se guardan en este navegador.',
   'Değiştirmek için mevcut şifren gerekir.': 'Necesitas tu contraseña actual para cambiarla.',
   Dil: 'Idioma',
   Dinle: 'Escuchar',
@@ -192,13 +193,10 @@ export default {
   'En yakın boş yer': 'Sitio libre más cercano',
   'En çok {{max}} kişilik': 'Hasta {{max}} personas',
   Esc: 'Esc',
-  'Frontend geliştirici. Kahve + lo-fi.': 'Dev frontend. Café + lo-fi.',
   'Geliştirme modu: gerçek GitHub yerine deneme hesabı bağlanır.':
     'Modo desarrollo: se conecta una cuenta de prueba en lugar del GitHub real.',
   'Geliştirme modu: gerçek bir push gibi sayılır.': 'Modo desarrollo: cuenta como un push real.',
   'Geri bildirim gönder': 'Enviar comentarios',
-  'Geri bildirim gönderme henüz açık değil; mesajın gönderilmedi. Yazdığın burada duruyor, bu özellik açılınca gönderebileceksin.':
-    'El envío de comentarios aún no está disponible; tu mensaje no se envió. Lo que escribiste se queda aquí y podrás enviarlo cuando se active esta función.',
   'Geçen haftanın aynı günlerinden {{d}} az': '{{d}} menos que los mismos días de la semana pasada',
   'Geçen haftanın aynı günlerinden {{d}} fazla': '{{d}} más que los mismos días de la semana pasada',
   'Geçen haftanın aynı günleriyle aynı': 'Igual que los mismos días de la semana pasada',

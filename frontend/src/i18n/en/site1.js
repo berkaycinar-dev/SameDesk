@@ -94,6 +94,9 @@ export default {
   'Bu oda davetli. Girmek için oda sahibinden aldığın davet kodunu yaz.':
     'This room is invite-only. Enter the invite code you got from the room owner.',
   'Bu oda sahibi tarafından kapatıldı.': 'This room was closed by its owner.',
+  'Oda sahibi seni “{{name}}” odasından çıkardı.':
+    'The room owner removed you from “{{name}}”.',
+  'Oda sahibi seni bir odadan çıkardı.': 'The room owner removed you from a room.',
   'Bu odada commit’ler puan sayılıyor. Girmek için önce GitHub hesabını bağla.':
     'Commits count as points in this room. Connect your GitHub account first to enter.',
   'Bu odaya girmek için SameDesk’i repolarına kur.': 'Install SameDesk on your repositories to enter this room.',
@@ -145,7 +148,6 @@ export default {
   'Devam et': 'Resume',
   'Devam etmek için koşulları kabul etmelisin.': 'You need to accept the terms to continue.',
   'Değişiklik yok. Adı düzenleyince Kaydet açılır.': 'No changes. Edit the name to enable Save.',
-  'Değişiklikler şimdilik yalnızca bu tarayıcıda saklanır.': 'For now, changes are only stored in this browser.',
   'Değiştirmek için mevcut şifren gerekir.': 'You need your current password to change it.',
   Dil: 'Language',
   Dinle: 'Listen',
@@ -179,12 +181,9 @@ export default {
   'En yakın boş yer': 'Nearest free spot',
   'En çok {{max}} kişilik': 'Up to {{max}} people',
   Esc: 'Esc',
-  'Frontend geliştirici. Kahve + lo-fi.': 'Frontend developer. Coffee + lo-fi.',
   'Geliştirme modu: gerçek GitHub yerine deneme hesabı bağlanır.': 'Development mode: a test account is connected instead of real GitHub.',
   'Geliştirme modu: gerçek bir push gibi sayılır.': 'Development mode: counts like a real push.',
   'Geri bildirim gönder': 'Send feedback',
-  'Geri bildirim gönderme henüz açık değil; mesajın gönderilmedi. Yazdığın burada duruyor, bu özellik açılınca gönderebileceksin.':
-    'Sending feedback isn’t available yet; your message wasn’t sent. What you wrote stays here, and you’ll be able to send it once this feature opens.',
   'Geçen haftanın aynı günlerinden {{d}} az': '{{d}} less than the same days last week',
   'Geçen haftanın aynı günlerinden {{d}} fazla': '{{d}} more than the same days last week',
   'Geçen haftanın aynı günleriyle aynı': 'Same as the same days last week',

@@ -39,6 +39,8 @@ class StompRoomAccess implements ChannelInterceptor {
 
     /** Above this many entries, expired ones are dropped when a new one is added. */
     private static final int MAX_CACHED = 5000;
+    /** The lobby: public room events for every signed-in user (nothing private is ever sent on it). */
+    static final String LOBBY_DESTINATION = "/topic/lobby";
     private static final String ROOM_PREFIX = "/topic/rooms/";
     private static final String EVENT_SUFFIX = "/events";
     private static final Pattern ROOM_CHANNEL = Pattern.compile(ROOM_PREFIX
@@ -94,7 +96,8 @@ class StompRoomAccess implements ChannelInterceptor {
             case DISCONNECT -> { }
             case SUBSCRIBE -> {
                 SessionIdentity identity = requireIdentity(frame.getSessionId());
-                if (!StompUserEventPublisher.TIMER_SUBSCRIPTION.equals(frame.getDestination())
+                if (UserQueue.bySubscription(frame.getDestination()) == null
+                        && !LOBBY_DESTINATION.equals(frame.getDestination())
                         && !mayReceiveRoom(identity, frame.getDestination())) {
                     throw new AccessDeniedException("FORBIDDEN");
                 }
@@ -163,17 +166,17 @@ class StompRoomAccess implements ChannelInterceptor {
         String destination = SimpMessageHeaderAccessor.getDestination(message.getHeaders());
         // Check the receiving session again. A subscription can outlive a token, its revocation or a membership.
         return isValid(identity)
-                && (isOwnTimerDelivery(sessionId, message) || mayReceiveRoom(identity, destination)) ? message : null;
+                && (isOwnQueueDelivery(sessionId, message) || LOBBY_DESTINATION.equals(destination)
+                        || mayReceiveRoom(identity, destination)) ? message : null;
     }
 
-    private boolean isOwnTimerDelivery(String sessionId, Message<?> message) {
-        // Spring resolves /user/queue/timers to a queue unique to this receiving session.
+    private boolean isOwnQueueDelivery(String sessionId, Message<?> message) {
+        // Spring resolves /user/queue/<name> to a queue unique to this receiving session.
         // Require its original destination too; raw /queue subscriptions are never accepted.
-        return (StompUserEventPublisher.TIMER_QUEUE + "-user" + sessionId)
-                .equals(SimpMessageHeaderAccessor.getDestination(message.getHeaders()))
-                && StompUserEventPublisher.TIMER_SUBSCRIPTION
-                .equals(NativeMessageHeaderAccessor.getFirstNativeHeader(
-                        SimpMessageHeaderAccessor.ORIGINAL_DESTINATION, message.getHeaders()));
+        UserQueue queue = UserQueue.bySubscription(NativeMessageHeaderAccessor.getFirstNativeHeader(
+                SimpMessageHeaderAccessor.ORIGINAL_DESTINATION, message.getHeaders()));
+        return queue != null && (queue.destination() + "-user" + sessionId)
+                .equals(SimpMessageHeaderAccessor.getDestination(message.getHeaders()));
     }
 
     private boolean mayReceiveRoom(SessionIdentity identity, String destination) {

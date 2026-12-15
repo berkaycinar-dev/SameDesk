@@ -13,7 +13,7 @@ spring:
         size: ${SCHEDULING_POOL_SIZE:4}
       thread-name-prefix: scheduling-
 
-  # Values after ":" are local defaults (matching docker-compose.yml).
+  # Values after ":" are local defaults (matching the root docker-compose.yml and .env.example).
   # On a server, set DB_URL / DB_USER / DB_PASSWORD as environment variables instead.
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/samedesk}
@@ -124,9 +124,14 @@ app:
       "[/api/v1/integrations/github/link]": 10
       # Public; GitHub calls it from a few addresses. Wide on purpose, it only stops floods.
       "[/api/v1/integrations/github/webhook]": 300
-    # GET paths limited per IP (exact paths). The public user name check: enough for typing, too few to list names.
+      # Free text from the help page: a few a minute per IP (and 5 an hour per person, app.feedback.per-hour).
+      "[/api/v1/feedback]": 10
+    # GET paths limited per IP (a * stands for one segment; all codes share one counter). The public user name
+    # check: enough for typing, too few to list names.
     read-limits:
       "[/api/v1/users/username-availability]": 30
+      # Invite link preview, open without sign-in: a few links a minute, too few to guess codes.
+      "[/api/v1/rooms/invite/*]": 20
       # The data export reads every table of the person; a few downloads a minute are plenty.
       "[/api/v1/users/me/export]": 5
     # Writing requests (POST, PUT, PATCH, DELETE) per signed-in user per window, all endpoints together.
@@ -136,6 +141,14 @@ app:
     # many addresses. Same 429 for registered and unknown emails. 0 = off.
     login-per-email: ${RATE_LIMIT_LOGIN_PER_EMAIL:10}
     login-per-email-window-seconds: 900
+  redis:
+    # Shared rate limit counters (R10/R31), e.g. redis://localhost:6379 (docker-compose.yml) or rediss://... with a
+    # password. Empty = counted in memory, per instance. Only short-lived counters live there; nothing is lost with it.
+    url: ${REDIS_URL:}
+    # A Redis command that takes longer fails; the request is then counted in memory.
+    timeout-ms: 250
+    # After a failure Redis is not asked again for this long (requests are counted in memory meanwhile).
+    retry-seconds: 10
   account:
     # A password reset link works this long (minutes), a verification / e-mail change link this long (hours).
     reset-ttl-minutes: 30
@@ -144,6 +157,10 @@ app:
     mails-per-email-per-hour: 3
     # Creating a room and linking GitHub need a verified e-mail (409 EMAIL_NOT_VERIFIED). Only while e-mail is on.
     require-verified-email: ${EMAIL_VERIFICATION_REQUIRED:true}
+    # Private registration (R17): register answers 202 "check your e-mail" for a new and a registered address alike,
+    # without tokens; a new account signs in only after its e-mail link. Only while e-mail is on. Needs the frontend's
+    # "check your e-mail" step, so off by default (env REGISTER_PRIVATE).
+    private-registration: ${REGISTER_PRIVATE:false}
     # How often expired link tokens are deleted (a day after they ran out).
     cleanup-interval-ms: 3600000
   mail:
@@ -181,8 +198,11 @@ app:
       "90-15": 25
     # Time zone that decides where "today" starts in GET /points/me.
     day-zone: Europe/Istanbul
-    # A finished block earns points only if the user was inside a room for at least 80% of it.
+    # A finished block earns points only if the user was at the desk for at least 80% of it.
     min-block-share: 0.8
+    # At the desk (H8) = inside a room with status IDLE or FOCUS; AWAY and BREAK do not count. false = being inside a
+    # room is enough (the rule before V24).
+    desk-rule: ${POINTS_DESK_RULE:true}
   race:
     # Score race in rooms created with it (public rooms: daily, invite rooms: weekly, see RaceRules).
     # Points for every whole minute of focus in the room (pomodoro or stopwatch).
@@ -204,6 +224,33 @@ app:
     zone: Europe/Istanbul
     # How often public rooms' rows of earlier days are deleted.
     cleanup-interval-ms: 3600000
+  retention:
+    # How long history is kept (report item 44; reasons in README.md "Saklama süreleri"). Days; 0 = keep for ever.
+    # A nightly job deletes older rows in batches. false = nothing is deleted.
+    enabled: ${RETENTION_ENABLED:true}
+    cron: "0 30 3 * * *"
+    zone: Europe/Istanbul
+    batch-size: 5000
+    # Point history; the totals (and the weekly, monthly and all-time leaderboards) stay.
+    point-events-days: ${RETENTION_POINT_EVENTS_DAYS:730}
+    # Daily leaderboard rows.
+    point-day-totals-days: ${RETENTION_POINT_DAY_TOTALS_DAYS:400}
+    # Closed room visits with their desk absences.
+    room-sessions-days: ${RETENTION_ROOM_SESSIONS_DAYS:365}
+    # Room race scores (invite rooms' weeks).
+    race-scores-days: ${RETENTION_RACE_SCORES_DAYS:400}
+    # Counted GitHub commits.
+    commit-credits-days: ${RETENTION_COMMIT_CREDITS_DAYS:400}
+    # Private registrations whose e-mail link was never opened (hours).
+    pending-registration-hours: ${RETENTION_PENDING_REGISTRATION_HOURS:48}
+    # Messages from the help page feedback form.
+    feedback-days: ${RETENTION_FEEDBACK_DAYS:365}
+    # Daily focus summary of the profile (calendar, streaks, level). 0 = kept: one small row per active day, and the
+    # level and streaks would drop if old days went. Earned badges stay either way.
+    focus-days-days: ${RETENTION_FOCUS_DAYS_DAYS:0}
+  feedback:
+    # Messages one person may send per hour (0 = no limit); over it 429 with Retry-After.
+    per-hour: ${FEEDBACK_PER_HOUR:5}
   github:
     # Commit bonus: a GitHub App links accounts (OAuth) and sends push webhooks. See backend/README.md.
     # Empty client id/secret = real linking is off; empty webhook secret = webhooks are refused.

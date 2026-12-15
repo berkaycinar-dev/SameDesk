@@ -100,6 +100,9 @@ export default {
   'Bu oda davetli. Girmek için oda sahibinden aldığın davet kodunu yaz.':
     'Cette salle est sur invitation. Saisis le code d’invitation reçu du propriétaire de la salle.',
   'Bu oda sahibi tarafından kapatıldı.': 'Cette salle a été fermée par son propriétaire.',
+  'Oda sahibi seni “{{name}}” odasından çıkardı.':
+    'Le propriétaire t’a retiré de la salle « {{name}} ».',
+  'Oda sahibi seni bir odadan çıkardı.': 'Le propriétaire t’a retiré d’une salle.',
   'Bu odada commit’ler puan sayılıyor. Girmek için önce GitHub hesabını bağla.':
     'Dans cette salle, les commits comptent comme des points. Connecte d’abord ton compte GitHub pour entrer.',
   'Bu odaya girmek için SameDesk’i repolarına kur.': 'Installe SameDesk sur tes dépôts pour entrer dans cette salle.',
@@ -156,8 +159,6 @@ export default {
   'Devam et': 'Reprendre',
   'Devam etmek için koşulları kabul etmelisin.': 'Tu dois accepter les conditions pour continuer.',
   'Değişiklik yok. Adı düzenleyince Kaydet açılır.': 'Aucune modification. Modifie le nom pour activer Enregistrer.',
-  'Değişiklikler şimdilik yalnızca bu tarayıcıda saklanır.':
-    'Pour l’instant, les modifications ne sont enregistrées que dans ce navigateur.',
   'Değiştirmek için mevcut şifren gerekir.': 'Il te faut ton mot de passe actuel pour le modifier.',
   Dil: 'Langue',
   Dinle: 'Écouter',
@@ -192,13 +193,10 @@ export default {
   'En yakın boş yer': 'Place libre la plus proche',
   'En çok {{max}} kişilik': 'Jusqu’à {{max}} personnes',
   Esc: 'Échap',
-  'Frontend geliştirici. Kahve + lo-fi.': 'Dev front-end. Café + lo-fi.',
   'Geliştirme modu: gerçek GitHub yerine deneme hesabı bağlanır.':
     'Mode développement : un compte de test est connecté au lieu du vrai GitHub.',
   'Geliştirme modu: gerçek bir push gibi sayılır.': 'Mode développement : compte comme un vrai push.',
   'Geri bildirim gönder': 'Envoyer un avis',
-  'Geri bildirim gönderme henüz açık değil; mesajın gönderilmedi. Yazdığın burada duruyor, bu özellik açılınca gönderebileceksin.':
-    'L’envoi d’avis n’est pas encore disponible ; ton message n’a pas été envoyé. Ce que tu as écrit reste ici, et tu pourras l’envoyer quand cette fonction ouvrira.',
   'Geçen haftanın aynı günlerinden {{d}} az': '{{d}} de moins que les mêmes jours la semaine dernière',
   'Geçen haftanın aynı günlerinden {{d}} fazla': '{{d}} de plus que les mêmes jours la semaine dernière',
   'Geçen haftanın aynı günleriyle aynı': 'Autant que les mêmes jours la semaine dernière',

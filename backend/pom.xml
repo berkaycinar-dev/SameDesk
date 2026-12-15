@@ -93,6 +93,13 @@
             <artifactId>spring-security-oauth2-jose</artifactId>
         </dependency>
 
+        <!-- Redis client for the shared rate limit counters (R10/R31). Only the client, not Spring Data Redis: no
+             auto-configured connection or health check; the app works without Redis (in-memory fallback). -->
+        <dependency>
+            <groupId>io.lettuce</groupId>
+            <artifactId>lettuce-core</artifactId>
+        </dependency>
+
         <!-- Tests: JUnit 5, AssertJ, Mockito -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

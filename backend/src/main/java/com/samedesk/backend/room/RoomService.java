@@ -11,6 +11,8 @@ import com.samedesk.backend.github.GithubProperties;
 import com.samedesk.backend.race.RaceService;
 import com.samedesk.backend.realtime.AfterCommit;
 import com.samedesk.backend.realtime.RoomEventPublisher;
+import com.samedesk.backend.realtime.UserEventPublisher;
+import com.samedesk.backend.realtime.UserQueue;
 import com.samedesk.backend.user.User;
 import com.samedesk.backend.user.UserRepository;
 import java.nio.charset.StandardCharsets;
@@ -32,7 +34,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Business rules for rooms: create, list, read, join, leave and delete.
+ * Business rules for rooms: create, list, read, edit, renew the invite code, preview an invite, join, leave, remove a
+ * member and delete.
  *
  * Public rooms have no members: anyone enters while there is a free seat, works and leaves
  * (RoomSessionService). Private (invite) rooms keep members: you join once with the invite code and stay
@@ -54,11 +57,16 @@ public class RoomService {
     private static final String CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final int CODE_LENGTH = 8;
 
+    /** Lobby event types (/topic/lobby); a changed room reuses ROOM_UPDATED. */
+    public static final String LOBBY_ROOM_OPENED = "ROOM_OPENED";
+    public static final String LOBBY_ROOM_CLOSED = "ROOM_CLOSED";
+
     private final RoomRepository rooms;
     private final RoomMemberRepository members;
     private final RoomSessionRepository sessions;
     private final UserRepository users;
     private final RoomEventPublisher events;
+    private final UserEventPublisher userEvents;
     private final RaceService race;
     private final GithubLinkRepository githubLinks;
     private final GithubProperties github;
@@ -68,8 +76,8 @@ public class RoomService {
     private final SecureRandom random = new SecureRandom();
 
     public RoomService(RoomRepository rooms, RoomMemberRepository members, RoomSessionRepository sessions,
-                       UserRepository users, RoomEventPublisher events, RaceService race,
-                       GithubLinkRepository githubLinks, GithubProperties github,
+                       UserRepository users, RoomEventPublisher events, UserEventPublisher userEvents,
+                       RaceService race, GithubLinkRepository githubLinks, GithubProperties github,
                        GithubInstallationService githubInstallations, EmailVerificationGate verifiedEmail,
                        Clock clock) {
         this.rooms = rooms;
@@ -77,6 +85,7 @@ public class RoomService {
         this.sessions = sessions;
         this.users = users;
         this.events = events;
+        this.userEvents = userEvents;
         this.race = race;
         this.githubLinks = githubLinks;
         this.github = github;
@@ -118,12 +127,28 @@ public class RoomService {
             requireGithub(userId);
         }
 
-        Room room = rooms.saveAndFlush(new Room(name, request.description(), visibility, inviteCode,
-                maxMembers, userId, clock.instant(), raceEnabled, commitBonus));
+        // An older site sent the theme as "theme:<name>" in the description; it is moved to its own field.
+        String description = blankToNull(request.description());
+        String theme = request.theme();
+        String legacyTheme = RoomTheme.fromLegacyDescription(description);
+        if (legacyTheme != null) {
+            description = null;
+            if (theme == null) {
+                theme = legacyTheme;
+            }
+        }
+        Room room = new Room(name, description, visibility, inviteCode, maxMembers, userId, clock.instant(),
+                raceEnabled, commitBonus);
+        room.useTheme(theme != null ? theme : RoomTheme.DEFAULT);
+        room = rooms.saveAndFlush(room);
         long memberCount = 0;
         if (visibility == RoomVisibility.PRIVATE) {
             members.save(new RoomMember(room.getId(), userId, RoomRole.OWNER, clock.instant(), 0));
             memberCount = 1;
+        }
+        if (visibility == RoomVisibility.PUBLIC) {
+            RoomResponse opened = RoomResponse.of(room, 0, 0, null);
+            AfterCommit.run(() -> events.publishLobby(LOBBY_ROOM_OPENED, opened));
         }
         return RoomResponse.of(room, memberCount, 0, RoomRole.OWNER);
     }
@@ -191,6 +216,63 @@ public class RoomService {
     }
 
     /**
+     * The owner edits the room: name, description, theme, seats, race and commit bonus (null fields stay). Only the
+     * owner (409 NOT_ROOM_OWNER; to a non-member a private room does not exist). Seats may not go below the people
+     * in it now, members of a private room or people inside a public one (409 CAPACITY_BELOW_MEMBERS). Turning the
+     * commit bonus on has the same checks as creating with it. The race keeps its scores when it is turned off (they
+     * show again if it is turned back on within the period). ROOM_UPDATED goes to the room after the commit.
+     */
+    @Transactional
+    public RoomResponse update(UUID userId, UUID roomId, UpdateRoomRequest request) {
+        Room room = rooms.findByIdForUpdate(roomId).orElseThrow(RoomService::notFound);
+        requireOwner(room, userId, "Only the owner can change the room.");
+
+        if (request.name() != null) {
+            String name = request.name().trim();
+            if (name.isEmpty()) {
+                throw new BusinessRuleException("ROOM_NAME_BLANK", "Room name must not be blank.");
+            }
+            room.rename(name);
+        }
+        if (request.description() != null) {
+            room.describe(blankToNull(request.description()));
+        }
+        if (request.theme() != null) {
+            room.useTheme(request.theme());
+        }
+        long memberCount = room.getVisibility() == RoomVisibility.PRIVATE ? members.countByRoomId(roomId) : 0;
+        long inside = sessions.countByRoomIdAndEndedAtIsNull(roomId);
+        if (request.maxMembers() != null) {
+            long taken = room.getVisibility() == RoomVisibility.PRIVATE ? memberCount : inside;
+            if (request.maxMembers() < taken) {
+                throw new BusinessRuleException("CAPACITY_BELOW_MEMBERS",
+                        "The room has " + taken + " people; seats cannot go below that.", Map.of("current", taken));
+            }
+            room.resize(request.maxMembers());
+        }
+        if (request.raceEnabled() != null || request.commitBonusEnabled() != null) {
+            boolean raceOn = request.raceEnabled() != null ? request.raceEnabled() : room.isRaceEnabled();
+            boolean bonusOn = raceOn && (request.commitBonusEnabled() != null
+                    ? request.commitBonusEnabled() : room.isCommitBonusEnabled());
+            if (bonusOn && !room.isCommitBonusEnabled()) {
+                if (!github.linkingConfigured()) {
+                    throw GithubLinkService.notConfigured();
+                }
+                requireGithub(userId);
+            }
+            room.setRace(raceOn, bonusOn);
+        }
+        rooms.flush();
+        RoomUpdatedEvent event = RoomUpdatedEvent.of(room);
+        AfterCommit.run(() -> events.publish(roomId.toString(), RoomUpdatedEvent.TYPE, event));
+        if (room.getVisibility() == RoomVisibility.PUBLIC) {
+            RoomResponse changed = RoomResponse.of(room, 0, inside, null);
+            AfterCommit.run(() -> events.publishLobby(RoomUpdatedEvent.TYPE, changed));
+        }
+        return RoomResponse.of(room, memberCount, inside, RoomRole.OWNER);
+    }
+
+    /**
      * Public room: nothing to join (there are no members), the room is returned as is; entering it is
      * RoomSessionService.enter. Private room: adds the caller as a MEMBER with a desk seat. Joining a room
      * you already belong to changes nothing. A wrong invite code gives ROOM_NOT_FOUND, a full room
@@ -233,7 +315,8 @@ public class RoomService {
         int seat = RoomSessionService.freeSeat(members.findSeats(roomId));
         members.save(new RoomMember(roomId, userId, RoomRole.MEMBER, clock.instant(), seat));
         // After the commit, so clients never hear about a join that was rolled back.
-        MemberJoinedEvent event = new MemberJoinedEvent(roomId, userId, user.getUsername(), RoomRole.MEMBER);
+        MemberJoinedEvent event = new MemberJoinedEvent(roomId, userId, user.getUsername(), RoomRole.MEMBER,
+                user.getDisplayName());
         AfterCommit.run(() -> events.publish(roomId.toString(), MemberJoinedEvent.TYPE, event));
         return RoomResponse.of(room, count + 1, sessions.countByRoomIdAndEndedAtIsNull(roomId), RoomRole.MEMBER);
     }
@@ -247,6 +330,43 @@ public class RoomService {
         String code = normalizeCode(inviteCode);
         Room room = rooms.findByInviteCode(code).orElseThrow(RoomService::notFound);
         return join(userId, room.getId(), code);
+    }
+
+    /**
+     * The owner renews a private room's invite code: the old code stops working at once (joining with it gives
+     * ROOM_NOT_FOUND), members stay. Only the owner (409 NOT_ROOM_OWNER; to a non-member a private room does not
+     * exist). A public room has no code (409 ROOM_NOT_PRIVATE). INVITE_CODE_RENEWED goes to the owner's own queue
+     * after the commit, so their other tabs show the new code.
+     */
+    @Transactional
+    public RoomResponse renewInviteCode(UUID userId, UUID roomId) {
+        Room room = rooms.findByIdForUpdate(roomId).orElseThrow(RoomService::notFound);
+        requireOwner(room, userId, "Only the owner can renew the invite code.");
+        if (room.getVisibility() != RoomVisibility.PRIVATE) {
+            throw new BusinessRuleException("ROOM_NOT_PRIVATE", "A public room has no invite code.");
+        }
+        // The old code is still in the table, so newInviteCode never hands it out again.
+        room.replaceInviteCode(newInviteCode());
+        rooms.flush();
+        InviteCodeRenewedEvent event = new InviteCodeRenewedEvent(roomId, room.getInviteCode());
+        AfterCommit.run(() -> userEvents.publish(UserQueue.ROOMS, userId, InviteCodeRenewedEvent.TYPE, event));
+        return RoomResponse.of(room, members.countByRoomId(roomId), sessions.countByRoomIdAndEndedAtIsNull(roomId),
+                RoomRole.OWNER);
+    }
+
+    /**
+     * What an invite link shows before joining (no sign-in needed): name, theme, members and seats, race and commit
+     * bonus. A code that is malformed, unknown or renewed gives ROOM_NOT_FOUND; a malformed one is refused before
+     * the database is asked. Guessing is slowed per IP (app.rate-limit.read-limits).
+     */
+    @Transactional(readOnly = true)
+    public InvitePreviewResponse invitePreview(String inviteCode) {
+        String code = normalizeCode(inviteCode);
+        if (!isWellFormedCode(code)) {
+            throw notFound();
+        }
+        Room room = rooms.findByInviteCode(code).orElseThrow(RoomService::notFound);
+        return InvitePreviewResponse.of(room, members.countByRoomId(room.getId()));
     }
 
     /**
@@ -273,8 +393,43 @@ public class RoomService {
         members.delete(member);
         race.left(roomId, userId);
 
-        MemberLeftEvent event = new MemberLeftEvent(roomId, userId, user.getUsername(), member.getRole());
+        MemberLeftEvent event = new MemberLeftEvent(roomId, userId, user.getUsername(), member.getRole(),
+                user.getDisplayName());
         AfterCommit.run(() -> events.publish(roomId.toString(), MemberLeftEvent.TYPE, event));
+    }
+
+    /**
+     * The owner removes a member from a private room. Their open visit ends (LEFT_ROOM, so its heartbeat answers
+     * SESSION_NOT_FOUND and entering again is refused as ROOM_NOT_FOUND), their race row goes as on leaving, the
+     * membership is deleted. After the commit MEMBER_REMOVED goes to the room and REMOVED_FROM_ROOM to the removed
+     * person's own queue (they can no longer hear the room). Only the owner (409 NOT_ROOM_OWNER; to a non-member the
+     * room does not exist); the owner cannot remove themselves (409 OWNER_CANNOT_BE_REMOVED). A public room has no
+     * members, and someone who is not a member gives 404 MEMBER_NOT_FOUND.
+     */
+    @Transactional
+    public void removeMember(UUID userId, UUID roomId, UUID memberId) {
+        Room room = rooms.findByIdForUpdate(roomId).orElseThrow(RoomService::notFound);
+        requireOwner(room, userId, "Only the owner can remove members.");
+        if (memberId.equals(room.getOwnerId())) {
+            throw new BusinessRuleException("OWNER_CANNOT_BE_REMOVED", "The owner cannot be removed from the room.");
+        }
+        RoomMember member = room.getVisibility() == RoomVisibility.PRIVATE
+                ? members.findByRoomIdAndUserId(roomId, memberId).orElse(null) : null;
+        if (member == null) {
+            throw new NotFoundException("MEMBER_NOT_FOUND", "This person is not a member of the room.");
+        }
+        String username = users.findById(memberId).map(User::getUsername).orElse(null);
+        sessions.findByRoomIdAndUserIdAndEndedAtIsNull(roomId, memberId)
+                .ifPresent(s -> s.end(SessionEndReason.LEFT_ROOM, clock.instant()));
+        members.delete(member);
+        race.left(roomId, memberId);
+
+        MemberRemovedEvent event = new MemberRemovedEvent(roomId, memberId, username, member.getRole());
+        RemovedFromRoomEvent personal = new RemovedFromRoomEvent(roomId, room.getName());
+        AfterCommit.run(() -> {
+            events.publish(roomId.toString(), MemberRemovedEvent.TYPE, event);
+            userEvents.publish(UserQueue.ROOMS, memberId, RemovedFromRoomEvent.TYPE, personal);
+        });
     }
 
     /**
@@ -286,18 +441,16 @@ public class RoomService {
     @Transactional
     public void delete(UUID userId, UUID roomId) {
         Room room = rooms.findByIdForUpdate(roomId).orElseThrow(RoomService::notFound);
-        if (!room.getOwnerId().equals(userId)) {
-            if (room.getVisibility() == RoomVisibility.PRIVATE && !members.existsByRoomIdAndUserId(roomId, userId)) {
-                throw notFound();
-            }
-            throw new BusinessRuleException("NOT_ROOM_OWNER", "Only the owner can delete the room.");
-        }
+        requireOwner(room, userId, "Only the owner can delete the room.");
         Instant now = clock.instant();
         sessions.findByRoomIdAndEndedAtIsNull(roomId).forEach(s -> s.end(SessionEndReason.LEFT_ROOM, now));
         members.deleteByRoomId(roomId);
         room.markDeleted(now);
         RoomDeletedEvent event = new RoomDeletedEvent(roomId);
         AfterCommit.run(() -> events.publish(roomId.toString(), RoomDeletedEvent.TYPE, event));
+        if (room.getVisibility() == RoomVisibility.PUBLIC) {
+            AfterCommit.run(() -> events.publishLobby(LOBBY_ROOM_CLOSED, event));
+        }
     }
 
     /**
@@ -316,6 +469,20 @@ public class RoomService {
         if (!githubLinks.existsById(userId)) {
             throw GithubLinkService.notLinked();
         }
+    }
+
+    /** 409 NOT_ROOM_OWNER for anyone but the owner; a private room looks missing (404) to a non-member. */
+    private void requireOwner(Room room, UUID userId, String message) {
+        if (!room.getOwnerId().equals(userId)) {
+            if (room.getVisibility() == RoomVisibility.PRIVATE && !members.existsByRoomIdAndUserId(room.getId(), userId)) {
+                throw notFound();
+            }
+            throw new BusinessRuleException("NOT_ROOM_OWNER", message);
+        }
+    }
+
+    private static String blankToNull(String text) {
+        return text == null || text.isBlank() ? null : text.trim();
     }
 
     /** OWNER for the creator, MEMBER for a private room's member, otherwise null. */
@@ -346,6 +513,15 @@ public class RoomService {
         return MessageDigest.isEqual(
                 expected.getBytes(StandardCharsets.UTF_8),
                 normalizeCode(given).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * CODE_LENGTH letters and digits (A-Z, 0-9): the shape of every code the server has made. Not narrowed to
+     * CODE_ALPHABET, so a code made before that alphabet would still be found.
+     */
+    static boolean isWellFormedCode(String code) {
+        return code.length() == CODE_LENGTH
+                && code.chars().allMatch(c -> (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'));
     }
 
     /** Spaces removed, upper case. Locale.ROOT: on a Turkish JVM "i" must not become "İ". */

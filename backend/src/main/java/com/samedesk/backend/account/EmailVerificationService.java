@@ -5,6 +5,7 @@ import com.samedesk.backend.common.error.RateLimitedException;
 import com.samedesk.backend.common.error.UnauthorizedException;
 import com.samedesk.backend.mail.Mailer;
 import com.samedesk.backend.user.User;
+import com.samedesk.backend.user.ExistingEmailRegistrationEvent;
 import com.samedesk.backend.user.UserRegisteredEvent;
 import com.samedesk.backend.user.UserRepository;
 import java.time.Clock;
@@ -64,6 +65,28 @@ public class EmailVerificationService {
     }
 
     /**
+     * Private registration with an address that already has an account (R17): the owner hears about it instead of the
+     * caller. A pending (never verified) account gets a fresh verification link, so registering again also works as
+     * "send the link again". Same per-address mail limit; over it nothing is sent.
+     */
+    @EventListener
+    public void onRegisterAttemptOnExistingEmail(ExistingEmailRegistrationEvent event) {
+        if (!mailer.enabled()) {
+            return;
+        }
+        users.findById(event.userId()).filter(u -> u.getDeletedAt() == null).ifPresent(user -> {
+            if (!mailLimiter.allow(user.getEmail())) {
+                return;
+            }
+            if (user.isRegistrationPending()) {
+                send(user);
+            } else {
+                mailer.sendAfterCommit(mails.registerAttemptOnExistingAccount(user.getEmail(), user.getUsername()));
+            }
+        });
+    }
+
+    /**
      * Mails a new link to the signed-in user's address (older links stop working). 409 EMAIL_ALREADY_VERIFIED,
      * 429 after 3 link mails to the address in an hour, 503 MAIL_DISABLED when e-mail is off.
      */
@@ -85,15 +108,16 @@ public class EmailVerificationService {
     /**
      * Marks the address as proven with a mailed link's token. 409 TOKEN_INVALID when it is unknown, run out, used,
      * or the account's address changed since. Opening a link of an already verified account just uses it up. An
-     * e-mail change link (EmailChangeService) makes its address the account's e-mail instead.
+     * e-mail change link (EmailChangeService) makes its address the account's e-mail instead. The answer says which
+     * kind of link it was (SIGNUP or EMAIL_CHANGE) so the site can show the right message.
      */
     @Transactional
-    public void verify(String token) {
+    public VerifyEmailResponse verify(String token) {
         AccountToken link = links.consumeAny(token, Set.of(AccountTokenPurpose.EMAIL_VERIFY, AccountTokenPurpose.EMAIL_CHANGE))
                 .orElseThrow(EmailVerificationService::invalidToken);
         if (link.getPurpose() == AccountTokenPurpose.EMAIL_CHANGE) {
             emailChange.confirm(link);
-            return;
+            return new VerifyEmailResponse(VerifyEmailResponse.EMAIL_CHANGE);
         }
         User user = users.findById(link.getUserId()).orElseThrow(EmailVerificationService::invalidToken);
         if (!user.getEmail().equals(link.getEmail())) {
@@ -101,6 +125,7 @@ public class EmailVerificationService {
         }
         user.markEmailVerified(clock.instant());
         log.info("email verified user={}", user.getId());
+        return new VerifyEmailResponse(VerifyEmailResponse.SIGNUP);
     }
 
     private void send(User user) {

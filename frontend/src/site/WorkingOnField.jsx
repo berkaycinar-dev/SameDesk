@@ -16,6 +16,7 @@ const WORKING_COPY = {
   get remove() { return t('Sil') },
   get saved() { return t('Kaydedildi.') },
   get removed() { return t('Silindi.') },
+  get failed() { return t('Kaydedilemedi. Tekrar dene.') },
 }
 
 /**
@@ -41,16 +42,26 @@ export default function WorkingOnField({ username, className = '' }) {
     refocus.current = true
     setDraft(null)
   }
+  // sunucuya yazılır (oda arkadaşları görür); yazılamazsa alan açık kalır ve hata okunur
   const submit = (e) => {
     e.preventDefault()
-    save(draft)
-    setSaid(draft.trim() ? WORKING_COPY.saved : WORKING_COPY.removed)
-    close()
+    const value = draft
+    save(value).then(
+      () => {
+        setSaid(value.trim() ? WORKING_COPY.saved : WORKING_COPY.removed)
+        close()
+      },
+      () => setSaid(WORKING_COPY.failed),
+    )
   }
   const remove = () => {
-    save('')
-    setSaid(WORKING_COPY.removed)
-    refocus.current = true
+    save('').then(
+      () => {
+        setSaid(WORKING_COPY.removed)
+        refocus.current = true
+      },
+      () => setSaid(WORKING_COPY.failed),
+    )
   }
 
   let body

@@ -68,7 +68,8 @@ public interface RoomSessionRepository extends JpaRepository<RoomSession, UUID> 
      * people shown). role: OWNER for the room's creator, otherwise MEMBER.
      */
     @Query("""
-            select s.userId as userId, u.username as username,
+            select s.userId as userId, u.username as username, u.displayName as displayName,
+                   u.workingOn as workingOn,
                    case when r.ownerId = s.userId then com.samedesk.backend.room.RoomRole.OWNER
                         else com.samedesk.backend.room.RoomRole.MEMBER end as role,
                    s.startedAt as startedAt, u.avatar as avatar, s.seat as seat, s.status as status,
@@ -86,7 +87,8 @@ public interface RoomSessionRepository extends JpaRepository<RoomSession, UUID> 
      * (session fields are null when not). lastLeftAt: when their last visit ended (away since).
      */
     @Query("""
-            select m.userId as userId, u.username as username, m.role as role, m.seat as seat, u.avatar as avatar,
+            select m.userId as userId, u.username as username, u.displayName as displayName,
+                   u.workingOn as workingOn, m.role as role, m.seat as seat, u.avatar as avatar,
                    m.joinedAt as joinedAt, s.startedAt as startedAt, s.status as status, s.breakSpot as breakSpot,
                    s.breakSlot as breakSlot, s.statusSince as statusSince,
                    (select max(x.endedAt) from RoomSession x where x.roomId = m.roomId and x.userId = m.userId) as lastLeftAt
@@ -100,6 +102,15 @@ public interface RoomSessionRepository extends JpaRepository<RoomSession, UUID> 
 
     /** People inside the room now. */
     long countByRoomIdAndEndedAtIsNull(UUID roomId);
+
+    /** People inside now, per public room that has anyone (the lobby's periodic counts). */
+    @Query("""
+            select s.roomId as roomId, count(s) as total from RoomSession s
+            join Room r on r.id = s.roomId
+            where s.endedAt is null and r.visibility = com.samedesk.backend.room.RoomVisibility.PUBLIC
+            group by s.roomId
+            """)
+    List<RoomMemberRepository.RoomCount> countInsidePublicRooms();
 
     /** People inside now for many rooms in one query. */
     @Query("""
@@ -134,6 +145,12 @@ public interface RoomSessionRepository extends JpaRepository<RoomSession, UUID> 
 
         String getUsername();
 
+        /** Name shown instead of the user name (V29), or null. */
+        String getDisplayName();
+
+        /** The person's "what I am working on" line (V29), or null. */
+        String getWorkingOn();
+
         RoomRole getRole();
 
         Instant getStartedAt();
@@ -160,6 +177,12 @@ public interface RoomSessionRepository extends JpaRepository<RoomSession, UUID> 
         UUID getUserId();
 
         String getUsername();
+
+        /** Name shown instead of the user name (V29), or null. */
+        String getDisplayName();
+
+        /** The person's "what I am working on" line (V29), or null. */
+        String getWorkingOn();
 
         RoomRole getRole();
 

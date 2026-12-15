@@ -49,9 +49,21 @@ public class User {
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
+    // Private registration (V25, R17): cannot sign in until the e-mail link is opened.
+    @Column(name = "registration_pending", nullable = false)
+    private boolean registrationPending;
+
     // Raised to end every access token issued before (V17, TokenVersions).
     @Column(name = "token_version", nullable = false)
     private int tokenVersion;
+
+    // Name shown instead of the user name (V29, Y8); null = the user name is shown.
+    @Column(name = "display_name", length = 160)
+    private String displayName;
+
+    // "What I am working on" line shown to room mates (V29, W8); null = none.
+    @Column(name = "working_on", length = 240)
+    private String workingOn;
 
     // Set by the database trigger; the app never writes it.
     @Column(name = "updated_at", insertable = false, updatable = false)
@@ -100,11 +112,22 @@ public class User {
         return emailVerifiedAt != null;
     }
 
-    /** Marks the current address as proven; keeps the first time when it already was. */
+    /** Marks the current address as proven; keeps the first time when it already was. Ends a pending registration. */
     public void markEmailVerified(Instant at) {
         if (emailVerifiedAt == null) {
             emailVerifiedAt = at;
         }
+        registrationPending = false;
+    }
+
+    /** Registered privately and the e-mail link not opened yet: may not sign in (V25). */
+    public boolean isRegistrationPending() {
+        return registrationPending;
+    }
+
+    /** A private registration: the account waits for its e-mail link. */
+    public void markRegistrationPending() {
+        registrationPending = true;
     }
 
     public int getTokenVersion() {
@@ -143,6 +166,8 @@ public class User {
         // Not a BCrypt hash: no password matches it.
         this.passwordHash = "deleted";
         this.avatar = null;
+        this.displayName = null;
+        this.workingOn = null;
         this.emailVerifiedAt = null;
         this.deletedAt = at;
         this.tokenVersion++;
@@ -156,6 +181,20 @@ public class User {
     /** Sets a new BCrypt hash; the caller signs the user out everywhere. */
     public void changePasswordHash(String passwordHash) {
         this.passwordHash = passwordHash;
+    }
+
+    public String getDisplayName() {
+        return displayName;
+    }
+
+    public String getWorkingOn() {
+        return workingOn;
+    }
+
+    /** ProfileRules checked both; null clears. */
+    void changeProfileLine(String displayName, String workingOn) {
+        this.displayName = displayName;
+        this.workingOn = workingOn;
     }
 
     void changeAvatar(String avatarJson) {

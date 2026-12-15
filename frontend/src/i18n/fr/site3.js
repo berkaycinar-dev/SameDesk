@@ -14,8 +14,6 @@ export default {
   'Ses düzeyi': 'Volume',
   Sessiz: 'Muet',
   'Seçilen mola noktası:': 'Coin pause choisi :',
-  'Seçim şimdilik bu tarayıcıda saklanır. Profiller başkalarına açıldığında geçerli olacak.':
-    'Pour l’instant, le choix est stocké dans ce navigateur. Il s’appliquera quand les profils seront visibles par les autres.',
   'Seçtiğin dil bu tarayıcıda saklanır.': 'Ton choix de langue est stocké dans ce navigateur.',
   Sil: 'Supprimer',
   'Site dili': 'Langue du site',
@@ -73,7 +71,6 @@ export default {
   'Temasını, kaç kişilik olacağını ve kimlerin gireceğini sen seç.':
     'Tu choisis son thème, combien de personnes elle accueille et qui peut entrer.',
   'Test commit’i gönder': 'Envoyer un commit de test',
-  'Tez yazıyorum; pomodoro olmadan olmuyor.': 'J’écris mon mémoire ; impossible sans pomodoro.',
   'Tüm aktif odaları gör': 'Voir toutes les salles actives',
   'Türkçe harf olmaz ({{found}}); yerine {{plain}} yaz.':
     'Pas de lettres spéciales ({{found}}) ; écris {{plain}} à la place.',
@@ -229,8 +226,6 @@ export default {
   Önceki: 'Précédent',
   Öneri: 'Suggestion',
   'Örn. sunum taslağı': 'ex. brouillon de présentation',
-  'Örnek profil: başkalarının profili henüz sunucudan gelmiyor; bu sayfa nasıl görüneceğini gösterir.':
-    'Profil d’exemple : les profils des autres ne viennent pas encore du serveur ; cette page montre à quoi ils ressembleront.',
   Özel: 'Personnalisé',
   'Özel günlük hedef, saat': 'Objectif quotidien personnalisé, heures',
   'Özel haftalık hedef, saat': 'Objectif hebdomadaire personnalisé, heures',
@@ -330,4 +325,10 @@ export default {
     'Suppression…',
   'Hesap silinemedi. Tekrar dene.':
     'Impossible de supprimer le compte. Réessaie.',
+  'Teşekkürler, mesajın bize ulaştı.':
+    'Merci, ton message nous est bien parvenu.',
+  'Mesaj gönderilemedi. Yazdığın burada duruyor, tekrar dene.':
+    'Le message n’a pas pu être envoyé. Ce que tu as écrit est toujours là ; réessaie.',
+  'E-posta adresin değiştirildi.':
+    'Ton adresse e-mail a été modifiée.',
 }

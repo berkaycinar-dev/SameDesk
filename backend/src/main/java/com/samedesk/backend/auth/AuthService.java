@@ -4,6 +4,8 @@ import com.samedesk.backend.common.error.BusinessRuleException;
 import com.samedesk.backend.common.error.UnauthorizedException;
 import com.samedesk.backend.common.observability.SecurityMetrics;
 import com.samedesk.backend.common.ratelimit.LoginAttemptLimiter;
+import com.samedesk.backend.mail.Mailer;
+import com.samedesk.backend.user.ExistingEmailRegistrationEvent;
 import com.samedesk.backend.user.User;
 import com.samedesk.backend.user.UserRegisteredEvent;
 import com.samedesk.backend.user.UserRepository;
@@ -12,6 +14,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.Locale;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -34,9 +38,27 @@ public class AuthService {
     private final SecurityMetrics metrics;
     /** Hash of a throw-away password. Login compares against it when the email is unknown, so timing stays similar. */
     private final String dummyHash;
+    /** app.account.private-registration, only while e-mail is on (R17). */
+    private final boolean privateRegistration;
 
+    /** Open registration (tests). */
     public AuthService(UserRepository users, PasswordEncoder passwordEncoder, TokenService tokens, Clock clock,
             LoginAttemptLimiter loginLimiter, ApplicationEventPublisher events, SecurityMetrics metrics) {
+        this(users, passwordEncoder, tokens, clock, loginLimiter, events, metrics, false);
+    }
+
+    @Autowired
+    public AuthService(UserRepository users, PasswordEncoder passwordEncoder, TokenService tokens, Clock clock,
+            LoginAttemptLimiter loginLimiter, ApplicationEventPublisher events, SecurityMetrics metrics, Mailer mailer,
+            @Value("${app.account.private-registration:false}") boolean privateRegistration) {
+        this(users, passwordEncoder, tokens, clock, loginLimiter, events, metrics,
+                privateRegistration && mailer.enabled());
+    }
+
+    AuthService(UserRepository users, PasswordEncoder passwordEncoder, TokenService tokens, Clock clock,
+            LoginAttemptLimiter loginLimiter, ApplicationEventPublisher events, SecurityMetrics metrics,
+            boolean privateRegistration) {
+        this.privateRegistration = privateRegistration;
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.tokens = tokens;
@@ -75,6 +97,45 @@ public class AuthService {
         return issueTokens(user);
     }
 
+    /** True when register answers 202 without tokens for every address (R17); needs e-mail on. */
+    public boolean privateRegistration() {
+        return privateRegistration;
+    }
+
+    /**
+     * Private registration (R17): the same answer for a new and a registered e-mail, no tokens. A new address gets a
+     * pending account and the verification link (UserRegisteredEvent); a registered one only a mail to its owner
+     * (ExistingEmailRegistrationEvent). The password is hashed on both paths so the timing does not tell them apart
+     * either. The user name stays checked (409 USERNAME_TAKEN): names are public anyway.
+     */
+    @Transactional
+    public void registerPrivately(RegisterRequest request) {
+        requirePasswordFits(request.password());
+        String email = normalizeEmail(request.email());
+        String username = request.username();
+        if (User.isReservedUsername(username) || users.existsByUsernameIgnoreCase(username)) {
+            throw new BusinessRuleException("USERNAME_TAKEN", "This username is already taken.");
+        }
+        String hash = passwordEncoder.encode(request.password());
+        User existing = users.findByEmail(email).orElse(null);
+        if (existing != null) {
+            events.publishEvent(new ExistingEmailRegistrationEvent(existing.getId()));
+            return;
+        }
+        User user = new User(email, username, hash, clock.instant());
+        user.markRegistrationPending();
+        try {
+            user = users.saveAndFlush(user);
+        } catch (DataIntegrityViolationException e) {
+            boolean emailClash = String.valueOf(e.getMostSpecificCause().getMessage()).contains("users_email_key");
+            if (emailClash) {
+                return; // registered a moment ago by someone else: the same answer
+            }
+            throw new BusinessRuleException("USERNAME_TAKEN", "This username is already taken.");
+        }
+        events.publishEvent(new UserRegisteredEvent(user.getId()));
+    }
+
     @Transactional
     public AuthResponse login(LoginRequest request) {
         String email = normalizeEmail(request.email());
@@ -84,7 +145,8 @@ public class AuthService {
         User user = users.findByEmail(email).orElse(null);
         String hash = user != null ? user.getPasswordHash() : dummyHash;
         boolean matches = passwordEncoder.matches(request.password(), hash);
-        if (user == null || !matches) {
+        // A pending private registration (R17) signs in only after its e-mail link: the same answer as a wrong password.
+        if (user == null || !matches || user.isRegistrationPending()) {
             metrics.loginFailed();
             // Same answer for "no such email" and "wrong password": do not leak which emails exist.
             throw new UnauthorizedException("INVALID_CREDENTIALS", "Email or password is wrong.");

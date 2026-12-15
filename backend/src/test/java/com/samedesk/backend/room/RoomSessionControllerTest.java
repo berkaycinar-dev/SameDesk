@@ -124,16 +124,18 @@ class RoomSessionControllerTest {
         when(sessionService.active(ME, ROOM)).thenReturn(List.of(
                 new ActiveMemberResponse(ME, "ada_l", RoomRole.MEMBER, Instant.parse("2026-11-09T10:00:00Z"),
                         "{\"body\":\"female\",\"bangs\":true}", 0, PresenceStatus.BREAK, "sofa", 1,
-                        Instant.parse("2026-11-09T10:05:00Z"), true),
+                        Instant.parse("2026-11-09T10:05:00Z"), true, "Ada Lovelace", "tez taslağı"),
                 // a private room's member who is not inside: away at their seat
                 new ActiveMemberResponse(UUID.randomUUID(), "bob_b", RoomRole.MEMBER,
                         null, null, 1, PresenceStatus.AWAY, null, null,
-                        Instant.parse("2026-11-09T10:01:00Z"), false)));
+                        Instant.parse("2026-11-09T10:01:00Z"), false, null, null)));
 
         mockMvc.perform(get(BASE + "/active"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].userId").value(ME.toString()))
                 .andExpect(jsonPath("$[0].username").value("ada_l"))
+                .andExpect(jsonPath("$[0].displayName").value("Ada Lovelace"))
+                .andExpect(jsonPath("$[0].workingOn").value("tez taslağı"))
                 .andExpect(jsonPath("$[0].role").value("MEMBER"))
                 .andExpect(jsonPath("$[0].startedAt").exists())
                 // the avatar is a JSON object, not a string holding JSON

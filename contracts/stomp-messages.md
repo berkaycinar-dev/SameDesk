@@ -1,15 +1,15 @@
 # STOMP mesaj sözleşmesi
 
-Sürüm 8 · Sahip D · Güncel oda görünürlüğü, kişisel sayaç, heartbeat, yük doğrulaması, oda olayları MEMBER_LEFT, ROOM_DELETED ve token iptali
+Sürüm 11 · Sahip D · Güncel oda görünürlüğü, kişisel sayaç, heartbeat, yük doğrulaması, oda olayları MEMBER_LEFT, ROOM_DELETED, ROOM_UPDATED, MEMBER_REMOVED, kişisel oda kuyruğu (REMOVED_FROM_ROOM, INVITE_CODE_RENEWED), herkese açık oda lobisi `/topic/lobby` (ROOM_OPENED, ROOM_UPDATED, ROOM_CLOSED, ROOM_COUNTS) ve token iptali
 
 ## Bağlantı ve yetki
 
 - WebSocket adresi `/ws`. Yayın ortamında WSS kullanılır. Tarayıcı bağlantıları aynı origin veya `CORS_ORIGINS` içindeki açıkça belirtilen origin üzerinden açılır.
 - İstemci STOMP 1.2 `CONNECT` çerçevesinde `Authorization: Bearer <accessToken>` başlığını gönderir. Token URL'ye yazılmaz. HTTP el sıkışmasından sonra kimlik doğrulanır.
 - REST ve STOMP aynı `JwtDecoder` kullanır. JWT imzası, `iss` ve süre doğrulanır. Kimlik `sub` alanındaki kullanıcı UUID'sidir. Claim ve refresh davranışı [REST sözleşmesinde](openapi.yaml) tanımlanır.
-- Oda kanallarını `RoomAccessChecker.canAccess` tarafından erişimi doğrulanan kullanıcı dinleyebilir. PUBLIC odalar giriş yapmış kullanıcılara, PRIVATE odalar yalnızca üyelere açıktır. Oda kimliği küçük harfli UUID olarak yazılır. Kişisel sayaç için yalnızca `/user/queue/timers` adresi açıktır; kimlik JWT'den gelir. Wildcard, ham `/queue/...`, başka kullanıcı kimliği içeren ve diğer abonelik adresleri reddedilir.
+- Oda kanallarını `RoomAccessChecker.canAccess` tarafından erişimi doğrulanan kullanıcı dinleyebilir. PUBLIC odalar giriş yapmış kullanıcılara, PRIVATE odalar yalnızca üyelere açıktır. Oda kimliği küçük harfli UUID olarak yazılır. Her giriş yapmış kullanıcı `/topic/lobby` lobi kanalına abone olabilir (oda üyeliği gerekmez; yalnızca herkese açık odaların herkese zaten görünen bilgisi gider). Kişisel kanal olarak yalnızca `/user/queue/timers` (sayaç), `/user/queue/points` (puan) ve `/user/queue/rooms` (odadan çıkarılma, davet kodu yenileme) adresleri açıktır; kimlik JWT'den gelir. Wildcard, ham `/queue/...`, başka kullanıcı kimliği içeren ve diğer abonelik adresleri reddedilir.
 - İstemci `CONNECT`, `SUBSCRIBE`, `UNSUBSCRIBE` ve `DISCONNECT` kullanır. Odaya katılma ve oturum heartbeat'i REST üzerinden yapılır. İstemciden `SEND` kabul edilmez.
-- Token süresi dolduğunda açık aboneliğe olay teslimi durur. Sonraki abonelik işlemi de reddedilir. İstemci access token'ı REST üzerinden yenileyip tekrar bağlanır ve abone olur. Üyelik teslim anında yeniden kontrol edilir. Bu kontrolün olumlu sonucu (kişi-oda) en çok 10 saniye hatırlanır (`app.websocket.access-cache-seconds`, 0 = her seferinde sorulur); `MEMBER_LEFT` ve `ROOM_DELETED` yayınında oda için hemen unutulur. Başka yoldan silinen üyelik (hesap silme) en geç bu süre sonunda teslimi keser. Olumsuz sonuç hiç hatırlanmaz, yani yeni katılan beklemez.
+- Token süresi dolduğunda açık aboneliğe olay teslimi durur. Sonraki abonelik işlemi de reddedilir. İstemci access token'ı REST üzerinden yenileyip tekrar bağlanır ve abone olur. Üyelik teslim anında yeniden kontrol edilir. Bu kontrolün olumlu sonucu (kişi-oda) en çok 10 saniye hatırlanır (`app.websocket.access-cache-seconds`, 0 = her seferinde sorulur); `MEMBER_LEFT`, `MEMBER_REMOVED` ve `ROOM_DELETED` yayınında oda için hemen unutulur. Başka yoldan silinen üyelik (hesap silme) en geç bu süre sonunda teslimi keser. Olumsuz sonuç hiç hatırlanmaz, yani yeni katılan beklemez.
 - Token iptali: access token hesabın token sürümünü (`ver`) taşır. "Her yerden çık", şifre değişikliği/sıfırlama ve hesap silme bu sürümü artırır; o cihazdan çıkış (`DELETE /api/v1/auth/sessions/{id}`, diğer cihazlardan çıkış ya da logout) da token'ın oturumunu (`sid`) kapatır ve aynı sonucu doğurur; o andan sonra bağlantıya teslim durur, sonraki `SUBSCRIBE`/`UNSUBSCRIBE` `ERROR` `UNAUTHENTICATED` alır, eski token'la yeni `CONNECT` de reddedilir. İstemci REST'te 401 alıp oturumu kapatır (refresh token'ları da iptal edilmiştir).
 - Hatalı işlemde `ERROR` çerçevesinin `message` başlığı `UNAUTHENTICATED`, `FORBIDDEN` veya `INVALID_FRAME` olur ve bağlantı kapanır.
 
@@ -52,7 +52,8 @@ Odaya erişimi olan kullanıcılar `/topic/rooms/{roomId}/events` adresine abone
     "roomId": "d7aa307f-34e1-4435-bc7f-7338520b552d",
     "userId": "21711231-00d4-4ffc-bc72-c96190465cf3",
     "username": "arda",
-    "role": "MEMBER"
+    "role": "MEMBER",
+    "displayName": "Arda K."
   }
 }
 ```
@@ -96,11 +97,100 @@ Aynı kanal ve aynı zarf (`schemaVersion`, `eventId`, `type`, `roomId`, `occurr
 }
 ```
 
+### ROOM_UPDATED
+
+Sahip odayı düzenledi (`PATCH /api/v1/rooms/{roomId}`). Aynı kanal ve zarf, işlem bittikten sonra yayınlanır. `payload` yeni değerleri taşır; istemci temayı, adı, kapasiteyi ve yarışı ek istek atmadan günceller. Davet kodu taşınmaz.
+
+```json
+{
+  "schemaVersion": 1,
+  "eventId": "9c3e5f1a-2b4d-4e6f-8a0b-1c2d3e4f5a6b",
+  "type": "ROOM_UPDATED",
+  "roomId": "d7aa307f-34e1-4435-bc7f-7338520b552d",
+  "occurredAt": "2026-12-15T12:00:00Z",
+  "payload": {
+    "roomId": "d7aa307f-34e1-4435-bc7f-7338520b552d",
+    "name": "Algoritma gece odası",
+    "description": null,
+    "theme": "cabin",
+    "maxMembers": 6,
+    "raceEnabled": true,
+    "commitBonusEnabled": false
+  }
+}
+```
+
+### MEMBER_REMOVED ve REMOVED_FROM_ROOM
+
+`MEMBER_REMOVED`: sahip özel odanın bir üyesini çıkardı (`DELETE /api/v1/rooms/{roomId}/members/{userId}`). Aynı kanal ve zarf; `payload` `MEMBER_LEFT` ile aynı alanları taşır (`roomId`, `userId`, `username`, `role`). Çıkarılanın açık oturumu `LEFT_ROOM` ile kapanmıştır.
+
+Çıkarılan kişi artık oda kanalını alamaz (teslim anında üyelik yeniden sorulur). Bu yüzden ona kişisel kuyrukta `/user/queue/rooms` ayrıca `REMOVED_FROM_ROOM` gider. Zarf kişisel sayaçla aynıdır (`schemaVersion`, `eventId`, `type`, `userId`, `occurredAt`, `payload`); `payload` `{ "roomId", "roomName" }`. İstemci odadaysa lobiye döner ve kişiye söyler. Bağlı değilse olay kaybolur; sonraki heartbeat `SESSION_NOT_FOUND`, yeniden giriş 404 `ROOM_NOT_FOUND` alır.
+
+```json
+{
+  "schemaVersion": 1,
+  "eventId": "3f2a1b0c-9d8e-4f7a-b6c5-d4e3f2a1b0c9",
+  "type": "REMOVED_FROM_ROOM",
+  "userId": "21711231-00d4-4ffc-bc72-c96190465cf3",
+  "occurredAt": "2026-12-15T12:05:00Z",
+  "payload": {
+    "roomId": "d7aa307f-34e1-4435-bc7f-7338520b552d",
+    "roomName": "Algoritma gece odası"
+  }
+}
+```
+
+### INVITE_CODE_RENEWED
+
+Sahip davetli odanın davet kodunu yeniledi (`POST /api/v1/rooms/{roomId}/invite-code`). Kod yalnızca sahibe görünür; bu yüzden olay oda kanalına değil, yalnız sahibin kişisel kuyruğuna `/user/queue/rooms` gider (sahibin öbür sekmeleri ve cihazları yeni kodu gösterir). Zarf `REMOVED_FROM_ROOM` ile aynıdır; `payload` `{ "roomId", "inviteCode" }`. İşlem bittikten sonra yayınlanır. Eski kod o andan itibaren katılma ve önizlemede 404 `ROOM_NOT_FOUND` alır; üyeler üye kalır.
+
+```json
+{
+  "schemaVersion": 1,
+  "eventId": "7b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e",
+  "type": "INVITE_CODE_RENEWED",
+  "userId": "0b9e8d7c-6a5b-4c3d-9e2f-1a0b9c8d7e6f",
+  "occurredAt": "2026-12-15T12:10:00Z",
+  "payload": {
+    "roomId": "d7aa307f-34e1-4435-bc7f-7338520b552d",
+    "inviteCode": "K7MP3QXA"
+  }
+}
+```
+
+## Lobi
+
+Giriş yapmış her kullanıcı `/topic/lobby` adresine abone olur (oda üyeliği gerekmez; token süresi ve iptali diğer kanallar gibi teslim anında da kontrol edilir). Kanalda yalnızca **herkese açık** odalar bulunur; davetli odalar, davet kodu ve üyelik bilgisi hiçbir zaman gitmez. Zarf oda olaylarıyla aynıdır ama `roomId` yoktur: `schemaVersion`, `eventId`, `type`, `occurredAt`, `payload`.
+
+| Tip | Ne zaman | `payload` |
+| --- | --- | --- |
+| `ROOM_OPENED` | Herkese açık oda kuruldu (işlem bittikten sonra) | REST `RoomResponse` (`myRole` ve `inviteCode` null, `insideCount` 0) |
+| `ROOM_UPDATED` | Sahip herkese açık odayı düzenledi | REST `RoomResponse`, güncel değerlerle |
+| `ROOM_CLOSED` | Herkese açık oda silindi (sahip ya da hesap silme) | `{ "roomId" }` |
+| `ROOM_COUNTS` | Her `app.lobby.publish-interval-ms` (5 sn) içinde, odadaki kişi sayısı değişen odalar | `{ "rooms": [{ "roomId", "insideCount" }] }` |
+
+`ROOM_COUNTS` yalnız fark varsa gönderilir; değişmeyen oda ve değişim olmayan turda mesaj yoktur. Sayısı 0'a düşen oda `insideCount: 0` ile bir kez bildirilir. Lobiyi dinleyen kimse yokken sayım sorgulanmaz; bir dinleyici gelince ilk turda içinde kişi olan her oda gönderilir. Mesajlar kalıcı değildir: istemci abone olduktan sonra `GET /api/v1/rooms` ile listeyi okur ve yeniden bağlanınca bunu tekrarlar.
+
+```json
+{
+  "schemaVersion": 1,
+  "eventId": "c4d5e6f7-0a1b-4c2d-8e3f-4a5b6c7d8e9f",
+  "type": "ROOM_COUNTS",
+  "occurredAt": "2026-12-15T12:15:00Z",
+  "payload": {
+    "rooms": [
+      { "roomId": "d7aa307f-34e1-4435-bc7f-7338520b552d", "insideCount": 3 },
+      { "roomId": "5a9f1c34-8b2d-4d6e-a7c0-9e41d3b6f258", "insideCount": 0 }
+    ]
+  }
+}
+```
+
 ## Aktif katılımcı listesi
 
 Odaya erişimi olan kullanıcılar `/topic/rooms/{roomId}/presence` kanalına abone olur. Odayı dinleyen en az bir abonelik varsa sunucu varsayılan olarak iki saniyede bir tam liste yayınlar. Süre `app.presence.publish-interval-ms` ile ayarlanır. Aynı odayı çok kişi dinlerken liste bir kez okunup odaya yayınlanır. Abone olmayan odalar için liste sorgulanmaz.
 
-Mesaj, oda olaylarıyla aynı zarfı kullanır. `type` alanı `PRESENCE_SNAPSHOT`, `payload` alanı `{ "members": [...] }` olur. Her katılımcıda REST `ActiveMemberResponse` ile aynı alanlar bulunur: `userId`, `username`, `role`, `startedAt`, `avatar`, `seat` (masadaki koltuk, herkeste aynı), `status` (IDLE, FOCUS, BREAK, AWAY), `spot` ve `slot` (moladaki köşe ve köşedeki yer, yalnızca BREAK iken), `statusSince` ve `online`.
+Mesaj, oda olaylarıyla aynı zarfı kullanır. `type` alanı `PRESENCE_SNAPSHOT`, `payload` alanı `{ "members": [...] }` olur. Her katılımcıda REST `ActiveMemberResponse` ile aynı alanlar bulunur: `userId`, `username`, `role`, `startedAt`, `avatar`, `seat` (masadaki koltuk, herkeste aynı), `status` (IDLE, FOCUS, BREAK, AWAY), `spot` ve `slot` (moladaki köşe ve köşedeki yer, yalnızca BREAK iken), `statusSince`, `online`, `displayName` (kullanıcı adı yerine görünen ad, yoksa null) ve `workingOn` ("ne üzerinde çalışıyorum" satırı, yoksa null).
 
 PUBLIC odada yalnızca açık oturumu olan kişiler listelenir; son kişi çıktığında `members` boş dizi olur. PRIVATE odada tüm kalıcı üyeler listelenir. Oturumu olmayan üye listeden silinmez: `online=false`, `status=AWAY`, `startedAt=null`, `spot=null`, `slot=null` olur ve koltuğu korunur. `online=true` olup `status=AWAY` olan biri ise odadaki açık oturumunda manuel olarak uzakta durumunu seçmiştir. Bu yüzden bağlantıda bulunma kararı yalnızca `status` alanından çıkarılmaz.
 
@@ -154,6 +244,34 @@ Frontend entegrasyonu:
 4. Saniyeleri tarayıcıda `endsAt` ve REST `serverTime` değerlerinden hesaplayın. Sunucu her saniye yayın yapmaz. Süre bittiğinde `GET /timer` çağırın; mevcut servis ancak okuma veya komut geldiğinde faz geçişini işler. Bu teslim otomatik arka plan faz geçişi eklemez.
 
 Bu sürümle `TIMER_*` olayları oda `/events` kanalından kişisel kanala taşındı. REST uçları ve DTO'lar aynı kaldı. Eski oda kanalı tüketicileri kişisel sayaç için bu aboneliğe geçmelidir.
+
+## Kişisel puan
+
+`/user/queue/points` aynı kurallarla açılır (kimlik JWT'den, odada olmak gerekmez, başka kullanıcı almaz). Odak bloğu puan kazandırınca, puanı yazan veritabanı işlemi commit olduktan sonra tek `POINTS_AWARDED` olayı gelir. İşlem geri alınırsa (`STALE_VERSION`) olay gönderilmez. Uygun olmayan blok (odada ya da masada değil) ve aynı bloğun tekrarı olay üretmez.
+
+```json
+{
+  "schemaVersion": 1,
+  "eventId": "8b1f0f5e-2a43-4d1e-9a51-0c0b8d1f6b2e",
+  "type": "POINTS_AWARDED",
+  "userId": "21711231-00d4-4ffc-bc72-c96190465cf3",
+  "occurredAt": "2026-11-26T12:25:03Z",
+  "payload": {
+    "pointEventId": "5f0c3e62-7d0b-4c51-a7a4-3f7e3e0f2d11",
+    "kind": "FOCUS_BLOCK",
+    "points": 25,
+    "basePoints": 25,
+    "bonusPoints": 0,
+    "focusSeconds": 1500,
+    "preset": "25-5",
+    "earnedAt": "2026-11-26T12:25:00Z",
+    "totalPoints": 170,
+    "todayPoints": 60
+  }
+}
+```
+
+`earnedAt` bloğun bittiği an, `occurredAt` sunucunun fark ettiği an (blok geç okunduysa farklıdır). `totalPoints` ve `todayPoints` bu puan dahil `GET /api/v1/points/me` ile aynı değerlerdir. Bellek içi broker kaçırılan olayı saklamaz: yeniden bağlanınca `GET /points/me` okuyun.
 
 ## Yerel doğrulama
 

@@ -104,6 +104,32 @@ class AuthRateLimitFilterTest {
     }
 
     @Test
+    void wildcardReadsShareOneCounterSoChangingTheCodeDoesNotReset() throws Exception {
+        RateLimitProperties props = new RateLimitProperties(true, 60, "", 1, Map.of(LOGIN, 2), 0, 900, 0,
+                Map.of("/api/v1/rooms/invite/*", 2));
+        AuthRateLimitFilter filter = new AuthRateLimitFilter(props, new FixedWindowRateLimiter(clock, 60));
+
+        assertThat(run(filter, get("/api/v1/rooms/invite/AAAAAAAA", "1.1.1.1")).getStatus()).isEqualTo(200);
+        assertThat(run(filter, get("/api/v1/rooms/invite/BBBBBBBB", "1.1.1.1")).getStatus()).isEqualTo(200);
+        MockHttpServletResponse third = run(filter, get("/api/v1/rooms/invite/CCCCCCCC", "1.1.1.1"));
+
+        assertThat(third.getStatus()).isEqualTo(429);
+        assertThat(third.getContentAsString()).contains("\"code\":\"RATE_LIMITED\"");
+        // another IP has its own count; other reads and deeper paths are not limited
+        assertThat(run(filter, get("/api/v1/rooms/invite/CCCCCCCC", "2.2.2.2")).getStatus()).isEqualTo(200);
+        for (int i = 0; i < 3; i++) {
+            assertThat(run(filter, get("/api/v1/rooms", "1.1.1.1")).getStatus()).isEqualTo(200);
+            assertThat(run(filter, get("/api/v1/rooms/invite/A/B", "1.1.1.1")).getStatus()).isEqualTo(200);
+        }
+    }
+
+    private static MockHttpServletRequest get(String path, String remoteAddr) {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
+        request.setRemoteAddr(remoteAddr);
+        return request;
+    }
+
+    @Test
     void disabledLetsEverythingThrough() throws Exception {
         AuthRateLimitFilter filter = filter(false, "");
         for (int i = 0; i < 5; i++) {

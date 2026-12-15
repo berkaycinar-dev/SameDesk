@@ -87,11 +87,16 @@ class AuthServiceTest {
 
     @Test
     void registerRejectsTakenUsernameIgnoringCase() {
-        when(users.existsByUsernameIgnoreCase("Ada_L")).thenReturn(true);
+        when(users.existsByUsernameIgnoreCase("ada_l")).thenReturn(true);
 
         assertThatThrownBy(() -> service.register(new RegisterRequest("new@example.com", "Ada_L", "password123")))
                 .isInstanceOfSatisfying(BusinessRuleException.class,
                         e -> assertThat(e.getCode()).isEqualTo("USERNAME_TAKEN"));
+    }
+
+    @Test
+    void registerRequestLowercasesTheUsername() {
+        assertThat(new RegisterRequest("a@b.co", " Ada_L ", "password123").username()).isEqualTo("ada_l");
     }
 
     @Test

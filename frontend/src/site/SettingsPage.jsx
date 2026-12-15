@@ -7,10 +7,11 @@ import { AccountCard, ProfileCard } from './AccountPage'
 import { Field, PasswordInput } from './AuthPages'
 import { deleteAccount, exportAccount } from './auth'
 import { errorText } from './api'
+import { saveMyProfile, useMyProfile } from './profileStore'
 import Notice from './Notice'
 import SettingsNav from './SettingsNav'
 import { GoalDialog } from './GoalPanel'
-import { goalPercent } from './goals'
+import { goalPercent, refreshGoals } from './goals'
 import useNotifyPref from './notify'
 import { useAutoAwayPref } from './autoAway'
 import { AUTO_AWAY_MS } from './roomPresence'
@@ -68,7 +69,7 @@ const SETTINGS_COPY = {
   get privacy() { return t('Gizlilik ve veri') },
   get visibility() { return t('Profilimi kimler görebilir') },
   get visibilityGroup() { return t('Profil görünürlüğü') },
-  get visibilityHint() { return t('Seçim şimdilik bu tarayıcıda saklanır. Profiller başkalarına açıldığında geçerli olacak.') },
+  get visibilityHint() { return t('Oda arkadaşların: aynı özel odanın üyeleri ya da şu an seninle aynı odada olanlar.') },
   visibilityOptions: { get everyone() { return t('Herkes') }, get rooms() { return t('Oda arkadaşlarım') }, get me() { return t('Yalnızca ben') } },
   get hints() { return t('İpuçları') },
   get hintsHint() { return t('Sayfalardaki ilk ziyaret ipuçlarını yeniden göster.') },
@@ -300,6 +301,10 @@ const touchOnly = () => window.matchMedia?.('(hover: none) and (pointer: coarse)
 
 export default function SettingsPage({ start = null, user, onUserChange, onLogout, onDeleted, github = null, onGithubChange, modePref, onModeChange, timer, timerMode, onTimerModeChange, goals, onGoalsChange }) {
   const [goalsOpen, setGoalsOpen] = useState(false)
+  // hedef ilerlemesi sunucunun saydığı odaktan: sayfa açılınca tazelenir
+  useEffect(() => {
+    refreshGoals()
+  }, [])
   const quality = useQuality()
   const shafts = useShaftsPref()
   const roomMotion = useRoomMotionPref()
@@ -364,10 +369,10 @@ export default function SettingsPage({ start = null, user, onUserChange, onLogou
               </h3>
               <div className="account__rows">
                 <Row label={SETTINGS_COPY.daily}>
-                  <GoalValue label={SETTINGS_COPY.daily} minutes={timer.stats.minutes} goal={goals.daily} />
+                  <GoalValue label={SETTINGS_COPY.daily} minutes={goals.todayMinutes ?? timer.stats.minutes} goal={goals.daily} />
                 </Row>
                 <Row label={SETTINGS_COPY.weekly}>
-                  <GoalValue label={SETTINGS_COPY.weekly} minutes={weekOf(timer.history ?? {}).total} goal={goals.weekly} />
+                  <GoalValue label={SETTINGS_COPY.weekly} minutes={goals.weekMinutes ?? weekOf(timer.history ?? {}).total} goal={goals.weekly} />
                 </Row>
               </div>
               <div className="account__actions">
@@ -531,21 +536,13 @@ function KeysCard() {
   )
 }
 
-// shortcut: görünürlük yalnızca bu tarayıcıda; başkasının profili sunucudan gelince sunucuya taşınmalı
-const VISIBILITY_KEY = 'samedesk.profileVisibility'
+// Görünürlük sunucuda (profil, PUT /users/me/profile): başkası /profil/<ad> açınca sunucu buna göre verir ya da vermez.
+const VISIBILITY = { everyone: 'EVERYONE', rooms: 'ROOMMATES', me: 'ONLY_ME' }
 const HINTS_KEY = 'samedesk.seen-hints' // useFirstVisit ile aynı anahtar
 
 // İndirilen veri: sunucunun dışa aktarımı (server) ve bu tarayıcıda kalan, sunucuda olmayan veriler (browser). Tarayıcı
 // tarafında yalnızca kullanıcının kendi içeriği; oturum, jeton ve dönüş adresleri bilerek dışarıda.
 const EXPORT_PREFIXES = ['samedesk.focus-', 'samedesk.avatar', 'samedesk.myroom.', 'samedesk.goals.', 'samedesk.profile']
-
-function readStore(key, fallback) {
-  try {
-    return localStorage.getItem(key) ?? fallback
-  } catch {
-    return fallback
-  }
-}
 
 async function downloadData(user) {
   const server = await exportAccount()
@@ -644,7 +641,11 @@ function DeleteAccountRow({ user, onDeleted }) {
 }
 
 function PrivacyCard({ user, onDeleted }) {
-  const [visibility, setVisibility] = useState(() => readStore(VISIBILITY_KEY, 'everyone'))
+  const profile = useMyProfile(user.id)
+  // kaydedilirken seçilen (sunucu cevap verene kadar), hata metni
+  const [picked, setPicked] = useState(null)
+  const [visError, setVisError] = useState('')
+  const visibility = picked ?? Object.keys(VISIBILITY).find((id) => VISIBILITY[id] === profile?.visibility) ?? null
   const [hintsReset, setHintsReset] = useState(false)
   const [download, setDownload] = useState({})
   const startDownload = async () => {
@@ -657,12 +658,11 @@ function PrivacyCard({ user, onDeleted }) {
     }
   }
   const pickVisibility = (v) => {
-    setVisibility(v)
-    try {
-      localStorage.setItem(VISIBILITY_KEY, v)
-    } catch {
-      /* depolama kapalı: yalnızca bu oturumda */
-    }
+    setPicked(v)
+    setVisError('')
+    saveMyProfile({ visibility: VISIBILITY[v] })
+      .catch((e) => setVisError(errorText(e, t('Kaydedilemedi. Tekrar dene.'))))
+      .finally(() => setPicked(null))
   }
   const resetHints = () => {
     try {
@@ -679,10 +679,10 @@ function PrivacyCard({ user, onDeleted }) {
         {SETTINGS_COPY.privacy}
       </h3>
       <div className="account__rows">
-        <Row label={SETTINGS_COPY.visibility} hint={SETTINGS_COPY.visibilityHint} stack>
-          <div className="mode-choice settings__wrap" role="group" aria-label={SETTINGS_COPY.visibilityGroup}>
+        <Row label={SETTINGS_COPY.visibility} hint={visError ? <span className="form-error" role="alert">{visError}</span> : SETTINGS_COPY.visibilityHint} stack>
+          <div className="mode-choice settings__wrap" role="group" aria-label={SETTINGS_COPY.visibilityGroup} aria-busy={picked != null || !profile}>
             {Object.entries(SETTINGS_COPY.visibilityOptions).map(([id, label]) => (
-              <button key={id} type="button" aria-pressed={visibility === id} onClick={() => pickVisibility(id)}>
+              <button key={id} type="button" aria-pressed={visibility === id} disabled={!profile || picked != null} onClick={() => pickVisibility(id)}>
                 {label}
               </button>
             ))}

@@ -9,6 +9,7 @@ import java.util.UUID;
  * myRole: OWNER for the creator, MEMBER for a private room's member, otherwise null.
  * raceEnabled: the room has a score race (standings: GET /rooms/{roomId}/race).
  * commitBonusEnabled: commits count in the race; entering needs a linked GitHub (409 GITHUB_NOT_LINKED).
+ * theme: the scene the room is drawn with (RoomTheme.ALLOWED).
  */
 public record RoomResponse(
         UUID id,
@@ -23,12 +24,13 @@ public record RoomResponse(
         String inviteCode,
         Instant createdAt,
         boolean raceEnabled,
-        boolean commitBonusEnabled) {
+        boolean commitBonusEnabled,
+        String theme) {
 
     static RoomResponse of(Room room, long memberCount, long insideCount, RoomRole myRole) {
         String code = myRole == RoomRole.OWNER ? room.getInviteCode() : null;
         return new RoomResponse(room.getId(), room.getName(), room.getDescription(), room.getVisibility(),
                 room.getMaxMembers(), memberCount, insideCount, room.getOwnerId(), myRole, code, room.getCreatedAt(),
-                room.isRaceEnabled(), room.isCommitBonusEnabled());
+                room.isRaceEnabled(), room.isCommitBonusEnabled(), room.getTheme());
     }
 }

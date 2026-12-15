@@ -9,6 +9,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -60,6 +61,32 @@ public class RoomController {
     @GetMapping("/{roomId}")
     public RoomResponse get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID roomId) {
         return roomService.get(userId(jwt), roomId);
+    }
+
+    /** The owner edits the room (null fields stay). */
+    @PatchMapping("/{roomId}")
+    public RoomResponse update(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID roomId,
+                               @Valid @RequestBody UpdateRoomRequest request) {
+        return roomService.update(userId(jwt), roomId, request);
+    }
+
+    /** The owner removes a member from a private room. */
+    @DeleteMapping("/{roomId}/members/{userId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeMember(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID roomId, @PathVariable UUID userId) {
+        roomService.removeMember(userId(jwt), roomId, userId);
+    }
+
+    /** The owner renews a private room's invite code; the old code stops working. */
+    @PostMapping("/{roomId}/invite-code")
+    public RoomResponse renewInviteCode(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID roomId) {
+        return roomService.renewInviteCode(userId(jwt), roomId);
+    }
+
+    /** What an invite link shows before joining. Open without sign-in (SecurityConfig), limited per IP. */
+    @GetMapping("/invite/{code}")
+    public InvitePreviewResponse invitePreview(@PathVariable String code) {
+        return roomService.invitePreview(code);
     }
 
     @PostMapping("/{roomId}/join")

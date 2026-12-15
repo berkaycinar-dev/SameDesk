@@ -1,8 +1,9 @@
 // Hesaplar: backend'de (contracts/openapi.yaml, tag "auth"). Kayıt, giriş, çıkış, oturum, e-posta doğrulama ve
-// şifre sıfırlama API'den; token'lar api.js'te saklanır. Görünen ad backend'de yok, bu tarayıcıda kalır.
+// şifre sıfırlama API'den; token'lar api.js'te saklanır. Görünen ad sunucuda (profil, profileStore.js).
 
 import { ApiError, api, clearSession, errorText, readSession, writeSession } from './api'
 import { displayNameProblem, usernameProblem } from './nameRules'
+import { forgetMyProfile, saveMyProfile } from './profileStore'
 
 export { DISPLAY_NAME_MAX, USERNAME_COPY } from './nameRules'
 import { lower, t } from '../i18n/index.js'
@@ -28,8 +29,8 @@ export function passwordProblem(password) {
   return t('Şifre şu koşulları sağlamalı: {{join}}.', { join: missing.map((r) => lower(r.label)).join(', ') })
 }
 
-// Görünen ad backend'de yok: kullanıcı kimliğine bağlı olarak bu tarayıcıda tutulur. Başka
-// tarayıcıda ilk girişte kullanıcı adı görünür.
+// Eski sürümün bu tarayıcıda tuttuğu görünen adlar: sunucuda ad yoksa geçici olarak okunur, girişte sunucuya bir
+// kez taşınıp silinir (profileStore.syncLegacyProfile). Kayıtta sunucuya yazılamazsa ad da buraya düşer.
 const NAMES_KEY = 'samedesk.display-names'
 const LAST_LOGIN_KEY = 'samedesk.last-login'
 
@@ -52,7 +53,7 @@ function saveName(userId, displayName) {
 
 // Sayfaların kullandığı kullanıcı: { id, displayName, username, email, emailVerified }. emailVerified alanından
 // önce kaydedilmiş oturumda alan yoktur: bilinmiyor sayılır (uyarı çıkmaz), refreshUser sunucudan okuyunca dolar.
-const toUser = (u) => ({ id: u.id, username: u.username, email: u.email, createdAt: u.createdAt ?? null, emailVerified: u.emailVerified ?? null, displayName: readNames()[u.id] || u.username })
+const toUser = (u) => ({ id: u.id, username: u.username, email: u.email, createdAt: u.createdAt ?? null, emailVerified: u.emailVerified ?? null, displayName: u.displayName || readNames()[u.id] || u.username })
 
 /** Son hatırlanan giriş e-postası; yoksa boş. */
 export function lastLoginId() {
@@ -100,9 +101,15 @@ export async function register({ displayName, username, email, password }) {
       auth: false,
       body: { email: email.trim().toLowerCase(), username, password },
     })
-    saveName(auth.user.id, displayName.trim())
     writeSession(auth, true)
-    return { user: toUser(auth.user) }
+    try {
+      const p = await saveMyProfile({ displayName: displayName.trim() })
+      return { user: keepUser({ ...auth.user, displayName: p.displayName }) }
+    } catch {
+      // hesap açıldı, ad yazılamadı: bu tarayıcıda kalır, sonraki girişte sunucuya taşınır
+      saveName(auth.user.id, displayName.trim())
+      return { user: toUser(auth.user) }
+    }
   } catch (e) {
     if (e instanceof ApiError && REGISTER_CODES[e.code]) return { error: REGISTER_CODES[e.code] }
     if (e instanceof ApiError && e.code === 'VALIDATION_ERROR' && Object.keys(e.fieldErrors).length) {
@@ -137,24 +144,36 @@ export async function login(identifier, password, remember = true) {
 export function logout() {
   const session = readSession()
   clearSession()
+  forgetMyProfile()
   if (session) {
     api('/api/v1/auth/logout', { method: 'POST', auth: false, body: { refreshToken: session.refreshToken } }).catch(() => {})
   }
 }
 
 // ---------- görünen ad ----------
-// Backend'de görünen ad yok: bu tarayıcıda değişir. Kullanıcı adı sunucuda (changeUsername).
+// Sunucuda (PUT /users/me/profile); oda arkadaşları da görür. Kullanıcı adı ayrı uçta (changeUsername).
 
-/** Görünen ad (bu tarayıcıda). Dönüş: { user } ya da { error } */
-export function updateProfile({ displayName }) {
+/** Görünen adı sunucuya yazar. Dönüş: { user } ya da { error } (alan hataları ya da form). */
+export async function updateProfile({ displayName }) {
   const session = readSession()
   if (!session) return { error: { form: t('Oturum bulunamadı; yeniden giriş yap.') } }
   const errors = {}
   const nameErr = displayNameProblem(displayName)
   if (nameErr) errors.displayName = nameErr
   if (Object.keys(errors).length) return { error: errors }
-  saveName(session.user.id, displayName.trim())
-  return { user: toUser(session.user) }
+  try {
+    const p = await saveMyProfile({ displayName: displayName.trim() })
+    return { user: keepUser({ ...session.user, displayName: p.displayName }) }
+  } catch (e) {
+    if (e instanceof ApiError && e.fieldErrors?.displayName) return { error: { displayName: e.fieldErrors.displayName } }
+    return { error: { form: errorText(e, t('Kaydedilemedi. Tekrar dene.')) } }
+  }
+}
+
+/** Sunucuda kaydedilmiş görünen adı oturumdaki kullanıcıya yazar (Profil düzenleyici). Dönüş: kullanıcı. */
+export function applyDisplayName(displayName) {
+  const session = readSession()
+  return session ? keepUser({ ...session.user, displayName }) : null
 }
 
 // ---------- e-posta doğrulama ----------
@@ -226,6 +245,7 @@ export async function deleteAccount(password) {
   const session = readSession()
   await api('/api/v1/users/me/delete', { method: 'POST', body: { password } })
   clearSession()
+  forgetMyProfile()
   try {
     if (session) {
       const names = readNames()

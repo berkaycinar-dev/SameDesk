@@ -3,28 +3,23 @@
 
 import { THEMES } from '../rooms/themes'
 import { api } from './api'
+import { normalizeCode, previewFromApi } from './invite'
+import { roomThemeOf } from './roomSettings'
 
 const JOINED_PREFIX = 'samedesk.joined.'
 const MAX_JOINED = 20
-const DEFAULT_THEME = 'library'
 // Backend'in kişi sınırı (CreateRoomRequest.maxMembers).
 export const MIN_MEMBERS = 2
 export const MAX_MEMBERS = 10
-
-// Tema backend'de ayrı alan değil. Prototipte odanın açıklamasında "theme:<ad>" olarak taşınır;
-// böylece odayı açan herkes aynı temayı görür. Backend'e tema alanı gelince burası değişir.
-const THEME_PREFIX = 'theme:'
-const themeOf = (description) => {
-  const name = description?.startsWith(THEME_PREFIX) ? description.slice(THEME_PREFIX.length).trim() : ''
-  return THEMES[name] ? name : DEFAULT_THEME
-}
 
 /** Sunucudaki oda (RoomResponse) → sitenin oda biçimi. */
 export function fromApi(r) {
   return {
     id: r.id,
     name: r.name,
-    theme: themeOf(r.description),
+    // tema sunucuda ayrı alan (RoomResponse.theme); eski sunucu açıklamada "theme:<ad>" taşırdı
+    theme: roomThemeOf(r, THEMES),
+    description: r.description && !r.description.startsWith('theme:') ? r.description : '',
     capacity: r.maxMembers,
     access: r.visibility === 'PRIVATE' ? 'invite' : 'public',
     code: r.inviteCode ?? undefined,
@@ -71,7 +66,7 @@ export async function createRoom({ name, theme, capacity, access, race = false, 
     method: 'POST',
     body: {
       name,
-      description: THEME_PREFIX + theme,
+      theme,
       visibility: access === 'invite' ? 'PRIVATE' : 'PUBLIC',
       maxMembers: Math.max(MIN_MEMBERS, Math.min(MAX_MEMBERS, capacity)),
       raceEnabled: race === true,
@@ -81,6 +76,17 @@ export async function createRoom({ name, theme, capacity, access, race = false, 
   })
   return fromApi(r)
 }
+
+/**
+ * Odanın ayarlarını değiştirir (yalnızca sahibi). patch: değişen alanlar (roomSettings.settingsPatch).
+ * Dönüş: sitenin oda biçimi. Hata: ApiError (CAPACITY_BELOW_MEMBERS, GITHUB_NOT_LINKED, NOT_ROOM_OWNER).
+ */
+export async function updateRoom(roomId, patch) {
+  return fromApi(await api(`/api/v1/rooms/${roomId}`, { method: 'PATCH', body: patch }))
+}
+
+/** Sahip, davetli odanın bir üyesini çıkarır. Çıkarılanın oturumu kapanır. */
+export const removeMember = (roomId, userId) => api(`/api/v1/rooms/${roomId}/members/${userId}`, { method: 'DELETE' })
 
 /** Odaya üye olur (zaten üyeysen bir şey değişmez). Davetli oda için davet kodu gerekir. */
 export async function joinRoom(room, code) {
@@ -95,6 +101,22 @@ export async function joinRoom(room, code) {
 export async function joinRoomByCode(code) {
   const r = await api('/api/v1/rooms/join-by-code', { method: 'POST', body: { inviteCode: normalizeCode(code) } })
   return fromApi(r)
+}
+
+/**
+ * Sahip davetli odanın davet kodunu yeniler: eski kod ve bağlantı hemen geçersiz olur, üyeler kalır.
+ * Dönüş: sitenin oda biçimi (yeni kodla). Hata: ApiError (NOT_ROOM_OWNER, ROOM_NOT_PRIVATE).
+ */
+export async function renewInviteCode(roomId) {
+  return fromApi(await api(`/api/v1/rooms/${roomId}/invite-code`, { method: 'POST' }))
+}
+
+/**
+ * Davet bağlantısının önizlemesi (oturum gerekmez): { name, theme, members, capacity, full, race, commitBonus }.
+ * Üye listesi, oda kimliği ya da sahip dönmez. Hata: ApiError (ROOM_NOT_FOUND: kod yok ya da yenilenmiş, RATE_LIMITED).
+ */
+export async function fetchInvitePreview(code) {
+  return previewFromApi(await api(`/api/v1/rooms/invite/${encodeURIComponent(code)}`, { auth: false }))
 }
 
 // Odada bulunma (room_sessions): girince oturum açılır, açıkken düzenli "buradayım" denir,
@@ -190,15 +212,6 @@ export function forgetJoin(user, roomId) {
   write(JOINED_PREFIX + user.username, next)
   return next
 }
-
-// Kodlar yalnızca A-Z, 0-9 ve tire içerir; Türkçe harfler karşılığına çevrilir (ş → S), böylece
-// hangi klavyeyle yazılırsa yazılsın aynı kod eşleşir.
-const TR_MAP = { Ç: 'C', Ğ: 'G', İ: 'I', I: 'I', Ö: 'O', Ş: 'S', Ü: 'U' }
-export const normalizeCode = (code) =>
-  code
-    .trim()
-    .toLocaleUpperCase('tr')
-    .replace(/[ÇĞİIÖŞÜ]/g, (c) => TR_MAP[c])
 
 /** Davet kodu kontrolü: büyük/küçük harf, Türkçe harf ve baştaki/sondaki boşluk önemsenmez. */
 export const codeMatches = (room, code) => !!room.code && normalizeCode(room.code) === normalizeCode(code)

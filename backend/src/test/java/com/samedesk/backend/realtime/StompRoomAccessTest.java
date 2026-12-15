@@ -183,8 +183,57 @@ class StompRoomAccessTest {
     }
 
     @Test
+    void personalPointsQueueIsOpenLikeTheTimerQueue() {
+        when(rooms.canAccess(USER_ID, ROOM_ID)).thenReturn(false);
+        subscribe("/user/queue/points");
+        Message<?> event = queueEvent("/queue/points", SESSION_ID, "/user/queue/points");
+        assertThat(access.authorizeDelivery(event)).isSameAs(event);
+
+        // A points delivery must arrive on the points queue of this session, not under another queue's name.
+        assertThat(access.authorizeDelivery(queueEvent("/queue/timers", SESSION_ID, "/user/queue/points"))).isNull();
+        assertThat(access.authorizeDelivery(queueEvent("/queue/points", "another-session", "/user/queue/points")))
+                .isNull();
+    }
+
+    @Test
+    void personalRoomsQueueReachesSomeoneWhoLostTheRoom() {
+        // Removed from a private room: the room channel is closed to them, their own queue is not.
+        when(rooms.canAccess(USER_ID, ROOM_ID)).thenReturn(false);
+        subscribe("/user/queue/rooms");
+        Message<?> event = queueEvent("/queue/rooms", SESSION_ID, "/user/queue/rooms");
+        assertThat(access.authorizeDelivery(event)).isSameAs(event);
+        assertThat(access.authorizeDelivery(queueEvent("/queue/rooms", "another-session", "/user/queue/rooms")))
+                .isNull();
+    }
+
+    @Test
+    void lobbyIsOpenToEverySignedInUserWithoutRoomMembership() {
+        when(rooms.canAccess(USER_ID, ROOM_ID)).thenReturn(false);
+        subscribe("/topic/lobby");
+        SimpMessageHeaderAccessor headers = SimpMessageHeaderAccessor.create(SimpMessageType.MESSAGE);
+        headers.setSessionId(SESSION_ID);
+        headers.setDestination("/topic/lobby");
+        Message<?> event = MessageBuilder.createMessage(new byte[0], headers.getMessageHeaders());
+        assertThat(access.authorizeDelivery(event)).isSameAs(event);
+
+        // A revoked or expired token stops lobby delivery like any other channel.
+        when(clock.instant()).thenReturn(EXPIRY);
+        assertThat(access.authorizeDelivery(event)).isNull();
+        assertThatThrownBy(() -> subscribe("/topic/lobby"))
+                .isInstanceOf(org.springframework.security.authentication.BadCredentialsException.class);
+    }
+
+    @Test
+    void lobbyLookalikesAreRefused() {
+        for (String destination : new String[] {"/topic/lobby/x", "/topic/lobby/events", "/topic/*", "/topic/**",
+                "/topic/lobbyx", "/topic/Lobby", "/topic/rooms/*/events"}) {
+            assertThatThrownBy(() -> subscribe(destination)).isInstanceOf(AccessDeniedException.class);
+        }
+    }
+
+    @Test
     void rejectsRawQueuesUserIdsWildcardsAndOtherPersonalChannels() {
-        for (String destination : new String[] {"/queue/timers", "/queue/timers-user" + SESSION_ID,
+        for (String destination : new String[] {"/queue/timers", "/queue/points", "/queue/timers-user" + SESSION_ID,
                 "/user/" + USER_ID + "/queue/timers", "/user/queue/**", "/user/queue/notifications"}) {
             assertThatThrownBy(() -> subscribe(destination)).isInstanceOf(AccessDeniedException.class);
         }
@@ -205,9 +254,13 @@ class StompRoomAccessTest {
     }
 
     private Message<?> timerEvent(String queueSession, String originalDestination) {
+        return queueEvent("/queue/timers", queueSession, originalDestination);
+    }
+
+    private Message<?> queueEvent(String queue, String queueSession, String originalDestination) {
         SimpMessageHeaderAccessor headers = SimpMessageHeaderAccessor.create(SimpMessageType.MESSAGE);
         headers.setSessionId(SESSION_ID);
-        headers.setDestination("/queue/timers-user" + queueSession);
+        headers.setDestination(queue + "-user" + queueSession);
         headers.setNativeHeader(SimpMessageHeaderAccessor.ORIGINAL_DESTINATION, originalDestination);
         return MessageBuilder.createMessage(new byte[0], headers.getMessageHeaders());
     }

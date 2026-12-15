@@ -75,6 +75,15 @@ tags:
       **Deleting.** Only the owner deletes a room (`DELETE /api/v1/rooms/{roomId}`; 409 `NOT_ROOM_OWNER`
       otherwise). Memberships go with it, past visits stay as history (soft delete); `ROOM_DELETED` is published so people inside go back.
 
+      **Managing.** The owner edits the room (`PATCH /api/v1/rooms/{roomId}`: name, description, theme,
+      seats, race, commit bonus; `ROOM_UPDATED` is published) and removes members of a private room
+      (`DELETE /api/v1/rooms/{roomId}/members/{userId}`; `MEMBER_REMOVED` to the room, `REMOVED_FROM_ROOM`
+      to the removed person). The owner cannot leave or be removed; visibility does not change.
+
+      **Theme.** `theme` is the scene the room is drawn with, one of `RoomTheme` (default `library`). Older
+      sites sent it inside the description as `theme:<name>`; a create request like that has it moved to
+      `theme` and the description cleared.
+
       **Roles (not in the JWT).** `OWNER` (the creator, `ownerId`) and `MEMBER` (a private room's member).
       The owner sees the invite code; members do not. Roles are read from the database on every check,
       so a change applies at once. D's STOMP checks call `RoomAccessChecker` (`canAccess`: any public
@@ -98,6 +107,14 @@ tags:
       Every session is kept as a row; time spent and points are computed from them.
       `RoomAccessChecker.hasActiveSession` tells D's real-time side whether a user is inside a room.
 
+  - name: feedback
+    description: |
+      Messages from the help page's feedback form. Signed-in people only (an anonymous form would be a spam door).
+      A message is 10 to 1000 characters (trimmed), with an optional category (`idea`, `bug`, `other`) and the page the
+      person was on (up to 60 characters). Limits: 10 requests a minute per IP, and 5 messages per person per hour
+      (429 with `Retry-After`). Messages are free text, so they are personal data: they are in `GET /users/me/export`
+      (`feedback`), deleted with the account, and deleted by themselves after 365 days
+      (`app.retention.feedback-days`).
   - name: users
     description: |
       The signed-in user's profile and account.
@@ -110,7 +127,10 @@ tags:
       `MAIL_DISABLED` on these endpoints) nothing is blocked. Resetting the password through a mailed link also
       verifies the e-mail.
 
-      **User name.** `PUT /users/me/username` (same rule as registration; someone else's name, ignoring case:
+      **User name.** One rule for sign-up and `PUT /users/me/username`: 3-20 characters, letters a-z, digits and
+      underscore. The server lowercases the name before checking and storing it (`Ada_L` becomes `ada_l`), so upper
+      case in the request is accepted. Names created before this rule (up to 30 characters, upper case) keep working
+      and stay as they are; only a new sign-up or a change must follow the rule. Someone else's name, ignoring case:
       409 `USERNAME_TAKEN`; changing only the case of one's own name is allowed). `GET /users/username-availability`
       is public (sign-up form), limited to 30 requests per minute per IP. Room members see a new name on their
       next presence refresh; the `username` claim of older access tokens stays old until the next refresh.
@@ -132,7 +152,7 @@ tags:
 
       **Data export.** `GET /users/me/export` returns everything kept about the caller as one JSON file
       (`Content-Disposition: attachment`): profile, rooms created (also deleted ones), memberships, room visits, focus
-      history, points, race scores, timer, GitHub link, credited commits and signed-in devices. Secrets (password hash, token hashes,
+      history, points, race scores, timer, GitHub link, credited commits, preferences, feedback messages and signed-in devices. Secrets (password hash, token hashes,
       the stored GitHub token) are never in it. 5 requests per minute per IP.
 
       **Password.** `PUT /users/me/password` needs the current password (wrong: 409 `WRONG_PASSWORD`; the
@@ -310,10 +330,21 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AuthResponse"
+        "202":
+          description: |
+            Only with private registration on (server setting REGISTER_PRIVATE=true and e-mail on). The same answer
+            for a new and an already registered e-mail, so the endpoint does not tell which addresses have an account;
+            no tokens. A new address gets a verification link and its account cannot sign in until the link is opened
+            (login answers INVALID_CREDENTIALS until then); a registered address gets a mail to its owner. The client
+            shows "check your e-mail" and signs in after the link (`/auth/email/verify`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterAcceptedResponse"
         "400":
           $ref: "#/components/responses/ValidationError"
         "409":
-          description: Email or username is already taken, or the password is longer than 72 bytes (`code` is EMAIL_TAKEN, USERNAME_TAKEN or PASSWORD_TOO_LONG).
+          description: Email or username is already taken, or the password is longer than 72 bytes (`code` is EMAIL_TAKEN, USERNAME_TAKEN or PASSWORD_TOO_LONG). With private registration EMAIL_TAKEN never comes.
           content:
             application/problem+json:
               schema:
@@ -385,7 +416,7 @@ paths:
       tags: [auth]
       operationId: refreshToken
       summary: Exchange a refresh token for a new token pair
-      description: The old refresh token stops working after this call. Using an already-used token again revokes all refresh tokens of that user, except within 10 seconds of its first use (a parallel refresh from another tab): that call only gets 401 and nothing is revoked.
+      description: "The old refresh token stops working after this call. Using an already-used token again revokes all refresh tokens of that user, except within 10 seconds of its first use (a parallel refresh from another tab): that call only gets 401 and nothing is revoked."
       security: []
       requestBody:
         required: true
@@ -591,7 +622,8 @@ paths:
       description: |
         Works signed out too (the link may be opened on another device). The token is the part after `#token=`.
         Valid only while the address it was sent to is still the account's e-mail. For an e-mail change link
-        (`POST /users/me/email`) the new address becomes the account's e-mail, verified.
+        (`POST /users/me/email`) the new address becomes the account's e-mail, verified. The answer's `purpose`
+        is `SIGNUP` (verification link) or `EMAIL_CHANGE` (change link), so the page can show the right message.
       security: []
       requestBody:
         required: true
@@ -600,8 +632,12 @@ paths:
             schema:
               $ref: "#/components/schemas/VerifyEmailRequest"
       responses:
-        "204":
-          description: E-mail verified
+        "200":
+          description: E-mail verified (or the new address confirmed); `purpose` says which kind of link it was
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerifyEmailResponse"
         "400":
           $ref: "#/components/responses/ValidationError"
         "409":
@@ -681,7 +717,7 @@ paths:
       tags: [users]
       operationId: usernameAvailability
       summary: Is this user name still free?
-      description: Public (sign-up form). Case is ignored, like the uniqueness rule. 30 requests per minute per IP.
+      description: Public (sign-up form). Case is ignored, like the uniqueness rule; the answer carries the lowercased name. 30 requests per minute per IP.
       security: []
       parameters:
         - name: username
@@ -689,7 +725,7 @@ paths:
           required: true
           schema:
             type: string
-            pattern: "^[A-Za-z0-9_]{3,30}$"
+            pattern: "^[A-Za-z0-9_]{3,20}$"
       responses:
         "200":
           description: Whether the name is free
@@ -867,6 +903,286 @@ paths:
                 detail: Avatar values are text (at most 40 characters) or true/false.
                 code: INVALID_AVATAR
 
+  /api/v1/users/me/preferences:
+    get:
+      tags: [users]
+      operationId: getMyPreferences
+      summary: The signed-in user's saved preferences
+      description: |
+        One JSON document per user (room settings, language, theme, ...), so a setting follows the person to another
+        device. Nothing saved yet: `{"preferences": {}, "updatedAt": null}`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The saved document
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PreferencesResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+    put:
+      tags: [users]
+      operationId: replaceMyPreferences
+      summary: Replace the signed-in user's preferences
+      description: |
+        The body is the whole new document (what was saved before is gone, there is no merge). It must be a JSON
+        object of at most 16 KB (compact JSON, UTF-8) and 8 levels of nesting. Key names are free; the frontend owns
+        them. Counts as a write for the per-user write limit (429).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Preferences"
+      responses:
+        "200":
+          description: Saved; the stored document and the save time
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PreferencesResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          description: Not an object, too large or nested too deep (`code` is INVALID_PREFERENCES).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 409
+                title: Business rule violated
+                detail: Preferences must be a JSON object.
+                code: INVALID_PREFERENCES
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/feedback:
+    post:
+      tags: [feedback]
+      operationId: sendFeedback
+      summary: Send a feedback message
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeedbackRequest"
+      responses:
+        "201":
+          description: Stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedbackResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/users/me/profile:
+    get:
+      tags: [users]
+      operationId: getMyProfile
+      summary: The signed-in user's profile
+      description: |
+        Display name, about text, accent, featured badges, block order, hidden blocks, the "what I am working on"
+        line and who may see the profile. Never saved: the defaults with `updatedAt: null` (the site then moves what
+        an older version kept in the browser to the server once).
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+    put:
+      tags: [users]
+      operationId: updateMyProfile
+      summary: Change the signed-in user's profile
+      description: |
+        Only the fields sent change; a field left out or null keeps its value. `""` clears a text (`displayName`:
+        the user name is shown again). Limits are the site's: display name 40 visible characters (an emoji is one),
+        about text 160 and working-on line 60 characters, at most 3 featured badges. Room mates see the display name
+        and the working-on line in the room list (`ActiveMemberResponse`). Counts as a write for the per-user write
+        limit (429).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProfileRequest"
+      responses:
+        "200":
+          description: Saved; the whole profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          description: A value breaks a rule (`code` INVALID_PROFILE, `field` names it).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 409
+                title: Business rule violated
+                detail: About text may be at most 160 characters.
+                code: INVALID_PROFILE
+                field: bio
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/users/me/stats:
+    get:
+      tags: [users]
+      operationId: getMyStats
+      summary: The signed-in user's focus history
+      description: |
+        Focus seconds per day that the server counted itself from room visits (every room, any timer) and credited
+        pomodoros per day, for the profile calendar, charts and streaks. Nothing comes from the browser: a day the
+        server saw nothing of is simply missing from `days`. Days are calendar days in `zone` (Europe/Istanbul).
+        Without parameters the last 182 days up to today; with one bound the other is 182 days away. Range totals and
+        `bestDay` cover [from, to]; streaks and all-time totals the whole history.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: The history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatsResponse"
+        "400":
+          description: Not a date, `from` after `to`, or a range of more than 400 days (`code` BAD_REQUEST / VALIDATION_ERROR).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  /api/v1/users/me/goals:
+    get:
+      tags: [users]
+      operationId: getMyGoals
+      summary: The signed-in user's focus goals and progress
+      description: |
+        Daily and weekly goal in minutes (defaults 180 / 900, `updatedAt: null` while never saved) and the progress
+        the server counted today and this week (Monday first), from the same daily summary as GET /users/me/stats.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Goals and progress
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoalsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+    put:
+      tags: [users]
+      operationId: replaceMyGoals
+      summary: Set the signed-in user's focus goals
+      description: Both goals, in minutes. Daily 30-960, weekly 60-6720. The daily goal also drives the "goals" badge.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateGoalsRequest"
+      responses:
+        "200":
+          description: Saved; goals and progress
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoalsResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/users/{username}:
+    get:
+      tags: [users]
+      operationId: getProfile
+      summary: Someone's profile
+      description: |
+        Case of the name is ignored. The owner's `visibility` decides: EVERYONE anyone signed in, ROOMMATES only
+        people who are members of the same invite room or inside the same room now, ONLY_ME nobody else. The owner
+        always sees their own (`mine: true`). Never carries the e-mail address or the visibility setting.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^[A-Za-z0-9_]{3,30}$"
+      responses:
+        "200":
+          description: The profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicProfileResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          description: |
+            No such account (`code` USER_NOT_FOUND), or its visibility does not let the caller see it
+            (`code` PROFILE_HIDDEN).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 404
+                title: Not found
+                detail: This profile is not shown to you.
+                code: PROFILE_HIDDEN
+
   /api/v1/rooms:
     get:
       tags: [rooms]
@@ -1028,6 +1344,54 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "404":
           $ref: "#/components/responses/RoomNotFound"
+    patch:
+      tags: [rooms]
+      operationId: updateRoom
+      summary: Edit a room (owner only)
+      description: |
+        Changes the given fields; a missing or null field stays as it is. An empty or blank `description`
+        removes it. `maxMembers` may not go below the people in the room now (members of a private room,
+        people inside a public one): 409 `CAPACITY_BELOW_MEMBERS` with `current`. Turning the commit bonus
+        on has the same checks as creating with it (409 `GITHUB_NOT_CONFIGURED`, `GITHUB_NOT_LINKED`) and is
+        kept only with the race. Turning the race off keeps its scores. Visibility and the invite code do
+        not change here. `ROOM_UPDATED` is published to the room after the commit.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRoomRequest"
+      responses:
+        "200":
+          description: The room after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/RoomNotFound"
+        "409":
+          description: |
+            `NOT_ROOM_OWNER`, `ROOM_NAME_BLANK`, `CAPACITY_BELOW_MEMBERS`, `GITHUB_NOT_CONFIGURED` or
+            `GITHUB_NOT_LINKED`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 409
+                title: Business rule violated
+                detail: The room has 4 people; seats cannot go below that.
+                code: CAPACITY_BELOW_MEMBERS
+                current: 4
     delete:
       tags: [rooms]
       operationId: deleteRoom
@@ -1153,6 +1517,117 @@ paths:
                 code: ROOM_FULL
         "429":
           $ref: "#/components/responses/RateLimited"
+
+  /api/v1/rooms/{roomId}/invite-code:
+    post:
+      tags: [rooms]
+      operationId: renewInviteCode
+      summary: Renew a private room's invite code (owner only)
+      description: |
+        A new 8-character code replaces the old one at once: joining or previewing with the old code then
+        gives 404 `ROOM_NOT_FOUND`. Members stay members. After the commit `INVITE_CODE_RENEWED` goes to the
+        owner's own `/user/queue/rooms` (their other tabs show the new code); the room channel does not carry
+        the code. Only the owner (409 `NOT_ROOM_OWNER`; to a non-member a private room does not exist, 404).
+        A public room has no code (409 `ROOM_NOT_PRIVATE`).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      responses:
+        "200":
+          description: The room with its new invite code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/RoomNotFound"
+        "409":
+          description: Not the owner (`code` is NOT_ROOM_OWNER) or a public room (`code` is ROOM_NOT_PRIVATE).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 409
+                title: Business rule violated
+                detail: A public room has no invite code.
+                code: ROOM_NOT_PRIVATE
+
+  /api/v1/rooms/invite/{code}:
+    get:
+      tags: [rooms]
+      operationId: previewInvite
+      summary: What an invite link shows before joining
+      description: |
+        Public (the invite link page; a signed-out visitor sees the room before signing up). Only what deciding
+        to join needs: name, theme, members and seats, race and commit bonus. No room id, owner, description,
+        member list or code. Spaces and case are ignored. A malformed, unknown or renewed code gives 404
+        `ROOM_NOT_FOUND`. Rate limited per IP (default 20 per minute, all codes together) to slow down guessing.
+        Joining is still `joinRoomByCode` (signed in).
+      security: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 32
+          example: K7MP3QXA
+      responses:
+        "200":
+          description: The room behind the code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitePreviewResponse"
+        "404":
+          $ref: "#/components/responses/RoomNotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/rooms/{roomId}/members/{userId}:
+    delete:
+      tags: [rooms]
+      operationId: removeRoomMember
+      summary: Remove a member from a private room (owner only)
+      description: |
+        The member's open visit ends (`LEFT_ROOM`; their heartbeat then answers `SESSION_NOT_FOUND` and
+        entering again 404 `ROOM_NOT_FOUND`), their race row goes as on leaving and the membership is
+        deleted. They may join again with the invite code; renew the code to stop that. After the commit
+        `MEMBER_REMOVED` goes to the room and `REMOVED_FROM_ROOM` to the removed person's
+        `/user/queue/rooms`. Only the owner (409 `NOT_ROOM_OWNER`); the owner cannot remove themselves
+        (409 `OWNER_CANNOT_BE_REMOVED`). Someone who is not a member, and anyone in a public room (which has
+        no members), gives 404 `MEMBER_NOT_FOUND`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: The person is no longer a member
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          description: Unknown room (`ROOM_NOT_FOUND`) or not a member (`MEMBER_NOT_FOUND`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`NOT_ROOM_OWNER` or `OWNER_CANNOT_BE_REMOVED`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /api/v1/rooms/{roomId}/leave:
     post:
@@ -1759,6 +2234,58 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
 
+  /api/v1/leaderboard:
+    get:
+      tags: [points]
+      operationId: getLeaderboard
+      summary: Site-wide leaderboard of points from finished focus blocks
+      description: |
+        Everyone's points (the same points as GET /points/me) in the current day, week (Monday to Monday), month or
+        all time, in the server's day zone (Europe/Istanbul). Best first; equal points share a rank and are ordered by
+        user id. Kept as running totals, so a page costs the same however many points exist. `mine` is the caller's
+        own line even when it is not on the page, null when the caller has no points in the period. Separate from the
+        per-room race (/rooms/{roomId}/race).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: period
+          in: query
+          description: day, week, month or all (any case).
+          schema:
+            type: string
+            enum: [day, week, month, all]
+            default: week
+        - name: page
+          in: query
+          description: Zero-based page number. Below 0 is treated as 0.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          description: Items per page. Out-of-range values are clamped into 1 to 100.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: One page of the leaderboard
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaderboardResponse"
+        "400":
+          description: Unknown period
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1816,7 +2343,7 @@ components:
         e-mail change) to the same address is limited to 3 per hour.
       headers:
         Retry-After:
-          description: Seconds until the limit resets
+          description: Seconds until the limit resets. Exposed to browsers through CORS (`Access-Control-Expose-Headers`), so the site can show the remaining time.
           schema:
             type: integer
             example: 42
@@ -1918,8 +2445,8 @@ components:
           example: ada@example.com
         username:
           type: string
-          pattern: "^[A-Za-z0-9_]{3,30}$"
-          description: 3-30 letters, digits or underscore. Unique ignoring case.
+          pattern: "^[A-Za-z0-9_]{3,20}$"
+          description: 3-20 letters, digits or underscore. Lowercased by the server. Unique ignoring case.
           example: ada_l
         password:
           type: string
@@ -1927,6 +2454,14 @@ components:
           minLength: 8
           maxLength: 72
           description: At most 72 characters (the limit of the password hash).
+
+    RegisterAcceptedResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [CHECK_EMAIL]
 
     LoginRequest:
       type: object
@@ -1965,6 +2500,14 @@ components:
           format: password
           minLength: 8
           maxLength: 72
+
+    VerifyEmailResponse:
+      type: object
+      required: [purpose]
+      properties:
+        purpose:
+          type: string
+          enum: [SIGNUP, EMAIL_CHANGE]
 
     VerifyEmailRequest:
       type: object
@@ -2058,6 +2601,10 @@ components:
           description: sha, roomId, repository, points, pushedAt
           items:
             type: object
+        preferences:
+          type: object
+          nullable: true
+          description: data (the preferences document), updatedAt; null when nothing was saved
         devices:
           type: array
           description: device, createdAt, lastUsedAt, expiresAt, revokedAt (sign-ins, also ended ones until cleaned up)
@@ -2079,7 +2626,7 @@ components:
       properties:
         username:
           type: string
-          pattern: "^[A-Za-z0-9_]{3,30}$"
+          pattern: "^[A-Za-z0-9_]{3,20}$"
 
     UsernameAvailabilityResponse:
       type: object
@@ -2148,6 +2695,368 @@ components:
         emailVerified:
           type: boolean
           description: The e-mail address was proven by a mailed link (tag "users", e-mail verification).
+        displayName:
+          type: string
+          nullable: true
+          description: Name shown instead of the user name (PUT /users/me/profile); null when not set.
+
+    StatsDay:
+      type: object
+      required: [date, focusSeconds, pomodoros]
+      properties:
+        date:
+          type: string
+          format: date
+        focusSeconds:
+          type: integer
+          format: int64
+        pomodoros:
+          type: integer
+
+    StatsResponse:
+      type: object
+      required: [from, to, today, zone, days, focusSeconds, pomodoros, activeDays, currentStreak, longestStreak,
+                 allTimeFocusSeconds, allTimePomodoros]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        today:
+          type: string
+          format: date
+        zone:
+          type: string
+          example: Europe/Istanbul
+        days:
+          type: array
+          description: Only days with focus or pomodoros, oldest first.
+          items:
+            $ref: "#/components/schemas/StatsDay"
+        focusSeconds:
+          type: integer
+          format: int64
+          description: In [from, to].
+        pomodoros:
+          type: integer
+          description: In [from, to].
+        activeDays:
+          type: integer
+          description: Days with focus in [from, to].
+        bestDay:
+          allOf:
+            - $ref: "#/components/schemas/StatsDay"
+          nullable: true
+          description: The day with the most focus in [from, to]; null when none.
+        currentStreak:
+          type: integer
+          description: Consecutive days with focus up to today (up to yesterday while today has none yet).
+        longestStreak:
+          type: integer
+        allTimeFocusSeconds:
+          type: integer
+          format: int64
+        allTimePomodoros:
+          type: integer
+          format: int64
+
+    BadgeResponse:
+      type: object
+      required: [id, have, steps, tier]
+      properties:
+        id:
+          $ref: "#/components/schemas/BadgeId"
+        have:
+          type: integer
+          format: int64
+          description: |
+            Current count: streak = longest run of days, hours = all-time focus hours, pomodoro = credited pomodoros,
+            goals = days at or over the daily goal, github = 1 when linked.
+        steps:
+          type: array
+          description: Threshold of each tier (bronze, silver, gold, diamond); github has one.
+          items:
+            type: integer
+        tier:
+          type: integer
+          description: Highest tier reached (0-based), -1 = none. Never goes down.
+        next:
+          type: integer
+          nullable: true
+          description: Next threshold; null at the top tier.
+        earnedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    GoalsResponse:
+      type: object
+      required: [dailyMinutes, weeklyMinutes, today, todayMinutes, weekStart, weekMinutes]
+      properties:
+        dailyMinutes:
+          type: integer
+        weeklyMinutes:
+          type: integer
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Null while never saved (the defaults).
+        today:
+          type: string
+          format: date
+        todayMinutes:
+          type: integer
+          format: int64
+        weekStart:
+          type: string
+          format: date
+        weekMinutes:
+          type: integer
+          format: int64
+
+    UpdateGoalsRequest:
+      type: object
+      required: [dailyMinutes, weeklyMinutes]
+      properties:
+        dailyMinutes:
+          type: integer
+          minimum: 30
+          maximum: 960
+        weeklyMinutes:
+          type: integer
+          minimum: 60
+          maximum: 6720
+
+    ProfileVisibility:
+      type: string
+      enum: [EVERYONE, ROOMMATES, ONLY_ME]
+      description: |
+        Who may open the profile with GET /users/{username}. ROOMMATES: members of the same invite room or people
+        inside the same room now.
+
+    BadgeId:
+      type: string
+      enum: [streak, hours, pomodoro, goals, github]
+
+    ProfileBlock:
+      type: string
+      enum: [stats, calendar, badges]
+
+    UpdateProfileRequest:
+      type: object
+      description: Every field is optional; left out or null keeps the saved value, "" clears a text.
+      properties:
+        displayName:
+          type: string
+          nullable: true
+          description: At most 40 visible characters, one line.
+        bio:
+          type: string
+          nullable: true
+          maxLength: 160
+        accent:
+          type: string
+          nullable: true
+          enum: [kiremit, bal, yaprak, deniz, kursun]
+        featuredBadges:
+          type: array
+          nullable: true
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/BadgeId"
+        blockOrder:
+          type: array
+          nullable: true
+          description: Blocks left out are added at the end in the default order.
+          items:
+            $ref: "#/components/schemas/ProfileBlock"
+        hiddenBlocks:
+          type: array
+          nullable: true
+          items:
+            $ref: "#/components/schemas/ProfileBlock"
+        workingOn:
+          type: string
+          nullable: true
+          maxLength: 60
+        visibility:
+          allOf:
+            - $ref: "#/components/schemas/ProfileVisibility"
+          nullable: true
+
+    ProfileResponse:
+      type: object
+      required: [userId, username, createdAt, bio, accent, featuredBadges, blockOrder, hiddenBlocks, visibility,
+                 githubLinked, badges]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        displayName:
+          type: string
+          nullable: true
+        avatar:
+          allOf:
+            - $ref: "#/components/schemas/Avatar"
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        bio:
+          type: string
+        accent:
+          type: string
+          enum: [kiremit, bal, yaprak, deniz, kursun]
+        featuredBadges:
+          type: array
+          items:
+            $ref: "#/components/schemas/BadgeId"
+        blockOrder:
+          type: array
+          description: Always all three blocks.
+          items:
+            $ref: "#/components/schemas/ProfileBlock"
+        hiddenBlocks:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfileBlock"
+        workingOn:
+          type: string
+          nullable: true
+        visibility:
+          $ref: "#/components/schemas/ProfileVisibility"
+        githubLinked:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Last save; null = never saved (defaults).
+        badges:
+          type: array
+          description: Computed by the server; a featured badge is shown only while earned.
+          items:
+            $ref: "#/components/schemas/BadgeResponse"
+
+    PublicProfileResponse:
+      type: object
+      required: [userId, username, createdAt, bio, accent, featuredBadges, blockOrder, hiddenBlocks, githubLinked,
+                 mine, badges]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        displayName:
+          type: string
+          nullable: true
+        avatar:
+          allOf:
+            - $ref: "#/components/schemas/Avatar"
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        bio:
+          type: string
+        accent:
+          type: string
+        featuredBadges:
+          type: array
+          description: Only the earned ones.
+          items:
+            $ref: "#/components/schemas/BadgeId"
+        blockOrder:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfileBlock"
+        hiddenBlocks:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfileBlock"
+        workingOn:
+          type: string
+          nullable: true
+        githubLinked:
+          type: boolean
+        mine:
+          type: boolean
+          description: The caller's own profile.
+        badges:
+          type: array
+          items:
+            $ref: "#/components/schemas/BadgeResponse"
+        stats:
+          allOf:
+            - $ref: "#/components/schemas/StatsResponse"
+          nullable: true
+          description: The last 182 days; null when the owner hides both the stats and the calendar block.
+
+    Preferences:
+      type: object
+      description: |
+        Free-form JSON object. At most 16 KB as compact JSON (UTF-8) and 8 levels of objects/arrays; unknown keys are
+        kept as sent.
+
+        The site (prefsSync.js) keeps these keys: `v` (document version, 1), `lang`, `mode`, `quality`, `sunShafts`,
+        `chime`, `notify`, `autoAway` (text values), `myRoom` (object) and `presets` (list of 3 outfits, null = empty
+        slot). It reads the document before writing and changes only the keys the person changed, so keys of other
+        devices and unknown keys survive the whole-document PUT. localStorage stays as a cache: the server wins at
+        sign-in; when the server has none, what the browser had is uploaded once.
+      additionalProperties: true
+      example:
+        language: tr
+        theme: dark
+        room:
+          defaultPreset: 25-5
+
+    PreferencesResponse:
+      type: object
+      required: [preferences, updatedAt]
+      properties:
+        preferences:
+          $ref: "#/components/schemas/Preferences"
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the document was last saved; null while nothing was saved (then `preferences` is `{}`).
+
+    FeedbackRequest:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          minLength: 10
+          maxLength: 1000
+          description: Trimmed by the server before the length check.
+        category:
+          type: string
+          enum: [idea, bug, other]
+          nullable: true
+        page:
+          type: string
+          maxLength: 60
+          nullable: true
+          description: The site page the person was on (free short text).
+
+    FeedbackResponse:
+      type: object
+      required: [id, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
 
     Avatar:
       type: object
@@ -2217,16 +3126,51 @@ components:
           type: boolean
           default: false
           description: |
-            Turns on the score race between the people of the room (cannot be changed later). Public rooms
+            Turns on the score race between the people of the room (the owner may change it, PATCH). Public rooms
             race per day and only among the people inside (exiting clears your points); invite rooms race
             per week among all members.
         commitBonusEnabled:
           type: boolean
           default: false
           description: |
-            GitHub commits pushed while focusing also earn race points (cannot be changed later). Ignored
+            GitHub commits pushed while focusing also earn race points (the owner may change it, PATCH). Ignored
             without `raceEnabled`. Needs GitHub linking set up on the server (409 `GITHUB_NOT_CONFIGURED`).
             The owner needs a linked GitHub account (409 `GITHUB_NOT_LINKED`), and so does everyone who enters.
+        theme:
+          $ref: "#/components/schemas/RoomTheme"
+
+    RoomTheme:
+      type: string
+      enum: [library, cabin, office, teagarden, camp, space, underwater, bar, treehouse, cyber]
+      default: library
+      description: |
+        The scene the room is drawn with (the site's frontend/src/rooms/themes.js). Any other value is a
+        400 `VALIDATION_ERROR`.
+
+    UpdateRoomRequest:
+      type: object
+      description: Every field is optional; a missing or null one stays as it is.
+      properties:
+        name:
+          type: string
+          maxLength: 60
+          description: Trimmed; blank is 409 `ROOM_NAME_BLANK`.
+        description:
+          type: string
+          maxLength: 200
+          description: Empty or blank removes the description.
+        theme:
+          $ref: "#/components/schemas/RoomTheme"
+        maxMembers:
+          type: integer
+          minimum: 2
+          maximum: 10
+          description: Not below the people in the room now (409 `CAPACITY_BELOW_MEMBERS`).
+        raceEnabled:
+          type: boolean
+        commitBonusEnabled:
+          type: boolean
+          description: Kept only with the race; turning it on needs the owner's linked GitHub.
 
     JoinRoomRequest:
       type: object
@@ -2244,6 +3188,30 @@ components:
           type: string
           maxLength: 32
           description: The private room's invite code (8 characters, e.g. K7MP3QXA). Spaces and case are ignored.
+
+    InvitePreviewResponse:
+      type: object
+      required: [name, theme, memberCount, maxMembers, raceEnabled, commitBonusEnabled]
+      properties:
+        name:
+          type: string
+          example: Algoritma gece odası
+        theme:
+          $ref: "#/components/schemas/RoomTheme"
+        memberCount:
+          type: integer
+          format: int64
+          description: Members now, owner included. The room is full when it reaches maxMembers.
+          example: 3
+        maxMembers:
+          type: integer
+          example: 6
+        raceEnabled:
+          type: boolean
+          description: The room has a weekly score race.
+        commitBonusEnabled:
+          type: boolean
+          description: Commits count in the race; joining needs a linked GitHub account.
 
     RoomResponse:
       type: object
@@ -2289,6 +3257,8 @@ components:
           type: boolean
           description: Commits count in the race; entering needs a linked GitHub account (409 GITHUB_NOT_LINKED)
             with the GitHub App installed (409 GITHUB_APP_NOT_INSTALLED).
+        theme:
+          $ref: "#/components/schemas/RoomTheme"
 
     RoomSessionResponse:
       type: object
@@ -2353,6 +3323,14 @@ components:
           type: string
           format: date-time
           description: When the current status started.
+        displayName:
+          type: string
+          nullable: true
+          description: Name shown instead of the user name; null when the person set none.
+        workingOn:
+          type: string
+          nullable: true
+          description: The person's "what I am working on" line; null when none.
 
     PresenceStatus:
       type: string
@@ -2446,6 +3424,10 @@ components:
           format: uuid
         username:
           type: string
+        displayName:
+          type: string
+          nullable: true
+          description: The name shown instead of the user name (profile), null when not set. Same value the room's presence list shows.
         points:
           type: integer
         focusMinutes:
@@ -2619,6 +3601,78 @@ components:
           format: int64
         totalPages:
           type: integer
+
+    LeaderboardEntry:
+      type: object
+      required: [rank, userId, username, avatar, points, completedBlocks, focusSeconds, me]
+      properties:
+        rank:
+          type: integer
+          format: int64
+          description: 1 = leader. Equal points share a rank (1, 1, 3).
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        avatar:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/Avatar"
+          description: The person's saved avatar, null if they never saved one.
+        points:
+          type: integer
+          format: int64
+        completedBlocks:
+          type: integer
+          format: int64
+          description: Focus blocks that earned points in the period.
+        focusSeconds:
+          type: integer
+          format: int64
+          description: Focus time of those blocks.
+        me:
+          type: boolean
+
+    LeaderboardResponse:
+      type: object
+      required: [period, periodStart, resetsAt, items, page, size, totalItems, totalPages, mine, serverTime]
+      properties:
+        period:
+          type: string
+          enum: [DAY, WEEK, MONTH, ALL]
+        periodStart:
+          type: string
+          format: date
+          nullable: true
+          description: First day of the period (a Monday for WEEK, the 1st for MONTH). Null for ALL.
+        resetsAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the next period starts. Null for ALL.
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LeaderboardEntry"
+        page:
+          type: integer
+        size:
+          type: integer
+        totalItems:
+          type: integer
+          format: int64
+          description: People with points in the period.
+        totalPages:
+          type: integer
+        mine:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/LeaderboardEntry"
+          description: The caller's line, null when the caller has no points in the period.
+        serverTime:
+          type: string
+          format: date-time
 
     GithubStatusResponse:
       type: object

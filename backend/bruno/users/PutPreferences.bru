@@ -1,0 +1,32 @@
+meta {
+  name: Put preferences
+  type: http
+  seq: 10
+}
+
+put {
+  url: {{baseUrl}}/api/v1/users/me/preferences
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "language": "tr",
+    "theme": "dark",
+    "room": { "defaultPreset": "25-5" }
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Tüm belgeyi değiştirir (birleştirme yok). Yalnız JSON nesnesi, en çok 16 KB, en çok 8 iç içe seviye; anahtar adları serbest.
+  Geçersizse 409 INVALID_PREFERENCES. Kullanıcı başına yazma sınırına (429) dahildir.
+}

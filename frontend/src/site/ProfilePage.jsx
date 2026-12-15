@@ -1,10 +1,10 @@
 import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { randomAvatar } from '../avatars/options.js'
-import { api } from './api'
-import { DISPLAY_NAME_MAX, updateProfile } from './auth'
+import { randomAvatar, sanitizeAvatar } from '../avatars/options.js'
+import { api, errorText } from './api'
+import { DISPLAY_NAME_MAX, applyDisplayName } from './auth'
 import { loadAvatar } from './avatarStore'
 import NameHint from './NameHint'
-import { nameStatus } from './nameRules'
+import { displayNameProblem, nameStatus } from './nameRules'
 import Icon from './AvatarIcons'
 import NavLink from './NavLink'
 import { PortraitShot } from './PersonCard'
@@ -13,35 +13,36 @@ import { GOAL_DEFAULTS, goalPercent } from './goals'
 import {
   ACCENTS,
   DEFAULT_COVER,
-  DEFAULT_PROFILE,
   LIMITS,
   BADGE_TIERS,
-  badgesOf,
+  badgesView,
   calendarOf,
   lastDaysOf,
   levelInfo,
-  longestStreakOf,
+  historyOf,
   normalizeProfile,
-  sampleHistory,
   seededRandom,
-  streakOf,
   totalsOf,
   weeklyTotalsOf,
 } from './profileStats'
 import { formatMinutes } from './usePomodoro'
 import useWorkingOn from './workingOn'
+import { profileView, saveMyProfile, useMyProfile } from './profileStore'
 import { weekOf } from './weekStats'
 import './ProfilePage.css'
-import { t, tJsx, tk, dateLocale } from '../i18n/index.js'
+import { t, tJsx, dateLocale } from '../i18n/index.js'
 
 // Profil sayfası (header menüsünde Profilim). /profil kendi profilin, /profil/<kullanıcı adı> başkasınınki.
-// Kendi profilinde istatistikler bu tarayıcıdaki odak geçmişinden (son 35 gün) gelir. Vurgu rengi, öne çıkan
-// rozetler, blok sırası ve hakkımda yalnızca bu tarayıcıda saklanır (sunucuda karşılığı yok); düzenlerken üst kart
-// taslağı canlı gösterir. Görünen ad buradan da, Ayarlar'dan da değişir. Kapak şimdilik sade (tek renk). Başkasının
-// profili sunucudan okunamadığı için kullanıcı adından üretilen örnek veriyle çizilir ve bunu söyler.
-// shortcut: profil ve başkasının istatistikleri sunucuda yok; profil ucu gelince loadProfile/sampleOf yerine API okunmalı
+// İstatistik, takvim, seri, seviye ve rozetler sunucudan (GET /users/me/stats, profilin badges alanı; başkasınınki
+// /users/{ad} içinde): sunucunun oda ziyaretlerinden saydığı odak. Tarayıcıdaki eski geçmiş kullanılmaz ve
+// yüklenmez; sunucunun görmediği günler boş görünür. Görünen ad, hakkımda, vurgu rengi, öne
+// çıkan rozetler ve blok sırası sunucuda (profileStore.js); düzenlerken üst kart taslağı canlı gösterir. Kapak
+// şimdilik sade (tek renk). Başkasının profili sunucudan, sahibinin görünürlük ayarına göre gelir.
 const COPY = {
-  get sample() { return t('Örnek profil: başkalarının profili henüz sunucudan gelmiyor; bu sayfa nasıl görüneceğini gösterir.') },
+  get hidden() { return t('Bu profil gizli. Sahibi yalnızca kendisine ya da oda arkadaşlarına açmış.') },
+  get missing() { return t('Bu adla bir kullanıcı yok.') },
+  get loading() { return t('Profil yükleniyor…') },
+  get loadFailed() { return t('Profil yüklenemedi. Tekrar dene.') },
   get edit() { return t('Profili düzenle') },
   get settings() { return t('Ayarlar') },
   get stats() { return t('İstatistikler') },
@@ -100,7 +101,6 @@ const COPY = {
   blockNames: { get stats() { return t('İstatistikler') }, get calendar() { return t('Odak takvimi') }, get badges() { return t('Rozetler') } },
   get save() { return t('Kaydet') },
   get cancel() { return t('Vazgeç') },
-  get localOnly() { return t('Değişiklikler şimdilik yalnızca bu tarayıcıda saklanır.') },
   // kimlik şeridi
   level: (n) => t('Seviye {{n}}', { n }),
   levelNext: (left, n) => t('Seviye {{n}} için {{left}}', { left, n }),
@@ -134,25 +134,6 @@ const BLOCK_ICONS = { stats: 'grid', calendar: 'calendar', badges: 'trophy' }
 const BADGE_ICONS = { streak: 'flag', hours: 'stopwatch', pomodoro: 'focus', goals: 'trophy', github: 'github' }
 // kademe adı (Bronz...); tek kademeli rozette (GitHub) ad yok
 const tierName = (b) => (b.tierId && b.tierId !== 'single' ? BADGE_TIERS[b.tier].label : '')
-
-const SAMPLE_BIOS = [tk('Sabahları kodluyorum, akşamları kitap.'), tk('Tez yazıyorum; pomodoro olmadan olmuyor.'), tk('Frontend geliştirici. Kahve + lo-fi.'), tk('KPSS hazırlığı, her gün 4 saat.')]
-const keyOf = (username) => `samedesk.profile.${username}`
-
-function loadProfile(username) {
-  try {
-    return normalizeProfile(JSON.parse(localStorage.getItem(keyOf(username)) ?? 'null'))
-  } catch {
-    return DEFAULT_PROFILE
-  }
-}
-
-function saveProfile(username, p) {
-  try {
-    localStorage.setItem(keyOf(username), JSON.stringify(p))
-  } catch {
-    /* depolama kapalı: yalnızca bu oturumda */
-  }
-}
 
 const STAGE_PORTRAIT = 'stand.smile.none.none.190.none.ft'
 // 3B önizleme ayrı parça: profilin ilk çizimi three.js'i beklemesin
@@ -199,25 +180,31 @@ function ProfileStage({ avatar, mode, greet }) {
   )
 }
 
-// başkasının profili: aynı ad hep aynı örneği verir
-function sampleOf(username) {
-  const rnd = seededRandom(username)
-  return {
-    name: username,
-    avatar: randomAvatar(rnd, username),
-    history: sampleHistory(rnd),
-    profile: {
-      ...DEFAULT_PROFILE,
-      bio: t(SAMPLE_BIOS[Math.floor(rnd() * SAMPLE_BIOS.length)]),
-      accent: ACCENTS[Math.floor(rnd() * ACCENTS.length)].id,
-    },
-    githubLinked: rnd() < 0.5,
-  }
+// Başkasının profili (GET /users/{ad}): { state: 'loading' | 'ok' | 'hidden' | 'missing' | 'error', data }
+function useOtherProfile(username) {
+  const [res, setRes] = useState({ name: username, state: 'loading', data: null })
+  useEffect(() => {
+    if (!username) return undefined
+    let live = true
+    api(`/api/v1/users/${encodeURIComponent(username)}`)
+      .then((data) => live && setRes({ name: username, state: 'ok', data }))
+      .catch((e) => {
+        if (!live) return
+        const state = e?.code === 'PROFILE_HIDDEN' ? 'hidden' : e?.code === 'USER_NOT_FOUND' || e?.code === 'VALIDATION_ERROR' ? 'missing' : 'error'
+        setRes({ name: username, state, data: null, error: e })
+      })
+    return () => {
+      live = false
+    }
+  }, [username])
+  return res.name === username ? res : { name: username, state: 'loading', data: null }
 }
 
 export default function ProfilePage({ user, username, avatar, timer, goals, github, onGo, onUserChange }) {
   const mine = !username || username.toLowerCase() === user.username.toLowerCase()
-  const [profile, setProfile] = useState(() => loadProfile(user.username))
+  const myProfile = useMyProfile(user.id)
+  const profile = profileView(myProfile)
+  const other = useOtherProfile(mine ? null : username)
   // düzenlerken taslak (ad dahil) üst kartta canlı görünür; Vazgeç atar
   const [draft, setDraft] = useState(null)
   const editing = draft != null
@@ -235,34 +222,44 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
     wasEditing.current = editing
   }, [editing])
   const [work] = useWorkingOn(mine ? user.username : null)
-  // sunucudaki puan ve toplam odak (her cihazdan); gelmezse yerel geçmiş kullanılır
+  // sunucudaki puan ve odak geçmişi (her cihazdan): son 182 gün, seri ve toplamlar
   const [points, setPoints] = useState(null)
+  const [myStats, setMyStats] = useState(null)
   useEffect(() => {
     if (!mine) return undefined
     let live = true
     api('/api/v1/points/me')
       .then((p) => live && setPoints(p))
       .catch(() => {})
+    api('/api/v1/users/me/stats')
+      .then((st) => live && setMyStats(st))
+      .catch(() => {})
     return () => {
       live = false
     }
   }, [mine])
 
-  const sample = mine ? null : sampleOf(username)
+  const otherData = other.data
   // aynı nesne kalsın: 3B önizleme her yeni avatar nesnesinde modeli yeniden kurar (sayaç her saniye çizdirir)
-  const sampleAvatar = useMemo(() => (mine ? null : sampleOf(username).avatar), [mine, username])
+  const otherAvatar = useMemo(() => {
+    if (!otherData) return null
+    const name = otherData.displayName || otherData.username
+    return otherData.avatar ? sanitizeAvatar({ ...otherData.avatar, name }) : randomAvatar(seededRandom(otherData.username), name)
+  }, [otherData])
+  if (!mine && !otherData) return <ProfileState state={other.state} error={other.error} />
   const view = mine
-    ? { name: (editing && draft.name.trim()) || user.displayName, handle: user.username, avatar, history: timer.history ?? {}, profile: editing ? draft : profile, githubLinked: !!github?.linked, work }
-    : { name: sample.name, handle: username, avatar: sampleAvatar, history: sample.history, profile: sample.profile, githubLinked: sample.githubLinked, work: '' }
+    ? { name: (editing && draft.name.trim()) || user.displayName, handle: user.username, avatar, stats: myStats, badges: myProfile?.badges, profile: editing ? draft : profile, githubLinked: !!github?.linked, work, joined: user.createdAt }
+    : { name: otherData.displayName || otherData.username, handle: otherData.username, avatar: otherAvatar, stats: otherData.stats, badges: otherData.badges, profile: profileView(otherData), githubLinked: otherData.githubLinked, work: otherData.workingOn ?? '', joined: otherData.createdAt }
   const { show, order, bio, accent, featured } = view.profile
-  const badges = badgesOf({ history: view.history, dailyGoal: mine ? goals?.daily : 0, githubLinked: view.githubLinked })
+  const history = historyOf(view.stats)
+  const badges = badgesView(view.badges)
   const shownBadges = featured.map((id) => badges.find((b) => b.id === id)).filter((b) => b?.earned)
-  const localMinutes = totalsOf(view.history).minutes
-  const totalMinutes = Math.max(localMinutes, points ? Math.floor(points.focusSeconds / 60) : 0)
+  const totalMinutes = Math.floor((view.stats?.allTimeFocusSeconds ?? 0) / 60)
   const focusing = mine && timer.running && timer.phase === 'focus'
   // kendi profilinde sayaçla: odakta masada çalışır, molada mola hareketleri; yoksa ayakta bekler
   const stageMode = mine && timer.running ? (timer.phase === 'focus' ? 'focus' : 'break') : 'stand'
-  const fresh = mine && totalMinutes === 0
+  // sunucu henüz cevap vermediyse ilk adımlar çizilmez (dolu profil bir an boş görünmesin)
+  const fresh = mine && !!myStats && totalMinutes === 0
 
   return (
     <div className="profile" data-accent={accent}>
@@ -285,10 +282,10 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
                 </div>
                 <p className="profile__handle">
                   <span>@{view.handle}</span>
-                  {mine && user.createdAt && (
+                  {view.joined && (
                     <span className="profile__joined">
                       <Icon name="calendar" size={16} />
-                      {COPY.joined(new Date(user.createdAt).toLocaleDateString(dateLocale(), { month: 'long', year: 'numeric' }))}
+                      {COPY.joined(new Date(view.joined).toLocaleDateString(dateLocale(), { month: 'long', year: 'numeric' }))}
                     </span>
                   )}
                 </p>
@@ -335,12 +332,6 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
             </NavLink>
           </div>
         )}
-        {!mine && (
-          <p className="profile__sample">
-            <Icon name="eye" size={18} />
-            {COPY.sample}
-          </p>
-        )}
       </header>
 
       {editing && (
@@ -349,16 +340,24 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
           onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))}
           badges={badges}
           onCancel={() => setEditing(false)}
-          onSave={() => {
+          onSave={async () => {
             const name = draft.name.trim()
-            if (name !== user.displayName) {
-              const res = updateProfile({ displayName: name })
-              if (res.error) return res.error
-              onUserChange?.(res.user)
-            }
+            const nameErr = displayNameProblem(name)
+            if (nameErr) return { displayName: nameErr }
             const next = normalizeProfile(draft) // ad taslakta; normalize yalnızca profil alanlarını alır
-            setProfile(next)
-            saveProfile(user.username, next)
+            try {
+              const saved = await saveMyProfile({
+                ...(name !== user.displayName ? { displayName: name } : {}),
+                bio: next.bio,
+                accent: next.accent,
+                featuredBadges: next.featured,
+                blockOrder: next.order,
+                hiddenBlocks: next.order.filter((id) => !next.show[id]),
+              })
+              if (name !== user.displayName) onUserChange?.(applyDisplayName(saved.displayName))
+            } catch (e) {
+              return e?.fieldErrors?.displayName ? { displayName: e.fieldErrors.displayName } : { form: errorText(e, t('Kaydedilemedi. Tekrar dene.')) }
+            }
             setDraft(null)
             return null
           }}
@@ -370,18 +369,18 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
           steps={[
             { id: 'focus', title: COPY.stepFocus, hint: COPY.stepFocusHint, go: COPY.stepFocusGo, done: false, act: () => onGo('odam') },
             { id: 'avatar', title: COPY.stepAvatar, hint: COPY.stepAvatarHint, go: COPY.stepAvatarGo, done: !!loadAvatar(), act: () => onGo('avatar') },
-            { id: 'goal', title: COPY.stepGoal, hint: COPY.stepGoalHint, go: COPY.stepGoalGo, done: !!goals && (goals.daily !== GOAL_DEFAULTS.daily || goals.weekly !== GOAL_DEFAULTS.weekly), act: () => onGo('ayarlar') },
+            { id: 'goal', title: COPY.stepGoal, hint: COPY.stepGoalHint, go: COPY.stepGoalGo, done: !!goals && (goals.saved || goals.daily !== GOAL_DEFAULTS.daily || goals.weekly !== GOAL_DEFAULTS.weekly), act: () => onGo('ayarlar') },
             { id: 'bio', title: COPY.stepBio, hint: COPY.stepBioHint, go: COPY.stepBioGo, done: !!bio, act: () => setEditing(true) },
           ]}
         />
       )}
       {order
-        .filter((id) => show[id] && !(id === 'stats' && fresh))
+        .filter((id) => show[id] && !(id === 'stats' && fresh) && (id === 'badges' || view.stats))
         .map((id) =>
           id === 'stats' ? (
-            <StatsCard key={id} history={view.history} weeklyGoal={mine ? goals?.weekly : 0} mine={mine} />
+            <StatsCard key={id} history={history} stats={view.stats} weeklyGoal={mine ? goals?.weekly : 0} mine={mine} />
           ) : id === 'calendar' ? (
-            <CalendarCard key={id} history={view.history} />
+            <CalendarCard key={id} history={history} />
           ) : (
             <BadgesCard key={id} badges={badges} />
           ),
@@ -507,11 +506,11 @@ function Bars({ values }) {
   )
 }
 
-function StatsCard({ history, weeklyGoal, mine }) {
+function StatsCard({ history, stats, weeklyGoal, mine }) {
   const tm = totalsOf(history)
   const week = weekOf(history)
-  const streak = streakOf(history)
-  const longest = longestStreakOf(history)
+  const streak = stats?.currentStreak ?? 0
+  const longest = stats?.longestStreak ?? 0
   const weekDays = week.days.filter((d) => d.minutes > 0).length
   const weekPct = weeklyGoal > 0 ? goalPercent(week.total, weeklyGoal) : null
   const bestLabel = tm.bestDay ? new Date(`${tm.bestDay}T12:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long' }) : null
@@ -715,7 +714,13 @@ function ProfileEditor({ draft, onChange, badges, onSave, onCancel }) {
     onChange({ order })
   }
   const toggleBadge = (id) => onChange({ featured: draft.featured.includes(id) ? draft.featured.filter((x) => x !== id) : [...draft.featured, id] })
-  const save = () => setErrors(onSave() ?? {})
+  const [busy, setBusy] = useState(false)
+  const save = async () => {
+    setBusy(true)
+    const errs = await onSave()
+    setBusy(false)
+    setErrors(errs ?? {})
+  }
 
   return (
     <section ref={box} className="site-card profile__card profile__editor" aria-labelledby="profilDuzenle">
@@ -844,9 +849,8 @@ function ProfileEditor({ draft, onChange, badges, onSave, onCancel }) {
         </div>
       </div>
       {errors.form && <p className="form-error">{errors.form}</p>}
-      <p className="account__nochange">{COPY.localOnly}</p>
       <div className="account__actions">
-        <button type="button" className="site-btn site-btn--primary" onClick={save}>
+        <button type="button" className="site-btn site-btn--primary" onClick={save} disabled={busy}>
           {COPY.save}
         </button>
         <button type="button" className="site-btn" onClick={onCancel}>
@@ -854,5 +858,20 @@ function ProfileEditor({ draft, onChange, badges, onSave, onCancel }) {
         </button>
       </div>
     </section>
+  )
+}
+
+// Başkasının profili gelmediyse: yükleniyor, gizli, yok ya da okunamadı
+function ProfileState({ state, error }) {
+  const text = state === 'hidden' ? COPY.hidden : state === 'missing' ? COPY.missing : state === 'error' ? errorText(error, COPY.loadFailed) : COPY.loading
+  return (
+    <div className="profile">
+      <section className="site-card profile__card" aria-busy={state === 'loading' || undefined}>
+        <p className="profile__sample" role={state === 'loading' ? 'status' : undefined}>
+          <Icon name={state === 'hidden' ? 'lock' : 'eye'} size={18} />
+          {text}
+        </p>
+      </section>
+    </div>
   )
 }

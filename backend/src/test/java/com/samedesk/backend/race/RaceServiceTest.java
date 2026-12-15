@@ -294,6 +294,22 @@ class RaceServiceTest {
     }
 
     @Test
+    void standingsCarryTheDisplayNameAndNothingPrivate() {
+        when(rooms.findById(ROOM)).thenReturn(Optional.of(room(RoomVisibility.PUBLIC, true)));
+        var named = active(ME, "ben");
+        when(named.getDisplayName()).thenReturn("Ben K.");
+        var ece = active(OTHER, "ece");
+        when(sessions.findActive(ROOM)).thenReturn(List.of(named, ece));
+        when(scores.findByRoomIdAndPeriodStart(ROOM, TODAY)).thenReturn(List.of());
+
+        var entries = service.standings(ME, ROOM).entries();
+
+        assertThat(entries).extracting(RaceEntryResponse::displayName).containsExactlyInAnyOrder("Ben K.", null);
+        assertThat(RaceEntryResponse.class.getRecordComponents()).extracting(c -> c.getName())
+                .doesNotContain("email", "bio", "workingOn");
+    }
+
+    @Test
     void aRoomWithoutTheRaceSaysSo() {
         when(rooms.findById(ROOM)).thenReturn(Optional.of(room(RoomVisibility.PUBLIC, false)));
 

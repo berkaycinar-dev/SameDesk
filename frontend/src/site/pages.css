@@ -835,6 +835,24 @@
   gap: 14px;
 }
 
+/* davet bağlantısı önizlemesi: odanın adı ve tek satır bilgi */
+.invite-preview__room {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.invite-preview__room p {
+  margin: 0;
+}
+
+.invite-preview__name {
+  color: var(--text);
+  font-size: var(--text-title-s);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .auth__row {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -7514,4 +7532,39 @@ ul.create-room__race-note li::before {
 
 .account__card .account__row--switch > :not(.account__row-text) {
   justify-self: end;
+}
+
+/* Oda ayarları penceresi (RoomSettingsDialog): kabuk code-dialog, üye listesi room-limit satırları */
+.room-settings__select {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--line-field);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.room-settings__note {
+  display: block;
+  margin-top: 6px;
+  font-size: var(--text-label);
+}
+
+.room-settings__check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+
+.room-settings__members {
+  margin: 8px 0 18px;
+}
+
+.room-settings__member {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

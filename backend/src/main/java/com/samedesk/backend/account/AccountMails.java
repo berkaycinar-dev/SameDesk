@@ -52,6 +52,14 @@ public class AccountMails {
                         + "SameDesk'e sen kaydolmadıysan bu e-postayı yok say." + SIGNATURE);
     }
 
+    MailMessage registerAttemptOnExistingAccount(String to, String username) {
+        return new MailMessage(to, "SameDesk: bu adresle zaten hesabın var",
+                "Merhaba " + username + ",\n\n"
+                        + "Biri bu e-posta adresiyle SameDesk'e kaydolmayı denedi, ama bu adresle zaten hesabın var.\n"
+                        + "Sen denediysen giriş yap; şifreni hatırlamıyorsan sıfırla: " + mailer.page(FORGOT_PAGE) + "\n\n"
+                        + "Sen denemediysen bu e-postayı yok say; hesabında hiçbir şey değişmedi." + SIGNATURE);
+    }
+
     MailMessage confirmNewEmail(String to, String username, String token, long ttlHours) {
         return new MailMessage(to, "SameDesk yeni e-posta adresini onayla",
                 "Merhaba " + username + ",\n\n"

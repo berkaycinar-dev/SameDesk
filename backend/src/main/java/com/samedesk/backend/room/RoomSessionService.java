@@ -6,6 +6,7 @@ import com.samedesk.backend.github.GithubInstallationService;
 import com.samedesk.backend.github.GithubLinkRepository;
 import com.samedesk.backend.github.GithubLinkService;
 import com.samedesk.backend.race.RaceService;
+import com.samedesk.backend.stats.FocusDays;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -44,6 +45,7 @@ public class RoomSessionService {
     private final RoomMemberRepository members;
     private final RoomSessionRepository sessions;
     private final RaceService race;
+    private final FocusDays focusDays;
     private final GithubLinkRepository githubLinks;
     private final GithubInstallationService githubInstallations;
     private final Clock clock;
@@ -51,7 +53,8 @@ public class RoomSessionService {
     private final Duration maxFocus;
 
     public RoomSessionService(RoomRepository rooms, RoomMemberRepository members,
-                              RoomSessionRepository sessions, RaceService race, GithubLinkRepository githubLinks,
+                              RoomSessionRepository sessions, RaceService race, FocusDays focusDays,
+                              GithubLinkRepository githubLinks,
                               GithubInstallationService githubInstallations, Clock clock,
                               @Value("${app.room-sessions.timeout-seconds:60}") long timeoutSeconds,
                               @Value("${app.room-sessions.max-focus-minutes:240}") long maxFocusMinutes) {
@@ -59,6 +62,7 @@ public class RoomSessionService {
         this.members = members;
         this.sessions = sessions;
         this.race = race;
+        this.focusDays = focusDays;
         this.githubLinks = githubLinks;
         this.githubInstallations = githubInstallations;
         this.clock = clock;
@@ -193,7 +197,9 @@ public class RoomSessionService {
             slot = freePlace(sessions.findSlotsTakenByOthers(roomId, userId, spot), capacity, request.slot());
         }
         Instant now = clock.instant();
-        race.recordFocus(room, userId, session.takeFocus(now, maxFocus));
+        RoomSession.FocusStretch stretch = session.takeFocus(now, maxFocus);
+        addFocusDays(userId, stretch);
+        race.recordFocus(room, userId, stretch);
         if (request.completedPreset() != null) {
             race.creditPomodoro(room, session, request.completedPreset(), now);
         }
@@ -235,6 +241,7 @@ public class RoomSessionService {
      */
     private void close(RoomSession session, Instant now, SessionEndReason reason) {
         RoomSession.FocusStretch stretch = session.takeFocus(now, maxFocus);
+        addFocusDays(session.getUserId(), stretch);
         rooms.findById(session.getRoomId()).filter(Room::isRaceEnabled).ifPresent(room -> {
             race.recordFocus(room, session.getUserId(), stretch);
             if (reason == SessionEndReason.EXIT) {
@@ -332,9 +339,18 @@ public class RoomSessionService {
         return true;
     }
 
+    /** Counted focus goes to the person's daily summary (every room) and to the room's race (race rooms). */
     private void recordFocus(UUID roomId, UUID userId, RoomSession.FocusStretch stretch) {
         if (stretch != null) {
+            addFocusDays(userId, stretch);
             rooms.findById(roomId).ifPresent(room -> race.recordFocus(room, userId, stretch));
+        }
+    }
+
+    /** The daily focus summary of the profile (Y9): what the server counted, in every room. */
+    private void addFocusDays(UUID userId, RoomSession.FocusStretch stretch) {
+        if (stretch != null) {
+            focusDays.add(userId, stretch.from(), stretch.to());
         }
     }
 

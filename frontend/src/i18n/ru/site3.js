@@ -12,8 +12,6 @@ export default {
   'Ses düzeyi': 'Громкость',
   Sessiz: 'Без звука',
   'Seçilen mola noktası:': 'Выбранное место для перерыва:',
-  'Seçim şimdilik bu tarayıcıda saklanır. Profiller başkalarına açıldığında geçerli olacak.':
-    'Пока выбор хранится в этом браузере. Он заработает, когда профили станут видны другим.',
   'Seçtiğin dil bu tarayıcıda saklanır.': 'Выбор языка хранится в этом браузере.',
   Sil: 'Удалить',
   'Site dili': 'Язык сайта',
@@ -73,7 +71,6 @@ export default {
   'Temasını, kaç kişilik olacağını ve kimlerin gireceğini sen seç.':
     'Ты выбираешь тему, вместимость и кто может войти.',
   'Test commit’i gönder': 'Отправить тестовый коммит',
-  'Tez yazıyorum; pomodoro olmadan olmuyor.': 'Пишу диплом; без помидоров никак.',
   'Tüm aktif odaları gör': 'Все активные комнаты',
   'Türkçe harf olmaz ({{found}}); yerine {{plain}} yaz.': 'Без особых букв ({{found}}); пиши вместо них {{plain}}.',
   Uzaktayım: 'Я отошёл',
@@ -247,8 +244,6 @@ export default {
   Önceki: 'Назад',
   Öneri: 'Предложение',
   'Örn. sunum taslağı': 'например, черновик презентации',
-  'Örnek profil: başkalarının profili henüz sunucudan gelmiyor; bu sayfa nasıl görüneceğini gösterir.':
-    'Пример профиля: профили других людей пока не приходят с сервера; эта страница показывает, как они будут выглядеть.',
   Özel: 'Своя',
   'Özel günlük hedef, saat': 'Своя цель на день, часы',
   'Özel haftalık hedef, saat': 'Своя цель на неделю, часы',
@@ -347,4 +342,10 @@ export default {
     'Удаляем…',
   'Hesap silinemedi. Tekrar dene.':
     'Не удалось удалить аккаунт. Попробуй ещё раз.',
+  'Teşekkürler, mesajın bize ulaştı.':
+    'Спасибо, твоё сообщение дошло до нас.',
+  'Mesaj gönderilemedi. Yazdığın burada duruyor, tekrar dene.':
+    'Не удалось отправить сообщение. Написанное осталось здесь; попробуй ещё раз.',
+  'E-posta adresin değiştirildi.':
+    'Твой адрес электронной почты изменён.',
 }

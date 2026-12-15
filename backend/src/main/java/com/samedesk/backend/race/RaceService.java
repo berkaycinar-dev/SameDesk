@@ -171,9 +171,10 @@ public class RaceService {
         List<Racer> racers = new ArrayList<>();
         if (invite) {
             sessions.findMemberPresence(roomId)
-                    .forEach(m -> racers.add(new Racer(m.getUserId(), m.getUsername(), m.getStartedAt() != null)));
+                    .forEach(m -> racers.add(new Racer(m.getUserId(), m.getUsername(), m.getDisplayName(),
+                            m.getStartedAt() != null)));
         } else {
-            sessions.findActive(roomId).forEach(s -> racers.add(new Racer(s.getUserId(), s.getUsername(), true)));
+            sessions.findActive(roomId).forEach(s -> racers.add(new Racer(s.getUserId(), s.getUsername(), s.getDisplayName(), true)));
         }
         Map<UUID, RaceScore> byUser = new HashMap<>();
         scores.findByRoomIdAndPeriodStart(roomId, start).forEach(s -> byUser.put(s.getUserId(), s));
@@ -214,7 +215,8 @@ public class RaceService {
                 rank = i + 1;
                 previous = x.score().points();
             }
-            out.add(new RaceEntryResponse(rank, x.racer().userId(), x.racer().username(), x.score().points(),
+            out.add(new RaceEntryResponse(rank, x.racer().userId(), x.racer().username(), x.racer().displayName(),
+                    x.score().points(),
                     x.score().focusMinutes(), x.score().pomodoros(), x.score().stopwatchBonuses(), x.score().commits(),
                     x.racer().inside(), x.racer().userId().equals(me)));
         }
@@ -225,7 +227,7 @@ public class RaceService {
         return new NotFoundException(ROOM_NOT_FOUND, "Room not found.");
     }
 
-    private record Racer(UUID userId, String username, boolean inside) {
+    private record Racer(UUID userId, String username, String displayName, boolean inside) {
     }
 
     private record Scored(Racer racer, RaceRules.Score score) {

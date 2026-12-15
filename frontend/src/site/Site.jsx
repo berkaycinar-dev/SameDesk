@@ -5,6 +5,8 @@ import SettingsPage from './SettingsPage'
 import HelpPage from './HelpPage'
 import { ForgotPasswordPage, LoginPage, RegisterPage, ResetPasswordPage, VerifyEmailNotice, VerifyEmailPage } from './AuthPages'
 import UnsavedAvatarDialog from './UnsavedAvatarDialog'
+import { startPrefsSync } from './prefsSync'
+import { syncLegacyProfile } from './profileStore'
 import { loadAvatar, sameLook, saveAvatar, saveAvatarToServer, syncAvatar } from './avatarStore'
 import LobbyPage from './LobbyPage'
 import { LegalPage } from './LegalPages'
@@ -13,7 +15,10 @@ import Notice from './Notice'
 import { parsePath, roomIdOf, urlOf } from './links'
 import {
   HEARTBEAT_MS,
+  MAX_MEMBERS,
   MAX_OWNED_ROOMS,
+  MIN_MEMBERS,
+  activeMembers,
   createRoom,
   deleteRoom,
   enterRoom,
@@ -21,6 +26,7 @@ import {
   fetchRoom,
   fetchRooms,
   forgetJoin,
+  fromApi,
   heartbeat,
   joinRoom,
   joinRoomByCode,
@@ -29,10 +35,14 @@ import {
   loadJoined,
   loadRoomsCache,
   recordJoin,
+  removeMember,
+  renewInviteCode,
   saveRoomsCache,
   setRoomStatus,
+  updateRoom,
 } from './roomStore'
-import { GithubLinkDialog, RoomConfirmDialog, RoomLimitDialog } from './RoomDialogs'
+import { minCapacity, settingsPatch } from './roomSettings'
+import { GithubLinkDialog, RoomConfirmDialog, RoomLimitDialog, RoomSettingsDialog } from './RoomDialogs'
 import GithubLinkedPage, { GithubInstalledPage } from './GithubLinkedPage'
 import { GITHUB_INSTALLED_PAGE, GITHUB_PAGE, fetchGithub, githubAvailable, githubErrorText, needsGithubInstall, needsGithubLink, startGithubInstall, startGithubLink } from './github'
 import { SiteFooter, SiteHeader } from './SiteChrome'
@@ -46,7 +56,9 @@ import { stageTimerOf, useTimerMode } from './timerMode'
 import { loadMyRoom } from './myRoom'
 import { docTitle, pageName } from './pageTitle'
 import { afterBeatError, timerTarget } from './roomPresence'
-import { THEMES } from '../rooms/themes'
+import { LOBBY_TOPIC, ROOMS_QUEUE, applyLobbyEvent, removedFromRoom, withRenewedCode } from './liveRooms'
+import { createSiteRealtimeConnection } from '../realtime/siteConnection.js'
+import { LISTED_THEMES, THEMES } from '../rooms/themes'
 import LoadGuard from '../rooms/core/LoadGuard'
 import './theme.css'
 import './site.css'
@@ -61,6 +73,7 @@ const LandingPage = lazy(() => import('./LandingPage'))
 const MyRoomPage = lazy(() => import('./MyRoomPage'))
 const SoloRoomPage = lazy(() => import('./SoloRoomPage'))
 const ProfilePage = lazy(() => import('./ProfilePage'))
+const InvitePage = lazy(() => import('./InvitePage'))
 
 const DELETED_KEY = 'samedesk.account-deleted'
 const DELETED_COPY = { get note() { return t('Hesabın ve bu tarayıcıdaki kayıtların silindi.') } }
@@ -106,8 +119,10 @@ const NAV_OF = { olustur: 'lobi', oda: 'lobi' }
 const MOVED = { katil: 'lobi' }
 const GUEST_PAGES = new Set(['giris', 'kayit', 'sifremi-unuttum'])
 // Oturum olsun olmasın herkesin açabildiği sayfalar. Mail bağlantılarının sayfaları (doğrulama, şifre sıfırlama)
-// oturumlu tarayıcıda da açılabilir.
-const PUBLIC_PAGES = new Set(['anasayfa', 'kosullar', 'gizlilik', 'eposta-dogrula', 'sifre-sifirla'])
+// oturumlu tarayıcıda da açılabilir. Davet bağlantısı (/davet/<kod>) oturumsuz da odayı gösterir.
+const PUBLIC_PAGES = new Set(['anasayfa', 'kosullar', 'gizlilik', 'eposta-dogrula', 'sifre-sifirla', 'davet'])
+// Parametreli sayfalar: ortak oda (/oda/<id>), profil (/profil/<kullanıcı adı>) ve davet (/davet/<kod>).
+const PARAM_PAGES = new Set(['oda', 'profil', 'davet'])
 // Ortak odaya giriş düğmesi olan sayfalar: odadan çıkınca geri dönülür.
 const ROOM_ENTRY_PAGES = new Set(['lobi', 'sayfam', 'anasayfa'])
 
@@ -187,11 +202,13 @@ function loadCurrentId() {
 // İstenen sayfa oturuma göre düzeltilir: oturum yoksa uygulama sayfaları girişe, oturum varken
 // giriş / kayıt sayfası Sayfam'a döner. Boş adres varsayılan sayfaya, bilinmeyen adres "bulunamadı"
 // sayfasına gider (sessizce yönlendirilmez; adres çubuğunda yazılan kalır). Parametre yalnızca odada
-// (/oda/<id>) ve profilde (/profil/<kullanıcı adı>) var; başka sayfada parametre "bulunamadı".
+// (/oda/<id>), profilde (/profil/<kullanıcı adı>) ve davette (/davet/<kod>, kodsuz "bulunamadı") var; başka
+// sayfada parametre "bulunamadı".
 const NOT_FOUND = 'bulunamadi'
 function resolvePage({ page: requestedId, param }, user) {
   const id = MOVED[requestedId] ?? requestedId
-  if (param && id !== 'oda' && id !== 'profil') return NOT_FOUND
+  if (param && !PARAM_PAGES.has(id)) return NOT_FOUND
+  if (id === 'davet' && !param) return NOT_FOUND
   if (APP_PAGES.has(id)) return user ? id : 'giris'
   if (PUBLIC_PAGES.has(id)) return id
   if (GUEST_PAGES.has(id)) return user ? 'sayfam' : id
@@ -294,6 +311,9 @@ export default function Site() {
   // Atölyedeki kaydedilmemiş değişiklik Kaydet'e kadar header'a yansımaz.
   const headerAvatar = serverAvatar ?? myAvatar
   const current = rooms.find((r) => r.id === currentId) ?? null
+  // açık oda ayarları penceresinin odası (yalnızca sahip, MyRoomPage ⋯ menüsü)
+  const [settingsId, setSettingsId] = useState(null)
+  const settingsRoom = (settingsId && rooms.find((r) => r.id === settingsId)) || null
 
   // Oda sahnesinde kaydırma şeridi ayrılmaz (site.css); ayrılmayan genişlik --sbw olarak ölçülür, geniş
   // header o kadar sağdan içeri alınır. Sahne kaydırıyorsa (alçak pencere) şerit zaten dolu, --sbw 0.
@@ -386,6 +406,14 @@ export default function Site() {
       stale = true
     }
   }, [userId])
+
+  // Tercihler (dil, mod, kalite, zil, bildirim, uzakta, odam, kombinler) hesapla taşınır: girişte sunucu kazanır,
+  // sunucuda boşsa yereldekiler bir kez yüklenir, değişiklikler ~1 sn sonra gider (prefsSync.js).
+  const username = user?.username
+  useEffect(() => {
+    if (!userId || !username) return undefined
+    return startPrefsSync({ username })
+  }, [userId, username])
 
   // Girişte GitHub bağlantısının durumu okunur (commit bonuslu odaya girmeden önce sorulur). Okunamazsa
   // null kalır; o zaman karar sunucunun cevabına (GITHUB_NOT_LINKED) bırakılır.
@@ -489,7 +517,7 @@ export default function Site() {
     if (page === NOT_FOUND) return
     const asked = parsePath(urlPage()).page
     if (page === 'giris' && APP_PAGES.has(MOVED[asked] ?? asked)) keepReturn(urlPage())
-    const want = page === 'profil' && route.param ? `profil/${route.param}` : page !== 'oda' ? page : roomParam ? `oda/${urlRoomId ?? roomParam}` : currentId ? `oda/${currentId}` : page
+    const want = (page === 'profil' || page === 'davet') && route.param ? `${page}/${route.param}` : page !== 'oda' ? page : roomParam ? `oda/${urlRoomId ?? roomParam}` : currentId ? `oda/${currentId}` : page
     if (!atUrl(want)) window.history.replaceState(null, '', urlOf(want))
   }, [page, roomParam, urlRoomId, currentId, route.param])
 
@@ -526,8 +554,15 @@ export default function Site() {
       .catch(() => {})
   }
   const syncUserNow = useEffectEvent(syncUser)
+  // Profil sunucuda: eski sürümün bu tarayıcıda tuttuğu profil (görünen ad, hakkımda, ne üzerinde çalışıyorum,
+  // görünürlük) sunucuda hiç profil yoksa bir kez yüklenir (profileStore.js); sonra kullanıcı yenilenir ki ad gelsin.
+  const syncProfileNow = useEffectEvent(() => {
+    syncLegacyProfile(user)
+      .catch(() => {})
+      .finally(syncUser)
+  })
   useEffect(() => {
-    if (userId) syncUserNow()
+    if (userId) syncProfileNow()
   }, [userId])
   const unverified = user?.emailVerified === false
   useEffect(() => {
@@ -886,6 +921,52 @@ export default function Site() {
     go('lobi', { force: true })
     say(t('Bu oda sahibi tarafından kapatıldı.'), 'warn')
   }
+  // Canlı bağlantı (STOMP, tek bağlantı): kişisel oda kuyruğu her zaman, herkese açık odaların lobisi yalnızca
+  // Lobi açıkken dinlenir. Kaçırılan olay beklenmez: bağlantı (yeniden) kurulunca liste REST'ten okunur.
+  //   /user/queue/rooms  REMOVED_FROM_ROOM: oda listeden ve geçmişten çıkar, içindeysen Lobi'ye dönülür, not görünür
+  //                      INVITE_CODE_RENEWED: sahibin öbür sekmesinde yeni kod görünür
+  //   /topic/lobby       oda açıldı / değişti / kapandı ve içerideki kişi sayısı değişimi
+  const live = useRef(null)
+  const lobbyOpen = page === 'lobi'
+  const lobbyOpenRef = useRef(lobbyOpen)
+  useEffect(() => {
+    lobbyOpenRef.current = lobbyOpen
+  }, [lobbyOpen])
+  const onRoomsQueue = useEffectEvent((event) => {
+    const removed = removedFromRoom(event)
+    if (removed) {
+      const inside = currentId === removed.roomId || (page === 'oda' && urlRoomId === removed.roomId)
+      forgetRoom(removed.roomId)
+      if (inside) go('lobi', { force: true })
+      say(removed.roomName ? t('Oda sahibi seni “{{name}}” odasından çıkardı.', { name: removed.roomName }) : t('Oda sahibi seni bir odadan çıkardı.'), 'warn')
+      return
+    }
+    setRooms((list) => withRenewedCode(list, event))
+  })
+  const onLobbyEvent = useEffectEvent((event) => setRooms((list) => applyLobbyEvent(list, event, fromApi)))
+  const resyncRooms = useEffectEvent(({ isCurrent }) => {
+    if (!lobbyOpenRef.current) return
+    fetchRooms()
+      .then((list) => {
+        if (isCurrent()) setRooms(list)
+      })
+      .catch(() => {})
+  })
+  useEffect(() => {
+    if (!userId || !readSession()) return undefined
+    const connection = createSiteRealtimeConnection({ onResync: resyncRooms })
+    connection.subscribe(ROOMS_QUEUE, onRoomsQueue)
+    live.current = connection
+    connection.start()
+    return () => {
+      live.current = null
+      void connection.stop()
+    }
+  }, [userId])
+  useEffect(() => {
+    if (!userId || !lobbyOpen) return undefined
+    return live.current?.subscribe(LOBBY_TOPIC, onLobbyEvent)
+  }, [userId, lobbyOpen])
   const changeAvatar = (next) => {
     setAvatar(next)
     return saveAvatar(next)
@@ -1072,6 +1153,20 @@ export default function Site() {
                 }}
               />
             )}
+            {page === 'davet' && (
+              <InvitePage
+                key={route.param ?? ''}
+                code={route.param}
+                user={user}
+                onJoin={enterByCode}
+                onAuth={(to) => {
+                  // girişten / kayıttan sonra bu bağlantıya dönülür, katılma düğmesi orada
+                  go(to)
+                  keepReturn(`davet/${route.param}`)
+                }}
+                onGo={go}
+              />
+            )}
             {page === 'eposta-dogrula' && <VerifyEmailPage user={user} onVerified={user ? syncUser : null} onGo={go} />}
             {page === 'sayfam' && <HomePage user={user} avatar={myAvatar} timer={timer} goals={goals} rooms={rooms} joined={joined} onGo={go} onEnter={enter} />}
             {page === 'odam' && <SoloRoomPage user={user} avatar={myAvatar} timer={timer} stopwatch={stopwatch} timerMode={timerMode} onTimerModeChange={setTimerMode} goals={goals} onGoalsChange={setGoals} focusMode={focusMode} onFocusModeChange={setFocusMode} arriving={arriving} isDark={isDark} />}
@@ -1100,6 +1195,8 @@ export default function Site() {
                 }}
                 onBrowse={() => go('lobi')}
                 onDelete={() => setConfirm({ kind: 'delete', room: current })}
+                onRenewCode={() => setConfirm({ kind: 'renewCode', room: current })}
+                onSettings={() => setSettingsId(current.id)}
                 onGone={roomGone}
               />
             )}
@@ -1122,6 +1219,33 @@ export default function Site() {
             )}
           </Suspense>
         </LoadGuard>
+        <RoomSettingsDialog
+          room={settingsRoom}
+          themes={LISTED_THEMES}
+          minCapacity={settingsRoom ? minCapacity(settingsRoom, MIN_MEMBERS) : MIN_MEMBERS}
+          maxCapacity={MAX_MEMBERS}
+          toPatch={settingsPatch}
+          onClose={() => setSettingsId(null)}
+          loadMembers={() => activeMembers(settingsRoom.id)}
+          onSave={async (patch) => {
+            try {
+              const fresh = await updateRoom(settingsRoom.id, patch)
+              setRooms((list) => list.map((r) => (r.id === fresh.id ? { ...r, ...fresh, code: fresh.code ?? r.code } : r)))
+              return null
+            } catch (e) {
+              return errorText(e, t('Ayarlar kaydedilemedi.'))
+            }
+          }}
+          onRemoveMember={async (m) => {
+            try {
+              await removeMember(settingsRoom.id, m.userId)
+              setRooms((list) => list.map((r) => (r.id === settingsRoom.id ? { ...r, memberCount: Math.max(1, (r.memberCount ?? 1) - 1) } : r)))
+              return null
+            } catch (e) {
+              return errorText(e, t('Üye çıkarılamadı.'))
+            }
+          }}
+        />
         <RoomConfirmDialog
           ask={confirm}
           onClose={() => setConfirm(null)}
@@ -1129,6 +1253,17 @@ export default function Site() {
             if (kind === 'signout') {
               signOutNow()
               return null
+            }
+            // eski kod ve bağlantı hemen geçersiz olur; yeni kod listedeki odaya yazılır
+            if (kind === 'renewCode') {
+              try {
+                const fresh = await renewInviteCode(room.id)
+                setRooms((list) => list.map((r) => (r.id === fresh.id ? { ...r, ...fresh } : r)))
+                say(t('Davet kodu yenilendi. Eski kod ve bağlantı artık çalışmaz.'), 'success')
+                return null
+              } catch (e) {
+                return errorText(e, t('Davet kodu yenilenemedi.'))
+              }
             }
             const problem = await removeRoom(room)
             if (!problem && page === 'oda') go('lobi', { force: true })

@@ -40,7 +40,7 @@ Kaynaklar: [PostgreSQL 16 pg_dump](https://www.postgresql.org/docs/16/app-pgdump
 
 `.github/workflows/db-backup.yml` canlı Neon veritabanının günlük, şifreli ve sunucu dışı yedeğini alır. İki katman vardır:
 
-1. **Neon geçmişi (PITR):** Neon kendi içinde belirli bir zamana geri dönmeyi destekler. Süre plana bağlıdır ve konsolda (Project settings → Storage / History retention) görülür. Bu projenin süresi konsoldan okunup buraya yazılmalıdır: `<doldurulacak>`. Neon hesabı ya da projesi kaybolursa bu katman da gider.
+1. **Neon geçmişi (PITR):** Neon kendi içinde belirli bir zamana geri dönmeyi destekler. Süre plana bağlıdır ve konsolda (Project settings → Storage / History retention) görülür. Bu projenin süresi **6 saat** (ücretsiz plan, 2026-12-15'te konsoldan okundu); zamanlanmış snapshot ücretli planda. Yani Neon'un kendi geri dönüşü yalnız son 6 saati kurtarır, daha eskisi için harici yedek gerekir. Neon hesabı ya da projesi kaybolursa bu katman da gider.
 2. **Harici yedek (bu iş):** Her gün 02:30 UTC'de `pg_dump --format=custom` alınır, [age](https://age-encryption.org) ile açık anahtara şifrelenir ve S3 uyumlu bir depoya (Cloudflare R2, Backblaze B2, AWS S3) yüklenir. Şifrelenmemiş döküm diske yazılmaz. Dosya adındaki tarihe göre 30 günden eski yedekler silinir. Her ayın 1'inde son yedek indirilir, SHA-256 değeri kontrol edilir, çözülür ve boş bir PostgreSQL 17'ye `pg_restore --single-transaction` ile yüklenir; satır sayıları loglanır.
 
 Zamanlanmış çalışma, repo değişkeni `BACKUP_ENABLED` `true` olana kadar atlanır. Elle çalıştırma: Actions → Database backup → Run workflow (`backup` ya da `restore-check`).
@@ -48,7 +48,8 @@ Zamanlanmış çalışma, repo değişkeni `BACKUP_ENABLED` `true` olana kadar a
 ### Kurulum
 
 1. Neon'da yalnızca okuma yetkili ayrı bir rol açın (ör. `backup_reader`: `GRANT pg_read_all_data`). Bağlantı adresi doğrudan (`-pooler` olmayan) host'u kullanır: `postgresql://backup_reader:<şifre>@<host>/<db>?sslmode=require`.
-2. Yerelde anahtar çifti üretin: `age-keygen -o samedesk-backup.key`. Çıktıdaki `public key: age1...` açık anahtardır. Gizli anahtar dosyasını parola yöneticisinde ve ayrıca çevrimdışı saklayın; kaybolursa yedekler açılamaz.
+2. Yerelde anahtar çifti üretin: `age-keygen -pq=false -o samedesk-backup.key`. Çıktıdaki `public key: age1...` açık anahtardır. Gizli anahtar dosyasını parola yöneticisinde ve ayrıca çevrimdışı saklayın; kaybolursa yedekler açılamaz.
+   > Not: yerel `age-keygen` 1.4+ varsayılan olarak post-quantum (`age1pq1...`) anahtar üretir; CI'daki Ubuntu `age` sürümü bunu okuyamaz. Anahtarı `age-keygen -pq=false -o samedesk-backup.key` ile üretin.
 3. Depoda bir bucket ve yalnızca o bucket'a yazma/okuma/silme izni olan erişim anahtarı açın.
 4. GitHub → Settings → Secrets and variables → Actions:
 

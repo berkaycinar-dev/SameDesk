@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -26,8 +27,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *   <li>Per client IP, for the POST paths in {@code app.rate-limit.limits}: the public auth endpoints, both ways
  *       of joining with an invite code, the GitHub link calls and the public webhook. Slows down password and
  *       invite-code guessing and mass sign-ups.</li>
- *   <li>Per client IP, for the few GET paths in {@code app.rate-limit.read-limits} (the public username check, so
- *       it cannot be used to list taken names quickly).</li>
+ *   <li>Per client IP, for the few GET paths in {@code app.rate-limit.read-limits}: the public username check, so
+ *       it cannot be used to list taken names quickly, and the invite link preview, so codes cannot be guessed.</li>
  *   <li>Per signed-in user, for every writing request (POST, PUT, PATCH, DELETE) anywhere: one account or bot
  *       cannot flood the database. Reads are not counted. Needs the security chain to have run first, which
  *       is why this filter is registered last.</li>
@@ -39,21 +40,24 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     private static final Set<String> READ_METHODS = Set.of("GET", "HEAD", "OPTIONS", "TRACE");
 
     private final RateLimitProperties props;
-    private final FixedWindowRateLimiter limiter;
+    private final RateLimiter limiter;
     private final SecurityMetrics metrics;
     private final AntPathMatcher matcher = new AntPathMatcher();
     /** Paths with a wildcard, checked after the exact ones. */
     private final List<String> patterns;
+    /** The same for the GET paths of {@code app.rate-limit.read-limits}. */
+    private final List<String> readPatterns;
 
-    public AuthRateLimitFilter(RateLimitProperties props, FixedWindowRateLimiter limiter) {
+    public AuthRateLimitFilter(RateLimitProperties props, RateLimiter limiter) {
         this(props, limiter, SecurityMetrics.noop());
     }
 
-    public AuthRateLimitFilter(RateLimitProperties props, FixedWindowRateLimiter limiter, SecurityMetrics metrics) {
+    public AuthRateLimitFilter(RateLimitProperties props, RateLimiter limiter, SecurityMetrics metrics) {
         this.props = props;
         this.limiter = limiter;
         this.metrics = metrics;
-        this.patterns = props.limits().keySet().stream().filter(p -> p.contains("*")).sorted().toList();
+        this.patterns = wildcards(props.limits().keySet());
+        this.readPatterns = wildcards(props.readLimits().keySet());
     }
 
     @Override
@@ -62,9 +66,13 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
                 || (READ_METHODS.contains(request.getMethod()) && !isLimitedRead(request));
     }
 
-    /** A GET of a path in {@code app.rate-limit.read-limits} (exact path). */
+    /** A GET of a path in {@code app.rate-limit.read-limits} (the path itself or its wildcard pattern). */
     private boolean isLimitedRead(HttpServletRequest request) {
-        return "GET".equals(request.getMethod()) && props.readLimits().containsKey(request.getRequestURI());
+        return readRuleFor(request) != null;
+    }
+
+    private String readRuleFor(HttpServletRequest request) {
+        return "GET".equals(request.getMethod()) ? ruleFor(request.getRequestURI(), props.readLimits(), readPatterns) : null;
     }
 
     @Override
@@ -72,11 +80,13 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         long retryAfter = 0;
         String path = request.getRequestURI();
-        String rule = "POST".equals(request.getMethod()) ? ruleFor(path) : null;
+        String rule = "POST".equals(request.getMethod()) ? ruleFor(path, props.limits(), patterns) : null;
+        String readRule = rule == null ? readRuleFor(request) : null;
         if (rule != null) {
             retryAfter = limiter.tryAcquire(rule + "|" + clientIp(request), props.limits().get(rule));
-        } else if (isLimitedRead(request)) {
-            retryAfter = limiter.tryAcquire("GET " + path + "|" + clientIp(request), props.readLimits().get(path));
+        } else if (readRule != null) {
+            // keyed by the rule, so every invite code shares one counter per IP
+            retryAfter = limiter.tryAcquire("GET " + readRule + "|" + clientIp(request), props.readLimits().get(readRule));
         }
         boolean write = !READ_METHODS.contains(request.getMethod());
         boolean ipLimited = retryAfter > 0;
@@ -105,11 +115,15 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     }
 
     /** The key of the limit that covers this path (the path itself or its wildcard pattern), or null. */
-    private String ruleFor(String path) {
-        if (props.limits().containsKey(path)) {
+    private String ruleFor(String path, Map<String, Integer> limits, List<String> wildcards) {
+        if (limits.containsKey(path)) {
             return path;
         }
-        return patterns.stream().filter(p -> matcher.match(p, path)).findFirst().orElse(null);
+        return wildcards.stream().filter(p -> matcher.match(p, path)).findFirst().orElse(null);
+    }
+
+    private static List<String> wildcards(Set<String> paths) {
+        return paths.stream().filter(p -> p.contains("*")).sorted().toList();
     }
 
     /** The user id of a valid access token, or null for an anonymous request. */

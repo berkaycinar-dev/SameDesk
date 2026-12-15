@@ -146,9 +146,22 @@ public class GithubLinkService {
         return link;
     }
 
-    /** Removes the link. Doing it twice changes nothing. Someone inside a commit-bonus room keeps working but cannot come back in. */
-    @Transactional
+    /**
+     * Unlink from the settings (R18): removes the link and its stored token, then removes the App's authorization on
+     * GitHub too, so SameDesk no longer appears among the person's authorized apps and the token is dead there as well.
+     * The token is read before and revoked after the database transaction (network calls never hold it); GitHub
+     * refusing or being down is logged and does not stop the unlink. Doing it twice changes nothing. Someone inside
+     * a commit-bonus room keeps working but cannot come back in.
+     */
     public void unlink(UUID userId) {
+        Optional<String> token = tokenForRevocation(userId);
+        tx.executeWithoutResult(s -> removeLink(userId));
+        token.ifPresent(t -> revokeGrant(userId, t));
+    }
+
+    /** Removes the link and its stored token in the caller's transaction, without calling GitHub (account deletion). */
+    @Transactional
+    public void removeLink(UUID userId) {
         links.findById(userId).ifPresent(link -> {
             links.delete(link);
             installations.forget(link.getGithubUserId());

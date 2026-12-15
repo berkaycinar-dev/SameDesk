@@ -12,8 +12,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class UserService {
 
-    /** Same rule as registration and the users_username_format check (V2). */
-    public static final String USERNAME_PATTERN = "^[A-Za-z0-9_]{3,30}$";
     static final String USERNAME_TAKEN = "USERNAME_TAKEN";
 
     private final UserRepository users;

@@ -101,6 +101,9 @@ export default {
   'Bu oda davetli. Girmek için oda sahibinden aldığın davet kodunu yaz.':
     'Это комната по приглашению. Введи код приглашения, полученный от владельца комнаты.',
   'Bu oda sahibi tarafından kapatıldı.': 'Владелец закрыл эту комнату.',
+  'Oda sahibi seni “{{name}}” odasından çıkardı.':
+    'Владелец убрал тебя из комнаты «{{name}}».',
+  'Oda sahibi seni bir odadan çıkardı.': 'Владелец убрал тебя из комнаты.',
   'Bu odada commit’ler puan sayılıyor. Girmek için önce GitHub hesabını bağla.':
     'В этой комнате коммиты приносят очки. Чтобы войти, сначала подключи аккаунт GitHub.',
   'Bu odaya girmek için SameDesk’i repolarına kur.': 'Установи SameDesk в свои репозитории, чтобы войти в эту комнату.',
@@ -157,7 +160,6 @@ export default {
   'Devam et': 'Продолжить',
   'Devam etmek için koşulları kabul etmelisin.': 'Чтобы продолжить, нужно принять условия.',
   'Değişiklik yok. Adı düzenleyince Kaydet açılır.': 'Изменений нет. Измени название, чтобы включить «Сохранить».',
-  'Değişiklikler şimdilik yalnızca bu tarayıcıda saklanır.': 'Пока изменения хранятся только в этом браузере.',
   'Değiştirmek için mevcut şifren gerekir.': 'Чтобы изменить его, нужен текущий пароль.',
   Dil: 'Язык',
   Dinle: 'Слушать',
@@ -193,13 +195,10 @@ export default {
   'En yakın boş yer': 'Ближайшее свободное место',
   'En çok {{max}} kişilik': 'До {{max}} человек',
   Esc: 'Esc',
-  'Frontend geliştirici. Kahve + lo-fi.': 'Фронтенд-разработчик. Кофе + лоу-фай.',
   'Geliştirme modu: gerçek GitHub yerine deneme hesabı bağlanır.':
     'Режим разработки: вместо настоящего GitHub подключается тестовый аккаунт.',
   'Geliştirme modu: gerçek bir push gibi sayılır.': 'Режим разработки: засчитывается как настоящий пуш.',
   'Geri bildirim gönder': 'Отправить отзыв',
-  'Geri bildirim gönderme henüz açık değil; mesajın gönderilmedi. Yazdığın burada duruyor, bu özellik açılınca gönderebileceksin.':
-    'Отправка отзывов пока недоступна; сообщение не отправлено. Написанное останется здесь, и ты сможешь отправить его, когда функция заработает.',
   'Geçen haftanın aynı günlerinden {{d}} az': 'На {{d}} меньше, чем в те же дни прошлой недели',
   'Geçen haftanın aynı günlerinden {{d}} fazla': 'На {{d}} больше, чем в те же дни прошлой недели',
   'Geçen haftanın aynı günleriyle aynı': 'Столько же, сколько в те же дни прошлой недели',

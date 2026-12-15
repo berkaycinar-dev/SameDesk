@@ -49,6 +49,12 @@ const CONFIRM_COPY = {
     get yes() { return t('Ayrıl') },
     icon: 'logout',
   },
+  renewCode: {
+    get title() { return t('Davet kodu yenilensin mi?') },
+    body: (ask) => t('“{{name}}” için yeni bir kod oluşur. Eski kod ve davet bağlantısı hemen çalışmaz; üyeler odada kalır.', { name: ask.room.name }),
+    get yes() { return t('Kodu yenile') },
+    icon: 'reset',
+  },
   signout: {
     get title() { return t('Çıkış yapılsın mı?') },
     body: () => t('Sayaç çalışıyor; çıkış yaparsan bu seans yarıda kalır.'),
@@ -60,7 +66,7 @@ const CONFIRM_COPY = {
 }
 
 /**
- * Oda silme / ayrılma ya da sayaç çalışırken çıkış onayı. ask: { kind: 'delete' | 'leave', room } |
+ * Oda silme / ayrılma, davet kodu yenileme ya da sayaç çalışırken çıkış onayı. ask: { kind: 'delete' | 'leave' | 'renewCode', room } |
  * { kind: 'signout' } | null. onConfirm: Promise döner; hata metniyle reddedilirse pencerede gösterilir.
  * Odak "Vazgeç"te açılır: Enter'a basmak geri dönüşsüz eylemi yapmaz.
  */
@@ -341,5 +347,210 @@ export function GithubBadge({ title }) {
       <GithubIcon size={12} />
       <span>GitHub</span>
     </span>
+  )
+}
+
+const SETTINGS_COPY = {
+  get title() { return t('Oda ayarları') },
+  get name() { return t('Oda adı') },
+  get theme() { return t('Tema') },
+  get capacity() { return t('Kapasite') },
+  get capacityNote() { return t('Odadaki kişi sayısının altına inemez.') },
+  get race() { return t('Puan yarışı') },
+  get commitBonus() { return t('Commit bonusu (GitHub)') },
+  get members() { return t('Üyeler') },
+  get noMembers() { return t('Henüz başka üye yok.') },
+  get remove() { return t('Çıkar') },
+  get sure() { return t('Emin misin?') },
+  get save() { return t('Kaydet') },
+  get saved() { return t('Kaydedildi.') },
+  get cancel() { return t('Vazgeç') },
+  get close() { return t('Kapat') },
+  get busy() { return t('Bekle…') },
+}
+
+/**
+ * Oda ayarları (yalnızca sahip): ad, tema, kapasite, yarış ve commit bonusu; davetli odada üyeler ve "Çıkar".
+ * room: sitenin oda biçimi | null (kapalı). themes: [[anahtar, { label }]] (LISTED_THEMES).
+ * onSave(patch): Promise<hata metni | null>. loadMembers(): Promise<[{ userId, username, role }]>.
+ * onRemoveMember(member): Promise<hata metni | null>. Üye çıkarma iki aşamalı (Çıkar → Emin misin?).
+ */
+export function RoomSettingsDialog({ room, onClose, ...rest }) {
+  const ref = useModal(!!room)
+  // form açıkken istek sürüyorsa pencere kapanmaz (SettingsForm bildirir)
+  const busyRef = useRef(false)
+  const armedRef = useRef(null)
+  const close = () => {
+    if (!busyRef.current) onClose()
+  }
+  return (
+    <dialog
+      ref={ref}
+      className="code-dialog room-settings"
+      aria-labelledby="roomSettingsTitle"
+      onCancel={(e) => {
+        e.preventDefault()
+        if (armedRef.current) armedRef.current()
+        else close()
+      }}
+      onClick={(e) => e.target === e.currentTarget && close()}
+    >
+      {/* oda değişince form baştan kurulur (key); açıkken gelen güncelleme yazılanı ezmez */}
+      {room && <SettingsForm key={room.id} room={room} onClose={close} busyRef={busyRef} armedRef={armedRef} {...rest} />}
+    </dialog>
+  )
+}
+
+function SettingsForm({ room, themes, minCapacity, maxCapacity, onClose, onSave, loadMembers, onRemoveMember, toPatch, busyRef, armedRef }) {
+  const [form, setForm] = useState(() => ({
+    name: room.name, theme: room.theme, capacity: room.capacity, race: room.race === true, commitBonus: room.commitBonus === true,
+  }))
+  const [busy, setBusyState] = useState(false)
+  const [error, setError] = useState('')
+  const [done, setDone] = useState(false)
+  const [members, setMembers] = useState(null)
+  const [armedId, setArmedId] = useState(null)
+  const invite = room.access === 'invite'
+  const setBusy = (v) => {
+    busyRef.current = v
+    setBusyState(v)
+  }
+  useEffect(() => {
+    armedRef.current = armedId && !busy ? () => setArmedId(null) : null
+  }, [armedId, busy, armedRef])
+  useEffect(() => {
+    if (!invite) return undefined
+    let stale = false
+    loadMembers()
+      .then((list) => {
+        if (!stale) setMembers(list.filter((m) => m.role !== 'OWNER'))
+      })
+      .catch(() => {
+        if (!stale) setMembers([])
+      })
+    return () => {
+      stale = true
+    }
+    // pencere açılınca bir kez okunur
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const set = (key, value) => {
+    setDone(false)
+    setForm((f) => ({ ...f, [key]: value }))
+  }
+  const patch = toPatch(room, form)
+  const changed = Object.keys(patch).length > 0
+  const nameOk = form.name.trim().length > 0
+  const save = async (e) => {
+    e.preventDefault()
+    if (!changed || !nameOk) return
+    setBusy(true)
+    setError('')
+    const problem = await onSave(patch)
+    setBusy(false)
+    if (problem) setError(problem)
+    else setDone(true)
+  }
+  const remove = async (m) => {
+    setBusy(true)
+    setError('')
+    const problem = await onRemoveMember(m)
+    setBusy(false)
+    setArmedId(null)
+    if (problem) setError(problem)
+    else setMembers((list) => list.filter((x) => x.userId !== m.userId))
+  }
+  return (
+    <form className="code-dialog__panel" onSubmit={save}>
+      <h2 id="roomSettingsTitle">{SETTINGS_COPY.title}</h2>
+      <label className="field">
+        <span className="field__label">{SETTINGS_COPY.name}</span>
+        <input value={form.name} maxLength={60} onChange={(e) => set('name', e.target.value)} aria-invalid={!nameOk || undefined} />
+      </label>
+      <label className="field">
+        <span className="field__label">{SETTINGS_COPY.theme}</span>
+        <select className="room-settings__select" value={form.theme} onChange={(e) => set('theme', e.target.value)}>
+          {themes.map(([key, th]) => (
+            <option key={key} value={key}>
+              {th.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
+        <span className="field__label">{SETTINGS_COPY.capacity}</span>
+        <input
+          type="number"
+          min={minCapacity}
+          max={maxCapacity}
+          value={form.capacity}
+          onChange={(e) => set('capacity', Math.max(minCapacity, Math.min(maxCapacity, Number(e.target.value) || minCapacity)))}
+          aria-describedby="roomSettingsCapacity"
+        />
+        <span id="roomSettingsCapacity" className="site-muted room-settings__note">
+          {SETTINGS_COPY.capacityNote}
+        </span>
+      </label>
+      <label className="room-settings__check">
+        <input type="checkbox" checked={form.race} onChange={(e) => set('race', e.target.checked)} />
+        {SETTINGS_COPY.race}
+      </label>
+      {form.race && (
+        <label className="room-settings__check">
+          <input type="checkbox" checked={form.commitBonus} onChange={(e) => set('commitBonus', e.target.checked)} />
+          {SETTINGS_COPY.commitBonus}
+        </label>
+      )}
+      {invite && (
+        <section className="room-settings__members" aria-labelledby="roomSettingsMembers">
+          <h3 id="roomSettingsMembers" className="field__label">
+            {SETTINGS_COPY.members}
+          </h3>
+          {members && members.length === 0 && <p className="site-muted">{SETTINGS_COPY.noMembers}</p>}
+          {members && members.length > 0 && (
+            <ul className="room-limit__list">
+              {members.map((m) => (
+                <li key={m.userId} className="room-limit__item">
+                  <span className="room-settings__member">{m.displayName || m.username}</span>
+                  {armedId === m.userId ? (
+                    <span className="room-limit__ask">
+                      <span>{SETTINGS_COPY.sure}</span>
+                      <button type="button" className="site-btn site-btn--small room-limit__yes" disabled={busy} onClick={() => remove(m)}>
+                        {SETTINGS_COPY.remove}
+                      </button>
+                      <button type="button" className="site-btn site-btn--small" disabled={busy} onClick={() => setArmedId(null)}>
+                        {SETTINGS_COPY.cancel}
+                      </button>
+                    </span>
+                  ) : (
+                    <button type="button" className="site-btn site-btn--small room-limit__remove" disabled={busy} onClick={() => setArmedId(m.userId)}>
+                      {SETTINGS_COPY.remove}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      {done && !error && (
+        <p className="site-muted" role="status">
+          {SETTINGS_COPY.saved}
+        </p>
+      )}
+      <div className="code-dialog__foot">
+        <button type="button" className="site-btn" onClick={onClose} disabled={busy}>
+          {SETTINGS_COPY.close}
+        </button>
+        <button type="submit" className="site-btn site-btn--primary" disabled={busy || !changed || !nameOk}>
+          {busy ? SETTINGS_COPY.busy : SETTINGS_COPY.save}
+        </button>
+      </div>
+    </form>
   )
 }
