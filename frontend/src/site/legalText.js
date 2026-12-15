@@ -75,7 +75,7 @@ export const LEGAL_DOCS = {
         get heading() { return t('Verileri nerede saklıyoruz') },
         get body() { return [
           t('Verilerin SameDesk sunucusunda ve veritabanında (Render ve Neon, Frankfurt bölgesi) saklanır. Tarayıcında yalnızca oturum bilgin ve ayarlarının bir önbelleği (localStorage) bulunur.'),
-          t('Saklama süreleri: puan olayları 730 gün, kapanmış oda ziyaretleri 365 gün, günlük sıralama satırları 400 gün, oda yarış skorları ve sayılan commit’ler 400 gün, geri bildirim mesajları 365 gün sonra silinir. Toplam puanların ve haftalık, aylık, tüm zamanlar sıralaması silinmez. Odak aralıkları 2 gün, giriş oturumları ve e-posta bağlantıları süreleri dolunca silinir.'),
+          t('Saklama süreleri: puan olayları 730 gün, kapanmış oda ziyaretleri 365 gün, günlük sıralama satırları 400 gün, oda yarış skorları ve sayılan commit’ler 400 gün, geri bildirim mesajları 365 gün, oda dışı odak aralıkları 400 gün sonra silinir. Toplam puanların ve haftalık, aylık, tüm zamanlar sıralaması silinmez. Odak aralıkları 2 gün, giriş oturumları ve e-posta bağlantıları süreleri dolunca silinir.'),
           t('Hesabını silersen kişisel verilerin (puanlar, odak geçmişi, tercihler, GitHub bağlantısı, geri bildirimler, oturumlar) hemen silinir; odalardaki geçmiş ziyaretler ve yarış skorları adın olmadan (anonim) kalır. Verilerini Hesap ayarlarından indirebilirsin.'),
         ] },
       },

@@ -50,6 +50,8 @@ import useColorMode from './useColorMode'
 import useDaypart from './useDaypart'
 import usePomodoro, { formatClock } from './usePomodoro'
 import useStopwatch from './useStopwatch'
+import useSoloFocusReport from './useSoloFocusReport'
+import { focusingNow } from './soloFocus'
 import { startAliveBeat } from './siteAlive'
 import { useGoals } from './goals'
 import { stageTimerOf, useTimerMode } from './timerMode'
@@ -459,6 +461,8 @@ export default function Site() {
   // kapanır. Başka sayfaya geçmek odadan çıkarmaz (Lobi ve header sayacı odaya geri götürür).
   // Böylece odadaki gerçek kişiler (aktif üyeler) listelenebilir.
   const inRoomId = user && current ? current.id : null
+  // Odada değilken kişisel sayaçla geçen odak sunucuya yazılır (Y10): profil geçmişine, seriye ve hedefe girer.
+  useSoloFocusReport({ active: Boolean(user) && !inRoomId && focusingNow(timer, stopwatch), mode: timerMode })
   const showWaking = waking && (page === 'lobi' || page === 'sayfam')
   const shownRoom = current && (!current.commitBonus || admittedId === current.id) ? current : null
   // Adres başka bir odayı gösteriyorsa (girilene kadar) içinde olduğun oda gösterilmez. /oda (kimliksiz)
