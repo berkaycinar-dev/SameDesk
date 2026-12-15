@@ -61,7 +61,8 @@ Bruno ile: Bruno'da **Open Collection** → `backend/bruno` → ortam olarak **l
 | `JWT_SECRET_PREVIOUS` | boş | `JWT_SECRET` döndürülürken eski değer. Eski anahtarla imzalanmış access token'lar süreleri dolana kadar (15 dk) geçerli kalır; token başlığındaki `kid` hangi anahtarın imzaladığını gösterir. Geçişten sonra silin. **Gizli** |
 | `SCHEDULING_POOL_SIZE` | `4` | Zamanlanmış işlerin (oturum temizleyici, presence yayını, temizlik işleri, GitHub olay okuyucu) iş parçacığı sayısı. İşler STOMP broker'ının zamanlayıcısını değil kendi havuzlarını kullanır (`SchedulingConfig`) |
 | `API_DOCS_ENABLED` | `true` | `false` olursa `GET /api/v1/docs/openapi.yaml` (API sözleşmesi dosyası) 404 verir |
-| `RATE_LIMIT_ENABLED` | `true` | `false` olursa auth uçlarındaki istek sınırı kapanır |
+| `RATE_LIMIT_ENABLED` | `true` | `false` olursa bütün istek sınırları kapanır |
+| `RATE_LIMIT_USER_WRITES` | `120` | Giriş yapmış kullanıcı başına dakikada yazan istek sayısı (`0` = kapalı) |
 | `SPRING_PROFILES_ACTIVE` | boş | Sunucuda `prod` (Docker image bunu kendisi ayarlar). Aşağıya bak |
 
 ### Sunucu ayarları (`prod` profili)
@@ -79,8 +80,15 @@ değişken yüzünden geliştirme değeri sessizce kullanılmasın. Repodaki gel
 
 ### İstek sınırı (rate limit)
 
-`POST /api/v1/auth/login`, `register`, `refresh` ve `logout` uçları IP başına dakikada sınırlıdır:
-login 10, register 5, refresh 30, logout 30. Sınır aşılırsa cevap `429`, `code: RATE_LIMITED` ve
+IP başına, uç başına dakikada sınırlı olanlar (hepsi `POST`): `auth/login` 10, `register` 5, `refresh` 30,
+`logout` 30, `rooms/join-by-code` 10, `rooms/{id}/join` 20 (davet kodu tahmininin ikinci kapısı; oda kimliği
+değişse de sayaç ortak), `integrations/github/authorize` 10, `.../link` 10 ve herkese açık `.../webhook` 300
+(GitHub birkaç adresten çağırır, yalnız seli keser). Sınırlar `app.rate-limit.limits` altındadır; anahtarda `*`
+tek bir yol parçasının yerini tutar. Ayrıca **giriş yapmış kullanıcı başına** yazan istekler (POST, PUT, PATCH,
+DELETE; okumalar sayılmaz) dakikada 120 ile sınırlıdır, bütün uçlar toplam (`RATE_LIMIT_USER_WRITES`, `0` = kapalı).
+Heartbeat dakikada yaklaşık 4 istektir, normal kullanım bunun çok altında kalır. Kapsam dışı: WebSocket/STOMP
+mesajları (istemci yalnız kendi kişisel ve oda kanallarına abone olur, uygulama hedeflerine yayın yapamaz) ve
+okuma uçları. Sınır aşılırsa cevap `429`, `code: RATE_LIMITED` ve
 `Retry-After` başlığıdır. Sayaç bellektedir: tek sunucu için yeterli, yeniden başlatınca sıfırlanır.
 Proxy arkasında IP `X-Forwarded-For` başlığından **sondan** sayılarak okunur: güvenilir proxy'ler
 listenin sonuna ekler, istemcinin yazdığı değerler solda kalır ve okunmaz. Render'da iki proxy var

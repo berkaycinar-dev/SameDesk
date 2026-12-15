@@ -574,6 +574,8 @@ paths:
                 title: Business rule violated
                 detail: Room is full
                 code: ROOM_FULL
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/rooms/join-by-code:
     post:
@@ -972,6 +974,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/integrations/github/link:
     post:
@@ -1007,6 +1011,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/integrations/github/dev/push:
     post:
@@ -1098,6 +1104,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GithubWebhookResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/timer:
     get:
@@ -1259,8 +1267,11 @@ components:
               password: size must be between 8 and 72
     RateLimited:
       description: |
-        Too many requests from this IP to this endpoint (`code` is RATE_LIMITED). Wait `Retry-After`
-        seconds. Default limits per minute: login 10, register 5, refresh 30, logout 30, join-by-code 10.
+        Too many requests (`code` is RATE_LIMITED). Wait `Retry-After` seconds. Two kinds of limit:
+        per IP and endpoint, default per minute: login 10, register 5, refresh 30, logout 30, join-by-code 10,
+        join by room id 20 (all rooms together), GitHub authorize 10, GitHub link 10, GitHub webhook 300; and per
+        signed-in user, 120 writing requests (POST, PUT, PATCH, DELETE) per minute across all endpoints
+        (reads are not counted), so any writing endpoint can answer 429.
         Login also has a limit per email, whatever the IP (default 10 attempts per 15 minutes); it gives
         this same answer, for registered and unknown emails alike.
       headers:
