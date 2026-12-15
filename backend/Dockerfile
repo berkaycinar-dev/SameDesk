@@ -2,7 +2,7 @@
 # Base images are multi-arch (amd64 and arm64), so the same file works on Render and on an Arm server.
 
 # ---- 1) Build the jar ----
-FROM eclipse-temurin:21-jdk AS build
+FROM eclipse-temurin:25-jdk AS build
 WORKDIR /src
 
 # Wrapper and pom first: dependencies stay cached until pom.xml changes.
@@ -21,7 +21,7 @@ RUN revision="${RENDER_GIT_COMMIT:-$SOURCE_REVISION}" && \
     ./mvnw -B -q -DskipTests "-Dbuild.revision=$revision" package && cp target/backend-*.jar /src/app.jar
 
 # ---- 2) Run ----
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 WORKDIR /app
 
 RUN groupadd --system app && useradd --system --gid app --no-create-home app
