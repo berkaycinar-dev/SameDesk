@@ -979,6 +979,113 @@ paths:
         "429":
           $ref: "#/components/responses/RateLimited"
 
+  /api/v1/users/me/profile:
+    get:
+      tags: [users]
+      operationId: getMyProfile
+      summary: The signed-in user's profile
+      description: |
+        Display name, about text, accent, featured badges, block order, hidden blocks, the "what I am working on"
+        line and who may see the profile. Never saved: the defaults with `updatedAt: null` (the site then moves what
+        an older version kept in the browser to the server once).
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+    put:
+      tags: [users]
+      operationId: updateMyProfile
+      summary: Change the signed-in user's profile
+      description: |
+        Only the fields sent change; a field left out or null keeps its value. `""` clears a text (`displayName`:
+        the user name is shown again). Limits are the site's: display name 40 visible characters (an emoji is one),
+        about text 160 and working-on line 60 characters, at most 3 featured badges. Room mates see the display name
+        and the working-on line in the room list (`ActiveMemberResponse`). Counts as a write for the per-user write
+        limit (429).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProfileRequest"
+      responses:
+        "200":
+          description: Saved; the whole profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          description: A value breaks a rule (`code` INVALID_PROFILE, `field` names it).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 409
+                title: Business rule violated
+                detail: About text may be at most 160 characters.
+                code: INVALID_PROFILE
+                field: bio
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/users/{username}:
+    get:
+      tags: [users]
+      operationId: getProfile
+      summary: Someone's profile
+      description: |
+        Case of the name is ignored. The owner's `visibility` decides: EVERYONE anyone signed in, ROOMMATES only
+        people who are members of the same invite room or inside the same room now, ONLY_ME nobody else. The owner
+        always sees their own (`mine: true`). Never carries the e-mail address or the visibility setting.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^[A-Za-z0-9_]{3,30}$"
+      responses:
+        "200":
+          description: The profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicProfileResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          description: |
+            No such account (`code` USER_NOT_FOUND), or its visibility does not let the caller see it
+            (`code` PROFILE_HIDDEN).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 404
+                title: Not found
+                detail: This profile is not shown to you.
+                code: PROFILE_HIDDEN
+
   /api/v1/rooms:
     get:
       tags: [rooms]
@@ -2332,6 +2439,163 @@ components:
         emailVerified:
           type: boolean
           description: The e-mail address was proven by a mailed link (tag "users", e-mail verification).
+        displayName:
+          type: string
+          nullable: true
+          description: Name shown instead of the user name (PUT /users/me/profile); null when not set.
+
+    ProfileVisibility:
+      type: string
+      enum: [EVERYONE, ROOMMATES, ONLY_ME]
+      description: |
+        Who may open the profile with GET /users/{username}. ROOMMATES: members of the same invite room or people
+        inside the same room now.
+
+    BadgeId:
+      type: string
+      enum: [streak, hours, pomodoro, goals, github]
+
+    ProfileBlock:
+      type: string
+      enum: [stats, calendar, badges]
+
+    UpdateProfileRequest:
+      type: object
+      description: Every field is optional; left out or null keeps the saved value, "" clears a text.
+      properties:
+        displayName:
+          type: string
+          nullable: true
+          description: At most 40 visible characters, one line.
+        bio:
+          type: string
+          nullable: true
+          maxLength: 160
+        accent:
+          type: string
+          nullable: true
+          enum: [kiremit, bal, yaprak, deniz, kursun]
+        featuredBadges:
+          type: array
+          nullable: true
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/BadgeId"
+        blockOrder:
+          type: array
+          nullable: true
+          description: Blocks left out are added at the end in the default order.
+          items:
+            $ref: "#/components/schemas/ProfileBlock"
+        hiddenBlocks:
+          type: array
+          nullable: true
+          items:
+            $ref: "#/components/schemas/ProfileBlock"
+        workingOn:
+          type: string
+          nullable: true
+          maxLength: 60
+        visibility:
+          allOf:
+            - $ref: "#/components/schemas/ProfileVisibility"
+          nullable: true
+
+    ProfileResponse:
+      type: object
+      required: [userId, username, createdAt, bio, accent, featuredBadges, blockOrder, hiddenBlocks, visibility,
+                 githubLinked]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        displayName:
+          type: string
+          nullable: true
+        avatar:
+          allOf:
+            - $ref: "#/components/schemas/Avatar"
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        bio:
+          type: string
+        accent:
+          type: string
+          enum: [kiremit, bal, yaprak, deniz, kursun]
+        featuredBadges:
+          type: array
+          items:
+            $ref: "#/components/schemas/BadgeId"
+        blockOrder:
+          type: array
+          description: Always all three blocks.
+          items:
+            $ref: "#/components/schemas/ProfileBlock"
+        hiddenBlocks:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfileBlock"
+        workingOn:
+          type: string
+          nullable: true
+        visibility:
+          $ref: "#/components/schemas/ProfileVisibility"
+        githubLinked:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Last save; null = never saved (defaults).
+
+    PublicProfileResponse:
+      type: object
+      required: [userId, username, createdAt, bio, accent, featuredBadges, blockOrder, hiddenBlocks, githubLinked,
+                 mine]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        displayName:
+          type: string
+          nullable: true
+        avatar:
+          allOf:
+            - $ref: "#/components/schemas/Avatar"
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        bio:
+          type: string
+        accent:
+          type: string
+        featuredBadges:
+          type: array
+          items:
+            $ref: "#/components/schemas/BadgeId"
+        blockOrder:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfileBlock"
+        hiddenBlocks:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfileBlock"
+        workingOn:
+          type: string
+          nullable: true
+        githubLinked:
+          type: boolean
+        mine:
+          type: boolean
+          description: The caller's own profile.
 
     Preferences:
       type: object
@@ -2597,6 +2861,14 @@ components:
           type: string
           format: date-time
           description: When the current status started.
+        displayName:
+          type: string
+          nullable: true
+          description: Name shown instead of the user name; null when the person set none.
+        workingOn:
+          type: string
+          nullable: true
+          description: The person's "what I am working on" line; null when none.
 
     PresenceStatus:
       type: string

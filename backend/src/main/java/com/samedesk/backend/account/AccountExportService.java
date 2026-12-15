@@ -37,7 +37,7 @@ public class AccountExportService {
     @Transactional(readOnly = true)
     public Map<String, Object> export(UUID userId) {
         List<Map<String, Object>> profile = rows("""
-                select id, email, username, created_at, email_verified_at, avatar
+                select id, email, username, display_name, working_on, created_at, email_verified_at, avatar
                 from users where id = ? and deleted_at is null""", userId);
         if (profile.isEmpty()) {
             throw new UnauthorizedException("UNAUTHENTICATED", "Account no longer exists.");
@@ -88,6 +88,15 @@ public class AccountExportService {
                 }).orElse(null));
         out.put("feedback", rows("""
                 select category, page, message, created_at from feedback where user_id = ? order by created_at""", userId));
+        out.put("profileSettings", rows("""
+                select bio, accent, featured_badges::text as featured_badges, block_order::text as block_order,
+                       hidden_blocks::text as hidden_blocks, visibility, updated_at
+                from user_profiles where user_id = ?""", userId).stream().findFirst().map(row -> {
+                    for (String key : List.of("featuredBadges", "blockOrder", "hiddenBlocks")) {
+                        row.put(key, JSON.readTree(row.get(key).toString()));
+                    }
+                    return row;
+                }).orElse(null));
         out.put("devices", rows("""
                 select device, created_at, last_used_at, expires_at, revoked_at
                 from auth_sessions where user_id = ? order by created_at""", userId));
