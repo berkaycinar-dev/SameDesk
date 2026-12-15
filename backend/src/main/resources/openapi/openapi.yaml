@@ -27,8 +27,8 @@ tags:
       Accounts and tokens.
 
       **Access token.** Signed JWT (HS256), valid 15 minutes. Claims: `iss` = `samedesk-backend`,
-      `sub` = user id (UUID), `iat`, `exp`, `jti`, `username`. No roles inside the token:
-      room roles are looked up on the server (room membership), so a role change applies at once.
+      `sub` = user id (UUID), `iat`, `exp`, `jti`, `username`, `ver` (the account's token version). No roles inside
+      the token: room roles are looked up on the server (room membership), so a role change applies at once.
 
       **How it is sent.** REST: `Authorization: Bearer <accessToken>`. STOMP: the same value in the
       CONNECT frame's `Authorization` header (never in the URL). No cookies.
@@ -37,8 +37,11 @@ tags:
       replaced on every use. Reusing an already-used refresh token revokes all refresh tokens of that user, unless the
       second use comes within 10 seconds of the first (two tabs refreshing at once): then only that call is refused.
 
-      **Revocation.** Logout revokes the refresh token. Access tokens are not blacklisted; they end by
-      themselves within 15 minutes.
+      **Revocation.** Logout revokes the refresh token. Every access token carries the account's token version
+      (`ver`); raising it ends all access tokens of the account at once, on REST (401 `UNAUTHENTICATED`) and on
+      STOMP (deliveries stop, the next frame gets `ERROR` `UNAUTHENTICATED`). It is raised by
+      `POST /auth/logout-all` (sign out everywhere) and when a used refresh token is presented again after the
+      10 second window (stolen token: all refresh tokens are revoked too).
 
       **Validation on the server.** One Spring app, so D's STOMP interceptor uses the same `JwtDecoder`
       bean that C exposes; there is no second auth system. The signing key comes from the `JWT_SECRET`
@@ -378,6 +381,25 @@ paths:
       responses:
         "204":
           description: Refresh token revoked (or it never existed)
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/auth/logout-all:
+    post:
+      tags: [auth]
+      operationId: logoutEverywhere
+      summary: Sign out on every device
+      description: |
+        Revokes every refresh token of the caller and raises the account's token version, so every access token
+        (this one too) and every STOMP connection of the account stop working at once. The client then signs in
+        again.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Signed out everywhere
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         "429":
           $ref: "#/components/responses/RateLimited"
 
@@ -1296,7 +1318,7 @@ components:
             detail: Too many requests. Try again in 42 seconds.
             code: RATE_LIMITED
     Unauthenticated:
-      description: Missing, malformed or expired access token (`code` is UNAUTHENTICATED).
+      description: Missing, malformed, expired or revoked access token (`code` is UNAUTHENTICATED).
       content:
         application/problem+json:
           schema:

@@ -1,6 +1,8 @@
 package com.samedesk.backend.auth;
 
 import com.samedesk.backend.common.error.UnauthorizedException;
+import com.samedesk.backend.user.User;
+import com.samedesk.backend.user.UserRepository;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -28,18 +30,25 @@ import org.springframework.transaction.annotation.Transactional;
 public class TokenService {
 
     static final String REFRESH_INVALID = "REFRESH_TOKEN_INVALID";
+    /** Access token claim: the account's token version when the token was issued (TokenVersions). */
+    static final String VERSION_CLAIM = "ver";
     private static final Logger log = LoggerFactory.getLogger(TokenService.class);
 
     private final JwtEncoder jwtEncoder;
     private final JwtProperties props;
     private final RefreshTokenRepository refreshTokens;
+    private final UserRepository users;
+    private final TokenVersions versions;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
-    public TokenService(JwtEncoder jwtEncoder, JwtProperties props, RefreshTokenRepository refreshTokens, Clock clock) {
+    public TokenService(JwtEncoder jwtEncoder, JwtProperties props, RefreshTokenRepository refreshTokens,
+                        UserRepository users, TokenVersions versions, Clock clock) {
         this.jwtEncoder = jwtEncoder;
         this.props = props;
         this.refreshTokens = refreshTokens;
+        this.users = users;
+        this.versions = versions;
         this.clock = clock;
     }
 
@@ -47,8 +56,11 @@ public class TokenService {
         return props.accessTtlSeconds();
     }
 
-    /** JWT with iss, sub (user id), iat, exp, jti and username. No roles: room roles are read from the DB. */
-    public String createAccessToken(UUID userId, String username) {
+    /**
+     * JWT with iss, sub (user id), iat, exp, jti, username and ver (the account's token version, so raising it ends
+     * the token early). No roles: room roles are read from the DB.
+     */
+    public String createAccessToken(UUID userId, String username, int tokenVersion) {
         Instant now = clock.instant();
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(props.issuer())
@@ -57,6 +69,7 @@ public class TokenService {
                 .expiresAt(now.plusSeconds(props.accessTtlSeconds()))
                 .id(UUID.randomUUID().toString())
                 .claim("username", username)
+                .claim(VERSION_CLAIM, tokenVersion)
                 .build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         return jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
@@ -75,7 +88,8 @@ public class TokenService {
 
     /**
      * Checks the token and marks it as used (single use). Returns the owner's user id.
-     * If the token was already used, someone may have stolen it: all tokens of that user are revoked.
+     * If the token was already used, someone may have stolen it: the user is signed out everywhere (all refresh
+     * tokens revoked, all access tokens and STOMP connections ended through the token version).
      * Exception: a second use within {@code refreshReuseGraceSeconds} of the first is two tabs of the same
      * person refreshing at once. That call is only refused (401), nothing is revoked; the tab that won got
      * the new pair and the other one reads it from the shared session.
@@ -102,8 +116,22 @@ public class TokenService {
             log.info("refresh token reused within the grace window user={}", token.getUserId());
             throw invalid();
         }
-        refreshTokens.revokeAllForUser(token.getUserId(), now);
+        log.warn("used refresh token presented again, signing the user out everywhere user={}", token.getUserId());
+        signOutEverywhere(token.getUserId());
         throw invalid();
+    }
+
+    /**
+     * Ends every session of the user: raises the token version (access tokens and STOMP connections stop at once)
+     * and revokes all refresh tokens. Used by "sign out everywhere", password change/reset, a stolen refresh token
+     * and account deletion.
+     */
+    @Transactional(noRollbackFor = UnauthorizedException.class)
+    public void signOutEverywhere(UUID userId) {
+        users.findById(userId).ifPresent(User::bumpTokenVersion);
+        // The bulk update below flushes the version change first.
+        refreshTokens.revokeAllForUser(userId, clock.instant());
+        versions.forget(userId);
     }
 
     /** Revokes one refresh token (logout). Unknown token is ignored: logout always succeeds (contract: 204). */

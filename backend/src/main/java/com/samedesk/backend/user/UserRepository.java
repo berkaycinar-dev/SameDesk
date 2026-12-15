@@ -15,6 +15,10 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     boolean existsByUsernameIgnoreCase(String username);
 
+    /** The account's current token version (V17), or empty when the account does not exist. */
+    @Query("select u.tokenVersion from User u where u.id = :id")
+    Optional<Integer> findTokenVersion(@Param("id") UUID id);
+
     /**
      * Locks the user's row until the transaction ends (the id comes back, an unknown id gives an empty list).
      * Used to count a per-user limit (rooms created, invite rooms joined) without two parallel requests of the

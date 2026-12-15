@@ -63,6 +63,10 @@ Bruno ile: Bruno'da **Open Collection** → `backend/bruno` → ortam olarak **l
 | `API_DOCS_ENABLED` | `true` | `false` olursa `GET /api/v1/docs/openapi.yaml` (API sözleşmesi dosyası) 404 verir |
 | `RATE_LIMIT_ENABLED` | `true` | `false` olursa bütün istek sınırları kapanır |
 | `RATE_LIMIT_USER_WRITES` | `120` | Giriş yapmış kullanıcı başına dakikada yazan istek sayısı (`0` = kapalı) |
+| `MAIL_PROVIDER` | `log` (yerel), `none` (`prod`) | E-posta sağlayıcısı: `resend`, `log` (yalnız yerel; e-postayı loga yazar, `prod`'da açılmaz) ya da `none` (e-posta kapalı). Aşağıda "E-posta" |
+| `RESEND_API_KEY` | boş | `MAIL_PROVIDER=resend` iken zorunlu. **Gizli** |
+| `MAIL_FROM` | boş | Gönderen, örn. `SameDesk <noreply@alan-adin>`; alan adı Resend'de doğrulanmış olmalı. `resend` iken zorunlu |
+| `APP_URL` | `http://localhost:5173` (yerel), boş (`prod`) | Frontend adresi; e-postadaki bağlantılar buraya gider. E-posta açıkken zorunlu |
 | `SPRING_PROFILES_ACTIVE` | boş | Sunucuda `prod` (Docker image bunu kendisi ayarlar). Aşağıya bak |
 
 ### Sunucu ayarları (`prod` profili)
@@ -111,6 +115,25 @@ Metin alanlarının üst sınırı var: e-posta 254, giriş şifresi 128 (kayıt
 sayaç `preset` 20. Aşılırsa 400 `VALIDATION_ERROR`. GitHub webhook gövdesi en çok 5 MB'tır (`app.github.webhook-max-bytes`);
 fazlası imza denetiminden önce 413 alır ve bellekte 5 MB'tan fazlası okunmaz. Tomcat'in JSON gövdesi için genel
 bir boyut sınırı yoktur; avatar gibi serbest gövdeler yalnız alan sayısı ve uzunluğuyla (`AvatarRules`) sınırlıdır.
+
+### E-posta
+
+Şifre sıfırlama, e-posta doğrulama ve e-posta değiştirme e-posta gönderir (`mail/` paketi). Sağlayıcı `MailSender`
+arayüzünün arkasındadır: `ResendMailSender` Resend'in HTTP API'sine (`POST /emails`) Spring'in `RestClient`'ı ile
+yazar, ek kütüphane yoktur; `LogMailSender` e-postayı (bağlantısıyla) loga yazar, yalnız yerel geliştirme ve testler
+içindir. Servisler `Mailer`'ı kullanır: e-posta veritabanı commit'inden sonra ve arka plandaki tek bir iş
+parçacığında gider, istek sağlayıcıyı beklemez (yanıt süresi e-posta gidip gitmemesine göre değişmez). Gönderilemeyen
+e-posta loglanır ve düşer, yeniden denenmez (kullanıcı yeniden ister). Bağlantılardaki tek kullanımlık token URL'nin
+`#token=` kısmındadır: tarayıcı bu kısmı sunucuya ve `Referer` başlığına koymaz.
+
+| `MAIL_PROVIDER` | Davranış |
+|---|---|
+| `resend` | Gerçek gönderim. `RESEND_API_KEY`, `MAIL_FROM`, `APP_URL` eksikse uygulama açılmaz |
+| `log` | Yerel varsayılan. Gönderim yok, e-posta loga yazılır. `prod` profilinde açılmaz (bağlantılar loga düşerdi) |
+| `none` | `prod` varsayılanı. E-posta kapalı: e-posta gönderen uçlar 503 `MAIL_DISABLED` döner, e-posta doğrulaması şart koşulmaz |
+
+Karar: sunucuda anahtar yoksa uygulama yine açılır ama e-posta özellikleri kapalı kalır (`none`); `resend` seçilip
+anahtar unutulursa açılmaz. Böylece e-posta kurulmadan deploy bozulmaz, yanlış kurulum da sessiz kalmaz.
 
 ### GitHub commit bonusu
 
@@ -190,7 +213,7 @@ com.samedesk.backend
 ├── common/
 │   ├── config/      Clock, CORS
 │   ├── ratelimit/   Auth uçlarına IP başına, login'e e-posta başına istek sınırı (429 RATE_LIMITED)
-│   └── error/       GlobalExceptionHandler, NotFoundException, BusinessRuleException, UnauthorizedException (401)
+│   └── error/       GlobalExceptionHandler, NotFoundException, BusinessRuleException, UnauthorizedException (401), ServiceUnavailableException (503)
 ├── realtime/        oda ve kişisel olay yayıncıları, STOMP yetkisi, presence ve bağlantı heartbeat'i (D)
 ├── ping/            H1 örneği: Controller → Service → DTO
 ├── auth/            H2: kayıt, giriş, JWT, refresh token, güvenlik ayarı
@@ -199,6 +222,7 @@ com.samedesk.backend
 ├── timer/           H5: kişisel pomodoro sayacı (timer_states), komutlar ve olaylar
 ├── point/           H6: puan servisi (point_events), toplam ve geçmiş uçları
 ├── github/          GitHub commit bonusu: hesap bağlama, imzalı push webhook'u, commit kuralları
+├── mail/            e-posta: MailSender (Resend HTTP API ya da log), Mailer (commit sonrası, arka planda)
 └── ...
 ```
 
@@ -240,21 +264,25 @@ STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan
 | `SecurityMatrixIntegrationTest` | Gerçek güvenlik zinciri: her `/api` ucu tokensız ve sahte tokenla 401, yalnız listedeki uçlar açık; actuator yalnız `health` ve `info` | Docker (Testcontainers, PostgreSQL 16) |
 | `RepositoryIntegrationTest` | Native SQL ve kısıtlar: yarış upsert'i (20 eşzamanlı istek), odak aralığı uzatma, `closeStale`, kişi başına tek açık oturum (V14), silinmiş odanın gizlenmesi (V15) | Docker |
 | `RoomFlowIntegrationTest` | Uçtan uca: kayıt, özel oda, davet kodu, giriş, heartbeat, FOCUS, çıkış, silme | Docker |
+| `SignOutEverywhereIntegrationTest` | "Her yerden çık" sonrası bütün access ve refresh token'lar 401, başka hesap etkilenmez | Docker |
 | `PingServiceTest` | İş kuralı (saf birim testi) | Hiçbir şey |
 | `PingControllerTest` | HTTP sözleşmesi (yol, durum kodu, JSON alanları) | Hiçbir şey (`@WebMvcTest`, veritabanı yok) |
 | `ApiDocsControllerTest`, `ApiDocsDisabledTest`, `OpenApiCopyTest` | Sözleşme dosyası tokensız servis edilir, kapatılınca 404; jar'daki kopya `contracts/openapi.yaml` ile aynı olmalı | Hiçbir şey |
 | `TokenServiceTest` | JWT alanları, refresh token döndürme ve yeniden kullanım algılama | Hiçbir şey (repository sahte) |
+| `TokenVersionsTest` | Token sürümü kontrolü: önbellek, `forget` ile anında iptal, silinmiş hesap | Hiçbir şey (repository sahte) |
+| `MailConfigTest`, `MailerTest`, `ResendMailSenderTest` | Sağlayıcı seçimi ve eksik ayarda açılmama, `log`'un `prod`'da reddi, arka planda gönderim, Resend isteğinin biçimi | Hiçbir şey (Resend yerine yerel HTTP sunucusu) |
 | `AuthServiceTest` | Kayıt/giriş iş kuralları (e-posta küçük harf, tekrar eden kayıt, 72 bayt sınırı) | Hiçbir şey |
 | `AuthControllerTest` | Auth uçlarının durum kodu ve JSON alanları | Hiçbir şey (standalone MockMvc) |
 
 ## Kimlik doğrulama (H2)
 
 - Korumalı uçlara `Authorization: Bearer <accessToken>` başlığı ile istek atılır. Token URL'ye yazılmaz.
-- **Access token:** JWT, HS256, 15 dakika. İçinde `sub` (kullanıcı id), `username`, `jti`, `iss`, `iat`, `exp` var. Rol yok; oda rolleri veritabanından okunur.
-- **Refresh token:** rastgele, 14 gün, **tek kullanımlık**. Veritabanında yalnızca SHA-256 özeti durur. Kullanılmış bir token tekrar gelirse o kullanıcının tüm refresh token'ları iptal edilir; istisna: ilk kullanımdan sonraki 10 saniye içinde (`app.jwt.refresh-reuse-grace-seconds`, iki sekmenin aynı anda yenilemesi) gelen ikinci istek yalnız 401 alır, hiçbir şey iptal edilmez. Süresi dolalı 24 saatten fazla olan satırları saatlik `RefreshTokenCleanup` siler (`app.jwt.refresh-cleanup-grace-hours`, V16 `expires_at` index'i); süresi dolmamış kullanılmış token'lar yeniden kullanım algılaması için kalır.
+- **Access token:** JWT, HS256, 15 dakika. İçinde `sub` (kullanıcı id), `username`, `jti`, `iss`, `iat`, `exp`, `ver` var. Rol yok; oda rolleri veritabanından okunur.
+- **Token iptali (`token_version`, V17):** `ver`, token verildiği andaki `users.token_version` değeridir. `JwtDecoder` imza, süre ve `iss`'ten sonra bu değeri hesabın güncel değeriyle karşılaştırır (`TokenVersions`, 30 sn bellek önbelleği; artıran kod önbelleği hemen ve commit sonrası siler, tek sunucuda iptal anında etkilidir). STOMP bağlantısı her çerçevede ve her teslimde aynı kontrolü yapar. Değeri `POST /auth/logout-all` ("her yerden çık"), çalıntı refresh token algılanması ve sonraki hesap işleri (şifre değişikliği, hesap silme) artırır; refresh token'lar da birlikte iptal edilir (`TokenService.signOutEverywhere`). `ver` taşımayan eski token'lar 0 sayılır.
+- **Refresh token:** rastgele, 14 gün, **tek kullanımlık**. Veritabanında yalnızca SHA-256 özeti durur. Kullanılmış bir token tekrar gelirse kullanıcı her yerden çıkarılır (tüm refresh token'ları iptal, token sürümü artar); istisna: ilk kullanımdan sonraki 10 saniye içinde (`app.jwt.refresh-reuse-grace-seconds`, iki sekmenin aynı anda yenilemesi) gelen ikinci istek yalnız 401 alır, hiçbir şey iptal edilmez. Süresi dolalı 24 saatten fazla olan satırları saatlik `RefreshTokenCleanup` siler (`app.jwt.refresh-cleanup-grace-hours`, V16 `expires_at` index'i); süresi dolmamış kullanılmış token'lar yeniden kullanım algılaması için kalır.
 - Herkese açık uçlar: `ping`, `docs/openapi.yaml`, `auth/register`, `auth/login`, `auth/refresh`, `auth/logout`, `actuator/health`. Gerisi token ister.
 - `JwtDecoder` bean'i ortaktır. STOMP CONNECT kontrolü (D) aynı bean'i enjekte edip `Authorization` başlığındaki token'ı doğrular.
-- Bruno: `bruno/auth/` altında sırayla Register → Login → Me → Refresh → Logout. Token'lar ortam değişkenine otomatik yazılır.
+- Bruno: `bruno/auth/` altında sırayla Register → Login → Me → Refresh → Logout. Token'lar ortam değişkenine otomatik yazılır. `LogoutAll` her yerden çıkarır (sonra yeniden Login gerekir).
 | `RoomServiceTest` | Oda kuralları: varsayılanlar, özel oda gizleme, davet kodu, doluluk, tekrar katılma | Hiçbir şey |
 | `RoomControllerTest` | Oda uçlarının durum kodu ve JSON alanları (leave dahil) | Hiçbir şey (standalone MockMvc) |
 | `RoomSessionServiceTest` | Oturum kuralları: girme, tekrar girme, heartbeat, çıkma, odadakiler, zaman aşımı | Hiçbir şey |

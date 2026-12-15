@@ -26,6 +26,11 @@ app:
     # the second from the right; anything further left is client-supplied and ignored.
     # Check after a deploy: backend/README.md "İstek sınırı".
     trusted-proxies: ${RATE_LIMIT_TRUSTED_PROXIES:2}
+  mail:
+    # Off unless set: MAIL_PROVIDER=resend with RESEND_API_KEY, MAIL_FROM and APP_URL (all required then, or the app
+    # does not start). "log" is refused here.
+    provider: ${MAIL_PROVIDER:none}
+    app-url: ${APP_URL:}
   github:
     # Fixed: stand-in accounts and the test push must never run on a server.
     dev-mode: false

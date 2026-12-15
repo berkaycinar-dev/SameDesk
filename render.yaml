@@ -47,4 +47,14 @@ services:
         generateValue: true
       - key: GITHUB_CALLBACK_URL
         value: https://samedesk.vercel.app/github-baglandi
+      # E-mail (password reset, verification). Without MAIL_PROVIDER=resend and the key, e-mail stays off and
+      # those features answer 503 MAIL_DISABLED. The key is typed into Render, never here.
+      - key: MAIL_PROVIDER
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: APP_URL
+        value: https://samedesk.vercel.app
       # Do not add JAVA_TOOL_OPTIONS here: it would replace the JVM flags in the Dockerfile.

@@ -1,5 +1,6 @@
 package com.samedesk.backend.realtime;
 
+import com.samedesk.backend.auth.TokenVersions;
 import com.samedesk.backend.room.RoomAccessChecker;
 import java.security.Principal;
 import java.time.Clock;
@@ -38,12 +39,14 @@ class StompRoomAccess implements ChannelInterceptor {
 
     private final JwtDecoder jwtDecoder;
     private final RoomAccessChecker rooms;
+    private final TokenVersions versions;
     private final Clock clock;
     private final ConcurrentMap<String, SessionIdentity> sessions = new ConcurrentHashMap<>();
 
-    StompRoomAccess(JwtDecoder jwtDecoder, RoomAccessChecker rooms, Clock clock) {
+    StompRoomAccess(JwtDecoder jwtDecoder, RoomAccessChecker rooms, TokenVersions versions, Clock clock) {
         this.jwtDecoder = jwtDecoder;
         this.rooms = rooms;
+        this.versions = versions;
         this.clock = clock;
     }
 
@@ -86,7 +89,9 @@ class StompRoomAccess implements ChannelInterceptor {
             if (jwt.getSubject() == null || jwt.getExpiresAt() == null) {
                 throw unauthenticated();
             }
-            identity = new SessionIdentity(UUID.fromString(jwt.getSubject()), jwt.getExpiresAt());
+            Object version = jwt.getClaims().get("ver");
+            identity = new SessionIdentity(UUID.fromString(jwt.getSubject()), jwt.getExpiresAt(),
+                    version instanceof Number n ? n.longValue() : 0);
         } catch (JwtException | IllegalArgumentException ex) {
             throw unauthenticated();
         }
@@ -101,10 +106,19 @@ class StompRoomAccess implements ChannelInterceptor {
 
     private SessionIdentity requireIdentity(String sessionId) {
         SessionIdentity identity = sessionId == null ? null : sessions.get(sessionId);
-        if (identity == null || !identity.expiresAt().isAfter(clock.instant())) {
+        if (!isValid(identity)) {
             throw unauthenticated();
         }
         return identity;
+    }
+
+    /**
+     * The connection's token has not run out and was not revoked since CONNECT (sign out everywhere, password
+     * change, account deletion raise the account's token version).
+     */
+    private boolean isValid(SessionIdentity identity) {
+        return identity != null && identity.expiresAt().isAfter(clock.instant())
+                && versions.isCurrent(identity.userId(), identity.tokenVersion());
     }
 
     Message<?> authorizeDelivery(Message<?> message) {
@@ -114,8 +128,8 @@ class StompRoomAccess implements ChannelInterceptor {
         String sessionId = SimpMessageHeaderAccessor.getSessionId(message.getHeaders());
         SessionIdentity identity = sessionId == null ? null : sessions.get(sessionId);
         String destination = SimpMessageHeaderAccessor.getDestination(message.getHeaders());
-        // Check the receiving session again. A subscription can outlive a token or membership.
-        return identity != null && identity.expiresAt().isAfter(clock.instant())
+        // Check the receiving session again. A subscription can outlive a token, its revocation or a membership.
+        return isValid(identity)
                 && (isOwnTimerDelivery(sessionId, message) || mayReceiveRoom(identity, destination)) ? message : null;
     }
 
@@ -163,7 +177,7 @@ class StompRoomAccess implements ChannelInterceptor {
         return new BadCredentialsException("UNAUTHENTICATED");
     }
 
-    private record SessionIdentity(UUID userId, Instant expiresAt) implements Principal {
+    private record SessionIdentity(UUID userId, Instant expiresAt, long tokenVersion) implements Principal {
         @Override
         public String getName() {
             return userId.toString();
