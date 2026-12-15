@@ -100,6 +100,9 @@ export default {
   'Bu oda davetli. Girmek için oda sahibinden aldığın davet kodunu yaz.':
     'Cette salle est sur invitation. Saisis le code d’invitation reçu du propriétaire de la salle.',
   'Bu oda sahibi tarafından kapatıldı.': 'Cette salle a été fermée par son propriétaire.',
+  'Oda sahibi seni “{{name}}” odasından çıkardı.':
+    'Le propriétaire t’a retiré de la salle « {{name}} ».',
+  'Oda sahibi seni bir odadan çıkardı.': 'Le propriétaire t’a retiré d’une salle.',
   'Bu odada commit’ler puan sayılıyor. Girmek için önce GitHub hesabını bağla.':
     'Dans cette salle, les commits comptent comme des points. Connecte d’abord ton compte GitHub pour entrer.',
   'Bu odaya girmek için SameDesk’i repolarına kur.': 'Installe SameDesk sur tes dépôts pour entrer dans cette salle.',
