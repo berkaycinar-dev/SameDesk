@@ -102,6 +102,12 @@ public class AuthService {
         tokens.revokeRefreshToken(request.refreshToken());
     }
 
+    /** "Sign out everywhere": every refresh token, access token and STOMP connection of the user ends. */
+    @Transactional
+    public void logoutEverywhere(UUID userId) {
+        tokens.signOutEverywhere(userId);
+    }
+
     @Transactional(readOnly = true)
     public UserResponse me(UUID userId) {
         return users.findById(userId)
@@ -110,7 +116,7 @@ public class AuthService {
     }
 
     private AuthResponse issueTokens(User user) {
-        String access = tokens.createAccessToken(user.getId(), user.getUsername());
+        String access = tokens.createAccessToken(user.getId(), user.getUsername(), user.getTokenVersion());
         String refresh = tokens.issueRefreshToken(user.getId());
         return AuthResponse.bearer(UserResponse.from(user), access, refresh, tokens.accessTtlSeconds());
     }

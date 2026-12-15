@@ -1,6 +1,6 @@
 # STOMP mesaj sözleşmesi
 
-Sürüm 7 · Sahip D · Güncel oda görünürlüğü, kişisel sayaç, heartbeat, yük doğrulaması ve oda olayları MEMBER_LEFT, ROOM_DELETED
+Sürüm 8 · Sahip D · Güncel oda görünürlüğü, kişisel sayaç, heartbeat, yük doğrulaması, oda olayları MEMBER_LEFT, ROOM_DELETED ve token iptali
 
 ## Bağlantı ve yetki
 
@@ -10,6 +10,7 @@ Sürüm 7 · Sahip D · Güncel oda görünürlüğü, kişisel sayaç, heartbea
 - Oda kanallarını `RoomAccessChecker.canAccess` tarafından erişimi doğrulanan kullanıcı dinleyebilir. PUBLIC odalar giriş yapmış kullanıcılara, PRIVATE odalar yalnızca üyelere açıktır. Oda kimliği küçük harfli UUID olarak yazılır. Kişisel sayaç için yalnızca `/user/queue/timers` adresi açıktır; kimlik JWT'den gelir. Wildcard, ham `/queue/...`, başka kullanıcı kimliği içeren ve diğer abonelik adresleri reddedilir.
 - İstemci `CONNECT`, `SUBSCRIBE`, `UNSUBSCRIBE` ve `DISCONNECT` kullanır. Odaya katılma ve oturum heartbeat'i REST üzerinden yapılır. İstemciden `SEND` kabul edilmez.
 - Token süresi dolduğunda açık aboneliğe olay teslimi durur. Sonraki abonelik işlemi de reddedilir. İstemci access token'ı REST üzerinden yenileyip tekrar bağlanır ve abone olur. Üyelik teslim anında yeniden kontrol edilir.
+- Token iptali: access token hesabın token sürümünü (`ver`) taşır. "Her yerden çık", şifre değişikliği/sıfırlama ve hesap silme bu sürümü artırır; o andan sonra bağlantıya teslim durur, sonraki `SUBSCRIBE`/`UNSUBSCRIBE` `ERROR` `UNAUTHENTICATED` alır, eski token'la yeni `CONNECT` de reddedilir. İstemci REST'te 401 alıp oturumu kapatır (refresh token'ları da iptal edilmiştir).
 - Hatalı işlemde `ERROR` çerçevesinin `message` başlığı `UNAUTHENTICATED`, `FORBIDDEN` veya `INVALID_FRAME` olur ve bağlantı kapanır.
 
 ## Bağlantı sağlığı ve yeniden bağlantı

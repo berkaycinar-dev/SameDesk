@@ -3,6 +3,7 @@ package com.samedesk.backend.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -42,7 +43,7 @@ class AuthServiceTest {
 
     AuthServiceTest() {
         when(encoder.encode(anyString())).thenAnswer(inv -> "hashed:" + inv.getArgument(0));
-        when(tokens.createAccessToken(any(), anyString())).thenReturn("access-jwt");
+        when(tokens.createAccessToken(any(), anyString(), anyInt())).thenReturn("access-jwt");
         when(tokens.issueRefreshToken(any())).thenReturn("refresh-raw");
         when(tokens.accessTtlSeconds()).thenReturn(900L);
         Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);

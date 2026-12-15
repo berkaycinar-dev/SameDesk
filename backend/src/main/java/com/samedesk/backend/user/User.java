@@ -38,6 +38,10 @@ public class User {
     @Column(length = 4096)
     private String avatar;
 
+    // Raised to end every access token issued before (V17, TokenVersions).
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion;
+
     // Set by the database trigger; the app never writes it.
     @Column(name = "updated_at", insertable = false, updatable = false)
     private Instant updatedAt;
@@ -75,6 +79,15 @@ public class User {
 
     public String getAvatar() {
         return avatar;
+    }
+
+    public int getTokenVersion() {
+        return tokenVersion;
+    }
+
+    /** Ends every access token issued so far (they carry the old number). See TokenVersions. */
+    public void bumpTokenVersion() {
+        tokenVersion++;
     }
 
     void changeAvatar(String avatarJson) {

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.samedesk.backend.auth.TokenVersions;
 import com.samedesk.backend.room.RoomAccessChecker;
 import java.time.Clock;
 import java.time.Instant;
@@ -32,14 +33,16 @@ class StompRoomAccessTest {
     private final Clock clock = mock(Clock.class);
     private final RoomAccessChecker rooms = mock(RoomAccessChecker.class);
     private final JwtDecoder jwtDecoder = mock(JwtDecoder.class);
-    private final StompRoomAccess access = new StompRoomAccess(jwtDecoder, rooms, clock);
+    private final TokenVersions versions = mock(TokenVersions.class);
+    private final StompRoomAccess access = new StompRoomAccess(jwtDecoder, rooms, versions, clock);
 
     @BeforeEach
     void subscribeAsMember() {
         when(clock.instant()).thenReturn(NOW);
         when(rooms.canAccess(USER_ID, ROOM_ID)).thenReturn(true);
+        when(versions.isCurrent(USER_ID, 2)).thenReturn(true);
         when(jwtDecoder.decode("test-token")).thenReturn(Jwt.withTokenValue("test-token")
-                .header("alg", "HS256").subject(USER_ID.toString()).expiresAt(EXPIRY).build());
+                .header("alg", "HS256").subject(USER_ID.toString()).expiresAt(EXPIRY).claim("ver", 2).build());
 
         StompHeaderAccessor connect = StompHeaderAccessor.create(StompCommand.CONNECT);
         connect.setSessionId(SESSION_ID);
@@ -62,6 +65,19 @@ class StompRoomAccessTest {
         when(clock.instant()).thenReturn(EXPIRY);
 
         assertThat(access.authorizeDelivery(event)).isNull();
+    }
+
+    @Test
+    void stopsDeliveryAndRefusesFramesWhenTheTokenIsRevoked() {
+        Message<?> event = roomEvent();
+        assertThat(access.authorizeDelivery(event)).isSameAs(event);
+
+        // Sign out everywhere / password change raised the account's token version.
+        when(versions.isCurrent(USER_ID, 2)).thenReturn(false);
+
+        assertThat(access.authorizeDelivery(event)).isNull();
+        assertThatThrownBy(() -> subscribe(StompRoomAccess.eventDestination(ROOM_ID)))
+                .isInstanceOf(org.springframework.security.authentication.BadCredentialsException.class);
     }
 
     @Test

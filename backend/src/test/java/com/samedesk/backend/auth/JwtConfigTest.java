@@ -45,14 +45,24 @@ class JwtConfigTest {
         assertThat(JwtConfig.secretKey(STRONG, true).getAlgorithm()).isEqualTo("HmacSHA256");
     }
 
+    /** Every token version counts as current, so these tests only look at keys. */
+    private static final TokenVersions ALL_CURRENT = allCurrent();
+
+    private static TokenVersions allCurrent() {
+        TokenVersions versions = org.mockito.Mockito.mock(TokenVersions.class);
+        org.mockito.Mockito.when(versions.isCurrent(org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.anyLong())).thenReturn(true);
+        return versions;
+    }
+
     private static final String OLD = "old-secret-0123456789abcdef0123456789abcdef";
     private static final String OTHER = "other-secret-0123456789abcdef0123456789abcd";
 
     private static String token(String secret) {
         SecretKey key = JwtConfig.secretKey(secret, false);
-        TokenService tokens = new TokenService(new JwtConfig().jwtEncoder(key), props(secret, ""), null,
+        TokenService tokens = new TokenService(new JwtConfig().jwtEncoder(key), props(secret, ""), null, null, null,
                 Clock.systemUTC());
-        return tokens.createAccessToken(UUID.randomUUID(), "ada_l");
+        return tokens.createAccessToken(UUID.randomUUID(), "ada_l", 0);
     }
 
     private static JwtProperties props(String secret, String previous) {
@@ -61,7 +71,7 @@ class JwtConfigTest {
 
     private static JwtDecoder decoder(String secret, String previous) {
         return new JwtConfig().jwtDecoder(JwtConfig.secretKey(secret, false), props(secret, previous),
-                new MockEnvironment());
+                new MockEnvironment(), ALL_CURRENT);
     }
 
     @Test
@@ -85,5 +95,21 @@ class JwtConfigTest {
     @Test
     void aShortPreviousSecretIsRefused() {
         assertThatThrownBy(() -> decoder(STRONG, "short")).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void aTokenWithAnOldTokenVersionIsRefused() {
+        TokenVersions versions = org.mockito.Mockito.mock(TokenVersions.class);
+        JwtDecoder decoder = new JwtConfig().jwtDecoder(JwtConfig.secretKey(STRONG, false), props(STRONG, ""),
+                new MockEnvironment(), versions);
+        String token = token(STRONG);
+
+        org.mockito.Mockito.when(versions.isCurrent(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(0L)))
+                .thenReturn(true);
+        assertThat(decoder.decode(token).getClaims().get("ver")).isNotNull();
+
+        org.mockito.Mockito.when(versions.isCurrent(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(0L)))
+                .thenReturn(false);
+        assertThatThrownBy(() -> decoder.decode(token)).isInstanceOf(JwtException.class).hasMessageContaining("revoked");
     }
 }

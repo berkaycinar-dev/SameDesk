@@ -9,6 +9,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.samedesk.backend.common.error.UnauthorizedException;
+import com.samedesk.backend.user.User;
+import com.samedesk.backend.user.UserRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -36,12 +38,14 @@ class TokenServiceTest {
     private final JwtEncoder encoder = new NimbusJwtEncoder(new ImmutableSecret<>(key));
     private final RefreshTokenRepository repo = mock(RefreshTokenRepository.class);
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-    private final TokenService service = new TokenService(encoder, props, repo, clock);
+    private final UserRepository users = mock(UserRepository.class);
+    private final TokenVersions versions = mock(TokenVersions.class);
+    private final TokenService service = new TokenService(encoder, props, repo, users, versions, clock);
 
     @Test
     void accessTokenHasExpectedClaims() {
         UUID id = UUID.randomUUID();
-        String token = service.createAccessToken(id, "ada_l");
+        String token = service.createAccessToken(id, "ada_l", 3);
 
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
         // The test clock is fixed in the past, so skip the real-time "expired" check; claims are asserted below.
@@ -54,6 +58,20 @@ class TokenServiceTest {
         assertThat(jwt.getIssuedAt()).isEqualTo(NOW);
         assertThat(jwt.getExpiresAt()).isEqualTo(NOW.plusSeconds(900));
         assertThat(jwt.getId()).isNotBlank();
+        assertThat(((Number) jwt.getClaims().get("ver")).intValue()).isEqualTo(3);
+    }
+
+    @Test
+    void signOutEverywhereRaisesTheTokenVersionAndRevokesRefreshTokens() {
+        UUID userId = UUID.randomUUID();
+        User user = new User("ada@example.com", "ada_l", "hash", NOW);
+        when(users.findById(userId)).thenReturn(Optional.of(user));
+
+        service.signOutEverywhere(userId);
+
+        assertThat(user.getTokenVersion()).isEqualTo(1);
+        verify(repo).revokeAllForUser(userId, NOW);
+        verify(versions).forget(userId);
     }
 
     @Test

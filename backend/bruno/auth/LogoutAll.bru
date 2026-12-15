@@ -1,0 +1,24 @@
+meta {
+  name: LogoutAll
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/v1/auth/logout-all
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+docs {
+  Signs the account out on every device: all refresh tokens are revoked and every access token (this one too)
+  stops working at once. Run auth/Login again afterwards.
+}
+
+assert {
+  res.status: eq 204
+}

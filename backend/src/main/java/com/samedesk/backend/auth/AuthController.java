@@ -46,6 +46,13 @@ public class AuthController {
         authService.logout(request);
     }
 
+    /** Signs the caller out on every device (needs the access token, unlike logout). */
+    @PostMapping("/logout-all")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void logoutEverywhere(@AuthenticationPrincipal Jwt jwt) {
+        authService.logoutEverywhere(UUID.fromString(jwt.getSubject()));
+    }
+
     @GetMapping("/me")
     public UserResponse me(@AuthenticationPrincipal Jwt jwt) {
         return authService.me(UUID.fromString(jwt.getSubject()));
