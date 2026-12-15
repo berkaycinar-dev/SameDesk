@@ -1,0 +1,24 @@
+meta {
+  name: Get my focus stats
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{baseUrl}}/api/v1/users/me/stats
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Sunucunun oda ziyaretlerinden saydığı günlük odak ve pomodorolar (takvim, seri, grafik). Parametresiz son 182 gün;
+  ?from=YYYY-MM-DD&to=YYYY-MM-DD ile en çok 400 gün. Sunucunun görmediği gün listede yoktur.
+}

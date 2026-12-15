@@ -242,6 +242,9 @@ app:
     pending-registration-hours: ${RETENTION_PENDING_REGISTRATION_HOURS:48}
     # Messages from the help page feedback form.
     feedback-days: ${RETENTION_FEEDBACK_DAYS:365}
+    # Daily focus summary of the profile (calendar, streaks, level). 0 = kept: one small row per active day, and the
+    # level and streaks would drop if old days went. Earned badges stay either way.
+    focus-days-days: ${RETENTION_FOCUS_DAYS_DAYS:0}
   feedback:
     # Messages one person may send per hour (0 = no limit); over it 429 with Retry-After.
     per-hour: ${FEEDBACK_PER_HOUR:5}

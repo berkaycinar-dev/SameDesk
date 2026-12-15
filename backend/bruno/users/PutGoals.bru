@@ -1,0 +1,30 @@
+meta {
+  name: Put my goals
+  type: http
+  seq: 16
+}
+
+put {
+  url: {{baseUrl}}/api/v1/users/me/goals
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "dailyMinutes": 120,
+    "weeklyMinutes": 900
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  İki hedef birden, dakika: günlük 30-960, haftalık 60-6720; dışı 400 VALIDATION_ERROR.
+}

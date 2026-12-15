@@ -2,6 +2,8 @@ package com.samedesk.backend.user;
 
 import com.samedesk.backend.common.error.NotFoundException;
 import com.samedesk.backend.common.error.UnauthorizedException;
+import com.samedesk.backend.stats.BadgeResponse;
+import com.samedesk.backend.stats.FocusStatsService;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -37,16 +39,19 @@ public class ProfileService {
     }
 
     private final UserRepository users;
+    private final FocusStatsService stats;
     private final JdbcTemplate jdbc;
     private final Clock clock;
 
-    public ProfileService(UserRepository users, JdbcTemplate jdbc, Clock clock) {
+    public ProfileService(UserRepository users, FocusStatsService stats, JdbcTemplate jdbc, Clock clock) {
         this.users = users;
+        this.stats = stats;
         this.jdbc = jdbc;
         this.clock = clock;
     }
 
-    @Transactional(readOnly = true)
+    /** Read-write: computing the badges stores a newly reached tier. */
+    @Transactional
     public ProfileResponse mine(UUID userId) {
         return response(load(userId), settings(userId));
     }
@@ -86,7 +91,7 @@ public class ProfileService {
      * 404 PROFILE_HIDDEN when its visibility does not let the viewer in (same status: the room endpoints also
      * answer 404 for what the caller may not see; the code lets the site say why).
      */
-    @Transactional(readOnly = true)
+    @Transactional
     public PublicProfileResponse view(UUID viewerId, String username) {
         UUID ownerId = jdbc.query("select id from users where lower(username) = lower(?) and deleted_at is null",
                 (rs, n) -> rs.getObject(1, UUID.class), username).stream().findFirst()
@@ -97,9 +102,13 @@ public class ProfileService {
         if (!mine && !allowed(s.visibility(), viewerId, ownerId)) {
             throw new NotFoundException(PROFILE_HIDDEN, "This profile is not shown to you.");
         }
+        List<BadgeResponse> badges = stats.badges(ownerId);
+        List<String> earned = s.featured().stream()
+                .filter(id -> badges.stream().anyMatch(b -> b.id().equals(id) && b.tier() >= 0)).toList();
+        boolean showStats = !(s.hidden().contains("stats") && s.hidden().contains("calendar"));
         return new PublicProfileResponse(owner.getId(), owner.getUsername(), owner.getDisplayName(), owner.getAvatar(),
-                owner.getCreatedAt(), s.bio(), s.accent(), s.featured(), s.order(), s.hidden(), owner.getWorkingOn(),
-                githubLinked(ownerId), mine);
+                owner.getCreatedAt(), s.bio(), s.accent(), earned, s.order(), s.hidden(), owner.getWorkingOn(),
+                githubLinked(ownerId), mine, badges, showStats ? stats.stats(ownerId) : null);
     }
 
     /** Whether the viewer passes the owner's visibility setting (the owner is checked by the caller). */
@@ -147,7 +156,7 @@ public class ProfileService {
     private ProfileResponse response(User user, Settings s) {
         return new ProfileResponse(user.getId(), user.getUsername(), user.getDisplayName(), user.getAvatar(),
                 user.getCreatedAt(), s.bio(), s.accent(), s.featured(), s.order(), s.hidden(), user.getWorkingOn(),
-                s.visibility(), githubLinked(user.getId()), s.updatedAt());
+                s.visibility(), githubLinked(user.getId()), s.updatedAt(), stats.badges(user.getId()));
     }
 
     private boolean githubLinked(UUID userId) {
