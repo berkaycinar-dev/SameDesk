@@ -10,6 +10,7 @@ on:
       - 'frontend/scripts/realtime-load.mjs'
       - 'frontend/package*.json'
       - 'contracts/stomp-messages.md'
+      - 'contracts/openapi.yaml'
       - '.github/workflows/backend-ci.yml'
       - 'render.yaml'
   push:
@@ -22,6 +23,7 @@ on:
       - 'frontend/scripts/realtime-load.mjs'
       - 'frontend/package*.json'
       - 'contracts/stomp-messages.md'
+      - 'contracts/openapi.yaml'
       - '.github/workflows/backend-ci.yml'
       - 'render.yaml'
 
