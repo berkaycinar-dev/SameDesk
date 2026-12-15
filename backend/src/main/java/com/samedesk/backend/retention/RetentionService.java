@@ -59,6 +59,10 @@ public class RetentionService {
             deleted.put("github_commit_credits", batches("github_commit_credits", "pushed_at < ?",
                     Timestamp.from(now.minus(Duration.ofDays(props.commitCreditsDays())))));
         }
+        if (props.feedbackDays() > 0) {
+            deleted.put("feedback", batches("feedback", "created_at < ?",
+                    Timestamp.from(now.minus(Duration.ofDays(props.feedbackDays())))));
+        }
         if (props.pendingRegistrationHours() > 0) {
             // Never signed in, owns nothing: the row and whatever hangs on it (its link tokens) go.
             deleted.put("users (pending registration)", batches("users",

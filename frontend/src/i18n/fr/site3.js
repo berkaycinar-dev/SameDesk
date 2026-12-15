@@ -330,4 +330,8 @@ export default {
     'Suppression…',
   'Hesap silinemedi. Tekrar dene.':
     'Impossible de supprimer le compte. Réessaie.',
+  'Teşekkürler, mesajın bize ulaştı.':
+    'Merci, ton message nous est bien parvenu.',
+  'Mesaj gönderilemedi. Yazdığın burada duruyor, tekrar dene.':
+    'Le message n’a pas pu être envoyé. Ce que tu as écrit est toujours là ; réessaie.',
 }

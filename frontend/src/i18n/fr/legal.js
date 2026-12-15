@@ -14,8 +14,6 @@ export default {
     'Tu es responsable de l’exactitude des informations fournies à l’inscription et de la confidentialité de ton mot de passe.',
   'Başkasının adına hesap açmak, başkasının hesabını kullanmak ya da kullanıcı adını başkasını taklit edecek şekilde seçmek yasaktır.':
     'Il est interdit d’ouvrir un compte au nom d’une autre personne, d’utiliser le compte de quelqu’un d’autre ou de choisir un nom d’utilisateur pour te faire passer pour quelqu’un.',
-  'Bu sürümde verilerin yalnızca kendi tarayıcında tutulur; tarayıcı verilerini silersen hesabın ve ayarların da silinir. Bu kayıptan doğan zararlardan sorumlu değiliz.':
-    'Dans cette version, tes données sont conservées uniquement dans ton propre navigateur ; si tu effaces les données du navigateur, ton compte et tes réglages sont aussi supprimés. Nous ne sommes pas responsables des dommages résultant de cette perte.',
   'Kullanım kuralları': 'Règles d’utilisation',
   'Oda adlarında, görünen adlarda ve paylaştığın her şeyde hakaret, nefret söylemi, taciz, yasa dışı ya da müstehcen içerik kullanmamalısın.':
     'N’utilise pas d’insultes, de discours haineux, de harcèlement ni de contenu illégal ou obscène dans les noms de salle, les noms affichés ou tout ce que tu partages.',
@@ -26,8 +24,6 @@ export default {
   'Hesabın kapatılması': 'Fermeture des comptes',
   'Bu koşulları ihlal eden hesapları uyarmadan askıya alabilir ya da kapatabiliriz.':
     'Nous pouvons suspendre ou fermer sans avertissement les comptes qui enfreignent ces conditions.',
-  'Hesabını istediğin zaman kullanmayı bırakabilirsin; bu sürümde tarayıcı verilerini silmen hesabını da siler.':
-    'Tu peux arrêter d’utiliser ton compte à tout moment ; dans cette version, effacer les données du navigateur supprime aussi ton compte.',
   'Sorumluluğun sınırı': 'Limitation de responsabilité',
   'SameDesk olduğu gibi sunulur. Kesintisiz ya da hatasız çalışacağını garanti etmiyoruz.':
     'SameDesk est fourni tel quel. Nous ne garantissons pas qu’il fonctionnera sans interruption ni erreur.',
@@ -39,33 +35,49 @@ export default {
     'Ce texte explique quelles données nous traitons, pourquoi, et quels sont tes droits, en vertu de la loi turque n° 6698 sur la protection des données personnelles (KVKK).',
   'Veri sorumlusu: {{DATA_CONTROLLER}}': 'Responsable du traitement : {{DATA_CONTROLLER}}',
   'Hangi verileri topluyoruz': 'Quelles données nous collectons',
-  'Hesap bilgileri: görünen ad, kullanıcı adı, e-posta adresi ve şifren. Şifren düz metin olarak saklanmaz; geri çevrilemeyen bir özeti (PBKDF2-SHA256, kullanıcıya özel tuzla) saklanır.':
-    'Informations du compte : nom affiché, nom d’utilisateur, adresse e-mail et mot de passe. Ton mot de passe n’est pas stocké en clair ; nous stockons une empreinte irréversible (PBKDF2-SHA256 avec un sel propre à chaque utilisateur).',
-  'Kullanım tercihleri: avatarın, kişisel odanın tasarımı ve ortam sesi ayarı, açık/koyu mod seçimi, bugünkü pomodoro sayın ve odak süren.':
-    'Préférences d’utilisation : ton avatar, la décoration de ta salle personnelle et le réglage du son d’ambiance, le choix du mode clair ou sombre, ton nombre de pomodoros du jour et ton temps de concentration.',
   'Kamera, mikrofon, konum ya da rehber verisi toplamıyoruz. Ortam sesleri cihazında üretilir; ses kaydı yapılmaz.':
     'Nous ne collectons aucune donnée de caméra, de micro, de localisation ni de contacts. Les sons d’ambiance sont générés sur ton appareil ; rien n’est enregistré.',
   'Neden işliyoruz': 'Pourquoi nous les traitons',
-  'Hesabını oluşturmak ve giriş yapmanı sağlamak, odalarda seni görünen adınla ve avatarınla göstermek, ayarlarını hatırlamak ve sana odak istatistiklerini göstermek için.':
-    'Pour créer ton compte et te permettre de te connecter, t’afficher dans les salles avec ton nom affiché et ton avatar, mémoriser tes réglages et te montrer tes statistiques de concentration.',
   'Verileri nerede saklıyoruz': 'Où nous stockons les données',
-  'Bu sürümde bütün veriler yalnızca kullandığın tarayıcının yerel depolamasında (localStorage) tutulur; bizim sunucularımıza gönderilmez.':
-    'Dans cette version, toutes les données sont conservées uniquement dans le stockage local (localStorage) de ton navigateur ; elles ne sont pas envoyées à nos serveurs.',
-  'Bu yüzden başka bir cihazdan ya da tarayıcıdan hesabına erişemezsin; tarayıcı verilerini silersen verilerin de silinir.':
-    'C’est pourquoi tu ne peux pas accéder à ton compte depuis un autre appareil ou navigateur ; si tu effaces les données du navigateur, tes données sont aussi supprimées.',
-  'Verilerini reklam, profilleme ya da satış amacıyla kullanmıyoruz ve üçüncü kişilerle paylaşmıyoruz.':
-    'Nous n’utilisons pas tes données à des fins de publicité, de profilage ou de vente, et nous ne les partageons pas avec des tiers.',
   'Üçüncü taraf hizmetler': 'Services tiers',
   'Sitenin yazı tipleri Google Fonts üzerinden yüklenir. Bu sırada tarayıcın Google sunucularına bağlanır ve IP adresin gibi teknik bilgiler Google’a iletilebilir. Bunun dışında analiz, reklam ya da takip aracı kullanmıyoruz.':
     'Les polices du site sont chargées via Google Fonts. À cette occasion, ton navigateur se connecte aux serveurs de Google, et des informations techniques comme ton adresse IP peuvent être transmises à Google. En dehors de cela, nous n’utilisons aucun outil d’analyse, de publicité ou de suivi.',
   Çerezler: 'Cookies',
-  'Çerez kullanmıyoruz. Tercihlerin yalnızca tarayıcının yerel depolamasında tutulur.':
-    'Nous n’utilisons pas de cookies. Tes préférences sont conservées uniquement dans le stockage local de ton navigateur.',
   Hakların: 'Tes droits',
   'KVKK’nın 11. maddesi uyarınca verilerinin işlenip işlenmediğini öğrenme, bilgi isteme, düzeltilmesini ya da silinmesini isteme ve itiraz etme hakların vardır.':
     'En vertu de l’article 11 de la KVKK, tu as le droit de savoir si tes données sont traitées, de demander des informations, d’en demander la rectification ou la suppression, et de t’y opposer.',
-  'Bilgilerini Hesap ayarları sayfasından kendin düzeltebilirsin.':
-    'Tu peux corriger toi-même tes informations sur la page Réglages du compte.',
-  'Bilgilerini Hesap ayarları sayfasından kendin düzeltebilirsin. Diğer talepler için: {{CONTACT_EMAIL}}':
-    'Tu peux corriger toi-même tes informations sur la page Réglages du compte. Pour toute autre demande : {{CONTACT_EMAIL}}',
+  'Verilerin sunucularımızda tutulur (ayrıntılar Gizlilik politikasında). Bakım, arıza ya da hesabın kapatılması gibi durumlarda veri kaybı yaşanabilir; bu kayıptan doğan zararlardan sorumlu değiliz.':
+    'Tes données sont conservées sur nos serveurs (détails dans la politique de confidentialité). Des données peuvent être perdues lors d’une maintenance, d’une panne ou de la fermeture d’un compte ; nous ne sommes pas responsables des dommages qui en découlent.',
+  'Hesabını istediğin zaman Hesap ayarları sayfasından silebilirsin; kişisel verilerin Gizlilik politikasında yazıldığı gibi silinir.':
+    'Tu peux supprimer ton compte à tout moment sur la page Paramètres du compte ; tes données personnelles sont supprimées comme décrit dans la politique de confidentialité.',
+  'Hesap bilgileri: kullanıcı adı, e-posta adresi ve şifren. Şifren düz metin olarak saklanmaz; geri çevrilemeyen bir özeti (BCrypt, kullanıcıya özel tuzla) saklanır.':
+    'Informations du compte : nom d’utilisateur, adresse e-mail et mot de passe. Ton mot de passe n’est pas stocké en clair ; seule une empreinte irréversible (BCrypt, avec un sel propre à chaque utilisateur) est conservée.',
+  'Tercihlerin: avatarın ve kombinlerin, dil, açık/koyu mod, grafik kalitesi, ses ve bildirim ayarların, odam teması ve ortam sesi seçimin. Hesabına bağlı olarak sunucuda saklanır, cihazlar arasında taşınır.':
+    'Tes préférences : ton avatar et tes tenues, la langue, le mode clair/sombre, la qualité graphique, les réglages du son et des notifications, le thème de ta salle et le son d’ambiance choisi. Elles sont enregistrées sur le serveur avec ton compte et te suivent d’un appareil à l’autre.',
+  'Oda ve odak verilerin: girdiğin odalar ve üyeliklerin, oda ziyaretlerin (giriş-çıkış zamanı ve masada olup olmadığın), odak aralıkların, sayaç durumun, kazandığın puanlar ve yarış skorların.':
+    'Tes données de salles et de concentration : les salles où tu es entré et tes adhésions, tes visites (heures d’entrée et de sortie, et si tu étais à ton bureau), tes plages de concentration, l’état de ton minuteur, tes points et tes scores de course.',
+  'Bağlarsan GitHub bilgilerin: GitHub kullanıcı numaran ve adın, sayılan commit’lerin (depo adı ve zamanı) ve erişim anahtarın (şifreli saklanır).':
+    'Si tu relies GitHub : ton identifiant et ton nom GitHub, les commits comptés (nom du dépôt et heure) et ton jeton d’accès (stocké chiffré).',
+  'Gönderdiğin geri bildirim mesajları ve giriş yaptığın cihazların kısa adı (ör. “Chrome · Windows”). IP adresin yalnızca kısa süreli istek sınırı sayaçlarında kullanılır, hesabına bağlanıp saklanmaz.':
+    'Les messages de retour que tu envoies et un nom court des appareils où tu t’es connecté (p. ex. « Chrome · Windows »). Ton adresse IP n’est utilisée que dans des compteurs de limite de requêtes de courte durée ; elle n’est ni liée à ton compte ni conservée.',
+  'Verilerin SameDesk sunucusunda ve veritabanında (Render ve Neon, Frankfurt bölgesi) saklanır. Tarayıcında yalnızca oturum bilgin ve ayarlarının bir önbelleği (localStorage) bulunur.':
+    'Tes données sont stockées sur le serveur et la base de données de SameDesk (Render et Neon, région de Francfort). Ton navigateur ne contient que ta session et un cache de tes réglages (localStorage).',
+  'Saklama süreleri: puan olayları 730 gün, kapanmış oda ziyaretleri 365 gün, günlük sıralama satırları 400 gün, oda yarış skorları ve sayılan commit’ler 400 gün, geri bildirim mesajları 365 gün sonra silinir. Toplam puanların ve haftalık, aylık, tüm zamanlar sıralaması silinmez. Odak aralıkları 2 gün, giriş oturumları ve e-posta bağlantıları süreleri dolunca silinir.':
+    'Durées de conservation : les événements de points sont supprimés après 730 jours, les visites de salle terminées après 365 jours, les lignes du classement quotidien après 400 jours, les scores de course et les commits comptés après 400 jours, et les messages de retour après 365 jours. Tes totaux de points et les classements hebdomadaire, mensuel et général ne sont pas supprimés. Les plages de concentration sont supprimées après 2 jours ; les sessions de connexion et les liens e-mail à leur expiration.',
+  'Hesabını silersen kişisel verilerin (puanlar, odak geçmişi, tercihler, GitHub bağlantısı, geri bildirimler, oturumlar) hemen silinir; odalardaki geçmiş ziyaretler ve yarış skorları adın olmadan (anonim) kalır. Verilerini Hesap ayarlarından indirebilirsin.':
+    'Si tu supprimes ton compte, tes données personnelles (points, historique de concentration, préférences, lien GitHub, retours, sessions) sont supprimées immédiatement ; les visites passées et les scores de course restent sans ton nom (anonymes). Tu peux télécharger tes données dans les paramètres du compte.',
+  'Hesabını oluşturmak ve giriş yapmanı sağlamak, odalarda seni kullanıcı adınla ve avatarınla göstermek, puan ve sıralamayı hesaplamak, ayarlarını cihazlar arasında taşımak ve sana odak istatistiklerini göstermek için.':
+    'Pour créer ton compte et te permettre de te connecter, t’afficher dans les salles avec ton nom d’utilisateur et ton avatar, calculer les points et les classements, transférer tes réglages d’un appareil à l’autre et t’afficher tes statistiques de concentration.',
+  'Verilerini reklam, profilleme ya da satış amacıyla kullanmıyoruz. Yalnızca hizmeti çalıştıran altyapı sağlayıcılarla (barındırma, veritabanı, e-posta gönderimi) paylaşılır.':
+    'Nous n’utilisons pas tes données à des fins de publicité, de profilage ou de vente. Elles ne sont partagées qu’avec les fournisseurs d’infrastructure qui font fonctionner le service (hébergement, base de données, envoi d’e-mails).',
+  'Doğrulama ve şifre sıfırlama e-postaları bir e-posta hizmeti üzerinden gönderilir; bu sırada e-posta adresin o hizmete iletilir.':
+    'Les e-mails de vérification et de réinitialisation du mot de passe sont envoyés via un service d’e-mail ; ton adresse e-mail est alors transmise à ce service.',
+  'Çerez kullanmıyoruz. Oturum bilgin ve ayarlarının önbelleği yalnızca tarayıcının yerel depolamasında tutulur.':
+    'Nous n’utilisons pas de cookies. Ta session et le cache de tes réglages ne sont conservés que dans le stockage local de ton navigateur.',
+  'Bilgilerini Hesap ayarları sayfasından kendin düzeltebilir, verilerini indirebilir ve hesabını silebilirsin.':
+    'Sur la page Paramètres du compte, tu peux corriger tes informations, télécharger tes données et supprimer ton compte toi-même.',
+  'Diğer talepler için: {{CONTACT_EMAIL}}':
+    'Pour toute autre demande : {{CONTACT_EMAIL}}',
+  'İletişim adresi yakında eklenecek.':
+    'Une adresse de contact sera ajoutée prochainement.',
 }

@@ -307,4 +307,8 @@ export default {
     'Wird gelöscht…',
   'Hesap silinemedi. Tekrar dene.':
     'Das Konto konnte nicht gelöscht werden. Versuche es erneut.',
+  'Teşekkürler, mesajın bize ulaştı.':
+    'Danke, deine Nachricht ist bei uns angekommen.',
+  'Mesaj gönderilemedi. Yazdığın burada duruyor, tekrar dene.':
+    'Die Nachricht konnte nicht gesendet werden. Dein Text steht noch hier; versuche es erneut.',
 }

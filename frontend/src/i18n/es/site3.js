@@ -329,4 +329,8 @@ export default {
     'Eliminando…',
   'Hesap silinemedi. Tekrar dene.':
     'No se pudo eliminar la cuenta. Inténtalo de nuevo.',
+  'Teşekkürler, mesajın bize ulaştı.':
+    'Gracias, tu mensaje nos ha llegado.',
+  'Mesaj gönderilemedi. Yazdığın burada duruyor, tekrar dene.':
+    'No se pudo enviar el mensaje. Lo que escribiste sigue aquí; inténtalo de nuevo.',
 }

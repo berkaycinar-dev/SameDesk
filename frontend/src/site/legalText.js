@@ -1,15 +1,9 @@
 import { t } from '../i18n/index.js'
-// Kullanım koşulları ve gizlilik politikası metinleri. Sitenin bugün gerçekte yaptığını anlatır:
-// hesaplar ve ayarlar bu tarayıcıda tutulur, sunucuya veri gönderilmez (backend henüz yok).
-// Backend devreye girince "Verileri nerede saklıyoruz" bölümleri güncellenmeli.
-// NOT: Yayından önce hukuki inceleme gerekir; aşağıdaki boş sabitler doldurulmalı.
-
-// TODO(iletişim): gerçek iletişim adresi ve veri sorumlusu gelince bu sabitleri doldur. Uydurulmaz;
-// kişisel e-posta kullanılmaz. Boşken ilgili satır sayfada hiç gösterilmez (yer tutucu yayına
-// sızmaz). Yayına çıkmadan önce doldurulmalı.
-const CONTACT_EMAIL = ''
-// veri sorumlusunun adı ve adresi (şirket ya da kişi)
-const DATA_CONTROLLER = ''
+// Kullanım koşulları ve gizlilik politikası metinleri. Sitenin bugün gerçekte yaptığını anlatır: hesaplar, tercihler
+// ve oda verileri sunucuda tutulur; tarayıcıda yalnızca oturum ve ayar önbelleği vardır. Saklama süreleri backend'in
+// varsayılanlarıdır (backend/src/main/resources/application.yml, app.retention); orada değişirse burası da değişmeli.
+// İletişim adresi ve veri sorumlusu legalConfig.js'den gelir. NOT: Yayından önce hukuki inceleme gerekir.
+import { CONTACT_EMAIL, DATA_CONTROLLER } from './legalConfig.js'
 
 export const LEGAL_DOCS = {
   kosullar: {
@@ -42,21 +36,21 @@ export const LEGAL_DOCS = {
         get heading() { return t('Sorumluluğun sınırı') },
         get body() { return [
           t('SameDesk olduğu gibi sunulur. Kesintisiz ya da hatasız çalışacağını garanti etmiyoruz.'),
-          t('Bu sürümde verilerin yalnızca kendi tarayıcında tutulur; tarayıcı verilerini silersen hesabın ve ayarların da silinir. Bu kayıptan doğan zararlardan sorumlu değiliz.'),
+          t('Verilerin sunucularımızda tutulur (ayrıntılar Gizlilik politikasında). Bakım, arıza ya da hesabın kapatılması gibi durumlarda veri kaybı yaşanabilir; bu kayıptan doğan zararlardan sorumlu değiliz.'),
         ] },
       },
       {
         get heading() { return t('Hesabın kapatılması') },
         get body() { return [
           t('Bu koşulları ihlal eden hesapları uyarmadan askıya alabilir ya da kapatabiliriz.'),
-          t('Hesabını istediğin zaman kullanmayı bırakabilirsin; bu sürümde tarayıcı verilerini silmen hesabını da siler.'),
+          t('Hesabını istediğin zaman Hesap ayarları sayfasından silebilirsin; kişisel verilerin Gizlilik politikasında yazıldığı gibi silinir.'),
         ] },
       },
       {
         get heading() { return t('Değişiklikler') },
         get body() { return [
           t('Bu koşulları güncelleyebiliriz. Önemli değişikliklerde sitede duyururuz; güncellemeden sonra kullanmaya devam etmen yeni koşulları kabul ettiğin anlamına gelir.'),
-          CONTACT_EMAIL && t('Sorular için: {{CONTACT_EMAIL}}', { CONTACT_EMAIL }),
+          CONTACT_EMAIL ? t('Sorular için: {{CONTACT_EMAIL}}', { CONTACT_EMAIL }) : t('İletişim adresi yakında eklenecek.'),
         ] },
       },
     ],
@@ -69,43 +63,47 @@ export const LEGAL_DOCS = {
       {
         get heading() { return t('Hangi verileri topluyoruz') },
         get body() { return [
-          t('Hesap bilgileri: görünen ad, kullanıcı adı, e-posta adresi ve şifren. Şifren düz metin olarak saklanmaz; geri çevrilemeyen bir özeti (PBKDF2-SHA256, kullanıcıya özel tuzla) saklanır.'),
-          t('Kullanım tercihleri: avatarın, kişisel odanın tasarımı ve ortam sesi ayarı, açık/koyu mod seçimi, bugünkü pomodoro sayın ve odak süren.'),
+          t('Hesap bilgileri: kullanıcı adı, e-posta adresi ve şifren. Şifren düz metin olarak saklanmaz; geri çevrilemeyen bir özeti (BCrypt, kullanıcıya özel tuzla) saklanır.'),
+          t('Tercihlerin: avatarın ve kombinlerin, dil, açık/koyu mod, grafik kalitesi, ses ve bildirim ayarların, odam teması ve ortam sesi seçimin. Hesabına bağlı olarak sunucuda saklanır, cihazlar arasında taşınır.'),
+          t('Oda ve odak verilerin: girdiğin odalar ve üyeliklerin, oda ziyaretlerin (giriş-çıkış zamanı ve masada olup olmadığın), odak aralıkların, sayaç durumun, kazandığın puanlar ve yarış skorların.'),
+          t('Bağlarsan GitHub bilgilerin: GitHub kullanıcı numaran ve adın, sayılan commit’lerin (depo adı ve zamanı) ve erişim anahtarın (şifreli saklanır).'),
+          t('Gönderdiğin geri bildirim mesajları ve giriş yaptığın cihazların kısa adı (ör. “Chrome · Windows”). IP adresin yalnızca kısa süreli istek sınırı sayaçlarında kullanılır, hesabına bağlanıp saklanmaz.'),
           t('Kamera, mikrofon, konum ya da rehber verisi toplamıyoruz. Ortam sesleri cihazında üretilir; ses kaydı yapılmaz.'),
         ] },
       },
       {
         get heading() { return t('Verileri nerede saklıyoruz') },
         get body() { return [
-          t('Bu sürümde bütün veriler yalnızca kullandığın tarayıcının yerel depolamasında (localStorage) tutulur; bizim sunucularımıza gönderilmez.'),
-          t('Bu yüzden başka bir cihazdan ya da tarayıcıdan hesabına erişemezsin; tarayıcı verilerini silersen verilerin de silinir.'),
+          t('Verilerin SameDesk sunucusunda ve veritabanında (Render ve Neon, Frankfurt bölgesi) saklanır. Tarayıcında yalnızca oturum bilgin ve ayarlarının bir önbelleği (localStorage) bulunur.'),
+          t('Saklama süreleri: puan olayları 730 gün, kapanmış oda ziyaretleri 365 gün, günlük sıralama satırları 400 gün, oda yarış skorları ve sayılan commit’ler 400 gün, geri bildirim mesajları 365 gün sonra silinir. Toplam puanların ve haftalık, aylık, tüm zamanlar sıralaması silinmez. Odak aralıkları 2 gün, giriş oturumları ve e-posta bağlantıları süreleri dolunca silinir.'),
+          t('Hesabını silersen kişisel verilerin (puanlar, odak geçmişi, tercihler, GitHub bağlantısı, geri bildirimler, oturumlar) hemen silinir; odalardaki geçmiş ziyaretler ve yarış skorları adın olmadan (anonim) kalır. Verilerini Hesap ayarlarından indirebilirsin.'),
         ] },
       },
       {
         get heading() { return t('Neden işliyoruz') },
         get body() { return [
-          t('Hesabını oluşturmak ve giriş yapmanı sağlamak, odalarda seni görünen adınla ve avatarınla göstermek, ayarlarını hatırlamak ve sana odak istatistiklerini göstermek için.'),
-          t('Verilerini reklam, profilleme ya da satış amacıyla kullanmıyoruz ve üçüncü kişilerle paylaşmıyoruz.'),
+          t('Hesabını oluşturmak ve giriş yapmanı sağlamak, odalarda seni kullanıcı adınla ve avatarınla göstermek, puan ve sıralamayı hesaplamak, ayarlarını cihazlar arasında taşımak ve sana odak istatistiklerini göstermek için.'),
+          t('Verilerini reklam, profilleme ya da satış amacıyla kullanmıyoruz. Yalnızca hizmeti çalıştıran altyapı sağlayıcılarla (barındırma, veritabanı, e-posta gönderimi) paylaşılır.'),
         ] },
       },
       {
         get heading() { return t('Üçüncü taraf hizmetler') },
         get body() { return [
           t('Sitenin yazı tipleri Google Fonts üzerinden yüklenir. Bu sırada tarayıcın Google sunucularına bağlanır ve IP adresin gibi teknik bilgiler Google’a iletilebilir. Bunun dışında analiz, reklam ya da takip aracı kullanmıyoruz.'),
+          t('Doğrulama ve şifre sıfırlama e-postaları bir e-posta hizmeti üzerinden gönderilir; bu sırada e-posta adresin o hizmete iletilir.'),
         ] },
       },
       {
         get heading() { return t('Çerezler') },
-        get body() { return [t('Çerez kullanmıyoruz. Tercihlerin yalnızca tarayıcının yerel depolamasında tutulur.')] },
+        get body() { return [t('Çerez kullanmıyoruz. Oturum bilgin ve ayarlarının önbelleği yalnızca tarayıcının yerel depolamasında tutulur.')] },
       },
       {
         get heading() { return t('Hakların') },
         get body() { return [
           t('KVKK’nın 11. maddesi uyarınca verilerinin işlenip işlenmediğini öğrenme, bilgi isteme, düzeltilmesini ya da silinmesini isteme ve itiraz etme hakların vardır.'),
-          CONTACT_EMAIL
-            ? t('Bilgilerini Hesap ayarları sayfasından kendin düzeltebilirsin. Diğer talepler için: {{CONTACT_EMAIL}}', { CONTACT_EMAIL })
-            : t('Bilgilerini Hesap ayarları sayfasından kendin düzeltebilirsin.'),
-          DATA_CONTROLLER && t('Veri sorumlusu: {{DATA_CONTROLLER}}', { DATA_CONTROLLER }),
+          t('Bilgilerini Hesap ayarları sayfasından kendin düzeltebilir, verilerini indirebilir ve hesabını silebilirsin.'),
+          CONTACT_EMAIL ? t('Diğer talepler için: {{CONTACT_EMAIL}}', { CONTACT_EMAIL }) : t('İletişim adresi yakında eklenecek.'),
+          t('Veri sorumlusu: {{DATA_CONTROLLER}}', { DATA_CONTROLLER }),
         ] },
       },
     ],

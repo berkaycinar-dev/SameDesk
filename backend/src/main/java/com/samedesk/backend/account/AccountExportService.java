@@ -86,6 +86,8 @@ public class AccountExportService {
                     row.put("data", JSON.readTree(row.remove("data").toString()));
                     return row;
                 }).orElse(null));
+        out.put("feedback", rows("""
+                select category, page, message, created_at from feedback where user_id = ? order by created_at""", userId));
         out.put("devices", rows("""
                 select device, created_at, last_used_at, expires_at, revoked_at
                 from auth_sessions where user_id = ? order by created_at""", userId));

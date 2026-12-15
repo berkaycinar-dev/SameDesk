@@ -98,6 +98,14 @@ tags:
       Every session is kept as a row; time spent and points are computed from them.
       `RoomAccessChecker.hasActiveSession` tells D's real-time side whether a user is inside a room.
 
+  - name: feedback
+    description: |
+      Messages from the help page's feedback form. Signed-in people only (an anonymous form would be a spam door).
+      A message is 10 to 1000 characters (trimmed), with an optional category (`idea`, `bug`, `other`) and the page the
+      person was on (up to 60 characters). Limits: 10 requests a minute per IP, and 5 messages per person per hour
+      (429 with `Retry-After`). Messages are free text, so they are personal data: they are in `GET /users/me/export`
+      (`feedback`), deleted with the account, and deleted by themselves after 365 days
+      (`app.retention.feedback-days`).
   - name: users
     description: |
       The signed-in user's profile and account.
@@ -132,7 +140,7 @@ tags:
 
       **Data export.** `GET /users/me/export` returns everything kept about the caller as one JSON file
       (`Content-Disposition: attachment`): profile, rooms created (also deleted ones), memberships, room visits, focus
-      history, points, race scores, timer, GitHub link, credited commits, preferences and signed-in devices. Secrets (password hash, token hashes,
+      history, points, race scores, timer, GitHub link, credited commits, preferences, feedback messages and signed-in devices. Secrets (password hash, token hashes,
       the stored GitHub token) are never in it. 5 requests per minute per IP.
 
       **Password.** `PUT /users/me/password` needs the current password (wrong: 409 `WRONG_PASSWORD`; the
@@ -933,6 +941,33 @@ paths:
                 title: Business rule violated
                 detail: Preferences must be a JSON object.
                 code: INVALID_PREFERENCES
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/feedback:
+    post:
+      tags: [feedback]
+      operationId: sendFeedback
+      summary: Send a feedback message
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeedbackRequest"
+      responses:
+        "201":
+          description: Stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedbackResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         "429":
           $ref: "#/components/responses/RateLimited"
 
@@ -2305,6 +2340,36 @@ components:
           format: date-time
           nullable: true
           description: When the document was last saved; null while nothing was saved (then `preferences` is `{}`).
+
+    FeedbackRequest:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          minLength: 10
+          maxLength: 1000
+          description: Trimmed by the server before the length check.
+        category:
+          type: string
+          enum: [idea, bug, other]
+          nullable: true
+        page:
+          type: string
+          maxLength: 60
+          nullable: true
+          description: The site page the person was on (free short text).
+
+    FeedbackResponse:
+      type: object
+      required: [id, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
 
     Avatar:
       type: object

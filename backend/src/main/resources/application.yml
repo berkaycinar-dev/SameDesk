@@ -124,6 +124,8 @@ app:
       "[/api/v1/integrations/github/link]": 10
       # Public; GitHub calls it from a few addresses. Wide on purpose, it only stops floods.
       "[/api/v1/integrations/github/webhook]": 300
+      # Free text from the help page: a few a minute per IP (and 5 an hour per person, app.feedback.per-hour).
+      "[/api/v1/feedback]": 10
     # GET paths limited per IP (exact paths). The public user name check: enough for typing, too few to list names.
     read-limits:
       "[/api/v1/users/username-availability]": 30
@@ -238,6 +240,11 @@ app:
     commit-credits-days: ${RETENTION_COMMIT_CREDITS_DAYS:400}
     # Private registrations whose e-mail link was never opened (hours).
     pending-registration-hours: ${RETENTION_PENDING_REGISTRATION_HOURS:48}
+    # Messages from the help page feedback form.
+    feedback-days: ${RETENTION_FEEDBACK_DAYS:365}
+  feedback:
+    # Messages one person may send per hour (0 = no limit); over it 429 with Retry-After.
+    per-hour: ${FEEDBACK_PER_HOUR:5}
   github:
     # Commit bonus: a GitHub App links accounts (OAuth) and sends push webhooks. See backend/README.md.
     # Empty client id/secret = real linking is off; empty webhook secret = webhooks are refused.
