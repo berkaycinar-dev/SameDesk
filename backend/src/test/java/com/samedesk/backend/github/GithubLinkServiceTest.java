@@ -23,6 +23,8 @@ import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.mockito.ArgumentCaptor;
 
 /** Unit test: linking in dev and real mode. Repositories and the GitHub client are mocks. */
@@ -46,7 +48,8 @@ class GithubLinkServiceTest {
         when(links.save(any(GithubLink.class))).thenAnswer(inv -> inv.getArgument(0));
         GithubProperties properties = GithubTestData.properties(devMode, clientId);
         return new GithubLinkService(links, users, github, states, commits, properties,
-                new GithubInstallationService(links, tokens, app, properties, CLOCK), tokenService, CLOCK);
+                new GithubInstallationService(links, tokens, app, properties, CLOCK), tokenService, CLOCK,
+                new TransactionTemplate(mock(PlatformTransactionManager.class)));
     }
 
     @Test

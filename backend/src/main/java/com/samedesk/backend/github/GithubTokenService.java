@@ -11,6 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Keeps a linked person's GitHub App user token (encrypted) for late commit credit, and renews it: GitHub App
@@ -30,13 +31,15 @@ public class GithubTokenService {
     private final GithubTokenCipher cipher;
     private final GithubOAuthClient oauth;
     private final Clock clock;
+    private final TransactionTemplate tx;
 
     public GithubTokenService(GithubTokenRepository tokens, GithubTokenCipher cipher, GithubOAuthClient oauth,
-                              Clock clock) {
+                              Clock clock, TransactionTemplate tx) {
         this.tokens = tokens;
         this.cipher = cipher;
         this.oauth = oauth;
         this.clock = clock;
+        this.tx = tx;
     }
 
     /** Keeps (or replaces) the person's token. The person's link must exist (foreign key). */
@@ -71,23 +74,57 @@ public class GithubTokenService {
     /**
      * A usable access token, renewed first when it is about to run out. Empty when none is kept, it cannot be
      * read or renewed (then it is dropped), or GitHub is unreachable while the token has already run out.
+     * <p>
+     * The renewal call to GitHub runs between two short transactions (read, then write), so a slow GitHub does
+     * not hold a database connection.
      */
-    @Transactional
     public Optional<String> accessToken(UUID userId) {
-        GithubToken kept = tokens.findById(userId).orElse(null);
+        Kept kept = tx.execute(s -> readForUse(userId));
         if (kept == null) {
             return Optional.empty();
+        }
+        if (kept.refresh() == null) {
+            return Optional.of(kept.access());
+        }
+        try {
+            Optional<UserToken> renewed = oauth.refresh(kept.refresh());
+            if (renewed.isEmpty()) {
+                tx.executeWithoutResult(s -> tokens.findById(userId).ifPresent(t -> drop(t, "refresh refused")));
+                return Optional.empty();
+            }
+            UserToken t = renewed.get();
+            Instant now = clock.instant();
+            tx.executeWithoutResult(s -> tokens.findById(userId).ifPresent(row -> row.replace(
+                    cipher.encrypt(t.accessToken(), userId), t.expiresAt(),
+                    t.refreshToken() == null ? null : cipher.encrypt(t.refreshToken(), userId), t.refreshExpiresAt(),
+                    now)));
+            return Optional.of(t.accessToken());
+        } catch (GithubUnavailableException e) {
+            log.warn("github user token not renewed now user={}: {}", userId, e.getMessage());
+            return kept.expired() ? Optional.empty() : Optional.of(kept.access());
+        }
+    }
+
+    /**
+     * What {@link #accessToken} needs, read in one transaction: null when there is no usable token (none kept,
+     * unreadable or run out without a way to renew: then it is dropped). {@code refresh} is set only when the
+     * token should be renewed now.
+     */
+    private Kept readForUse(UUID userId) {
+        GithubToken kept = tokens.findById(userId).orElse(null);
+        if (kept == null) {
+            return null;
         }
         String access = cipher.decrypt(kept.getAccessToken(), userId);
         if (access == null) {
             drop(kept, "unreadable");
-            return Optional.empty();
+            return null;
         }
         Instant now = clock.instant();
         rewriteIfStale(kept, access, now);
         Instant expires = kept.getAccessExpiresAt();
         if (expires == null || expires.minus(RENEW_BEFORE).isAfter(now)) {
-            return Optional.of(access);
+            return new Kept(access, null, false);
         }
         boolean expired = !expires.isAfter(now);
 
@@ -96,24 +133,15 @@ public class GithubTokenService {
         if (refresh == null || (refreshExpires != null && !refreshExpires.isAfter(now))) {
             if (expired) {
                 drop(kept, "expired");
-                return Optional.empty();
+                return null;
             }
-            return Optional.of(access);
+            return new Kept(access, null, false);
         }
-        try {
-            Optional<UserToken> renewed = oauth.refresh(refresh);
-            if (renewed.isEmpty()) {
-                drop(kept, "refresh refused");
-                return Optional.empty();
-            }
-            UserToken t = renewed.get();
-            kept.replace(cipher.encrypt(t.accessToken(), userId), t.expiresAt(),
-                    t.refreshToken() == null ? null : cipher.encrypt(t.refreshToken(), userId), t.refreshExpiresAt(), now);
-            return Optional.of(t.accessToken());
-        } catch (GithubUnavailableException e) {
-            log.warn("github user token not renewed now user={}: {}", userId, e.getMessage());
-            return expired ? Optional.empty() : Optional.of(access);
-        }
+        return new Kept(access, refresh, expired);
+    }
+
+    /** A decrypted token; refresh only when it should be renewed now. */
+    private record Kept(String access, String refresh, boolean expired) {
     }
 
     /**
