@@ -122,7 +122,6 @@ export default {
   'Oda sınırına geldin': 'Du hast das Raumlimit erreicht',
   'Oda sınırına geldin. Birini silip tekrar dene.':
     'Du hast das Raumlimit erreicht. Lösch einen und versuch es erneut.',
-  'Oda ya da tema ara': 'Räume oder Themen suchen',
   'Oda önizlemesi': 'Raumvorschau',
   Odada: 'In einem Raum',
   'Odada bu listeyi aç': 'Diese Liste in einem Raum öffnen',

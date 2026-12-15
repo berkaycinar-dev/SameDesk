@@ -18,7 +18,6 @@ export default {
   'Anahtarın var mı?': 'Hast du einen Schlüssel?',
   Anasayfa: 'Startseite',
   'Aradığın şey bulunamadı.': 'Was du suchst, wurde nicht gefunden.',
-  'Aramayı temizle': 'Suche löschen',
   'Ateş, buhar, kuşlar ve yürüyen kişiler. Kapalıyken oda durgun çizilir; pil ve dikkat için.':
     'Feuer, Dampf, Vögel und herumlaufende Leute. Ausgeschaltet wird der Raum ruhig gezeichnet; schont Akku und Aufmerksamkeit.',
   Atla: 'Überspringen',

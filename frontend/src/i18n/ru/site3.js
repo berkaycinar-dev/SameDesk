@@ -301,7 +301,6 @@ export default {
     'Страницы «{{path}}» не существует. Возможно, ссылка устарела или набрана с ошибкой.',
   '“{{q}}” ile eşleşen açık oda yok.': 'Нет открытых комнат по запросу «{{q}}».',
   '“{{q}}” ile eşleşen davetli oda yok.': 'Нет комнат по приглашению по запросу «{{q}}».',
-  '“{{q}}” ile eşleşen oda yok.': 'Нет комнат по запросу «{{q}}».',
   '← Lobiye dön': '← Назад в Лобби',
   '⏸ {{formatClock}} · Duraklatıldı · {{current}}': '⏸ {{formatClock}} · На паузе · {{current}}',
   '{{email}} adresine kayıtlı bir hesap varsa şifre sıfırlama bağlantısını gönderdik. Bağlantı 30 dakika geçerli.':
@@ -348,4 +347,17 @@ export default {
     'Не удалось отправить сообщение. Написанное осталось здесь; попробуй ещё раз.',
   'E-posta adresin değiştirildi.':
     'Твой адрес электронной почты изменён.',
+  'Aramana uyan oda yok.': 'По твоему запросу комнат нет.',
+  'Filtreleri temizle': 'Сбросить фильтры',
+  'Boş yeri olanlar': 'Только со свободными местами',
+  'Hepsi': 'Все',
+  'Yarışlı': 'С соревнованием',
+  'Yarışsız': 'Без соревнования',
+  'Sırala': 'Сортировать',
+  'En yeni': 'Новые',
+  'En kalabalık': 'Самые людные',
+  '{{count}} oda bulundu_one': 'Найдена {{count}} комната',
+  '{{count}} oda bulundu_few': 'Найдено {{count}} комнаты',
+  '{{count}} oda bulundu_many': 'Найдено {{count}} комнат',
+  '{{count}} oda bulundu_other': 'Найдено {{count}} комнаты',
 }

@@ -122,7 +122,6 @@ export default {
   'Oda silinsin mi?': 'Supprimer la salle ?',
   'Oda sınırına geldin': 'Tu as atteint la limite de salles',
   'Oda sınırına geldin. Birini silip tekrar dene.': 'Tu as atteint la limite de salles. Supprimes-en une et réessaie.',
-  'Oda ya da tema ara': 'Chercher des salles ou des thèmes',
   'Oda önizlemesi': 'Aperçu de la salle',
   Odada: 'Dans une salle',
   'Odada bu listeyi aç': 'Ouvrir cette liste dans une salle',

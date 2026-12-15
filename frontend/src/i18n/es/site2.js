@@ -120,7 +120,6 @@ export default {
   'Oda silinsin mi?': '¿Borrar la sala?',
   'Oda sınırına geldin': 'Has llegado al límite de salas',
   'Oda sınırına geldin. Birini silip tekrar dene.': 'Has llegado al límite de salas. Borra una y vuelve a intentarlo.',
-  'Oda ya da tema ara': 'Buscar salas o temas',
   'Oda önizlemesi': 'Vista previa de la sala',
   Odada: 'En una sala',
   'Odada bu listeyi aç': 'Abrir esta lista en una sala',

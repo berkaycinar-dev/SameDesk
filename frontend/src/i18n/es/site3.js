@@ -283,7 +283,6 @@ export default {
     'No existe ninguna página llamada «{{path}}». Puede que el enlace sea antiguo o esté mal escrito.',
   '“{{q}}” ile eşleşen açık oda yok.': 'Ninguna sala abierta coincide con «{{q}}».',
   '“{{q}}” ile eşleşen davetli oda yok.': 'Ninguna sala con invitación coincide con «{{q}}».',
-  '“{{q}}” ile eşleşen oda yok.': 'Ninguna sala coincide con «{{q}}».',
   '← Lobiye dön': '← Volver al Vestíbulo',
   '⏸ {{formatClock}} · Duraklatıldı · {{current}}': '⏸ {{formatClock}} · En pausa · {{current}}',
   '{{email}} adresine kayıtlı bir hesap varsa şifre sıfırlama bağlantısını gönderdik. Bağlantı 30 dakika geçerli.':
@@ -330,4 +329,16 @@ export default {
     'No se pudo enviar el mensaje. Lo que escribiste sigue aquí; inténtalo de nuevo.',
   'E-posta adresin değiştirildi.':
     'Tu correo electrónico se ha cambiado.',
+  'Aramana uyan oda yok.': 'Ninguna sala coincide con tu búsqueda.',
+  'Filtreleri temizle': 'Borrar filtros',
+  'Boş yeri olanlar': 'Solo con sitio libre',
+  'Hepsi': 'Todas',
+  'Yarışlı': 'Con competición',
+  'Yarışsız': 'Sin competición',
+  'Sırala': 'Ordenar',
+  'En yeni': 'Más nuevas',
+  'En kalabalık': 'Más concurridas',
+  '{{count}} oda bulundu_one': '{{count}} sala encontrada',
+  '{{count}} oda bulundu_many': '{{count}} salas encontradas',
+  '{{count}} oda bulundu_other': '{{count}} salas encontradas',
 }

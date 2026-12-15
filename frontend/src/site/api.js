@@ -96,7 +96,7 @@ const NETWORK_TEXT = tk('Sunucuya ulaşılamadı. İnternetini kontrol et; sunuc
 // Site, uyanma şeridi görünürken bu metinlerle açılmış uyarıyı gizler (aynı şeyi iki kez söylemesin).
 export const isWakingText = (text) => [NETWORK_TEXT, SERVER_WAKING_TEXT].some((k) => text === t(k) || text === k)
 
-async function send(path,{ method = 'GET', body, token } = {}) {
+async function send(path, { method = 'GET', body, token, withHeaders = false } = {}) {
   let res
   try {
     res = await fetch(API_URL + path, {
@@ -120,7 +120,8 @@ async function send(path,{ method = 'GET', body, token } = {}) {
     // 409 kuralları alan adını tek `field` olarak verir (INVALID_PROFILE): alan hatası olarak taşınır
     throw new ApiError(res.status, data?.code ?? `HTTP_${res.status}`, detail, data?.fieldErrors ?? (typeof data?.field === 'string' ? { [data.field]: detail } : {}), data?.roomId ?? null, res.status === 429 ? retryAfterOf(res) : null)
   }
-  return data
+  // withHeaders: gövdeyle birlikte başlıklar (ör. sayfalı listede X-Total-Count); başka kökende yalnızca CORS'un açtıkları okunur
+  return withHeaders ? { data, headers: res.headers } : data
 }
 
 // Aynı anda birden çok istek 401 alırsa tek yenileme yapılır (refresh token bir kez kullanılabilir).
@@ -174,16 +175,16 @@ export async function getRealtimeSession({ forceRefresh = false } = {}) {
 
 /**
  * API çağrısı. auth: true ise access token eklenir; süresi dolmuşsa bir kez yenilenip tekrar denenir.
- * Hata: ApiError fırlatır.
+ * withHeaders: true ise dönüş { data, headers }. Hata: ApiError fırlatır.
  */
-export async function api(path, { method = 'GET', body, auth = true } = {}) {
+export async function api(path, { method = 'GET', body, auth = true, withHeaders = false } = {}) {
   const token = auth ? readSession()?.accessToken : undefined
   try {
-    return await send(path, { method, body, token })
+    return await send(path, { method, body, token, withHeaders })
   } catch (e) {
     if (!(auth && e instanceof ApiError && e.status === 401 && readSession())) throw e
     const fresh = await refresh()
-    return send(path, { method, body, token: fresh })
+    return send(path, { method, body, token: fresh, withHeaders })
   }
 }
 

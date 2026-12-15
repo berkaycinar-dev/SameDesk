@@ -113,7 +113,6 @@ export default {
   'Oda silinsin mi?': 'Delete the room?',
   'Oda sınırına geldin': 'You’ve reached the room limit',
   'Oda sınırına geldin. Birini silip tekrar dene.': 'You’ve reached the room limit. Delete one and try again.',
-  'Oda ya da tema ara': 'Search rooms or themes',
   'Oda önizlemesi': 'Room preview',
   Odada: 'In a room',
   'Odada bu listeyi aç': 'Open this list in a room',
