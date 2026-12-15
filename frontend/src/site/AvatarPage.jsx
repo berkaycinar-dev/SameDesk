@@ -19,7 +19,7 @@ import CharacterMenu, { changedLabels } from './CharacterMenu'
 import { DEFAULT_PORTRAIT } from '../avatars/portrait'
 import { PortraitShot } from './PersonCard'
 import PortraitStudio from './PortraitStudio'
-import { loadPresets, savePresets } from './avatarStore'
+import { PRESETS_KEY, loadPresets, savePresetSlot } from './avatarStore'
 import useImageState from './useImageState'
 import Notice from './Notice'
 import { dateLocale, lower, t } from '../i18n/index.js'
@@ -131,9 +131,19 @@ function Wardrobe({ avatar, onLoad, locked }) {
     const t = setTimeout(() => setDone(null), 1000)
     return () => clearTimeout(t)
   }, [done])
+  // başka sekmede kombin kaydedilince bu sekmenin listesi de yenilenir (storage olayı yalnız öteki sekmelerde gelir)
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key === PRESETS_KEY || e.key === null) setPresets(loadPresets())
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+  // yalnız değişen yuva yazılır, diğerleri depolamadaki güncel hâlinden alınır (kombin kaybı olmasın)
   const write = (next, kind, slot, prev = null) => {
-    setPresets(next)
-    const ok = savePresets(next)
+    const merged = savePresetSlot(slot, next[slot])
+    const ok = merged !== null
+    setPresets(merged ?? next)
     setNotice((n) => ({ kind: ok ? kind : 'error', slot, prev, id: (n?.id ?? 0) + 1 }))
     if (!UNDOABLE.includes(kind)) setHold(false)
     return ok

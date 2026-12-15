@@ -287,4 +287,6 @@ export default {
     'Thanks, your message reached us.',
   'Mesaj gönderilemedi. Yazdığın burada duruyor, tekrar dene.':
     'The message could not be sent. What you wrote is still here; try again.',
+  'E-posta adresin değiştirildi.':
+    'Your email address was changed.',
 }

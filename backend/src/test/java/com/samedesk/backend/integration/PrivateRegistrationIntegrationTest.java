@@ -64,7 +64,7 @@ class PrivateRegistrationIntegrationTest extends PostgresIntegrationTest {
         UUID id = jdbc.queryForObject("select id from users where email = ?", UUID.class, email);
         String token = links.issue(id, AccountTokenPurpose.EMAIL_VERIFY, email, Duration.ofHours(24));
         assertThat(api.send(post("/api/v1/auth/email/verify"), null, "{\"token\":\"" + token + "\"}").getStatus())
-                .isEqualTo(204);
+                .isEqualTo(200);
         assertThat(login(api, email).getStatus()).isEqualTo(200);
         assertThat(jdbc.queryForObject("select registration_pending from users where id = ?", Boolean.class, id))
                 .isFalse();

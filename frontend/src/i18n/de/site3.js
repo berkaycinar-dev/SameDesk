@@ -311,4 +311,6 @@ export default {
     'Danke, deine Nachricht ist bei uns angekommen.',
   'Mesaj gönderilemedi. Yazdığın burada duruyor, tekrar dene.':
     'Die Nachricht konnte nicht gesendet werden. Dein Text steht noch hier; versuche es erneut.',
+  'E-posta adresin değiştirildi.':
+    'Deine E-Mail-Adresse wurde geändert.',
 }

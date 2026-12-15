@@ -351,4 +351,6 @@ export default {
     'Спасибо, твоё сообщение дошло до нас.',
   'Mesaj gönderilemedi. Yazdığın burada duruyor, tekrar dene.':
     'Не удалось отправить сообщение. Написанное осталось здесь; попробуй ещё раз.',
+  'E-posta adresin değiştirildi.':
+    'Твой адрес электронной почты изменён.',
 }
