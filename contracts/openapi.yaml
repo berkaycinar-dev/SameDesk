@@ -220,6 +220,24 @@ paths:
                 message: pong
                 serverTime: "2026-10-29T20:00:00Z"
 
+  /api/v1/docs/openapi.yaml:
+    get:
+      tags: [system]
+      operationId: getOpenApiDocument
+      summary: This contract as a file, served by the running API
+      description: |
+        The same document as `contracts/openapi.yaml`, packed into the server (no token needed; it describes the
+        API and holds no data). The server can turn it off with `API_DOCS_ENABLED=false`; then this path answers
+        404 `NOT_FOUND`.
+      security: []
+      responses:
+        "200":
+          description: The OpenAPI document
+          content:
+            application/yaml:
+              schema:
+                type: string
+
   /api/v1/auth/register:
     post:
       tags: [auth]

@@ -60,6 +60,7 @@ Bruno ile: Bruno'da **Open Collection** → `backend/bruno` → ortam olarak **l
 | `JWT_SECRET` | yerel geliştirme değeri | JWT imza anahtarı, **en az 32 bayt**. Sunucuda mutlaka değiştir; kısaysa uygulama açılmaz |
 | `JWT_SECRET_PREVIOUS` | boş | `JWT_SECRET` döndürülürken eski değer. Eski anahtarla imzalanmış access token'lar süreleri dolana kadar (15 dk) geçerli kalır; token başlığındaki `kid` hangi anahtarın imzaladığını gösterir. Geçişten sonra silin. **Gizli** |
 | `SCHEDULING_POOL_SIZE` | `4` | Zamanlanmış işlerin (oturum temizleyici, presence yayını, temizlik işleri, GitHub olay okuyucu) iş parçacığı sayısı. İşler STOMP broker'ının zamanlayıcısını değil kendi havuzlarını kullanır (`SchedulingConfig`) |
+| `API_DOCS_ENABLED` | `true` | `false` olursa `GET /api/v1/docs/openapi.yaml` (API sözleşmesi dosyası) 404 verir |
 | `RATE_LIMIT_ENABLED` | `true` | `false` olursa auth uçlarındaki istek sınırı kapanır |
 | `SPRING_PROFILES_ACTIVE` | boş | Sunucuda `prod` (Docker image bunu kendisi ayarlar). Aşağıya bak |
 
@@ -198,7 +199,7 @@ Her özellik paketi aynı kalıbı izler:
 
 ## Kurallar
 
-1. **Önce sözleşme.** Yeni uç önce `contracts/openapi.yaml` dosyasına yazılır ve PR açılır.
+1. **Önce sözleşme.** Yeni uç önce `contracts/openapi.yaml` dosyasına yazılır ve PR açılır. Sunucu aynı dosyayı `GET /api/v1/docs/openapi.yaml` ile verir (springdoc yok, bağımlılık eklenmedi); jar'a `src/main/resources/openapi/openapi.yaml` kopyası girer çünkü Docker derlemesi yalnız `backend/` klasörünü görür. Sözleşmeyi değiştirince `cp ../contracts/openapi.yaml src/main/resources/openapi/openapi.yaml` çalıştır; unutulursa `OpenApiCopyTest` kırılır.
 2. **Zaman için `Clock`.** Servislerde `Instant.now()` kullanılmaz, `Clock` enjekte edilir. Böylece testlerde zaman sabitlenebilir.
 3. **Hatalar fırlatılır.** Servis `NotFoundException` (404) ya da `BusinessRuleException("ROOM_FULL", ...)` (409) fırlatır. JSON gövdesini `GlobalExceptionHandler` üretir. Spring MVC'nin kendi hataları (bozuk JSON `MALFORMED_REQUEST`, yanlış tip/eksik parametre `VALIDATION_ERROR`, 405, 415, bilinmeyen yol) ve beklenmeyen hatalar (500 `INTERNAL_ERROR`, ayrıntısız; stack trace logda) da aynı gövdeyle ve `code` alanıyla döner. Kod listesi: `contracts/openapi.yaml` → `ErrorResponse`.
 4. **Şema = Flyway.** Tablolar yalnızca `db/migration/V<n>__aciklama.sql` dosyalarıyla değişir. Main'e giren migration dosyası bir daha düzenlenmez.
@@ -226,6 +227,7 @@ STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan
 | `RoomFlowIntegrationTest` | Uçtan uca: kayıt, özel oda, davet kodu, giriş, heartbeat, FOCUS, çıkış, silme | Docker |
 | `PingServiceTest` | İş kuralı (saf birim testi) | Hiçbir şey |
 | `PingControllerTest` | HTTP sözleşmesi (yol, durum kodu, JSON alanları) | Hiçbir şey (`@WebMvcTest`, veritabanı yok) |
+| `ApiDocsControllerTest`, `ApiDocsDisabledTest`, `OpenApiCopyTest` | Sözleşme dosyası tokensız servis edilir, kapatılınca 404; jar'daki kopya `contracts/openapi.yaml` ile aynı olmalı | Hiçbir şey |
 | `TokenServiceTest` | JWT alanları, refresh token döndürme ve yeniden kullanım algılama | Hiçbir şey (repository sahte) |
 | `AuthServiceTest` | Kayıt/giriş iş kuralları (e-posta küçük harf, tekrar eden kayıt, 72 bayt sınırı) | Hiçbir şey |
 | `AuthControllerTest` | Auth uçlarının durum kodu ve JSON alanları | Hiçbir şey (standalone MockMvc) |
@@ -235,7 +237,7 @@ STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan
 - Korumalı uçlara `Authorization: Bearer <accessToken>` başlığı ile istek atılır. Token URL'ye yazılmaz.
 - **Access token:** JWT, HS256, 15 dakika. İçinde `sub` (kullanıcı id), `username`, `jti`, `iss`, `iat`, `exp` var. Rol yok; oda rolleri veritabanından okunur.
 - **Refresh token:** rastgele, 14 gün, **tek kullanımlık**. Veritabanında yalnızca SHA-256 özeti durur. Kullanılmış bir token tekrar gelirse o kullanıcının tüm refresh token'ları iptal edilir. Süresi dolalı 24 saatten fazla olan satırları saatlik `RefreshTokenCleanup` siler (`app.jwt.refresh-cleanup-grace-hours`, V16 `expires_at` index'i); süresi dolmamış kullanılmış token'lar yeniden kullanım algılaması için kalır.
-- Herkese açık uçlar: `ping`, `auth/register`, `auth/login`, `auth/refresh`, `auth/logout`, `actuator/health`. Gerisi token ister.
+- Herkese açık uçlar: `ping`, `docs/openapi.yaml`, `auth/register`, `auth/login`, `auth/refresh`, `auth/logout`, `actuator/health`. Gerisi token ister.
 - `JwtDecoder` bean'i ortaktır. STOMP CONNECT kontrolü (D) aynı bean'i enjekte edip `Authorization` başlığındaki token'ı doğrular.
 - Bruno: `bruno/auth/` altında sırayla Register → Login → Me → Refresh → Logout. Token'lar ortam değişkenine otomatik yazılır.
 | `RoomServiceTest` | Oda kuralları: varsayılanlar, özel oda gizleme, davet kodu, doluluk, tekrar katılma | Hiçbir şey |
