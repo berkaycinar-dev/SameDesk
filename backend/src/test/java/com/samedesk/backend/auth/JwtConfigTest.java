@@ -55,14 +55,24 @@ class JwtConfigTest {
         return versions;
     }
 
+    private static final UUID SESSION = UUID.randomUUID();
+    /** Every session counts as active. */
+    private static final AuthSessionService ALL_ACTIVE = allActive();
+
+    private static AuthSessionService allActive() {
+        AuthSessionService sessions = org.mockito.Mockito.mock(AuthSessionService.class);
+        org.mockito.Mockito.when(sessions.isActive(org.mockito.ArgumentMatchers.any())).thenReturn(true);
+        return sessions;
+    }
+
     private static final String OLD = "old-secret-0123456789abcdef0123456789abcdef";
     private static final String OTHER = "other-secret-0123456789abcdef0123456789abcd";
 
     private static String token(String secret) {
         SecretKey key = JwtConfig.secretKey(secret, false);
         TokenService tokens = new TokenService(new JwtConfig().jwtEncoder(key), props(secret, ""), null, null, null,
-                Clock.systemUTC());
-        return tokens.createAccessToken(UUID.randomUUID(), "ada_l", 0);
+                null, Clock.systemUTC());
+        return tokens.createAccessToken(UUID.randomUUID(), "ada_l", 0, SESSION);
     }
 
     private static JwtProperties props(String secret, String previous) {
@@ -71,7 +81,7 @@ class JwtConfigTest {
 
     private static JwtDecoder decoder(String secret, String previous) {
         return new JwtConfig().jwtDecoder(JwtConfig.secretKey(secret, false), props(secret, previous),
-                new MockEnvironment(), ALL_CURRENT);
+                new MockEnvironment(), ALL_CURRENT, ALL_ACTIVE);
     }
 
     @Test
@@ -101,7 +111,7 @@ class JwtConfigTest {
     void aTokenWithAnOldTokenVersionIsRefused() {
         TokenVersions versions = org.mockito.Mockito.mock(TokenVersions.class);
         JwtDecoder decoder = new JwtConfig().jwtDecoder(JwtConfig.secretKey(STRONG, false), props(STRONG, ""),
-                new MockEnvironment(), versions);
+                new MockEnvironment(), versions, ALL_ACTIVE);
         String token = token(STRONG);
 
         org.mockito.Mockito.when(versions.isCurrent(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(0L)))
@@ -110,6 +120,20 @@ class JwtConfigTest {
 
         org.mockito.Mockito.when(versions.isCurrent(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(0L)))
                 .thenReturn(false);
+        assertThatThrownBy(() -> decoder.decode(token)).isInstanceOf(JwtException.class).hasMessageContaining("revoked");
+    }
+
+    @Test
+    void aTokenOfASignedOutDeviceIsRefused() {
+        AuthSessionService sessions = org.mockito.Mockito.mock(AuthSessionService.class);
+        JwtDecoder decoder = new JwtConfig().jwtDecoder(JwtConfig.secretKey(STRONG, false), props(STRONG, ""),
+                new MockEnvironment(), ALL_CURRENT, sessions);
+        String token = token(STRONG);
+
+        org.mockito.Mockito.when(sessions.isActive(SESSION)).thenReturn(true);
+        assertThat(decoder.decode(token).getClaimAsString("sid")).isEqualTo(SESSION.toString());
+
+        org.mockito.Mockito.when(sessions.isActive(SESSION)).thenReturn(false);
         assertThatThrownBy(() -> decoder.decode(token)).isInstanceOf(JwtException.class).hasMessageContaining("revoked");
     }
 }

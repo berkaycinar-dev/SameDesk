@@ -63,7 +63,7 @@ class AccountDeletionIntegrationTest extends PostgresIntegrationTest {
                 Long.class, leaving.id())).isOne();
 
         // Personal rows are gone, room history stays.
-        for (String table : new String[] {"point_events", "refresh_tokens", "account_tokens", "room_members"}) {
+        for (String table : new String[] {"point_events", "refresh_tokens", "auth_sessions", "account_tokens", "room_members"}) {
             assertThat(jdbc.queryForObject("select count(*) from " + table + " where user_id = ?::uuid", Long.class,
                     leaving.id())).as(table).isZero();
         }

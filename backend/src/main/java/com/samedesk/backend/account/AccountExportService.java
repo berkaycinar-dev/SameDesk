@@ -80,6 +80,9 @@ public class AccountExportService {
         out.put("commitCredits", rows("""
                 select sha, room_id, repository, points, pushed_at
                 from github_commit_credits where user_id = ? order by pushed_at""", userId));
+        out.put("devices", rows("""
+                select device, created_at, last_used_at, expires_at, revoked_at
+                from auth_sessions where user_id = ? order by created_at""", userId));
         return out;
     }
 

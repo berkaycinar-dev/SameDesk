@@ -49,6 +49,7 @@ class AccountExportIntegrationTest extends PostgresIntegrationTest {
         assertThat(json.path("roomVisits").get(0).path("startedAt").asString()).endsWith("Z");
         assertThat(json.path("points").get(0).path("points").asInt()).isEqualTo(25);
         assertThat(json.path("github").isNull()).isTrue();
+        assertThat(json.path("devices").get(0).path("device").asString()).isEqualTo("Bilinmeyen cihaz");
         assertThat(body).doesNotContain("password").doesNotContain("tokenHash").doesNotContain("$2a$");
 
         assertThat(api.send(get("/api/v1/users/me/export"), null, null).getStatus()).isEqualTo(401);

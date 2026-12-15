@@ -29,20 +29,25 @@ class StompRoomAccessTest {
     private static final Instant EXPIRY = NOW.plusSeconds(900);
     private static final UUID USER_ID = UUID.randomUUID();
     private static final UUID ROOM_ID = UUID.randomUUID();
+    private static final UUID AUTH_SESSION_ID = UUID.randomUUID();
 
     private final Clock clock = mock(Clock.class);
     private final RoomAccessChecker rooms = mock(RoomAccessChecker.class);
     private final JwtDecoder jwtDecoder = mock(JwtDecoder.class);
     private final TokenVersions versions = mock(TokenVersions.class);
-    private final StompRoomAccess access = new StompRoomAccess(jwtDecoder, rooms, versions, clock);
+    private final com.samedesk.backend.auth.AuthSessionService authSessions =
+            mock(com.samedesk.backend.auth.AuthSessionService.class);
+    private final StompRoomAccess access = new StompRoomAccess(jwtDecoder, rooms, versions, authSessions, clock);
 
     @BeforeEach
     void subscribeAsMember() {
         when(clock.instant()).thenReturn(NOW);
         when(rooms.canAccess(USER_ID, ROOM_ID)).thenReturn(true);
         when(versions.isCurrent(USER_ID, 2)).thenReturn(true);
+        when(authSessions.isActive(AUTH_SESSION_ID)).thenReturn(true);
         when(jwtDecoder.decode("test-token")).thenReturn(Jwt.withTokenValue("test-token")
-                .header("alg", "HS256").subject(USER_ID.toString()).expiresAt(EXPIRY).claim("ver", 2).build());
+                .header("alg", "HS256").subject(USER_ID.toString()).expiresAt(EXPIRY).claim("ver", 2)
+                .claim("sid", AUTH_SESSION_ID.toString()).build());
 
         StompHeaderAccessor connect = StompHeaderAccessor.create(StompCommand.CONNECT);
         connect.setSessionId(SESSION_ID);
@@ -78,6 +83,17 @@ class StompRoomAccessTest {
         assertThat(access.authorizeDelivery(event)).isNull();
         assertThatThrownBy(() -> subscribe(StompRoomAccess.eventDestination(ROOM_ID)))
                 .isInstanceOf(org.springframework.security.authentication.BadCredentialsException.class);
+    }
+
+    @Test
+    void stopsDeliveryWhenTheDeviceWasSignedOut() {
+        Message<?> event = roomEvent();
+        assertThat(access.authorizeDelivery(event)).isSameAs(event);
+
+        // "Sign out of this device" ended the session the connection's token belongs to.
+        when(authSessions.isActive(AUTH_SESSION_ID)).thenReturn(false);
+
+        assertThat(access.authorizeDelivery(event)).isNull();
     }
 
     @Test

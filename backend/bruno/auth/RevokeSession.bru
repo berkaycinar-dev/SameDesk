@@ -1,0 +1,24 @@
+meta {
+  name: RevokeSession
+  type: http
+  seq: 12
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/auth/sessions/{{otherSessionId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+docs {
+  Signs one device out (otherSessionId comes from auth/ListSessions). Its refresh and access tokens stop at once.
+  404 AUTH_SESSION_NOT_FOUND when it is not yours or already over.
+}
+
+assert {
+  res.status: eq 204
+}
