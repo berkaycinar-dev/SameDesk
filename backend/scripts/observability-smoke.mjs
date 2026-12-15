@@ -24,6 +24,7 @@ async function request(path, status, { body, token, method = 'GET', route = 'unm
   const id = response.headers.get('X-Request-ID')
   assert.match(id ?? '', /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/)
   assert.notEqual(id, incomingId)
+  console.error('DEBUG headers', path, JSON.stringify([...response.headers]))
   assert.ok(response.headers.get('Access-Control-Expose-Headers')?.toLowerCase().includes('x-request-id'))
   requests.push({ id, status, method, route })
   return response.json()
