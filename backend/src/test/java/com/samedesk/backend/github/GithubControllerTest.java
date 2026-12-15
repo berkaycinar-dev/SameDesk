@@ -108,4 +108,37 @@ class GithubControllerTest {
                         .content("{}"))
                 .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void aWebhookBodyOverTheLimitIs413AndNeverReachesTheService() throws Exception {
+        GithubController small = new GithubController(linkService, webhookService, 16);
+        MockMvc smallMvc = MockMvcBuilders.standaloneSetup(small).build();
+
+        // Over the limit by the declared length, and by the real length when the header says nothing.
+        smallMvc.perform(post("/api/v1/integrations/github/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("x".repeat(17)))
+                .andExpect(status().isContentTooLarge())
+                .andExpect(jsonPath("$.result").value("payload too large"));
+        smallMvc.perform(post("/api/v1/integrations/github/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .with(request -> {
+                            request.setContent("x".repeat(40).getBytes(StandardCharsets.UTF_8));
+                            request.addHeader("Content-Length", "1");
+                            return request;
+                        }))
+                .andExpect(status().isContentTooLarge());
+        org.mockito.Mockito.verifyNoInteractions(webhookService);
+    }
+
+    @Test
+    void aWebhookBodyExactlyAtTheLimitStillPasses() throws Exception {
+        GithubController small = new GithubController(linkService, webhookService, 16);
+        when(webhookService.handle(any(), any(), any())).thenReturn(new GithubWebhookService.Reply(200, "ok", 0));
+
+        MockMvcBuilders.standaloneSetup(small).build().perform(post("/api/v1/integrations/github/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("x".repeat(16)))
+                .andExpect(status().isOk());
+    }
 }

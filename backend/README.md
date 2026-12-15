@@ -105,6 +105,13 @@ Deploy sonrası doğrulama (Render davranışı değişirse sayı yanlış kalı
 farklı sahte `X-Forwarded-For` ile istek at. 11. istek `429` dönmeli. Dönmüyorsa Render başlığa
 beklenenden az ekliyor demektir; sayıyı ya da başlığı (`CF-Connecting-IP`, sayı `1`) değiştir.
 
+### Girdi boyutu sınırları
+
+Metin alanlarının üst sınırı var: e-posta 254, giriş şifresi 128 (kayıtta 8-72), refresh token 128, davet kodu 32,
+sayaç `preset` 20. Aşılırsa 400 `VALIDATION_ERROR`. GitHub webhook gövdesi en çok 5 MB'tır (`app.github.webhook-max-bytes`);
+fazlası imza denetiminden önce 413 alır ve bellekte 5 MB'tan fazlası okunmaz. Tomcat'in JSON gövdesi için genel
+bir boyut sınırı yoktur; avatar gibi serbest gövdeler yalnız alan sayısı ve uzunluğuyla (`AvatarRules`) sınırlıdır.
+
 ### GitHub commit bonusu
 
 İsteğe bağlı. Değişkenler boşsa uygulama yine açılır: bağlama `409 GITHUB_NOT_CONFIGURED`, webhook `403`

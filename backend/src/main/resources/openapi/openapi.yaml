@@ -1092,6 +1092,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GithubWebhookResponse"
+        "413":
+          description: Body larger than 5 MB (`app.github.webhook-max-bytes`); refused before the signature check
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GithubWebhookResponse"
         "401":
           description: Missing or wrong signature
           content:
@@ -1383,10 +1389,12 @@ components:
         email:
           type: string
           format: email
+          maxLength: 254
           example: ada@example.com
         password:
           type: string
           format: password
+          maxLength: 128
 
     RefreshRequest:
       type: object
@@ -1394,6 +1402,7 @@ components:
       properties:
         refreshToken:
           type: string
+          maxLength: 128
 
     UserResponse:
       type: object
@@ -1500,6 +1509,7 @@ components:
       properties:
         inviteCode:
           type: string
+          maxLength: 32
           description: Needed only for private rooms.
 
     JoinByCodeRequest:

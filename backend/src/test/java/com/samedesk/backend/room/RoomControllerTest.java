@@ -200,4 +200,13 @@ class RoomControllerTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("OWNER_CANNOT_LEAVE"));
     }
+
+    @Test
+    void inviteCodeLongerThanTheLimitOnJoinIsRejected() throws Exception {
+        mockMvc.perform(post("/api/v1/rooms/" + ROOM + "/join")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"inviteCode\":\"" + "A".repeat(33) + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
 }
