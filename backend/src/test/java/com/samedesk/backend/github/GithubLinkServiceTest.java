@@ -41,6 +41,8 @@ class GithubLinkServiceTest {
     private final GithubAppClient app = mock(GithubAppClient.class);
     private final GithubTokenRepository tokens = mock(GithubTokenRepository.class);
     private final GithubTokenService tokenService = mock(GithubTokenService.class);
+    private final com.samedesk.backend.account.EmailVerificationGate verifiedEmail =
+            mock(com.samedesk.backend.account.EmailVerificationGate.class);
     private final GithubLinkState states =
             new GithubLinkState(new JwtProperties("test-secret-0123456789abcdef0123456789", "t", 900, 14, "", 10), CLOCK);
 
@@ -49,7 +51,7 @@ class GithubLinkServiceTest {
         GithubProperties properties = GithubTestData.properties(devMode, clientId);
         return new GithubLinkService(links, users, github, states, commits, properties,
                 new GithubInstallationService(links, tokens, app, properties, CLOCK), tokenService, CLOCK,
-                new TransactionTemplate(mock(PlatformTransactionManager.class)));
+                new TransactionTemplate(mock(PlatformTransactionManager.class)), verifiedEmail);
     }
 
     @Test

@@ -45,11 +45,11 @@ class PasswordServiceTest {
     private final AccountTokenService links = mock(AccountTokenService.class);
     private final Mailer mailer = mock(Mailer.class);
     private final AccountMails mails = new AccountMails(new Mailer(m -> { }, true, "https://app.example"));
-    private final AccountProperties props = new AccountProperties(30, 24, 3);
+    private final AccountProperties props = new AccountProperties(30, 24, 3, true);
     private final LoginAttemptLimiter attempts = new LoginAttemptLimiter(
             new RateLimitProperties(true, 60, "", 1, Map.of(), 10, 900, 0), new FixedWindowRateLimiter(CLOCK, 900));
     private final PasswordService service = new PasswordService(users, encoder, tokens, auth, links, mailer, mails,
-            new AccountMailLimiter(props, CLOCK), attempts, props);
+            new AccountMailLimiter(props, CLOCK), attempts, props, CLOCK);
 
     private final User ada = user("ada@example.com");
 
@@ -115,6 +115,7 @@ class PasswordServiceTest {
         service.reset("raw", "new-password");
 
         assertThat(ada.getPasswordHash()).isEqualTo("hash:new");
+        assertThat(ada.isEmailVerified()).as("the link reached the mailbox").isTrue();
         verify(tokens).signOutEverywhere(ada.getId());
         verify(links).useUpOpen(ada.getId(), AccountTokenPurpose.PASSWORD_RESET);
         verify(mailer).sendAfterCommit(any());

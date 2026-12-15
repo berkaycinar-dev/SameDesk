@@ -38,6 +38,10 @@ public class User {
     @Column(length = 4096)
     private String avatar;
 
+    // When the address was proven (V19); null = not verified.
+    @Column(name = "email_verified_at")
+    private Instant emailVerifiedAt;
+
     // Raised to end every access token issued before (V17, TokenVersions).
     @Column(name = "token_version", nullable = false)
     private int tokenVersion;
@@ -79,6 +83,21 @@ public class User {
 
     public String getAvatar() {
         return avatar;
+    }
+
+    public Instant getEmailVerifiedAt() {
+        return emailVerifiedAt;
+    }
+
+    public boolean isEmailVerified() {
+        return emailVerifiedAt != null;
+    }
+
+    /** Marks the current address as proven; keeps the first time when it already was. */
+    public void markEmailVerified(Instant at) {
+        if (emailVerifiedAt == null) {
+            emailVerifiedAt = at;
+        }
     }
 
     public int getTokenVersion() {

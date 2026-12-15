@@ -9,6 +9,7 @@ import com.samedesk.backend.common.ratelimit.LoginAttemptLimiter;
 import com.samedesk.backend.mail.Mailer;
 import com.samedesk.backend.user.User;
 import com.samedesk.backend.user.UserRepository;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -39,10 +40,11 @@ public class PasswordService {
     private final AccountMailLimiter mailLimiter;
     private final LoginAttemptLimiter passwordAttempts;
     private final AccountProperties props;
+    private final Clock clock;
 
     public PasswordService(UserRepository users, PasswordEncoder passwordEncoder, TokenService tokens, AuthService auth,
                            AccountTokenService links, Mailer mailer, AccountMails mails, AccountMailLimiter mailLimiter,
-                           LoginAttemptLimiter passwordAttempts, AccountProperties props) {
+                           LoginAttemptLimiter passwordAttempts, AccountProperties props, Clock clock) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.tokens = tokens;
@@ -53,6 +55,7 @@ public class PasswordService {
         this.mailLimiter = mailLimiter;
         this.passwordAttempts = passwordAttempts;
         this.props = props;
+        this.clock = clock;
     }
 
     /**
@@ -79,7 +82,8 @@ public class PasswordService {
 
     /**
      * Sets a new password with a reset link's token. 409 TOKEN_INVALID when the token is unknown, run out, already
-     * used, or the account's e-mail changed since it was sent. Signs out everywhere; the client signs in again.
+     * used, or the account's e-mail changed since it was sent. Signs out everywhere; the client signs in again. Also
+     * marks the e-mail as verified (the link reached the mailbox).
      */
     @Transactional
     public void reset(String token, String newPassword) {
@@ -89,6 +93,8 @@ public class PasswordService {
         if (!user.getEmail().equals(link.getEmail())) {
             throw invalidToken();
         }
+        // The link reached the mailbox, which proves the address as well as a verification link would.
+        user.markEmailVerified(clock.instant());
         setPassword(user, newPassword);
         log.info("password reset user={}", user.getId());
     }

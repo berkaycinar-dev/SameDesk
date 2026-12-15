@@ -23,6 +23,11 @@ public class AccountMailLimiter {
 
     /** Counts one mail to the address; false when it is over the limit (do not send). */
     public boolean allow(String email) {
-        return limit <= 0 || limiter.tryAcquire(email.toLowerCase(Locale.ROOT), limit) == 0;
+        return retryAfter(email) == 0;
+    }
+
+    /** Counts one mail to the address; 0 = send it, otherwise seconds until the address may get mail again. */
+    public long retryAfter(String email) {
+        return limit <= 0 ? 0 : limiter.tryAcquire(email.toLowerCase(Locale.ROOT), limit);
     }
 }

@@ -66,6 +66,7 @@ Bruno ile: Bruno'da **Open Collection** → `backend/bruno` → ortam olarak **l
 | `MAIL_PROVIDER` | `log` (yerel), `none` (`prod`) | E-posta sağlayıcısı: `resend`, `log` (yalnız yerel; e-postayı loga yazar, `prod`'da açılmaz) ya da `none` (e-posta kapalı). Aşağıda "E-posta" |
 | `RESEND_API_KEY` | boş | `MAIL_PROVIDER=resend` iken zorunlu. **Gizli** |
 | `MAIL_FROM` | boş | Gönderen, örn. `SameDesk <noreply@alan-adin>`; alan adı Resend'de doğrulanmış olmalı. `resend` iken zorunlu |
+| `EMAIL_VERIFICATION_REQUIRED` | `true` | Oda oluşturma ve GitHub bağlama doğrulanmış e-posta ister (yalnız e-posta açıkken). `false` = kural kapalı |
 | `APP_URL` | `http://localhost:5173` (yerel), boş (`prod`) | Frontend adresi; e-postadaki bağlantılar buraya gider. E-posta açıkken zorunlu |
 | `SPRING_PROFILES_ACTIVE` | boş | Sunucuda `prod` (Docker image bunu kendisi ayarlar). Aşağıya bak |
 
@@ -223,7 +224,7 @@ com.samedesk.backend
 ├── point/           H6: puan servisi (point_events), toplam ve geçmiş uçları
 ├── github/          GitHub commit bonusu: hesap bağlama, imzalı push webhook'u, commit kuralları
 ├── mail/            e-posta: MailSender (Resend HTTP API ya da log), Mailer (commit sonrası, arka planda)
-├── account/         hesap yaşam döngüsü: e-posta bağlantı token'ları, şifre sıfırlama/değiştirme
+├── account/         hesap yaşam döngüsü: e-posta bağlantı token'ları, şifre sıfırlama/değiştirme, e-posta doğrulama
 └── ...
 ```
 
@@ -265,6 +266,7 @@ STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan
 | `SecurityMatrixIntegrationTest` | Gerçek güvenlik zinciri: her `/api` ucu tokensız ve sahte tokenla 401, yalnız listedeki uçlar açık; actuator yalnız `health` ve `info` | Docker (Testcontainers, PostgreSQL 16) |
 | `RepositoryIntegrationTest` | Native SQL ve kısıtlar: yarış upsert'i (20 eşzamanlı istek), odak aralığı uzatma, `closeStale`, kişi başına tek açık oturum (V14), silinmiş odanın gizlenmesi (V15) | Docker |
 | `RoomFlowIntegrationTest` | Uçtan uca: kayıt, özel oda, davet kodu, giriş, heartbeat, FOCUS, çıkış, silme | Docker |
+| `EmailVerificationIntegrationTest` | Kayıtta doğrulama bağlantısı, doğrulama tek kullanım, yeniden gönderince eski bağlantı geçersiz | Docker |
 | `PasswordIntegrationTest` | Şifre sıfırlama (kayıtlı/kayıtsız aynı yanıt, yalnız özet saklanır, tek kullanım, bütün oturumlar kapanır) ve değiştirme | Docker |
 | `SignOutEverywhereIntegrationTest` | "Her yerden çık" sonrası bütün access ve refresh token'lar 401, başka hesap etkilenmez | Docker |
 | `PingServiceTest` | İş kuralı (saf birim testi) | Hiçbir şey |
@@ -273,6 +275,7 @@ STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan
 | `TokenServiceTest` | JWT alanları, refresh token döndürme ve yeniden kullanım algılama | Hiçbir şey (repository sahte) |
 | `TokenVersionsTest` | Token sürümü kontrolü: önbellek, `forget` ile anında iptal, silinmiş hesap | Hiçbir şey (repository sahte) |
 | `AccountTokenServiceTest`, `PasswordServiceTest` | E-posta bağlantı token'ı (özet, tek kullanım, süre, amaç); şifre sıfırlama/değiştirme kuralları, adres başına e-posta sınırı | Hiçbir şey |
+| `EmailVerificationServiceTest`, `EmailVerificationGateTest` | Doğrulama bağlantısı, eski adrese giden bağlantının reddi, yeniden gönderme sınırı; doğrulanmamış hesabın engellenmesi ve e-posta kapalıyken serbest kalması | Hiçbir şey |
 | `MailConfigTest`, `MailerTest`, `ResendMailSenderTest` | Sağlayıcı seçimi ve eksik ayarda açılmama, `log`'un `prod`'da reddi, arka planda gönderim, Resend isteğinin biçimi | Hiçbir şey (Resend yerine yerel HTTP sunucusu) |
 | `AuthServiceTest` | Kayıt/giriş iş kuralları (e-posta küçük harf, tekrar eden kayıt, 72 bayt sınırı) | Hiçbir şey |
 | `AuthControllerTest` | Auth uçlarının durum kodu ve JSON alanları | Hiçbir şey (standalone MockMvc) |
@@ -283,7 +286,7 @@ STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan
 - **Access token:** JWT, HS256, 15 dakika. İçinde `sub` (kullanıcı id), `username`, `jti`, `iss`, `iat`, `exp`, `ver` var. Rol yok; oda rolleri veritabanından okunur.
 - **Token iptali (`token_version`, V17):** `ver`, token verildiği andaki `users.token_version` değeridir. `JwtDecoder` imza, süre ve `iss`'ten sonra bu değeri hesabın güncel değeriyle karşılaştırır (`TokenVersions`, 30 sn bellek önbelleği; artıran kod önbelleği hemen ve commit sonrası siler, tek sunucuda iptal anında etkilidir). STOMP bağlantısı her çerçevede ve her teslimde aynı kontrolü yapar. Değeri `POST /auth/logout-all` ("her yerden çık"), çalıntı refresh token algılanması ve sonraki hesap işleri (şifre değişikliği, hesap silme) artırır; refresh token'lar da birlikte iptal edilir (`TokenService.signOutEverywhere`). `ver` taşımayan eski token'lar 0 sayılır.
 - **Refresh token:** rastgele, 14 gün, **tek kullanımlık**. Veritabanında yalnızca SHA-256 özeti durur. Kullanılmış bir token tekrar gelirse kullanıcı her yerden çıkarılır (tüm refresh token'ları iptal, token sürümü artar); istisna: ilk kullanımdan sonraki 10 saniye içinde (`app.jwt.refresh-reuse-grace-seconds`, iki sekmenin aynı anda yenilemesi) gelen ikinci istek yalnız 401 alır, hiçbir şey iptal edilmez. Süresi dolalı 24 saatten fazla olan satırları saatlik `RefreshTokenCleanup` siler (`app.jwt.refresh-cleanup-grace-hours`, V16 `expires_at` index'i); süresi dolmamış kullanılmış token'lar yeniden kullanım algılaması için kalır.
-- Herkese açık uçlar: `ping`, `docs/openapi.yaml`, `auth/register`, `auth/login`, `auth/refresh`, `auth/logout`, `auth/password/forgot`, `auth/password/reset`, `actuator/health`. Gerisi token ister.
+- Herkese açık uçlar: `ping`, `docs/openapi.yaml`, `auth/register`, `auth/login`, `auth/refresh`, `auth/logout`, `auth/password/forgot`, `auth/password/reset`, `auth/email/verify`, `actuator/health`. Gerisi token ister.
 - `JwtDecoder` bean'i ortaktır. STOMP CONNECT kontrolü (D) aynı bean'i enjekte edip `Authorization` başlığındaki token'ı doğrular.
 - Bruno: `bruno/auth/` altında sırayla Register → Login → Me → Refresh → Logout. Token'lar ortam değişkenine otomatik yazılır. `LogoutAll` her yerden çıkarır (sonra yeniden Login gerekir).
 | `RoomServiceTest` | Oda kuralları: varsayılanlar, özel oda gizleme, davet kodu, doluluk, tekrar katılma | Hiçbir şey |
@@ -306,7 +309,9 @@ STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan
 - **Şifre sıfırlama:** `POST /auth/password/forgot` kayıtlı ve kayıtsız e-postaya aynı 202'yi döner, e-postayı beklemez. Adres başına saatte en çok 3 bağlantı e-postası (`app.account.mails-per-email-per-hour`); fazlası yine 202 ama e-posta gitmez. `POST /auth/password/reset` token + yeni şifre; token bu arada değişmiş e-posta adresine gönderilmişse geçersizdir (409 `TOKEN_INVALID`). E-posta kapalıysa (`MAIL_PROVIDER=none`) ikisi de 503 `MAIL_DISABLED`. IP başına dakikada 5 ve 10 istek.
 - **Şifre değiştirme:** `PUT /users/me/password` mevcut şifreyi ister (yanlış: 409 `WRONG_PASSWORD`); denemeler login'in e-posta başına sınırına sayılır.
 - Şifre değişince ya da sıfırlanınca kullanıcı her yerden çıkarılır (`TokenService.signOutEverywhere`: refresh token'lar iptal, token sürümü artar), açık sıfırlama bağlantıları kullanılmış sayılır ve "şifren değişti" e-postası gider. Değiştirmede yanıt bu cihaz için yeni token çiftidir.
-- Bruno: `auth/ForgotPassword`, `auth/ResetPassword` (token yerelde backend logundaki e-postadan, `resetToken` ortam değişkeni), `users/ChangePassword`.
+- **E-posta doğrulama (V19 `users.email_verified_at`):** kayıt doğrulama bağlantısı gönderir (`UserRegisteredEvent` → `EmailVerificationService`, 24 saat). `POST /auth/email/verify` token'la adresi doğrular (oturumsuz da çalışır); token gönderildiği adres hâlâ hesabın adresiyse geçerlidir. `POST /users/me/email/verification` yeni bağlantı (doğrulanmışsa 409 `EMAIL_ALREADY_VERIFIED`, adres başına saatte 3'ü geçince 429). Şifreyi e-postadaki bağlantıyla sıfırlamak da adresi doğrular. `UserResponse.emailVerified` durumu gösterir.
+- **Doğrulanmamış hesap:** oda oluşturamaz ve GitHub bağlayamaz (409 `EMAIL_NOT_VERIFIED`, `EmailVerificationGate`); odaya girme ve katılma serbest. Kural yalnız e-posta açıkken geçerlidir (`MAIL_PROVIDER=none` iken kimse doğrulayamaz, engel yok) ve `EMAIL_VERIFICATION_REQUIRED=false` ile kapanır. Migration öncesi hesaplar doğrulanmamış başlar; bağlantıyı yeniden isteyerek doğrularlar. Yerelde (`log`) de kural açıktır: bağlantı backend logundadır. Entegrasyon testlerinde kapalıdır (`PostgresIntegrationTest`).
+- Bruno: `auth/ForgotPassword`, `auth/ResetPassword` (token yerelde backend logundaki e-postadan, `resetToken` ortam değişkeni), `users/ChangePassword`, `auth/VerifyEmail` (`verifyToken`), `users/ResendVerification`.
 
 ## Odalar (H3)
 

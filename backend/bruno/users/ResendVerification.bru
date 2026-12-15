@@ -1,0 +1,24 @@
+meta {
+  name: Resend verification
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/users/me/email/verification
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+docs {
+  Yeni doğrulama bağlantısı gönderir (eskiler geçersiz olur). Zaten doğrulanmışsa 409 EMAIL_ALREADY_VERIFIED,
+  adrese saatte 3'ten fazla e-postada 429, e-posta kapalı sunucuda 503 MAIL_DISABLED.
+}
+
+assert {
+  res.status: eq 202
+}

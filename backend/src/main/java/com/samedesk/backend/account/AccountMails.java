@@ -14,6 +14,9 @@ public class AccountMails {
     /** Frontend page that asks for the new password and posts it with the token to /auth/password/reset. */
     public static final String RESET_PAGE = "/sifre-sifirla";
 
+    /** Frontend page that posts the token to /auth/email/verify (verification and e-mail change). */
+    public static final String VERIFY_PAGE = "/eposta-dogrula";
+
     /** Frontend page where a signed-out user asks for a reset link. */
     public static final String FORGOT_PAGE = "/sifremi-unuttum";
 
@@ -39,5 +42,13 @@ public class AccountMails {
                         + "Hesabının şifresi az önce değişti ve bütün cihazlarda oturum kapandı.\n"
                         + "Bunu sen yapmadıysan hemen şifre sıfırlama iste: " + mailer.page(FORGOT_PAGE)
                         + SIGNATURE);
+    }
+
+    MailMessage verifyEmail(String to, String username, String token, long ttlHours) {
+        return new MailMessage(to, "SameDesk e-posta adresini doğrula",
+                "Merhaba " + username + ",\n\n"
+                        + "E-posta adresini doğrulamak için bu bağlantıyı aç (" + ttlHours + " saat geçerli, bir kez kullanılır):\n"
+                        + mailer.link(VERIFY_PAGE, token) + "\n\n"
+                        + "SameDesk'e sen kaydolmadıysan bu e-postayı yok say." + SIGNATURE);
     }
 }

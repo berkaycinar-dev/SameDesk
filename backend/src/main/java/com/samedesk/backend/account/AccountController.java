@@ -22,9 +22,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AccountController {
 
     private final PasswordService passwords;
+    private final EmailVerificationService verification;
 
-    public AccountController(PasswordService passwords) {
+    public AccountController(PasswordService passwords, EmailVerificationService verification) {
         this.passwords = passwords;
+        this.verification = verification;
     }
 
     @PostMapping("/auth/password/forgot")
@@ -42,5 +44,17 @@ public class AccountController {
     @PutMapping("/users/me/password")
     public AuthResponse changePassword(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ChangePasswordRequest request) {
         return passwords.change(UUID.fromString(jwt.getSubject()), request.currentPassword(), request.newPassword());
+    }
+
+    @PostMapping("/auth/email/verify")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void verifyEmail(@Valid @RequestBody VerifyEmailRequest request) {
+        verification.verify(request.token());
+    }
+
+    @PostMapping("/users/me/email/verification")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public void resendVerification(@AuthenticationPrincipal Jwt jwt) {
+        verification.resend(UUID.fromString(jwt.getSubject()));
     }
 }
