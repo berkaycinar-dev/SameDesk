@@ -17,6 +17,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param raceScoresDays           room race rows (invite rooms' weekly scores; public days are cleaned hourly)
  * @param commitCreditsDays        counted GitHub commits (sha, repository)
  * @param pendingRegistrationHours accounts of a private registration whose e-mail link was never opened (R17)
+ * @param feedbackDays             messages from the help page feedback form (W19)
  */
 @ConfigurationProperties(prefix = "app.retention")
 public record RetentionProperties(
@@ -29,5 +30,6 @@ public record RetentionProperties(
         @DefaultValue("365") int roomSessionsDays,
         @DefaultValue("400") int raceScoresDays,
         @DefaultValue("400") int commitCreditsDays,
-        @DefaultValue("48") int pendingRegistrationHours) {
+        @DefaultValue("48") int pendingRegistrationHours,
+        @DefaultValue("365") int feedbackDays) {
 }

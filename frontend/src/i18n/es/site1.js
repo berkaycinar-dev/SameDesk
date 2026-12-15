@@ -197,8 +197,6 @@ export default {
     'Modo desarrollo: se conecta una cuenta de prueba en lugar del GitHub real.',
   'Geliştirme modu: gerçek bir push gibi sayılır.': 'Modo desarrollo: cuenta como un push real.',
   'Geri bildirim gönder': 'Enviar comentarios',
-  'Geri bildirim gönderme henüz açık değil; mesajın gönderilmedi. Yazdığın burada duruyor, bu özellik açılınca gönderebileceksin.':
-    'El envío de comentarios aún no está disponible; tu mensaje no se envió. Lo que escribiste se queda aquí y podrás enviarlo cuando se active esta función.',
   'Geçen haftanın aynı günlerinden {{d}} az': '{{d}} menos que los mismos días de la semana pasada',
   'Geçen haftanın aynı günlerinden {{d}} fazla': '{{d}} más que los mismos días de la semana pasada',
   'Geçen haftanın aynı günleriyle aynı': 'Igual que los mismos días de la semana pasada',

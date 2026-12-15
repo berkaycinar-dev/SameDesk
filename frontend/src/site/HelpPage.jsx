@@ -1,14 +1,16 @@
 import { useState } from 'react'
 import Icon from './AvatarIcons'
 import { Field } from './AuthPages'
+import { errorText } from './api'
+import { sendFeedback } from './feedback'
 import Notice from './Notice'
 import NavLink from './NavLink'
 import { t } from '../i18n/index.js'
 
 // Yardım ve geri bildirim: header'daki hesap menüsünden açılır. Solda sık sorulan sorular (açılır kapanır),
 // sağda geri bildirim formu.
-// Geri bildirim ucu sunucuda henüz yok (contracts/openapi.yaml): form doğrular, gönderince durumu dürüstçe
-// söyler; yazılan mesaj silinmez (kullanıcı kopyalayabilsin). Uç gelince submit içinde istek atılır.
+// Geri bildirim POST /api/v1/feedback ile gider (girişli kullanıcı, saatte 5 mesaj). Hata olursa yazılan mesaj
+// silinmez; yalnız başarıda form temizlenir.
 const HELP_COPY = {
   get title() { return t('Yardım ve geri bildirim') },
   get faq() { return t('Sık sorulan sorular') },
@@ -18,7 +20,9 @@ const HELP_COPY = {
   get messagePlaceholder() { return t('Ne oldu, ne bekliyordun? Hangi sayfadaydın?') },
   tooShort: (min) => t('Biraz daha anlat: en az {{count}} karakter.', { count: min }),
   get submit() { return t('Gönder') },
-  get pending() { return t('Geri bildirim gönderme henüz açık değil; mesajın gönderilmedi. Yazdığın burada duruyor, bu özellik açılınca gönderebileceksin.') },
+  get sending() { return t('Gönderiliyor…') },
+  get sent() { return t('Teşekkürler, mesajın bize ulaştı.') },
+  get failed() { return t('Mesaj gönderilemedi. Yazdığın burada duruyor, tekrar dene.') },
   get legal() { return t('Kullanım koşulları') },
   get privacy() { return t('Gizlilik politikası') },
 }
@@ -99,20 +103,27 @@ function FeedbackCard() {
   const [kind, setKind] = useState('idea')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
-  const [pending, setPending] = useState(false)
+  // sonuç: null | { busy } | { kind: 'success' | 'error', text }
+  const [result, setResult] = useState(null)
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
+    if (result?.busy) return
     if (message.trim().length < MIN_LENGTH) {
       setError(HELP_COPY.tooShort(MIN_LENGTH))
-      setPending(false)
+      setResult(null)
       document.getElementById('help-message')?.focus()
       return
     }
-    // TODO(geri bildirim): sunucuda uç açılınca isteği burada at ({ kind, message }); başarıda formu
-    // temizle ve "Teşekkürler, mesajın bize ulaştı." göster.
     setError('')
-    setPending(true)
+    setResult({ busy: true })
+    try {
+      await sendFeedback({ message, category: kind })
+      setMessage('')
+      setResult({ kind: 'success', text: HELP_COPY.sent })
+    } catch (err) {
+      setResult({ kind: 'error', text: errorText(err, HELP_COPY.failed) })
+    }
   }
 
   return (
@@ -129,7 +140,7 @@ function FeedbackCard() {
                 aria-pressed={kind === k.id}
                 onClick={() => {
                   setKind(k.id)
-                  setPending(false)
+                  setResult(null)
                 }}
               >
                 <Icon name={k.icon} size={16} />
@@ -148,18 +159,18 @@ function FeedbackCard() {
             onChange={(e) => {
               setMessage(e.target.value)
               setError('')
-              setPending(false)
+              setResult(null)
             }}
             placeholder={HELP_COPY.messagePlaceholder}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? 'help-message-err' : undefined}
           />
         </Field>
-        <Notice kind="info" hidden={!pending}>
-          {pending && HELP_COPY.pending}
+        <Notice kind={result?.kind ?? 'info'} busy={result?.busy} hidden={!result}>
+          {result?.busy ? HELP_COPY.sending : result?.text}
         </Notice>
         <div className="account__actions">
-          <button type="submit" className="site-btn site-btn--primary" disabled={!message.trim()}>
+          <button type="submit" className="site-btn site-btn--primary" disabled={!message.trim() || result?.busy}>
             {HELP_COPY.submit}
           </button>
         </div>

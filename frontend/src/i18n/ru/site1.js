@@ -198,8 +198,6 @@ export default {
     'Режим разработки: вместо настоящего GitHub подключается тестовый аккаунт.',
   'Geliştirme modu: gerçek bir push gibi sayılır.': 'Режим разработки: засчитывается как настоящий пуш.',
   'Geri bildirim gönder': 'Отправить отзыв',
-  'Geri bildirim gönderme henüz açık değil; mesajın gönderilmedi. Yazdığın burada duruyor, bu özellik açılınca gönderebileceksin.':
-    'Отправка отзывов пока недоступна; сообщение не отправлено. Написанное останется здесь, и ты сможешь отправить его, когда функция заработает.',
   'Geçen haftanın aynı günlerinden {{d}} az': 'На {{d}} меньше, чем в те же дни прошлой недели',
   'Geçen haftanın aynı günlerinden {{d}} fazla': 'На {{d}} больше, чем в те же дни прошлой недели',
   'Geçen haftanın aynı günleriyle aynı': 'Столько же, сколько в те же дни прошлой недели',

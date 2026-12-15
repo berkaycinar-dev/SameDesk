@@ -183,8 +183,6 @@ export default {
   'Geliştirme modu: gerçek GitHub yerine deneme hesabı bağlanır.': 'Development mode: a test account is connected instead of real GitHub.',
   'Geliştirme modu: gerçek bir push gibi sayılır.': 'Development mode: counts like a real push.',
   'Geri bildirim gönder': 'Send feedback',
-  'Geri bildirim gönderme henüz açık değil; mesajın gönderilmedi. Yazdığın burada duruyor, bu özellik açılınca gönderebileceksin.':
-    'Sending feedback isn’t available yet; your message wasn’t sent. What you wrote stays here, and you’ll be able to send it once this feature opens.',
   'Geçen haftanın aynı günlerinden {{d}} az': '{{d}} less than the same days last week',
   'Geçen haftanın aynı günlerinden {{d}} fazla': '{{d}} more than the same days last week',
   'Geçen haftanın aynı günleriyle aynı': 'Same as the same days last week',

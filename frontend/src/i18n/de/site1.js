@@ -194,8 +194,6 @@ export default {
     'Entwicklungsmodus: Statt des echten GitHub wird ein Testkonto verbunden.',
   'Geliştirme modu: gerçek bir push gibi sayılır.': 'Entwicklungsmodus: zählt wie ein echter Push.',
   'Geri bildirim gönder': 'Feedback senden',
-  'Geri bildirim gönderme henüz açık değil; mesajın gönderilmedi. Yazdığın burada duruyor, bu özellik açılınca gönderebileceksin.':
-    'Feedback senden ist noch nicht verfügbar; deine Nachricht wurde nicht gesendet. Dein Text bleibt hier, und du kannst ihn senden, sobald diese Funktion freigeschaltet ist.',
   'Geçen haftanın aynı günlerinden {{d}} az': '{{d}} weniger als an denselben Tagen letzter Woche',
   'Geçen haftanın aynı günlerinden {{d}} fazla': '{{d}} mehr als an denselben Tagen letzter Woche',
   'Geçen haftanın aynı günleriyle aynı': 'Genauso viel wie an denselben Tagen letzter Woche',
