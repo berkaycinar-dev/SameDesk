@@ -110,7 +110,10 @@ tags:
       `MAIL_DISABLED` on these endpoints) nothing is blocked. Resetting the password through a mailed link also
       verifies the e-mail.
 
-      **User name.** `PUT /users/me/username` (same rule as registration; someone else's name, ignoring case:
+      **User name.** One rule for sign-up and `PUT /users/me/username`: 3-20 characters, letters a-z, digits and
+      underscore. The server lowercases the name before checking and storing it (`Ada_L` becomes `ada_l`), so upper
+      case in the request is accepted. Names created before this rule (up to 30 characters, upper case) keep working
+      and stay as they are; only a new sign-up or a change must follow the rule. Someone else's name, ignoring case:
       409 `USERNAME_TAKEN`; changing only the case of one's own name is allowed). `GET /users/username-availability`
       is public (sign-up form), limited to 30 requests per minute per IP. Room members see a new name on their
       next presence refresh; the `username` claim of older access tokens stays old until the next refresh.
@@ -692,7 +695,7 @@ paths:
       tags: [users]
       operationId: usernameAvailability
       summary: Is this user name still free?
-      description: Public (sign-up form). Case is ignored, like the uniqueness rule. 30 requests per minute per IP.
+      description: Public (sign-up form). Case is ignored, like the uniqueness rule; the answer carries the lowercased name. 30 requests per minute per IP.
       security: []
       parameters:
         - name: username
@@ -700,7 +703,7 @@ paths:
           required: true
           schema:
             type: string
-            pattern: "^[A-Za-z0-9_]{3,30}$"
+            pattern: "^[A-Za-z0-9_]{3,20}$"
       responses:
         "200":
           description: Whether the name is free
@@ -2039,8 +2042,8 @@ components:
           example: ada@example.com
         username:
           type: string
-          pattern: "^[A-Za-z0-9_]{3,30}$"
-          description: 3-30 letters, digits or underscore. Unique ignoring case.
+          pattern: "^[A-Za-z0-9_]{3,20}$"
+          description: 3-20 letters, digits or underscore. Lowercased by the server. Unique ignoring case.
           example: ada_l
         password:
           type: string
@@ -2212,7 +2215,7 @@ components:
       properties:
         username:
           type: string
-          pattern: "^[A-Za-z0-9_]{3,30}$"
+          pattern: "^[A-Za-z0-9_]{3,20}$"
 
     UsernameAvailabilityResponse:
       type: object

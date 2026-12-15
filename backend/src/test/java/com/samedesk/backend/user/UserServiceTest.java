@@ -102,7 +102,7 @@ class UserServiceTest {
         user.anonymize(Instant.EPOCH);
 
         assertThat(user.getEmail()).startsWith("deleted-").endsWith("@deleted.invalid").doesNotContain("ada");
-        assertThat(user.getUsername()).matches(UserService.USERNAME_PATTERN).startsWith(User.DELETED_USERNAME_PREFIX);
+        assertThat(user.getUsername()).matches(UsernameRules.STORED_PATTERN).startsWith(User.DELETED_USERNAME_PREFIX);
         assertThat(user.getAvatar()).isNull();
         assertThat(user.isEmailVerified()).isFalse();
         assertThat(user.getDeletedAt()).isEqualTo(Instant.EPOCH);
