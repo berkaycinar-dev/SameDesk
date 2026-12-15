@@ -57,6 +57,10 @@ public class RoomService {
     private static final String CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final int CODE_LENGTH = 8;
 
+    /** Lobby event types (/topic/lobby); a changed room reuses ROOM_UPDATED. */
+    public static final String LOBBY_ROOM_OPENED = "ROOM_OPENED";
+    public static final String LOBBY_ROOM_CLOSED = "ROOM_CLOSED";
+
     private final RoomRepository rooms;
     private final RoomMemberRepository members;
     private final RoomSessionRepository sessions;
@@ -141,6 +145,10 @@ public class RoomService {
         if (visibility == RoomVisibility.PRIVATE) {
             members.save(new RoomMember(room.getId(), userId, RoomRole.OWNER, clock.instant(), 0));
             memberCount = 1;
+        }
+        if (visibility == RoomVisibility.PUBLIC) {
+            RoomResponse opened = RoomResponse.of(room, 0, 0, null);
+            AfterCommit.run(() -> events.publishLobby(LOBBY_ROOM_OPENED, opened));
         }
         return RoomResponse.of(room, memberCount, 0, RoomRole.OWNER);
     }
@@ -257,6 +265,10 @@ public class RoomService {
         rooms.flush();
         RoomUpdatedEvent event = RoomUpdatedEvent.of(room);
         AfterCommit.run(() -> events.publish(roomId.toString(), RoomUpdatedEvent.TYPE, event));
+        if (room.getVisibility() == RoomVisibility.PUBLIC) {
+            RoomResponse changed = RoomResponse.of(room, 0, inside, null);
+            AfterCommit.run(() -> events.publishLobby(RoomUpdatedEvent.TYPE, changed));
+        }
         return RoomResponse.of(room, memberCount, inside, RoomRole.OWNER);
     }
 
@@ -436,6 +448,9 @@ public class RoomService {
         room.markDeleted(now);
         RoomDeletedEvent event = new RoomDeletedEvent(roomId);
         AfterCommit.run(() -> events.publish(roomId.toString(), RoomDeletedEvent.TYPE, event));
+        if (room.getVisibility() == RoomVisibility.PUBLIC) {
+            AfterCommit.run(() -> events.publishLobby(LOBBY_ROOM_CLOSED, event));
+        }
     }
 
     /**

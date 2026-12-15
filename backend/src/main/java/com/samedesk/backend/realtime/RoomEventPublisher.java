@@ -16,4 +16,11 @@ public interface RoomEventPublisher {
      * @param payload   event body (a DTO / record), serialized to JSON by the implementation
      */
     void publish(String roomId, String eventType, Object payload);
+
+    /**
+     * Broadcasts a lobby event (ROOM_OPENED, ROOM_UPDATED, ROOM_CLOSED) on /topic/lobby. Only public rooms appear
+     * there. Does nothing by default (the logging publisher and mocks).
+     */
+    default void publishLobby(String eventType, Object payload) {
+    }
 }

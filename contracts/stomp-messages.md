@@ -1,13 +1,13 @@
 # STOMP mesaj sözleşmesi
 
-Sürüm 10 · Sahip D · Güncel oda görünürlüğü, kişisel sayaç, heartbeat, yük doğrulaması, oda olayları MEMBER_LEFT, ROOM_DELETED, ROOM_UPDATED, MEMBER_REMOVED, kişisel oda kuyruğu (REMOVED_FROM_ROOM, INVITE_CODE_RENEWED) ve token iptali
+Sürüm 11 · Sahip D · Güncel oda görünürlüğü, kişisel sayaç, heartbeat, yük doğrulaması, oda olayları MEMBER_LEFT, ROOM_DELETED, ROOM_UPDATED, MEMBER_REMOVED, kişisel oda kuyruğu (REMOVED_FROM_ROOM, INVITE_CODE_RENEWED), herkese açık oda lobisi `/topic/lobby` (ROOM_OPENED, ROOM_UPDATED, ROOM_CLOSED, ROOM_COUNTS) ve token iptali
 
 ## Bağlantı ve yetki
 
 - WebSocket adresi `/ws`. Yayın ortamında WSS kullanılır. Tarayıcı bağlantıları aynı origin veya `CORS_ORIGINS` içindeki açıkça belirtilen origin üzerinden açılır.
 - İstemci STOMP 1.2 `CONNECT` çerçevesinde `Authorization: Bearer <accessToken>` başlığını gönderir. Token URL'ye yazılmaz. HTTP el sıkışmasından sonra kimlik doğrulanır.
 - REST ve STOMP aynı `JwtDecoder` kullanır. JWT imzası, `iss` ve süre doğrulanır. Kimlik `sub` alanındaki kullanıcı UUID'sidir. Claim ve refresh davranışı [REST sözleşmesinde](openapi.yaml) tanımlanır.
-- Oda kanallarını `RoomAccessChecker.canAccess` tarafından erişimi doğrulanan kullanıcı dinleyebilir. PUBLIC odalar giriş yapmış kullanıcılara, PRIVATE odalar yalnızca üyelere açıktır. Oda kimliği küçük harfli UUID olarak yazılır. Kişisel kanal olarak yalnızca `/user/queue/timers` (sayaç), `/user/queue/points` (puan) ve `/user/queue/rooms` (odadan çıkarılma, davet kodu yenileme) adresleri açıktır; kimlik JWT'den gelir. Wildcard, ham `/queue/...`, başka kullanıcı kimliği içeren ve diğer abonelik adresleri reddedilir.
+- Oda kanallarını `RoomAccessChecker.canAccess` tarafından erişimi doğrulanan kullanıcı dinleyebilir. PUBLIC odalar giriş yapmış kullanıcılara, PRIVATE odalar yalnızca üyelere açıktır. Oda kimliği küçük harfli UUID olarak yazılır. Her giriş yapmış kullanıcı `/topic/lobby` lobi kanalına abone olabilir (oda üyeliği gerekmez; yalnızca herkese açık odaların herkese zaten görünen bilgisi gider). Kişisel kanal olarak yalnızca `/user/queue/timers` (sayaç), `/user/queue/points` (puan) ve `/user/queue/rooms` (odadan çıkarılma, davet kodu yenileme) adresleri açıktır; kimlik JWT'den gelir. Wildcard, ham `/queue/...`, başka kullanıcı kimliği içeren ve diğer abonelik adresleri reddedilir.
 - İstemci `CONNECT`, `SUBSCRIBE`, `UNSUBSCRIBE` ve `DISCONNECT` kullanır. Odaya katılma ve oturum heartbeat'i REST üzerinden yapılır. İstemciden `SEND` kabul edilmez.
 - Token süresi dolduğunda açık aboneliğe olay teslimi durur. Sonraki abonelik işlemi de reddedilir. İstemci access token'ı REST üzerinden yenileyip tekrar bağlanır ve abone olur. Üyelik teslim anında yeniden kontrol edilir. Bu kontrolün olumlu sonucu (kişi-oda) en çok 10 saniye hatırlanır (`app.websocket.access-cache-seconds`, 0 = her seferinde sorulur); `MEMBER_LEFT`, `MEMBER_REMOVED` ve `ROOM_DELETED` yayınında oda için hemen unutulur. Başka yoldan silinen üyelik (hesap silme) en geç bu süre sonunda teslimi keser. Olumsuz sonuç hiç hatırlanmaz, yani yeni katılan beklemez.
 - Token iptali: access token hesabın token sürümünü (`ver`) taşır. "Her yerden çık", şifre değişikliği/sıfırlama ve hesap silme bu sürümü artırır; o cihazdan çıkış (`DELETE /api/v1/auth/sessions/{id}`, diğer cihazlardan çıkış ya da logout) da token'ın oturumunu (`sid`) kapatır ve aynı sonucu doğurur; o andan sonra bağlantıya teslim durur, sonraki `SUBSCRIBE`/`UNSUBSCRIBE` `ERROR` `UNAUTHENTICATED` alır, eski token'la yeni `CONNECT` de reddedilir. İstemci REST'te 401 alıp oturumu kapatır (refresh token'ları da iptal edilmiştir).
@@ -154,6 +154,34 @@ Sahip davetli odanın davet kodunu yeniledi (`POST /api/v1/rooms/{roomId}/invite
   "payload": {
     "roomId": "d7aa307f-34e1-4435-bc7f-7338520b552d",
     "inviteCode": "K7MP3QXA"
+  }
+}
+```
+
+## Lobi
+
+Giriş yapmış her kullanıcı `/topic/lobby` adresine abone olur (oda üyeliği gerekmez; token süresi ve iptali diğer kanallar gibi teslim anında da kontrol edilir). Kanalda yalnızca **herkese açık** odalar bulunur; davetli odalar, davet kodu ve üyelik bilgisi hiçbir zaman gitmez. Zarf oda olaylarıyla aynıdır ama `roomId` yoktur: `schemaVersion`, `eventId`, `type`, `occurredAt`, `payload`.
+
+| Tip | Ne zaman | `payload` |
+| --- | --- | --- |
+| `ROOM_OPENED` | Herkese açık oda kuruldu (işlem bittikten sonra) | REST `RoomResponse` (`myRole` ve `inviteCode` null, `insideCount` 0) |
+| `ROOM_UPDATED` | Sahip herkese açık odayı düzenledi | REST `RoomResponse`, güncel değerlerle |
+| `ROOM_CLOSED` | Herkese açık oda silindi (sahip ya da hesap silme) | `{ "roomId" }` |
+| `ROOM_COUNTS` | Her `app.lobby.publish-interval-ms` (5 sn) içinde, odadaki kişi sayısı değişen odalar | `{ "rooms": [{ "roomId", "insideCount" }] }` |
+
+`ROOM_COUNTS` yalnız fark varsa gönderilir; değişmeyen oda ve değişim olmayan turda mesaj yoktur. Sayısı 0'a düşen oda `insideCount: 0` ile bir kez bildirilir. Lobiyi dinleyen kimse yokken sayım sorgulanmaz; bir dinleyici gelince ilk turda içinde kişi olan her oda gönderilir. Mesajlar kalıcı değildir: istemci abone olduktan sonra `GET /api/v1/rooms` ile listeyi okur ve yeniden bağlanınca bunu tekrarlar.
+
+```json
+{
+  "schemaVersion": 1,
+  "eventId": "c4d5e6f7-0a1b-4c2d-8e3f-4a5b6c7d8e9f",
+  "type": "ROOM_COUNTS",
+  "occurredAt": "2026-12-15T12:15:00Z",
+  "payload": {
+    "rooms": [
+      { "roomId": "d7aa307f-34e1-4435-bc7f-7338520b552d", "insideCount": 3 },
+      { "roomId": "5a9f1c34-8b2d-4d6e-a7c0-9e41d3b6f258", "insideCount": 0 }
+    ]
   }
 }
 ```

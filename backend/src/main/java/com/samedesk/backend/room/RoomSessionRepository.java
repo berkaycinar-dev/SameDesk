@@ -103,6 +103,15 @@ public interface RoomSessionRepository extends JpaRepository<RoomSession, UUID> 
     /** People inside the room now. */
     long countByRoomIdAndEndedAtIsNull(UUID roomId);
 
+    /** People inside now, per public room that has anyone (the lobby's periodic counts). */
+    @Query("""
+            select s.roomId as roomId, count(s) as total from RoomSession s
+            join Room r on r.id = s.roomId
+            where s.endedAt is null and r.visibility = com.samedesk.backend.room.RoomVisibility.PUBLIC
+            group by s.roomId
+            """)
+    List<RoomMemberRepository.RoomCount> countInsidePublicRooms();
+
     /** People inside now for many rooms in one query. */
     @Query("""
             select s.roomId as roomId, count(s) as total from RoomSession s

@@ -39,6 +39,8 @@ class StompRoomAccess implements ChannelInterceptor {
 
     /** Above this many entries, expired ones are dropped when a new one is added. */
     private static final int MAX_CACHED = 5000;
+    /** The lobby: public room events for every signed-in user (nothing private is ever sent on it). */
+    static final String LOBBY_DESTINATION = "/topic/lobby";
     private static final String ROOM_PREFIX = "/topic/rooms/";
     private static final String EVENT_SUFFIX = "/events";
     private static final Pattern ROOM_CHANNEL = Pattern.compile(ROOM_PREFIX
@@ -95,6 +97,7 @@ class StompRoomAccess implements ChannelInterceptor {
             case SUBSCRIBE -> {
                 SessionIdentity identity = requireIdentity(frame.getSessionId());
                 if (UserQueue.bySubscription(frame.getDestination()) == null
+                        && !LOBBY_DESTINATION.equals(frame.getDestination())
                         && !mayReceiveRoom(identity, frame.getDestination())) {
                     throw new AccessDeniedException("FORBIDDEN");
                 }
@@ -163,7 +166,8 @@ class StompRoomAccess implements ChannelInterceptor {
         String destination = SimpMessageHeaderAccessor.getDestination(message.getHeaders());
         // Check the receiving session again. A subscription can outlive a token, its revocation or a membership.
         return isValid(identity)
-                && (isOwnQueueDelivery(sessionId, message) || mayReceiveRoom(identity, destination)) ? message : null;
+                && (isOwnQueueDelivery(sessionId, message) || LOBBY_DESTINATION.equals(destination)
+                        || mayReceiveRoom(identity, destination)) ? message : null;
     }
 
     private boolean isOwnQueueDelivery(String sessionId, Message<?> message) {

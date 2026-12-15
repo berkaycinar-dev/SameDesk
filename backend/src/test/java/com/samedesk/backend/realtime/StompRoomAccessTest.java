@@ -207,6 +207,31 @@ class StompRoomAccessTest {
     }
 
     @Test
+    void lobbyIsOpenToEverySignedInUserWithoutRoomMembership() {
+        when(rooms.canAccess(USER_ID, ROOM_ID)).thenReturn(false);
+        subscribe("/topic/lobby");
+        SimpMessageHeaderAccessor headers = SimpMessageHeaderAccessor.create(SimpMessageType.MESSAGE);
+        headers.setSessionId(SESSION_ID);
+        headers.setDestination("/topic/lobby");
+        Message<?> event = MessageBuilder.createMessage(new byte[0], headers.getMessageHeaders());
+        assertThat(access.authorizeDelivery(event)).isSameAs(event);
+
+        // A revoked or expired token stops lobby delivery like any other channel.
+        when(clock.instant()).thenReturn(EXPIRY);
+        assertThat(access.authorizeDelivery(event)).isNull();
+        assertThatThrownBy(() -> subscribe("/topic/lobby"))
+                .isInstanceOf(org.springframework.security.authentication.BadCredentialsException.class);
+    }
+
+    @Test
+    void lobbyLookalikesAreRefused() {
+        for (String destination : new String[] {"/topic/lobby/x", "/topic/lobby/events", "/topic/*", "/topic/**",
+                "/topic/lobbyx", "/topic/Lobby", "/topic/rooms/*/events"}) {
+            assertThatThrownBy(() -> subscribe(destination)).isInstanceOf(AccessDeniedException.class);
+        }
+    }
+
+    @Test
     void rejectsRawQueuesUserIdsWildcardsAndOtherPersonalChannels() {
         for (String destination : new String[] {"/queue/timers", "/queue/points", "/queue/timers-user" + SESSION_ID,
                 "/user/" + USER_ID + "/queue/timers", "/user/queue/**", "/user/queue/notifications"}) {
