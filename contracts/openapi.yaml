@@ -1043,6 +1043,94 @@ paths:
         "429":
           $ref: "#/components/responses/RateLimited"
 
+  /api/v1/users/me/stats:
+    get:
+      tags: [users]
+      operationId: getMyStats
+      summary: The signed-in user's focus history
+      description: |
+        Focus seconds per day that the server counted itself from room visits (every room, any timer) and credited
+        pomodoros per day, for the profile calendar, charts and streaks. Nothing comes from the browser: a day the
+        server saw nothing of is simply missing from `days`. Days are calendar days in `zone` (Europe/Istanbul).
+        Without parameters the last 182 days up to today; with one bound the other is 182 days away. Range totals and
+        `bestDay` cover [from, to]; streaks and all-time totals the whole history.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: The history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatsResponse"
+        "400":
+          description: Not a date, `from` after `to`, or a range of more than 400 days (`code` BAD_REQUEST / VALIDATION_ERROR).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  /api/v1/users/me/goals:
+    get:
+      tags: [users]
+      operationId: getMyGoals
+      summary: The signed-in user's focus goals and progress
+      description: |
+        Daily and weekly goal in minutes (defaults 180 / 900, `updatedAt: null` while never saved) and the progress
+        the server counted today and this week (Monday first), from the same daily summary as GET /users/me/stats.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Goals and progress
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoalsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+    put:
+      tags: [users]
+      operationId: replaceMyGoals
+      summary: Set the signed-in user's focus goals
+      description: Both goals, in minutes. Daily 30-960, weekly 60-6720. The daily goal also drives the "goals" badge.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateGoalsRequest"
+      responses:
+        "200":
+          description: Saved; goals and progress
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoalsResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
   /api/v1/users/{username}:
     get:
       tags: [users]
@@ -2444,6 +2532,136 @@ components:
           nullable: true
           description: Name shown instead of the user name (PUT /users/me/profile); null when not set.
 
+    StatsDay:
+      type: object
+      required: [date, focusSeconds, pomodoros]
+      properties:
+        date:
+          type: string
+          format: date
+        focusSeconds:
+          type: integer
+          format: int64
+        pomodoros:
+          type: integer
+
+    StatsResponse:
+      type: object
+      required: [from, to, today, zone, days, focusSeconds, pomodoros, activeDays, currentStreak, longestStreak,
+                 allTimeFocusSeconds, allTimePomodoros]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        today:
+          type: string
+          format: date
+        zone:
+          type: string
+          example: Europe/Istanbul
+        days:
+          type: array
+          description: Only days with focus or pomodoros, oldest first.
+          items:
+            $ref: "#/components/schemas/StatsDay"
+        focusSeconds:
+          type: integer
+          format: int64
+          description: In [from, to].
+        pomodoros:
+          type: integer
+          description: In [from, to].
+        activeDays:
+          type: integer
+          description: Days with focus in [from, to].
+        bestDay:
+          allOf:
+            - $ref: "#/components/schemas/StatsDay"
+          nullable: true
+          description: The day with the most focus in [from, to]; null when none.
+        currentStreak:
+          type: integer
+          description: Consecutive days with focus up to today (up to yesterday while today has none yet).
+        longestStreak:
+          type: integer
+        allTimeFocusSeconds:
+          type: integer
+          format: int64
+        allTimePomodoros:
+          type: integer
+          format: int64
+
+    BadgeResponse:
+      type: object
+      required: [id, have, steps, tier]
+      properties:
+        id:
+          $ref: "#/components/schemas/BadgeId"
+        have:
+          type: integer
+          format: int64
+          description: |
+            Current count: streak = longest run of days, hours = all-time focus hours, pomodoro = credited pomodoros,
+            goals = days at or over the daily goal, github = 1 when linked.
+        steps:
+          type: array
+          description: Threshold of each tier (bronze, silver, gold, diamond); github has one.
+          items:
+            type: integer
+        tier:
+          type: integer
+          description: Highest tier reached (0-based), -1 = none. Never goes down.
+        next:
+          type: integer
+          nullable: true
+          description: Next threshold; null at the top tier.
+        earnedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    GoalsResponse:
+      type: object
+      required: [dailyMinutes, weeklyMinutes, today, todayMinutes, weekStart, weekMinutes]
+      properties:
+        dailyMinutes:
+          type: integer
+        weeklyMinutes:
+          type: integer
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Null while never saved (the defaults).
+        today:
+          type: string
+          format: date
+        todayMinutes:
+          type: integer
+          format: int64
+        weekStart:
+          type: string
+          format: date
+        weekMinutes:
+          type: integer
+          format: int64
+
+    UpdateGoalsRequest:
+      type: object
+      required: [dailyMinutes, weeklyMinutes]
+      properties:
+        dailyMinutes:
+          type: integer
+          minimum: 30
+          maximum: 960
+        weeklyMinutes:
+          type: integer
+          minimum: 60
+          maximum: 6720
+
     ProfileVisibility:
       type: string
       enum: [EVERYONE, ROOMMATES, ONLY_ME]
@@ -2504,7 +2722,7 @@ components:
     ProfileResponse:
       type: object
       required: [userId, username, createdAt, bio, accent, featuredBadges, blockOrder, hiddenBlocks, visibility,
-                 githubLinked]
+                 githubLinked, badges]
       properties:
         userId:
           type: string
@@ -2551,11 +2769,16 @@ components:
           format: date-time
           nullable: true
           description: Last save; null = never saved (defaults).
+        badges:
+          type: array
+          description: Computed by the server; a featured badge is shown only while earned.
+          items:
+            $ref: "#/components/schemas/BadgeResponse"
 
     PublicProfileResponse:
       type: object
       required: [userId, username, createdAt, bio, accent, featuredBadges, blockOrder, hiddenBlocks, githubLinked,
-                 mine]
+                 mine, badges]
       properties:
         userId:
           type: string
@@ -2578,6 +2801,7 @@ components:
           type: string
         featuredBadges:
           type: array
+          description: Only the earned ones.
           items:
             $ref: "#/components/schemas/BadgeId"
         blockOrder:
@@ -2596,6 +2820,15 @@ components:
         mine:
           type: boolean
           description: The caller's own profile.
+        badges:
+          type: array
+          items:
+            $ref: "#/components/schemas/BadgeResponse"
+        stats:
+          allOf:
+            - $ref: "#/components/schemas/StatsResponse"
+          nullable: true
+          description: The last 182 days; null when the owner hides both the stats and the calendar block.
 
     Preferences:
       type: object

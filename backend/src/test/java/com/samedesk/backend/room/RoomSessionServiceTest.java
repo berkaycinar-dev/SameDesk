@@ -16,6 +16,7 @@ import com.samedesk.backend.common.error.NotFoundException;
 import com.samedesk.backend.github.GithubInstallationService;
 import com.samedesk.backend.github.GithubLinkRepository;
 import com.samedesk.backend.race.RaceService;
+import com.samedesk.backend.stats.FocusDays;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -36,10 +37,11 @@ class RoomSessionServiceTest {
     private final RoomMemberRepository members = mock(RoomMemberRepository.class);
     private final RoomSessionRepository sessions = mock(RoomSessionRepository.class);
     private final RaceService race = mock(RaceService.class);
+    private final FocusDays focusDays = mock(FocusDays.class);
     private final GithubLinkRepository githubLinks = mock(GithubLinkRepository.class);
     private final GithubInstallationService githubInstallations = mock(GithubInstallationService.class);
     private final RoomSessionService service =
-            new RoomSessionService(rooms, members, sessions, race, githubLinks, githubInstallations,
+            new RoomSessionService(rooms, members, sessions, race, focusDays, githubLinks, githubInstallations,
                     Clock.fixed(NOW, ZoneOffset.UTC), 86_400, 1_440); // stale and focus-cap rules: RoomSessionStaleTest
 
     // ---------- enter ----------

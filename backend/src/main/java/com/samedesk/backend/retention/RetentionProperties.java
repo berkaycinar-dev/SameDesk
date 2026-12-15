@@ -18,6 +18,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param commitCreditsDays        counted GitHub commits (sha, repository)
  * @param pendingRegistrationHours accounts of a private registration whose e-mail link was never opened (R17)
  * @param feedbackDays             messages from the help page feedback form (W19)
+ * @param focusDaysDays            the daily focus summary of the profile (Y9); default 0 = kept, the calendar,
+ *                                 streaks and level read it (earned badges stay either way, user_badges)
  */
 @ConfigurationProperties(prefix = "app.retention")
 public record RetentionProperties(
@@ -31,5 +33,6 @@ public record RetentionProperties(
         @DefaultValue("400") int raceScoresDays,
         @DefaultValue("400") int commitCreditsDays,
         @DefaultValue("48") int pendingRegistrationHours,
-        @DefaultValue("365") int feedbackDays) {
+        @DefaultValue("365") int feedbackDays,
+        @DefaultValue("0") int focusDaysDays) {
 }

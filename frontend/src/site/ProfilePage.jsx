@@ -15,14 +15,13 @@ import {
   DEFAULT_COVER,
   LIMITS,
   BADGE_TIERS,
-  badgesOf,
+  badgesView,
   calendarOf,
   lastDaysOf,
   levelInfo,
-  longestStreakOf,
+  historyOf,
   normalizeProfile,
   seededRandom,
-  streakOf,
   totalsOf,
   weeklyTotalsOf,
 } from './profileStats'
@@ -34,7 +33,9 @@ import './ProfilePage.css'
 import { t, tJsx, dateLocale } from '../i18n/index.js'
 
 // Profil sayfası (header menüsünde Profilim). /profil kendi profilin, /profil/<kullanıcı adı> başkasınınki.
-// Kendi profilinde istatistikler bu tarayıcıdaki odak geçmişinden gelir. Görünen ad, hakkımda, vurgu rengi, öne
+// İstatistik, takvim, seri, seviye ve rozetler sunucudan (GET /users/me/stats, profilin badges alanı; başkasınınki
+// /users/{ad} içinde): sunucunun oda ziyaretlerinden saydığı odak. Tarayıcıdaki eski geçmiş kullanılmaz ve
+// yüklenmez; sunucunun görmediği günler boş görünür. Görünen ad, hakkımda, vurgu rengi, öne
 // çıkan rozetler ve blok sırası sunucuda (profileStore.js); düzenlerken üst kart taslağı canlı gösterir. Kapak
 // şimdilik sade (tek renk). Başkasının profili sunucudan, sahibinin görünürlük ayarına göre gelir.
 const COPY = {
@@ -221,13 +222,17 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
     wasEditing.current = editing
   }, [editing])
   const [work] = useWorkingOn(mine ? user.username : null)
-  // sunucudaki puan ve toplam odak (her cihazdan); gelmezse yerel geçmiş kullanılır
+  // sunucudaki puan ve odak geçmişi (her cihazdan): son 182 gün, seri ve toplamlar
   const [points, setPoints] = useState(null)
+  const [myStats, setMyStats] = useState(null)
   useEffect(() => {
     if (!mine) return undefined
     let live = true
     api('/api/v1/points/me')
       .then((p) => live && setPoints(p))
+      .catch(() => {})
+    api('/api/v1/users/me/stats')
+      .then((st) => live && setMyStats(st))
       .catch(() => {})
     return () => {
       live = false
@@ -243,17 +248,18 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
   }, [otherData])
   if (!mine && !otherData) return <ProfileState state={other.state} error={other.error} />
   const view = mine
-    ? { name: (editing && draft.name.trim()) || user.displayName, handle: user.username, avatar, history: timer.history ?? {}, profile: editing ? draft : profile, githubLinked: !!github?.linked, work, joined: user.createdAt }
-    : { name: otherData.displayName || otherData.username, handle: otherData.username, avatar: otherAvatar, history: {}, profile: profileView(otherData), githubLinked: otherData.githubLinked, work: otherData.workingOn ?? '', joined: otherData.createdAt }
+    ? { name: (editing && draft.name.trim()) || user.displayName, handle: user.username, avatar, stats: myStats, badges: myProfile?.badges, profile: editing ? draft : profile, githubLinked: !!github?.linked, work, joined: user.createdAt }
+    : { name: otherData.displayName || otherData.username, handle: otherData.username, avatar: otherAvatar, stats: otherData.stats, badges: otherData.badges, profile: profileView(otherData), githubLinked: otherData.githubLinked, work: otherData.workingOn ?? '', joined: otherData.createdAt }
   const { show, order, bio, accent, featured } = view.profile
-  const badges = badgesOf({ history: view.history, dailyGoal: mine ? goals?.daily : 0, githubLinked: view.githubLinked })
+  const history = historyOf(view.stats)
+  const badges = badgesView(view.badges)
   const shownBadges = featured.map((id) => badges.find((b) => b.id === id)).filter((b) => b?.earned)
-  const localMinutes = totalsOf(view.history).minutes
-  const totalMinutes = Math.max(localMinutes, points ? Math.floor(points.focusSeconds / 60) : 0)
+  const totalMinutes = Math.floor((view.stats?.allTimeFocusSeconds ?? 0) / 60)
   const focusing = mine && timer.running && timer.phase === 'focus'
   // kendi profilinde sayaçla: odakta masada çalışır, molada mola hareketleri; yoksa ayakta bekler
   const stageMode = mine && timer.running ? (timer.phase === 'focus' ? 'focus' : 'break') : 'stand'
-  const fresh = mine && totalMinutes === 0
+  // sunucu henüz cevap vermediyse ilk adımlar çizilmez (dolu profil bir an boş görünmesin)
+  const fresh = mine && !!myStats && totalMinutes === 0
 
   return (
     <div className="profile" data-accent={accent}>
@@ -363,18 +369,18 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
           steps={[
             { id: 'focus', title: COPY.stepFocus, hint: COPY.stepFocusHint, go: COPY.stepFocusGo, done: false, act: () => onGo('odam') },
             { id: 'avatar', title: COPY.stepAvatar, hint: COPY.stepAvatarHint, go: COPY.stepAvatarGo, done: !!loadAvatar(), act: () => onGo('avatar') },
-            { id: 'goal', title: COPY.stepGoal, hint: COPY.stepGoalHint, go: COPY.stepGoalGo, done: !!goals && (goals.daily !== GOAL_DEFAULTS.daily || goals.weekly !== GOAL_DEFAULTS.weekly), act: () => onGo('ayarlar') },
+            { id: 'goal', title: COPY.stepGoal, hint: COPY.stepGoalHint, go: COPY.stepGoalGo, done: !!goals && (goals.saved || goals.daily !== GOAL_DEFAULTS.daily || goals.weekly !== GOAL_DEFAULTS.weekly), act: () => onGo('ayarlar') },
             { id: 'bio', title: COPY.stepBio, hint: COPY.stepBioHint, go: COPY.stepBioGo, done: !!bio, act: () => setEditing(true) },
           ]}
         />
       )}
       {order
-        .filter((id) => mine && show[id] && !(id === 'stats' && fresh))
+        .filter((id) => show[id] && !(id === 'stats' && fresh) && (id === 'badges' || view.stats))
         .map((id) =>
           id === 'stats' ? (
-            <StatsCard key={id} history={view.history} weeklyGoal={mine ? goals?.weekly : 0} mine={mine} />
+            <StatsCard key={id} history={history} stats={view.stats} weeklyGoal={mine ? goals?.weekly : 0} mine={mine} />
           ) : id === 'calendar' ? (
-            <CalendarCard key={id} history={view.history} />
+            <CalendarCard key={id} history={history} />
           ) : (
             <BadgesCard key={id} badges={badges} />
           ),
@@ -500,11 +506,11 @@ function Bars({ values }) {
   )
 }
 
-function StatsCard({ history, weeklyGoal, mine }) {
+function StatsCard({ history, stats, weeklyGoal, mine }) {
   const tm = totalsOf(history)
   const week = weekOf(history)
-  const streak = streakOf(history)
-  const longest = longestStreakOf(history)
+  const streak = stats?.currentStreak ?? 0
+  const longest = stats?.longestStreak ?? 0
   const weekDays = week.days.filter((d) => d.minutes > 0).length
   const weekPct = weeklyGoal > 0 ? goalPercent(week.total, weeklyGoal) : null
   const bestLabel = tm.bestDay ? new Date(`${tm.bestDay}T12:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long' }) : null

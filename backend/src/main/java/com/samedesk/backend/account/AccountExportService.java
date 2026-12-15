@@ -97,6 +97,13 @@ public class AccountExportService {
                     }
                     return row;
                 }).orElse(null));
+        out.put("focusDays", rows("""
+                select day, focus_seconds from focus_days where user_id = ? order by day""", userId));
+        out.put("badges", rows("""
+                select badge, tier, earned_at from user_badges where user_id = ? order by badge""", userId));
+        out.put("goals", rows("""
+                select daily_minutes, weekly_minutes, updated_at from user_goals where user_id = ?""", userId)
+                .stream().findFirst().orElse(null));
         out.put("devices", rows("""
                 select device, created_at, last_used_at, expires_at, revoked_at
                 from auth_sessions where user_id = ? order by created_at""", userId));

@@ -1,7 +1,6 @@
 import { t, dateLocale } from '../i18n/index.js'
-// Profil sayfasının saf hesapları (ProfilePage.jsx). Kaynak usePomodoro'nun gün gün geçmişi:
-// { 'YYYY-MM-DD': { minutes, pomodoros } }, son 182 gün (26 hafta). Başkasının profili için örnek veri de buradan
-// (sunucu başkasının istatistiklerini vermiyor).
+// Profil sayfasının saf hesapları (ProfilePage.jsx). Kaynak sunucunun gün gün geçmişi (GET /users/me/stats,
+// historyOf ile { 'YYYY-MM-DD': { minutes, pomodoros } }), son 182 gün (26 hafta). Rozetler sunucuda hesaplanır.
 
 // usePomodoro.localDay ile aynı (yerel takvim günü); oradan alınmıyor ki bu dosya Node testinde React'siz yüklensin
 const localDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -168,26 +167,50 @@ export function calendarOf(history, now = new Date()) {
   )
 }
 
+// Rozet adı, açıklaması ve birimi (hesap sunucuda: GET /users/me/profile, /users/{ad} -> badges)
+const BADGE_TEXT = {
+  streak: { get label() { return t('Seri') }, get hint() { return t('Üst üste çalıştığın en uzun seri') }, get unit() { return t('gün') } },
+  hours: { get label() { return t('Odak saati') }, get hint() { return t('Toplam odak süren') }, get unit() { return t('saat') } },
+  pomodoro: { get label() { return t('Pomodoro') }, get hint() { return t('Bitirdiğin pomodorolar') }, unit: '' },
+  goals: { get label() { return t('Hedef avcısı') }, get hint() { return t('Günlük hedefe ulaştığın günler') }, get unit() { return t('gün') } },
+  github: { get label() { return t('Commit ustası') }, get hint() { return t('GitHub hesabını bağla') }, unit: '' },
+}
+
 /**
- * Kademeli rozetler: veriden hesaplanır, geri gitmez (seri en uzun seriden). steps her kademenin eşiği
- * (BADGE_TIERS sırasıyla); tier ulaşılan son kademenin sırası (-1: henüz yok). from / next şu anki ve sonraki
- * kademenin eşiği (next null: en üst kademe). GitHub tek kademeli (bağlı ya da değil). unit ilerleme birimi.
+ * Sunucunun hesapladığı rozeti sayfanın biçimine çevirir. Kademe sunucuda saklanır, geri gitmez; tarayıcı rozet
+ * hesaplamaz. steps her kademenin eşiği (BADGE_TIERS sırasıyla); tier ulaşılan son kademe (-1: yok); from / next şu
+ * anki ve sonraki kademenin eşiği (next null: en üst). GitHub tek kademeli. Bilinmeyen kimlik null döner.
  */
-export function badgesOf({ history, dailyGoal = 0, githubLinked = false }) {
-  const tm = totalsOf(history)
-  const goalDays = dailyGoal > 0 ? Object.values(history).filter((d) => d.minutes >= dailyGoal).length : 0
-  const badge = (id, label, hint, have, steps, unit = '') => {
-    const tier = steps.filter((n) => have >= n).length - 1
-    const next = steps[tier + 1] ?? null
-    return { id, label, hint, have, steps, unit, tier, earned: tier >= 0, from: tier >= 0 ? steps[tier] : 0, next, tierId: steps.length > 1 && tier >= 0 ? BADGE_TIERS[tier].id : tier >= 0 ? 'single' : null }
+export function badgeView(b) {
+  const text = BADGE_TEXT[b?.id]
+  if (!text) return null
+  const steps = b.steps ?? []
+  const tier = Number.isInteger(b.tier) ? b.tier : -1
+  return {
+    id: b.id,
+    label: text.label,
+    hint: text.hint,
+    unit: text.unit,
+    have: b.have ?? 0,
+    steps,
+    tier,
+    earned: tier >= 0,
+    from: tier >= 0 ? steps[tier] : 0,
+    next: b.next ?? null,
+    tierId: steps.length > 1 && tier >= 0 ? BADGE_TIERS[tier].id : tier >= 0 ? 'single' : null,
   }
-  return [
-    badge('streak', t('Seri'), t('Üst üste çalıştığın en uzun seri'), longestStreakOf(history), [3, 7, 30, 100], t('gün')),
-    badge('hours', t('Odak saati'), t('Toplam odak süren'), Math.floor(tm.minutes / 60), [10, 50, 200, 1000], t('saat')),
-    badge('pomodoro', t('Pomodoro'), t('Bitirdiğin pomodorolar'), tm.pomodoros, [10, 100, 500, 2000]),
-    badge('goals', t('Hedef avcısı'), t('Günlük hedefe ulaştığın günler'), goalDays, [5, 25, 100, 365], t('gün')),
-    badge('github', t('Commit ustası'), t('GitHub hesabını bağla'), githubLinked ? 1 : 0, [1]),
-  ]
+}
+
+/** Sunucu rozetleri (BADGE_IDS sırasıyla); gelmeyen rozet kilitli görünür. */
+export function badgesView(list = []) {
+  return BADGE_IDS.map((id) => badgeView(list.find((b) => b.id === id) ?? { id, have: 0, steps: [], tier: -1 })).map((b) => (b.steps.length ? b : { ...b, steps: [1], next: 1 }))
+}
+
+/** Sunucunun günleri (GET /users/me/stats -> days) takvim / grafik hesaplarının biçimine: { 'YYYY-MM-DD': { minutes, pomodoros } }. */
+export function historyOf(stats) {
+  const out = {}
+  for (const d of stats?.days ?? []) out[d.date] = { minutes: Math.floor((d.focusSeconds ?? 0) / 60), pomodoros: d.pomodoros ?? 0 }
+  return out
 }
 
 /** Son `weeks` haftanın (pazartesi başlar, en eskisi önce) toplam dakikası; sonuncusu bu hafta. */
@@ -204,7 +227,7 @@ export function weeklyTotalsOf(history, weeks, now = new Date()) {
 /** Son 7 gün (en eskisi önce, sonuncusu bugün) çalışıldı mı. */
 export const lastDaysOf = (history, n = 7, now = new Date()) => Array.from({ length: n }, (_, i) => (history[localDay(dayAt(now, n - 1 - i))]?.minutes ?? 0) > 0)
 
-/** Kullanıcı adından tohumlu rastgele sayı üreteci (mulberry32): aynı ad hep aynı örnek profili verir. */
+/** Kullanıcı adından tohumlu rastgele sayı üreteci (mulberry32): avatarı olmayan kişiye hep aynı avatar. */
 export function seededRandom(text) {
   let h = 1779033703
   for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 3432918353)
@@ -215,15 +238,4 @@ export function seededRandom(text) {
     tm = (tm + Math.imul(tm ^ (tm >>> 7), 61 | tm)) ^ tm
     return ((tm ^ (tm >>> 14)) >>> 0) / 4294967296
   }
-}
-
-/** Örnek geçmiş: son 26 hafta, günlerin ~%60'ında 25-175 dk. */
-export function sampleHistory(rnd, now = new Date()) {
-  const out = {}
-  for (let back = 0; back < CALENDAR_WEEKS * 7; back++) {
-    if (rnd() < 0.4) continue
-    const minutes = 25 * (1 + Math.floor(rnd() * 7))
-    out[localDay(dayAt(now, back))] = { minutes, pomodoros: Math.round(minutes / 25) }
-  }
-  return out
 }

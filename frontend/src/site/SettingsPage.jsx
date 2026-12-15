@@ -11,7 +11,7 @@ import { saveMyProfile, useMyProfile } from './profileStore'
 import Notice from './Notice'
 import SettingsNav from './SettingsNav'
 import { GoalDialog } from './GoalPanel'
-import { goalPercent } from './goals'
+import { goalPercent, refreshGoals } from './goals'
 import useNotifyPref from './notify'
 import { useAutoAwayPref } from './autoAway'
 import { AUTO_AWAY_MS } from './roomPresence'
@@ -301,6 +301,10 @@ const touchOnly = () => window.matchMedia?.('(hover: none) and (pointer: coarse)
 
 export default function SettingsPage({ start = null, user, onUserChange, onLogout, onDeleted, github = null, onGithubChange, modePref, onModeChange, timer, timerMode, onTimerModeChange, goals, onGoalsChange }) {
   const [goalsOpen, setGoalsOpen] = useState(false)
+  // hedef ilerlemesi sunucunun saydığı odaktan: sayfa açılınca tazelenir
+  useEffect(() => {
+    refreshGoals()
+  }, [])
   const quality = useQuality()
   const shafts = useShaftsPref()
   const roomMotion = useRoomMotionPref()
@@ -365,10 +369,10 @@ export default function SettingsPage({ start = null, user, onUserChange, onLogou
               </h3>
               <div className="account__rows">
                 <Row label={SETTINGS_COPY.daily}>
-                  <GoalValue label={SETTINGS_COPY.daily} minutes={timer.stats.minutes} goal={goals.daily} />
+                  <GoalValue label={SETTINGS_COPY.daily} minutes={goals.todayMinutes ?? timer.stats.minutes} goal={goals.daily} />
                 </Row>
                 <Row label={SETTINGS_COPY.weekly}>
-                  <GoalValue label={SETTINGS_COPY.weekly} minutes={weekOf(timer.history ?? {}).total} goal={goals.weekly} />
+                  <GoalValue label={SETTINGS_COPY.weekly} minutes={goals.weekMinutes ?? weekOf(timer.history ?? {}).total} goal={goals.weekly} />
                 </Row>
               </div>
               <div className="account__actions">
