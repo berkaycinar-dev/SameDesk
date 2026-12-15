@@ -93,7 +93,7 @@ tek bir yol parçasının yerini tutar. Ayrıca **giriş yapmış kullanıcı ba
 DELETE; okumalar sayılmaz) dakikada 120 ile sınırlıdır, bütün uçlar toplam (`RATE_LIMIT_USER_WRITES`, `0` = kapalı).
 Heartbeat dakikada yaklaşık 4 istektir, normal kullanım bunun çok altında kalır. Kapsam dışı: WebSocket/STOMP
 mesajları (istemci yalnız kendi kişisel ve oda kanallarına abone olur, uygulama hedeflerine yayın yapamaz) ve
-okuma uçları; tek istisna herkese açık `GET users/username-availability` (IP başına 30, `app.rate-limit.read-limits`).
+okuma uçları; istisnalar herkese açık `GET users/username-availability` (IP başına 30) ve `GET users/me/export` (5), `app.rate-limit.read-limits`.
 E-posta bağlantısı gönderen istekler ayrıca adres başına saatte 3 ile sınırlıdır (`app.account.mails-per-email-per-hour`).
 Sınır aşılırsa cevap `429`, `code: RATE_LIMITED` ve
 `Retry-After` başlığıdır. Sayaç bellektedir: tek sunucu için yeterli, yeniden başlatınca sıfırlanır.
@@ -226,7 +226,7 @@ com.samedesk.backend
 ├── point/           H6: puan servisi (point_events), toplam ve geçmiş uçları
 ├── github/          GitHub commit bonusu: hesap bağlama, imzalı push webhook'u, commit kuralları
 ├── mail/            e-posta: MailSender (Resend HTTP API ya da log), Mailer (commit sonrası, arka planda)
-├── account/         hesap yaşam döngüsü: e-posta bağlantı token'ları, şifre sıfırlama/değiştirme, e-posta doğrulama ve değiştirme, hesap silme
+├── account/         hesap yaşam döngüsü: e-posta bağlantı token'ları, şifre sıfırlama/değiştirme, e-posta doğrulama ve değiştirme, hesap silme, veri dışa aktarma
 └── ...
 ```
 
@@ -269,6 +269,7 @@ STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan
 | `RepositoryIntegrationTest` | Native SQL ve kısıtlar: yarış upsert'i (20 eşzamanlı istek), odak aralığı uzatma, `closeStale`, kişi başına tek açık oturum (V14), silinmiş odanın gizlenmesi (V15) | Docker |
 | `RoomFlowIntegrationTest` | Uçtan uca: kayıt, özel oda, davet kodu, giriş, heartbeat, FOCUS, çıkış, silme | Docker |
 | `AccountDeletionIntegrationTest` | Hesap silme: odalardan çıkış, kendi odasının silinmesi, kişisel satırların silinmesi, anonim satır, token'ların bitmesi, adresin yeniden kullanılması | Docker |
+| `AccountExportIntegrationTest` | Veri dışa aktarma: bölümler dolu, dosya olarak iner, gizli değer yok | Docker |
 | `AccountChangesIntegrationTest` | Kullanıcı adı kontrolü (herkese açık) ve değiştirme; e-posta değiştirme yalnız yeni adrese giden bağlantıyla | Docker |
 | `EmailVerificationIntegrationTest` | Kayıtta doğrulama bağlantısı, doğrulama tek kullanım, yeniden gönderince eski bağlantı geçersiz | Docker |
 | `PasswordIntegrationTest` | Şifre sıfırlama (kayıtlı/kayıtsız aynı yanıt, yalnız özet saklanır, tek kullanım, bütün oturumlar kapanır) ve değiştirme | Docker |
@@ -319,7 +320,8 @@ STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan
 - **Kullanıcı adı:** `PUT /users/me/username` (kayıttaki kural; başkasının adı, harf büyüklüğü fark etmeden, 409 `USERNAME_TAKEN`; yarışı benzersiz index çözer). `GET /users/username-availability?username=` herkese açık (kayıt formu), IP başına dakikada 30 (`app.rate-limit.read-limits`; okuma uçları için ilk sınır).
 - **E-posta değiştirme:** `POST /users/me/email` mevcut şifreyi ister, yeni adrese `EMAIL_CHANGE` bağlantısı (24 saat) ve eski adrese bilgi gider. Değişiklik bağlantının token'ı `POST /auth/email/verify`'a gelince olur (`EmailChangeService.confirm`): yeni adres doğrulanmış sayılır, eski adrese giden sıfırlama/doğrulama bağlantıları geçersiz olur, oturumlar açık kalır, eski adrese "değişti" bilgisi gider. Arada adres başkası tarafından alınmışsa 409 `EMAIL_TAKEN`.
 - **Hesap silme (KVKK, V20 `users.deleted_at`):** `POST /users/me/delete` şifreyle (`AccountDeletionService`). Sıra: açık ziyaret kapanır (EXIT), başkalarının davetli odalarından çıkılır (`MEMBER_LEFT`, oradaki yarış satırları gider), kendi odaları her oda silmedeki gibi yumuşak silinir (`ROOM_DELETED`, başkalarının ziyaret ve skorları kalır; R4). Kişisel satırlar silinir: `point_events`, `focus_spans`, `github_commit_credits`, `timer_commands`, `timer_states`, `refresh_tokens`, `account_tokens`, GitHub bağlantısı ve şifreli token'ı. Kullanıcı satırı silinmez, **anonimleşir** (e-posta `deleted-<id>@deleted.invalid`, ad `silinmis_<12 hex>`, şifre özeti ve avatar silinir, token sürümü artar): başkalarının oda, ziyaret ve yarış kayıtları bu satıra bağlı, `ON DELETE CASCADE` onları da silerdi. Geçmiş ziyaretler ve yarış skorları anonim adla kalır. GitHub tarafındaki App yetkisi commit'ten sonra en iyi çabayla iptal edilir (`DELETE /applications/{client_id}/grant`; R18'in hesap silme kısmı, düz unlink hâlâ iptal etmiyor). E-posta ve ad hemen yeniden kullanılabilir; `silinmis_` ile başlayan adlar ayrılmıştır. Eski adrese bilgi e-postası gider.
-- Bruno: `auth/ForgotPassword`, `auth/ResetPassword` (token yerelde backend logundaki e-postadan, `resetToken` ortam değişkeni), `users/ChangePassword`, `auth/VerifyEmail` (`verifyToken`), `users/ResendVerification`, `users/CheckUsername`, `users/ChangeUsername`, `users/ChangeEmail`, `users/DeleteAccount` (geri alınamaz; ayrı hesapla).
+- **Veri dışa aktarma (KVKK):** `GET /users/me/export` hesap hakkında tutulan her şeyi tek JSON dosyası olarak verir (`AccountExportService`, tek salt okuma transaction'ı, `Content-Disposition: attachment`): profil, kurduğu odalar (silinmişler dahil), üyelikler, oda ziyaretleri, odak aralıkları, puanlar, yarış skorları, sayaç, GitHub bağlantısı ve kredilenen commit'ler. Şifre özeti, token özetleri ve şifreli GitHub token'ı yoktur. Kişi başına satır sayısı küçük olduğu için senkron üretilir. IP başına dakikada 5 (`read-limits`). Yeni tablo eklenirse buraya da eklenmeli (`formatVersion` artar).
+- Bruno: `auth/ForgotPassword`, `auth/ResetPassword` (token yerelde backend logundaki e-postadan, `resetToken` ortam değişkeni), `users/ChangePassword`, `auth/VerifyEmail` (`verifyToken`), `users/ResendVerification`, `users/CheckUsername`, `users/ChangeUsername`, `users/ChangeEmail`, `users/ExportMyData`, `users/DeleteAccount` (geri alınamaz; ayrı hesapla).
 
 ## Odalar (H3)
 

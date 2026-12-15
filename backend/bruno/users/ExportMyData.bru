@@ -1,0 +1,25 @@
+meta {
+  name: Export my data
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/api/v1/users/me/export
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+docs {
+  KVKK veri dışa aktarma: hesap hakkında tutulan her şey tek JSON dosyası (indirilebilir). Şifre özeti ve token'lar yok.
+  IP başına dakikada 5 istek.
+}
+
+assert {
+  res.status: eq 200
+  res.body.formatVersion: eq 1
+}

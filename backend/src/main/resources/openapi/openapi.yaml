@@ -122,6 +122,11 @@ tags:
       token and STOMP connection ends; a notice goes to the old address. Names starting with `silinmis_` are
       reserved (409 `USERNAME_TAKEN`).
 
+      **Data export.** `GET /users/me/export` returns everything kept about the caller as one JSON file
+      (`Content-Disposition: attachment`): profile, rooms created (also deleted ones), memberships, room visits, focus
+      history, points, race scores, timer, GitHub link and credited commits. Secrets (password hash, token hashes,
+      the stored GitHub token) are never in it. 5 requests per minute per IP.
+
       **Password.** `PUT /users/me/password` needs the current password (wrong: 409 `WRONG_PASSWORD`; the
       attempts count against the same per-email limit as login, 429). A new password signs the account out
       everywhere; the answer carries a new token pair for this device. A signed-out user asks for a reset link
@@ -684,6 +689,30 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/users/me/export:
+    get:
+      tags: [users]
+      operationId: exportMyData
+      summary: Download everything kept about the signed-in user (JSON)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The data, as a file download (`samedesk-verilerim-<date>.json`)
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+                example: attachment; filename="samedesk-verilerim-2026-12-15.json"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountExport"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         "429":
           $ref: "#/components/responses/RateLimited"
 
@@ -1631,7 +1660,7 @@ components:
         join by room id 20 (all rooms together), GitHub authorize 10, GitHub link 10, GitHub webhook 300; and per
         signed-in user, 120 writing requests (POST, PUT, PATCH, DELETE) per minute across all endpoints
         (reads are not counted), so any writing endpoint can answer 429.
-        The public user name check (GET) is limited to 30 per minute per IP.
+        The public user name check (GET) is limited to 30 per minute per IP, the data export to 5.
         Login also has a limit per email, whatever the IP (default 10 attempts per 15 minutes); it gives
         this same answer, for registered and unknown emails alike. Checking the current password (password change)
         counts against the same per-email limit (password change, e-mail change). A link mail (verification,
@@ -1796,6 +1825,67 @@ components:
           type: string
           maxLength: 128
           description: The value after `#token=` in the mailed link.
+
+    AccountExport:
+      type: object
+      description: |
+        Everything kept about the person. Lists are oldest first; times are ISO-8601 UTC, `periodStart` a date.
+        Field names are the database columns in camelCase. `formatVersion` goes up when the shape changes.
+      required: [formatVersion, exportedAt, profile, roomsOwned, memberships, roomVisits, focusSpans, points,
+                 raceScores, commitCredits]
+      properties:
+        formatVersion:
+          type: integer
+          example: 1
+        exportedAt:
+          type: string
+          format: date-time
+        profile:
+          type: object
+          description: id, email, username, createdAt, emailVerifiedAt, avatar
+        roomsOwned:
+          type: array
+          description: id, name, description, visibility, maxMembers, raceEnabled, commitBonusEnabled, createdAt, deletedAt
+          items:
+            type: object
+        memberships:
+          type: array
+          description: roomId, roomName, role, joinedAt
+          items:
+            type: object
+        roomVisits:
+          type: array
+          description: roomId, roomName, startedAt, lastSeenAt, endedAt, endReason
+          items:
+            type: object
+        focusSpans:
+          type: array
+          description: roomId, startedAt, endedAt (commit-bonus rooms, kept two days)
+          items:
+            type: object
+        points:
+          type: array
+          description: kind, points, basePoints, bonusPoints, focusSeconds, preset, earnedAt
+          items:
+            type: object
+        raceScores:
+          type: array
+          description: roomId, periodStart, focusSeconds, stopwatchSeconds, pomodoros, pomodoroPoints, commits, commitPoints, updatedAt
+          items:
+            type: object
+        timer:
+          type: object
+          nullable: true
+          description: preset, phase, status, endsAt, remainingSeconds, completedFocusBlocks, updatedAt
+        github:
+          type: object
+          nullable: true
+          description: githubUserId, login, linkedAt
+        commitCredits:
+          type: array
+          description: sha, roomId, repository, points, pushedAt
+          items:
+            type: object
 
     DeleteAccountRequest:
       type: object
