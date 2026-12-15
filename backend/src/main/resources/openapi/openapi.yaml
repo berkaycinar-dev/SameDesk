@@ -605,7 +605,8 @@ paths:
       description: |
         Works signed out too (the link may be opened on another device). The token is the part after `#token=`.
         Valid only while the address it was sent to is still the account's e-mail. For an e-mail change link
-        (`POST /users/me/email`) the new address becomes the account's e-mail, verified.
+        (`POST /users/me/email`) the new address becomes the account's e-mail, verified. The answer's `purpose`
+        is `SIGNUP` (verification link) or `EMAIL_CHANGE` (change link), so the page can show the right message.
       security: []
       requestBody:
         required: true
@@ -614,8 +615,12 @@ paths:
             schema:
               $ref: "#/components/schemas/VerifyEmailRequest"
       responses:
-        "204":
-          description: E-mail verified
+        "200":
+          description: E-mail verified (or the new address confirmed); `purpose` says which kind of link it was
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerifyEmailResponse"
         "400":
           $ref: "#/components/responses/ValidationError"
         "409":
@@ -1940,7 +1945,7 @@ components:
         e-mail change) to the same address is limited to 3 per hour.
       headers:
         Retry-After:
-          description: Seconds until the limit resets
+          description: Seconds until the limit resets. Exposed to browsers through CORS (`Access-Control-Expose-Headers`), so the site can show the remaining time.
           schema:
             type: integer
             example: 42
@@ -2097,6 +2102,14 @@ components:
           format: password
           minLength: 8
           maxLength: 72
+
+    VerifyEmailResponse:
+      type: object
+      required: [purpose]
+      properties:
+        purpose:
+          type: string
+          enum: [SIGNUP, EMAIL_CHANGE]
 
     VerifyEmailRequest:
       type: object

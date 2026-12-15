@@ -66,9 +66,8 @@ public class AccountController {
     }
 
     @PostMapping("/auth/email/verify")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void verifyEmail(@Valid @RequestBody VerifyEmailRequest request) {
-        verification.verify(request.token());
+    public VerifyEmailResponse verifyEmail(@Valid @RequestBody VerifyEmailRequest request) {
+        return verification.verify(request.token());
     }
 
     @PostMapping("/users/me/email/verification")

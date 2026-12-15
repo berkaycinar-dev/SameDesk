@@ -113,8 +113,9 @@ class AccountChangesIntegrationTest extends PostgresIntegrationTest {
 
         String token = links.issue(UUID.fromString(ada.id()), AccountTokenPurpose.EMAIL_CHANGE, newEmail,
                 Duration.ofHours(24));
-        assertThat(api.send(post("/api/v1/auth/email/verify"), null, "{\"token\":\"" + token + "\"}").getStatus())
-                .isEqualTo(204);
+        MockHttpServletResponse verified = api.send(post("/api/v1/auth/email/verify"), null, "{\"token\":\"" + token + "\"}");
+        assertThat(verified.getStatus()).isEqualTo(200);
+        assertThat(AccountApi.field(verified, "purpose")).isEqualTo("EMAIL_CHANGE");
 
         MockHttpServletResponse me = api.send(get("/api/v1/auth/me"), ada.accessToken(), null);
         assertThat(AccountApi.field(me, "email")).isEqualTo(newEmail);
