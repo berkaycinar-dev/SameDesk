@@ -202,7 +202,6 @@ export default {
   'Otomatik Uzakta': 'Automatisch abwesend',
   'Otomatik saate göre değişir. Odadaki gün zamanı düğmesiyle aynı seçim.':
     'Automatisch folgt der Uhrzeit. Dieselbe Auswahl wie der Tageszeit-Knopf in den Räumen.',
-  Oturum: 'Sitzung',
   'Oturum bulunamadı; yeniden giriş yap.': 'Sitzung nicht gefunden; melde dich erneut an.',
   'Oturumun adımları': 'Sitzungsschritte',
   'Oturumun sona erdi; yeniden giriş yap.': 'Deine Sitzung ist abgelaufen; melde dich erneut an.',

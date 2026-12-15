@@ -277,11 +277,7 @@ export default {
   'İçeriğe geç': 'Перейти к содержимому',
   İçindekiler: 'Содержание',
   Şifre: 'Пароль',
-  'Şifre değiştirme henüz açık değil; şifren değişmedi. Bu özellik açılınca buradan değiştirebileceksin.':
-    'Смена пароля пока недоступна; пароль не изменён. Ты сможешь сменить его здесь, когда функция заработает.',
   'Şifre gücü: {{v}}': 'Надёжность пароля: {{v}}',
-  'Şifre sıfırlama e-postaları henüz gönderilemiyor. Bu özellik açılınca bağlantı {{email}} adresine gidecek.':
-    'Письма для сброса пароля пока не отправляются. Когда функция заработает, ссылка придёт на {{email}}.',
   'Şifre tekrar': 'Повтори пароль',
   'Şifre çok uzun (en fazla 72 bayt).': 'Пароль слишком длинный (максимум 72 байта).',
   'Şifre çok uzun.': 'Пароль слишком длинный.',
@@ -313,4 +309,42 @@ export default {
   '“{{q}}” ile eşleşen oda yok.': 'Нет комнат по запросу «{{q}}».',
   '← Lobiye dön': '← Назад в Лобби',
   '⏸ {{formatClock}} · Duraklatıldı · {{current}}': '⏸ {{formatClock}} · На паузе · {{current}}',
+  '{{email}} adresine kayıtlı bir hesap varsa şifre sıfırlama bağlantısını gönderdik. Bağlantı 30 dakika geçerli.':
+    'Если на {{email}} зарегистрирован аккаунт, мы отправили ссылку для сброса пароля. Ссылка действует 30 минут.',
+  'Yeni şifre belirle':
+    'Новый пароль',
+  'Şifremi değiştir':
+    'Сменить пароль',
+  'Şifre değiştirilemedi. Tekrar dene.':
+    'Не удалось сменить пароль. Попробуй ещё раз.',
+  'Yeni bağlantı iste':
+    'Запросить новую ссылку',
+  'Şifren değişince bütün cihazlardan çıkış yapılır; yeni şifrenle yeniden giriş yaparsın.':
+    'После смены пароля ты выйдешь на всех устройствах; затем войди с новым паролем.',
+  'Şifren değişti. Yeni şifrenle giriş yap.':
+    'Пароль изменён. Войди с новым паролем.',
+  'Sunucudaki hesap bilgilerin, odaların ve puanların; bu tarayıcıdaki odak geçmişin, hedeflerin ve Odam ayarların tek bir JSON dosyasında.':
+    'Данные аккаунта, комнаты и очки с сервера, а также история фокуса, цели и настройки «Моей комнаты» из этого браузера — в одном JSON-файле.',
+  'Hazırlanıyor…':
+    'Готовим…',
+  'Verilerin indirilemedi. Tekrar dene.':
+    'Не удалось скачать данные. Попробуй ещё раз.',
+  'Hesabı sil':
+    'Удалить аккаунт',
+  'Hesabın ve kurduğun odalar kalıcı olarak silinir. Bu geri alınamaz.':
+    'Аккаунт и созданные тобой комнаты удаляются навсегда. Это нельзя отменить.',
+  'Kurduğun odalar silinir, bütün cihazlardan çıkış yapılır. Geçmiş oda kayıtlarında adın yerine anonim bir ad görünür. İstersen önce verilerini indir.':
+    'Созданные тобой комнаты удаляются, а на всех устройствах выполняется выход. В прошлых записях комнат вместо твоего имени будет анонимное. При желании сначала скачай свои данные.',
+  'Onaylamak için şifreni yaz':
+    'Введи пароль для подтверждения',
+  'Şifreni yaz.':
+    'Введи пароль.',
+  'Şifre yanlış.':
+    'Неверный пароль.',
+  'Hesabımı kalıcı olarak sil':
+    'Удалить аккаунт навсегда',
+  'Siliniyor…':
+    'Удаляем…',
+  'Hesap silinemedi. Tekrar dene.':
+    'Не удалось удалить аккаунт. Попробуй ещё раз.',
 }

@@ -1,6 +1,5 @@
-// Hesaplar: backend'de (contracts/openapi.yaml, tag "auth"). Kayıt, giriş, çıkış ve oturum API'den;
-// token'lar api.js'te saklanır. Backend'de henüz olmayanlar: görünen ad bu tarayıcıda kalır; e-posta,
-// şifre ve hesap silme Hesap sayfasında form değil, durum notu olarak görünür.
+// Hesaplar: backend'de (contracts/openapi.yaml, tag "auth"). Kayıt, giriş, çıkış, oturum, e-posta doğrulama ve
+// şifre sıfırlama API'den; token'lar api.js'te saklanır. Görünen ad backend'de yok, bu tarayıcıda kalır.
 
 import { ApiError, api, clearSession, errorText, readSession, writeSession } from './api'
 import { displayNameProblem, usernameProblem } from './nameRules'
@@ -51,8 +50,9 @@ function saveName(userId, displayName) {
   }
 }
 
-// Sayfaların kullandığı kullanıcı: { id, displayName, username, email }
-const toUser = (u) => ({ id: u.id, username: u.username, email: u.email, createdAt: u.createdAt ?? null, displayName: readNames()[u.id] || u.username })
+// Sayfaların kullandığı kullanıcı: { id, displayName, username, email, emailVerified }. emailVerified alanından
+// önce kaydedilmiş oturumda alan yoktur: bilinmiyor sayılır (uyarı çıkmaz), refreshUser sunucudan okuyunca dolar.
+const toUser = (u) => ({ id: u.id, username: u.username, email: u.email, createdAt: u.createdAt ?? null, emailVerified: u.emailVerified ?? null, displayName: readNames()[u.id] || u.username })
 
 /** Son hatırlanan giriş e-postası; yoksa boş. */
 export function lastLoginId() {
@@ -142,8 +142,8 @@ export function logout() {
   }
 }
 
-// ---------- hesap ayarları ----------
-// Backend'de profil ucu henüz yok: görünen ad bu tarayıcıda değişir. Kullanıcı adı değişmez.
+// ---------- görünen ad ----------
+// Backend'de görünen ad yok: bu tarayıcıda değişir. Kullanıcı adı sunucuda (changeUsername).
 
 /** Görünen ad (bu tarayıcıda). Dönüş: { user } ya da { error } */
 export function updateProfile({ displayName }) {
@@ -155,4 +155,98 @@ export function updateProfile({ displayName }) {
   if (Object.keys(errors).length) return { error: errors }
   saveName(session.user.id, displayName.trim())
   return { user: toUser(session.user) }
+}
+
+// ---------- e-posta doğrulama ----------
+
+/** Sunucudaki kullanıcıyı okur ve oturuma yazar (ör. e-posta doğrulanınca). Dönüş: kullanıcı; oturum yoksa null. Hata: ApiError. */
+export async function refreshUser() {
+  const me = await api('/api/v1/auth/me')
+  const session = readSession()
+  if (!session || session.user.id !== me.id) return null
+  writeSession({ ...session, user: me })
+  return toUser(me)
+}
+
+/** Mail'deki bağlantının token'ı: doğrulama da e-posta değişimi de aynı uca gelir. Hata: ApiError (TOKEN_INVALID, EMAIL_TAKEN). */
+export const verifyEmail = (token) => api('/api/v1/auth/email/verify', { method: 'POST', auth: false, body: { token } })
+
+/** Doğrulama bağlantısını yeniden yollar. Hata: ApiError (EMAIL_ALREADY_VERIFIED, RATE_LIMITED, MAIL_DISABLED). */
+export const resendVerification = () => api('/api/v1/users/me/email/verification', { method: 'POST' })
+
+// ---------- şifre sıfırlama (mail bağlantısıyla, oturumsuz) ----------
+
+/** Sıfırlama bağlantısı ister. Sunucu kayıtlı / kayıtsız adresi ayırt etmez. Hata: ApiError (RATE_LIMITED, MAIL_DISABLED). */
+export const forgotPassword = (email) => api('/api/v1/auth/password/forgot', { method: 'POST', auth: false, body: { email: email.trim().toLowerCase() } })
+
+/** Bağlantıdaki token ile yeni şifre; sunucu bütün cihazlardan çıkarır. Hata: ApiError (TOKEN_INVALID, PASSWORD_TOO_LONG). */
+export const resetPassword = (token, newPassword) => api('/api/v1/auth/password/reset', { method: 'POST', auth: false, body: { token, newPassword } })
+
+// ---------- hesap ayarları (sunucu) ----------
+
+// Sunucunun döndüğü kullanıcıyı oturuma yazar (token'lar aynı kalır) ve sayfaların biçimine çevirir.
+function keepUser(user) {
+  const session = readSession()
+  if (session && session.user.id === user.id) writeSession({ ...session, user })
+  return toUser(user)
+}
+
+/**
+ * Şifre değiştirme. Sunucu öbür cihazları çıkarır ve bu cihaza yeni token çifti verir: saklanmazsa bu cihaz da düşer.
+ * Hata: ApiError (WRONG_PASSWORD, PASSWORD_TOO_LONG, RATE_LIMITED).
+ */
+export async function changePassword(currentPassword, newPassword) {
+  const auth = await api('/api/v1/users/me/password', { method: 'PUT', body: { currentPassword, newPassword } })
+  writeSession(auth)
+  return toUser(auth.user)
+}
+
+/** Yeni adrese onay bağlantısı yollar; adres bağlantı açılınca değişir. Hata: ApiError (WRONG_PASSWORD, EMAIL_UNCHANGED, EMAIL_TAKEN, RATE_LIMITED, MAIL_DISABLED). */
+export const requestEmailChange = (newEmail, currentPassword) =>
+  api('/api/v1/users/me/email', { method: 'POST', body: { newEmail: newEmail.trim().toLowerCase(), currentPassword } })
+
+/** Kullanıcı adı. Dönüş: güncel kullanıcı. Hata: ApiError (USERNAME_TAKEN, VALIDATION_ERROR). */
+export const changeUsername = async (username) => keepUser(await api('/api/v1/users/me/username', { method: 'PUT', body: { username } }))
+
+// Cihazlar: [{ id, device, createdAt, lastUsedAt, current }], en son kullanılan önce.
+export const fetchSessions = () => api('/api/v1/auth/sessions')
+export const revokeSession = (id) => api(`/api/v1/auth/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' })
+export const revokeOtherSessions = () => api('/api/v1/auth/sessions/revoke-others', { method: 'POST' })
+/** Bu cihaz dahil her yerden çıkış; yereldeki oturumu kapatmak çağıranın işi (Site çıkışı). */
+export const logoutEverywhere = () => api('/api/v1/auth/logout-all', { method: 'POST' })
+
+/** GET /users/me/export: sunucunun hesap hakkında tuttuğu her şey (KVKK). Hata: ApiError (RATE_LIMITED: dakikada 5). */
+export const exportAccount = () => api('/api/v1/users/me/export')
+
+/**
+ * Hesabı siler (sunucu odaları siler, kullanıcıyı anonimleştirir, bütün oturumları kapatır). Başarıda bu tarayıcıdaki
+ * oturum, görünen ad ve son giriş e-postası da silinir. Hata: ApiError (WRONG_PASSWORD).
+ */
+export async function deleteAccount(password) {
+  const session = readSession()
+  await api('/api/v1/users/me/delete', { method: 'POST', body: { password } })
+  clearSession()
+  try {
+    if (session) {
+      const names = readNames()
+      delete names[session.user.id]
+      localStorage.setItem(NAMES_KEY, JSON.stringify(names))
+      if (localStorage.getItem(LAST_LOGIN_KEY)?.toLowerCase() === session.user.email) localStorage.removeItem(LAST_LOGIN_KEY)
+    }
+  } catch {
+    /* depolama kapalı: silinecek kayıt da yok */
+  }
+}
+
+/**
+ * Kullanıcı adı boş mu (kayıt formu; oturum istemez). Dönüş: true / false; sorulamadıysa (ağ, 429) null: karar
+ * kayıttaki sunucu cevabına kalır.
+ */
+export async function usernameAvailable(username) {
+  try {
+    const res = await api(`/api/v1/users/username-availability?username=${encodeURIComponent(username)}`, { auth: false })
+    return res?.username === username ? res.available : null
+  } catch {
+    return null
+  }
 }

@@ -1,18 +1,17 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Icon from './AvatarIcons'
-import { DISPLAY_NAME_MAX, passwordProblem, updateProfile } from './auth'
+import { DISPLAY_NAME_MAX, EMAIL_RE, USERNAME_COPY, changePassword, changeUsername, currentUser, fetchSessions, logoutEverywhere, passwordProblem, requestEmailChange, revokeOtherSessions, revokeSession, updateProfile } from './auth'
 import NameHint from './NameHint'
-import { nameStatus } from './nameRules'
+import { displayNameProblem, nameStatus, usernameProblem } from './nameRules'
 import { Field, PasswordInput, PasswordStrength } from './AuthPages'
-import { errorText } from './api'
+import { ERROR_TEXT, errorText } from './api'
 import { GITHUB_COPY, githubAvailable, githubErrorText, githubInstallMissing, githubLateOnly, startGithubInstall, startGithubLink, unlinkGithub } from './github'
 import Notice from './Notice'
-import { t } from '../i18n/index.js'
+import { dateLocale, t } from '../i18n/index.js'
 
 // Hesap kartları: Ayarlar sayfasının Hesap grubu (SettingsPage.jsx). Ayrı hesap sayfası yok; /hesap adresi
 // Ayarlar'ı Hesap grubunda açar. İki kart: kim olduğun (ad, kullanıcı adı) ve giriş ve bağlantılar (e-posta,
-// şifre, GitHub, oturum). Şifre değiştirme formu hazırdır ama sunucuda ucu henüz yok (gönderince durum söylenir).
-// E-posta değiştirme ucu da yok: form gösterilmez, durum sessiz bir notla yerinde söylenir.
+// şifre, GitHub, cihazlar). E-posta ve şifre formları düğmenin arkasında katlı durur.
 
 const GITHUB_CARD_COPY = {
   title: 'GitHub',
@@ -121,9 +120,130 @@ function GithubRows({ github, onChange }) {
 }
 
 const SESSION_COPY = {
-  get title() { return t('Oturum') },
-  get session() { return t('Bu cihazda oturumun açık.') },
+  get title() { return t('Cihazlar') },
+  get hint() { return t('Hesabının açık olduğu cihazlar. Tanımadığın bir cihaz varsa çıkar ve şifreni değiştir.') },
   get logout() { return t('Çıkış yap') },
+  get here() { return t('Bu cihaz') },
+  lastUsed: (date) => t('Son kullanım: {{date}}', { date }),
+  get revoke() { return t('Çıkar') },
+  get revokeOthers() { return t('Diğer cihazlardan çık') },
+  get logoutAll() { return t('Her yerden çık') },
+  get loading() { return t('Cihazlar yükleniyor…') },
+  get loadFailed() { return t('Cihaz listesi okunamadı.') },
+  get retry() { return t('Tekrar dene') },
+  get failed() { return t('Çıkış yapılamadı. Tekrar dene.') },
+  get revoked() { return t('Cihazın oturumu kapatıldı.') },
+  get othersRevoked() { return t('Diğer cihazlardaki oturumların kapatıldı.') },
+}
+
+const formatWhen = (iso) => new Date(iso).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })
+
+// Cihaz listesi: her oturum bir satır; bu cihaz işaretli, öbürleri tek tek çıkarılabilir. "Her yerden çık" bu cihazı da
+// kapatır (sunucuda), ardından onLogout yereldeki oturumu kapatır.
+function DeviceRows({ onLogout }) {
+  const [list, setList] = useState(null)
+  const [loadError, setLoadError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState('')
+  const [saved, setSaved] = useState('')
+  const load = async () => {
+    setLoadError('')
+    try {
+      setList(await fetchSessions())
+    } catch (e) {
+      setLoadError(errorText(e, SESSION_COPY.loadFailed))
+    }
+  }
+  useEffect(() => {
+    let alive = true
+    fetchSessions()
+      .then((l) => alive && setList(l))
+      .catch((e) => alive && setLoadError(errorText(e, SESSION_COPY.loadFailed)))
+    return () => {
+      alive = false
+    }
+  }, [])
+  const run = async (action, done) => {
+    setBusy(true)
+    setProblem('')
+    setSaved('')
+    try {
+      await action()
+      if (done) setSaved(done)
+      await load()
+    } catch (e) {
+      // başka yerden zaten çıkarılmış: liste yenilenir
+      if (e.code === 'AUTH_SESSION_NOT_FOUND') await load()
+      else setProblem(errorText(e, SESSION_COPY.failed))
+    }
+    setBusy(false)
+  }
+  const everywhere = async () => {
+    setBusy(true)
+    setProblem('')
+    try {
+      await logoutEverywhere()
+      onLogout()
+    } catch (e) {
+      setProblem(errorText(e, SESSION_COPY.failed))
+      setBusy(false)
+    }
+  }
+  const others = list?.filter((s) => !s.current) ?? []
+  return (
+    <>
+      <div className="account__row">
+        <div className="account__row-text">
+          <span className="account__row-label account__row-label--icon">
+            <Icon name="logout" size={18} />
+            {SESSION_COPY.title}
+          </span>
+          <span className="site-muted">{SESSION_COPY.hint}</span>
+        </div>
+        <button type="button" className="site-btn" onClick={onLogout} disabled={busy}>
+          {SESSION_COPY.logout}
+        </button>
+      </div>
+      {list?.map((s) => (
+        <div className="account__row" key={s.id}>
+          <div className="account__row-text">
+            <span className="account__row-label">
+              {s.device}
+              {s.current && <span className="site-muted"> · {SESSION_COPY.here}</span>}
+            </span>
+            <span className="site-muted">{SESSION_COPY.lastUsed(formatWhen(s.lastUsedAt))}</span>
+          </div>
+          {!s.current && (
+            <button type="button" className="site-btn" onClick={() => run(() => revokeSession(s.id), SESSION_COPY.revoked)} disabled={busy}>
+              {SESSION_COPY.revoke}
+            </button>
+          )}
+        </div>
+      ))}
+      <div className="account__row-notes">
+        {!list && !loadError && <Notice busy>{SESSION_COPY.loading}</Notice>}
+        {loadError && (
+          <Notice kind="error" action={{ label: SESSION_COPY.retry, onClick: load }}>
+            {loadError}
+          </Notice>
+        )}
+        {problem && <Notice kind="error">{problem}</Notice>}
+        <Saved text={saved} />
+        {list && (
+          <div className="account__actions">
+            {others.length > 0 && (
+              <button type="button" className="site-btn" onClick={() => run(revokeOtherSessions, SESSION_COPY.othersRevoked)} disabled={busy}>
+                {SESSION_COPY.revokeOthers}
+              </button>
+            )}
+            <button type="button" className="site-btn" onClick={everywhere} disabled={busy}>
+              {SESSION_COPY.logoutAll}
+            </button>
+          </div>
+        )}
+      </div>
+    </>
+  )
 }
 
 const ACCOUNT_COPY = {
@@ -133,11 +253,14 @@ const ACCOUNT_COPY = {
   get passwordHint() { return t('Değiştirmek için mevcut şifren gerekir.') },
   get passwordOpen() { return t('Şifreyi değiştir') },
   get passwordClose() { return t('Vazgeç') },
+  get emailOpen() { return t('E-postayı değiştir') },
+  get unverified() { return t('Doğrulanmadı') },
 }
 
-// Giriş ve bağlantılar: e-posta (okunur), şifre (form düğmenin arkasında katlı), GitHub ve oturum tek kartta.
-export function AccountCard({ user, github, onGithubChange, onLogout }) {
+// Giriş ve bağlantılar: e-posta ve şifre (formlar düğmenin arkasında katlı), GitHub ve cihazlar tek kartta.
+export function AccountCard({ user, github, onGithubChange, onLogout, onUserChange }) {
   const [passwordOpen, setPasswordOpen] = useState(false)
+  const [emailOpen, setEmailOpen] = useState(false)
   return (
     <section className="site-card account__card" aria-labelledby="girisBaslik">
       <h3 id="girisBaslik">
@@ -151,9 +274,20 @@ export function AccountCard({ user, github, onGithubChange, onLogout }) {
               <Icon name="mail" size={18} />
               {ACCOUNT_COPY.email}
             </span>
-            <span className="account__row-value">{user.email}</span>
+            <span className="account__row-value">
+              {user.email}
+              {user.emailVerified === false && <span className="site-muted"> · {ACCOUNT_COPY.unverified}</span>}
+            </span>
           </div>
+          <button type="button" className="site-btn" aria-expanded={emailOpen} aria-controls="epostaFormu" onClick={() => setEmailOpen((o) => !o)}>
+            {emailOpen ? ACCOUNT_COPY.passwordClose : ACCOUNT_COPY.emailOpen}
+          </button>
         </div>
+        {emailOpen && (
+          <div className="account__row-notes" id="epostaFormu">
+            <EmailForm user={user} />
+          </div>
+        )}
         <div className="account__row">
           <div className="account__row-text">
             <span className="account__row-label account__row-label--icon">
@@ -168,22 +302,11 @@ export function AccountCard({ user, github, onGithubChange, onLogout }) {
         </div>
         {passwordOpen && (
           <div className="account__row-notes" id="sifreFormu">
-            <PasswordForm user={user} />
+            <PasswordForm user={user} onUserChange={onUserChange} />
           </div>
         )}
         <GithubRows github={github} onChange={onGithubChange} />
-        <div className="account__row">
-          <div className="account__row-text">
-            <span className="account__row-label account__row-label--icon">
-              <Icon name="logout" size={18} />
-              {SESSION_COPY.title}
-            </span>
-            <span className="site-muted">{SESSION_COPY.session}</span>
-          </div>
-          <button type="button" className="site-btn" onClick={onLogout}>
-            {SESSION_COPY.logout}
-          </button>
-        </div>
+        <DeviceRows onLogout={onLogout} />
       </div>
     </section>
   )
@@ -228,21 +351,49 @@ const PROFILE_COPY = {
   get displayName() { return t('Görünen ad') },
   get username() { return t('Kullanıcı adı') },
   get noChange() { return t('Değişiklik yok. Adı düzenleyince Kaydet açılır.') },
-  get saved() { return t('Görünen adın kaydedildi.') },
+  get saved() { return t('Profilin kaydedildi.') },
+  get failed() { return t('Kaydedilemedi. Tekrar dene.') },
 }
 
+// Görünen ad bu tarayıcıda, kullanıcı adı sunucuda değişir; ikisi tek Kaydet'le. Önce kullanıcı adı: reddedilirse
+// (USERNAME_TAKEN) görünen ad da kaydedilmez, form olduğu gibi kalır.
 export function ProfileCard({ user, onUserChange }) {
-  const f = useForm({ displayName: user.displayName })
-  const changed = f.form.displayName.trim() !== user.displayName
+  const f = useForm({ displayName: user.displayName, username: user.username })
+  const nameChanged = f.form.username !== user.username
+  const changed = f.form.displayName.trim() !== user.displayName || nameChanged
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
-    const res = updateProfile(f.form)
+    const errors = {}
+    const nameErr = displayNameProblem(f.form.displayName)
+    if (nameErr) errors.displayName = nameErr
+    const userErr = nameChanged && usernameProblem(f.form.username)
+    if (userErr) errors.username = userErr
+    if (Object.keys(errors).length) {
+      f.setErrors(errors)
+      document.getElementById(errors.displayName ? 'acc-displayName' : 'acc-username')?.focus()
+      return
+    }
+    f.setBusy(true)
+    if (nameChanged) {
+      try {
+        await changeUsername(f.form.username)
+      } catch (err) {
+        f.setBusy(false)
+        if (err.code === 'USERNAME_TAKEN' || err.code === 'VALIDATION_ERROR') f.setErrors({ username: err.code === 'USERNAME_TAKEN' ? ERROR_TEXT.USERNAME_TAKEN : USERNAME_COPY.hint })
+        else f.setErrors({ form: errorText(err, PROFILE_COPY.failed) })
+        return
+      }
+    }
+    f.setBusy(false)
+    // Görünen ad yalnızca değiştiyse yazılır: hiç seçilmemişse kullanıcı adını izlemeye devam eder (eski adda kalmaz).
+    const res = f.form.displayName.trim() !== user.displayName ? updateProfile(f.form) : { user: currentUser() }
     if (res.error) {
       f.setErrors(res.error)
       return
     }
     onUserChange(res.user)
+    f.setForm({ displayName: res.user.displayName, username: res.user.username })
     f.setSaved(PROFILE_COPY.saved)
   }
 
@@ -258,20 +409,20 @@ export function ProfileCard({ user, onUserChange }) {
           <input {...inputProps('acc-displayName', f.errors, 'displayName')} aria-describedby={f.errors.displayName ? 'acc-displayName-err' : 'acc-displayName-hint'} value={f.form.displayName} onChange={f.set('displayName')} autoComplete="name" />
           {!f.errors.displayName && <NameHint id="acc-displayName-hint" status={nameStatus(f.form.displayName, DISPLAY_NAME_MAX)} max={DISPLAY_NAME_MAX} />}
         </Field>
-        {/* kullanıcı adı değişmez: alan değil, okunan bir satır */}
-        <dl className="account__facts">
-          <div>
-            <dt>{PROFILE_COPY.username}</dt>
-            <dd>@{user.username}</dd>
-          </div>
-        </dl>
+        <Field id="acc-username" label={PROFILE_COPY.username} error={f.errors.username} hint={USERNAME_COPY.hint}>
+          {/* @ yalnızca görsel; değere eklenmez */}
+          <span className="prefixed">
+            <span aria-hidden="true">@</span>
+            <input {...inputProps('acc-username', f.errors, 'username')} value={f.form.username} onChange={f.set('username', (v) => v.toLowerCase())} autoComplete="username" maxLength={20} spellCheck={false} />
+          </span>
+        </Field>
         {f.errors.form && (
           <Notice kind="error">
             {f.errors.form}
           </Notice>
         )}
         <div className="account__actions">
-          <button type="submit" className="site-btn site-btn--primary" disabled={!changed} aria-describedby={!changed && !f.saved ? 'profilNoChange' : undefined}>
+          <button type="submit" className="site-btn site-btn--primary" disabled={!changed || f.busy} aria-describedby={!changed && !f.saved ? 'profilNoChange' : undefined}>
             {t('Kaydet')}
           </button>
           {f.saved ? (
@@ -289,9 +440,8 @@ export function ProfileCard({ user, onUserChange }) {
   )
 }
 
-// Giriş bilgileri ve şifre metinleri.
-// Şifre değiştirme ucu sunucuda henüz yok (contracts/openapi.yaml): form doğrular, gönderince durumu
-// söyler ve şifre alanlarını temizler (yazılan şifre ekranda kalmaz). Uç gelince submit içinde istek atılır.
+// Giriş bilgileri ve şifre metinleri. Şifre değişince sunucu öbür cihazları çıkarır; bu cihaz yeni token çiftiyle
+// açık kalır (auth.changePassword saklar). Başarıda alanlar temizlenir (yazılan şifre ekranda kalmaz).
 const LOGIN_COPY = {
   get passwordTitle() { return t('Şifreyi değiştir') },
   get current() { return t('Mevcut şifre') },
@@ -301,7 +451,10 @@ const LOGIN_COPY = {
   get same() { return t('Yeni şifre mevcut şifrenden farklı olmalı.') },
   get mismatch() { return t('Şifreler aynı değil.') },
   get submit() { return t('Şifreyi değiştir') },
-  get pending() { return t('Şifre değiştirme henüz açık değil; şifren değişmedi. Bu özellik açılınca buradan değiştirebileceksin.') },
+  get busy() { return t('Kaydediliyor…') },
+  get wrong() { return t('Mevcut şifre yanlış.') },
+  get done() { return t('Şifren değişti. Diğer cihazlardan çıkış yapıldı.') },
+  get failed() { return t('Şifre değiştirilemedi. Tekrar dene.') },
 }
 
 const PASSWORD_ORDER = ['current', 'next', 'next2']
@@ -318,30 +471,33 @@ function validatePasswords({ current, next, next2 }) {
 }
 
 // Şifre formu: Giriş ve bağlantılar kartında "Şifreyi değiştir" düğmesinin arkasında katlı durur.
-function PasswordForm({ user }) {
+function PasswordForm({ user, onUserChange }) {
   const f = useForm(EMPTY_PASSWORDS)
-  const [pending, setPending] = useState(false)
   const filled = f.form.current && f.form.next && f.form.next2
-  const set = (key) => (e) => {
-    f.set(key)(e)
-    setPending(false)
-  }
+  const set = f.set
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
     const errors = validatePasswords(f.form)
     const first = PASSWORD_ORDER.find((k) => errors[k])
     if (first) {
       f.setErrors(errors)
-      setPending(false)
       document.getElementById(`acc-pass-${first}`)?.focus()
       return
     }
-    // TODO(şifre değiştirme): sunucuda uç açılınca isteği burada at (mevcut + yeni şifre); başarıda
-    // "Şifren değişti." (Saved), yanlış mevcut şifrede errors.current.
-    f.setForm(EMPTY_PASSWORDS)
-    f.setErrors({})
-    setPending(true)
+    f.setBusy(true)
+    try {
+      const next = await changePassword(f.form.current, f.form.next)
+      f.setForm(EMPTY_PASSWORDS)
+      f.setErrors({})
+      f.setSaved(LOGIN_COPY.done)
+      onUserChange?.(next)
+    } catch (err) {
+      const field = { WRONG_PASSWORD: 'current', PASSWORD_TOO_LONG: 'next' }[err.code]
+      f.setErrors(field ? { [field]: err.code === 'WRONG_PASSWORD' ? LOGIN_COPY.wrong : errorText(err) } : { form: errorText(err, LOGIN_COPY.failed) })
+      if (field) document.getElementById(`acc-pass-${field}`)?.focus()
+    }
+    f.setBusy(false)
   }
 
   return (
@@ -380,12 +536,74 @@ function PasswordForm({ user }) {
           describedBy={f.errors.next2 ? 'acc-pass-next2-err' : undefined}
         />
       </Field>
-      <Notice kind="info" hidden={!pending}>
-        {pending && LOGIN_COPY.pending}
-      </Notice>
+      {f.errors.form && <Notice kind="error">{f.errors.form}</Notice>}
       <div className="account__actions">
-        <button type="submit" className="site-btn site-btn--primary" disabled={!filled}>
-          {LOGIN_COPY.submit}
+        <button type="submit" className="site-btn site-btn--primary" disabled={!filled || f.busy}>
+          {f.busy ? LOGIN_COPY.busy : LOGIN_COPY.submit}
+        </button>
+        <Saved text={f.saved} />
+      </div>
+    </form>
+  )
+}
+
+const EMAIL_COPY = {
+  get title() { return t('E-postayı değiştir') },
+  get next() { return t('Yeni e-posta') },
+  get password() { return t('Mevcut şifre') },
+  get invalid() { return t('Geçerli bir e-posta adresi yaz.') },
+  get same() { return t('Bu zaten hesabının e-posta adresi.') },
+  get passwordEmpty() { return t('Mevcut şifreni yaz.') },
+  get submit() { return t('Onay bağlantısı gönder') },
+  get busy() { return t('Gönderiliyor…') },
+  sent: (email) => t('{{email}} adresine bir onay bağlantısı gönderdik. Bağlantıya tıklayınca e-posta adresin değişir.', { email }),
+  get failed() { return t('E-posta değiştirilemedi. Tekrar dene.') },
+}
+
+// E-posta değiştirme: yeni adrese bağlantı gider, adres ancak o bağlantı açılınca değişir (/eposta-dogrula).
+function EmailForm({ user }) {
+  const f = useForm({ email: '', password: '' })
+  const submit = async (e) => {
+    e.preventDefault()
+    const email = f.form.email.trim().toLowerCase()
+    const errors = {}
+    if (!EMAIL_RE.test(email)) errors.email = EMAIL_COPY.invalid
+    else if (email === user.email) errors.email = EMAIL_COPY.same
+    if (!f.form.password) errors.password = EMAIL_COPY.passwordEmpty
+    if (Object.keys(errors).length) {
+      f.setErrors(errors)
+      document.getElementById(errors.email ? 'acc-email-next' : 'acc-email-password')?.focus()
+      return
+    }
+    f.setBusy(true)
+    try {
+      await requestEmailChange(email, f.form.password)
+      f.setForm({ email: '', password: '' })
+      f.setErrors({})
+      f.setSaved(EMAIL_COPY.sent(email))
+    } catch (err) {
+      const field = { WRONG_PASSWORD: 'password', EMAIL_TAKEN: 'email', EMAIL_UNCHANGED: 'email' }[err.code]
+      const text = err.code === 'WRONG_PASSWORD' ? LOGIN_COPY.wrong : err.code === 'EMAIL_UNCHANGED' ? EMAIL_COPY.same : errorText(err, EMAIL_COPY.failed)
+      f.setErrors(field ? { [field]: text } : { form: text })
+    }
+    f.setBusy(false)
+  }
+  return (
+    <form className="auth__form" onSubmit={submit} noValidate aria-label={EMAIL_COPY.title}>
+      <Field id="acc-email-next" label={EMAIL_COPY.next} error={f.errors.email}>
+        <span className="iconed">
+          <Icon name="mail" />
+          <input {...inputProps('acc-email-next', f.errors, 'email')} type="email" value={f.form.email} onChange={f.set('email')} autoComplete="email" placeholder={t('ornek@posta.com')} />
+        </span>
+      </Field>
+      <Field id="acc-email-password" label={EMAIL_COPY.password} error={f.errors.password}>
+        <PasswordInput id="acc-email-password" value={f.form.password} onChange={f.set('password')} autoComplete="current-password" invalid={!!f.errors.password} />
+      </Field>
+      {f.errors.form && <Notice kind="error">{f.errors.form}</Notice>}
+      {f.saved && <Notice kind="success">{f.saved}</Notice>}
+      <div className="account__actions">
+        <button type="submit" className="site-btn site-btn--primary" disabled={!f.form.email || !f.form.password || f.busy}>
+          {f.busy ? EMAIL_COPY.busy : EMAIL_COPY.submit}
         </button>
       </div>
     </form>

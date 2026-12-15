@@ -185,7 +185,6 @@ export default {
   'Ortam sesi kapalı': 'Ambient sound off',
   'Otomatik Uzakta': 'Auto Away',
   'Otomatik saate göre değişir. Odadaki gün zamanı düğmesiyle aynı seçim.': 'Auto follows the clock. Same choice as the time-of-day button in rooms.',
-  Oturum: 'Session',
   'Oturum bulunamadı; yeniden giriş yap.': 'Session not found; sign in again.',
   'Oturumun adımları': 'Session steps',
   'Oturumun sona erdi; yeniden giriş yap.': 'Your session has ended; sign in again.',

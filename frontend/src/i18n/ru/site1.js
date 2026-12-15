@@ -87,7 +87,6 @@ export default {
   'Boş koltuk': 'Свободное место',
   Boşluk: 'Пробел',
   'Bu GitHub hesabı başka bir SameDesk hesabına bağlı.': 'Этот аккаунт GitHub подключён к другому аккаунту SameDesk.',
-  'Bu cihazda oturumun açık.': 'Ты вошёл на этом устройстве.',
   'Bu commit daha önce sayıldı.': 'Этот коммит уже засчитан.',
   'Bu commit sayılmadı.': 'Этот коммит не засчитан.',
   'Bu e-posta adresiyle zaten bir hesap var.': 'Аккаунт с этим адресом электронной почты уже существует.',
@@ -108,8 +107,6 @@ export default {
   'Bu odaya girmek için önce GitHub hesabını bağla.': 'Чтобы войти в эту комнату, сначала подключи аккаунт GitHub.',
   'Bu süre ön ayarı geçersiz.': 'Эта предустановка длительности недействительна.',
   'Bu tarayıcı bildirim göstermiyor.': 'Этот браузер не показывает уведомления.',
-  'Bu tarayıcıdaki odak geçmişin, hedeflerin, avatarın, profilin ve Odam ayarların tek bir JSON dosyasında.':
-    'Твоя история фокуса, цели, аватар, профиль и настройки «Моей комнаты» из этого браузера в одном файле JSON.',
   Bugün: 'Сегодня',
   'Bugün bir pomodoro seriyi başlatır': 'Один помидор сегодня начинает серию',
   'Bugün hangi odada çalışırsın?': 'В какой комнате будешь работать сегодня?',
@@ -241,7 +238,6 @@ export default {
   'Gönderilemedi. Tekrar dene.': 'Не удалось отправить. Попробуй снова.',
   'Gönderiliyor…': 'Отправка…',
   'Görünen ad': 'Отображаемое имя',
-  'Görünen adın kaydedildi.': 'Отображаемое имя сохранено.',
   'Görünen adını yaz.': 'Введи отображаемое имя.',
   Görünüm: 'Внешний вид',
   'Görünüm, dil, oda sahnesi ve ses.': 'Внешний вид, язык, сцена комнаты и звук.',
@@ -308,4 +304,98 @@ export default {
   'adin_soyadin': 'imya_familiya',
   'Kaydedildi.': 'Сохранено.',
   'Silindi.': 'Удалено.',
+  'Bunun için önce e-posta adresini doğrula. Bağlantı gelmediyse sayfanın üstündeki uyarıdan yeniden gönderebilirsin.':
+    'Сначала подтверди адрес электронной почты. Если ссылка не пришла, отправь её снова из уведомления вверху страницы.',
+  'E-posta adresin zaten doğrulanmış.':
+    'Твой адрес электронной почты уже подтверждён.',
+  'Bu bağlantı geçersiz ya da süresi dolmuş. Yeni bir bağlantı iste.':
+    'Ссылка недействительна или устарела. Запроси новую.',
+  'Şu an e-posta gönderilemiyor. Biraz sonra tekrar dene.':
+    'Сейчас письма не отправляются. Попробуй чуть позже.',
+  'E-posta doğrulama':
+    'Подтверждение почты',
+  'E-posta adresin doğrulanıyor…':
+    'Подтверждаем адрес почты…',
+  'E-posta adresin doğrulandı.':
+    'Адрес почты подтверждён.',
+  'E-posta adresin doğrulanamadı.':
+    'Не удалось подтвердить адрес почты.',
+  'Bağlantıyı yeniden gönder':
+    'Отправить ссылку снова',
+  'Yeni bir doğrulama bağlantısı gönderdik. E-postanı kontrol et.':
+    'Мы отправили новую ссылку для подтверждения. Проверь почту.',
+  'Bağlantı gönderilemedi. Tekrar dene.':
+    'Не удалось отправить ссылку. Попробуй ещё раз.',
+  'E-posta adresini doğrula: oda kurmak ve GitHub bağlamak için gerekli. Bağlantıyı e-postana gönderdik.':
+    'Подтверди адрес почты: это нужно, чтобы создавать комнаты и подключать GitHub. Мы отправили ссылку тебе на почту.',
+  'Cihazlar':
+    'Устройства',
+  'Hesabının açık olduğu cihazlar. Tanımadığın bir cihaz varsa çıkar ve şifreni değiştir.':
+    'Устройства, где открыт твой аккаунт. Если какое-то незнакомо, удали его и смени пароль.',
+  'Bu cihaz':
+    'Это устройство',
+  'Son kullanım: {{date}}':
+    'Последний вход: {{date}}',
+  'Çıkar':
+    'Удалить',
+  'Diğer cihazlardan çık':
+    'Выйти на других устройствах',
+  'Her yerden çık':
+    'Выйти везде',
+  'Cihazlar yükleniyor…':
+    'Загружаем устройства…',
+  'Cihaz listesi okunamadı.':
+    'Не удалось загрузить список устройств.',
+  'Çıkış yapılamadı. Tekrar dene.':
+    'Не удалось выйти. Попробуй ещё раз.',
+  'Cihazın oturumu kapatıldı.':
+    'Устройство отключено от аккаунта.',
+  'Diğer cihazlardaki oturumların kapatıldı.':
+    'Ты вышел на других устройствах.',
+  'E-postayı değiştir':
+    'Сменить почту',
+  'Doğrulanmadı':
+    'Не подтверждена',
+  'Profilin kaydedildi.':
+    'Профиль сохранён.',
+  'Mevcut şifre yanlış.':
+    'Текущий пароль неверный.',
+  'Şifren değişti. Diğer cihazlardan çıkış yapıldı.':
+    'Пароль изменён. На других устройствах выполнен выход.',
+  'Yeni e-posta':
+    'Новая почта',
+  'Bu zaten hesabının e-posta adresi.':
+    'Это уже адрес почты твоего аккаунта.',
+  'Onay bağlantısı gönder':
+    'Отправить ссылку',
+  '{{email}} adresine bir onay bağlantısı gönderdik. Bağlantıya tıklayınca e-posta adresin değişir.':
+    'Мы отправили ссылку на {{email}}. Адрес почты сменится, когда ты откроешь ссылку.',
+  'E-posta değiştirilemedi. Tekrar dene.':
+    'Не удалось сменить почту. Попробуй ещё раз.',
+  'İstek anlaşılamadı. Sayfayı yenileyip tekrar dene.':
+    'Запрос не распознан. Обнови страницу и попробуй ещё раз.',
+  'Gönderdiğin bilgi çok büyük.':
+    'Отправленные данные слишком большие.',
+  'Aynı anda başka bir değişiklik oldu. Tekrar dene.':
+    'Одновременно произошло другое изменение. Попробуй ещё раз.',
+  'Sunucuda bir sorun oldu. Biraz sonra tekrar dene.':
+    'На сервере произошла ошибка. Попробуй чуть позже.',
+  'Bu cihazın oturumu zaten kapanmış.':
+    'На этом устройстве уже выполнен выход.',
+  'Çok fazla deneme yaptın. {{count}} saniye sonra tekrar dene._one':
+    'Слишком много попыток. Попробуй снова через {{count}} секунду.',
+  'Çok fazla deneme yaptın. {{count}} saniye sonra tekrar dene._few':
+    'Слишком много попыток. Попробуй снова через {{count}} секунды.',
+  'Çok fazla deneme yaptın. {{count}} saniye sonra tekrar dene._many':
+    'Слишком много попыток. Попробуй снова через {{count}} секунд.',
+  'Çok fazla deneme yaptın. {{count}} saniye sonra tekrar dene._other':
+    'Слишком много попыток. Попробуй снова через {{count}} секунды.',
+  'Çok fazla deneme yaptın. {{count}} dakika sonra tekrar dene._one':
+    'Слишком много попыток. Попробуй снова через {{count}} минуту.',
+  'Çok fazla deneme yaptın. {{count}} dakika sonra tekrar dene._few':
+    'Слишком много попыток. Попробуй снова через {{count}} минуты.',
+  'Çok fazla deneme yaptın. {{count}} dakika sonra tekrar dene._many':
+    'Слишком много попыток. Попробуй снова через {{count}} минут.',
+  'Çok fazla deneme yaptın. {{count}} dakika sonra tekrar dene._other':
+    'Слишком много попыток. Попробуй снова через {{count}} минуты.',
 }

@@ -214,11 +214,7 @@ export default {
   'İçeriğe geç': 'Skip to content',
   İçindekiler: 'Contents',
   Şifre: 'Password',
-  'Şifre değiştirme henüz açık değil; şifren değişmedi. Bu özellik açılınca buradan değiştirebileceksin.':
-    'Changing passwords isn’t available yet; your password didn’t change. You’ll be able to change it here once this feature opens.',
   'Şifre gücü: {{v}}': 'Password strength: {{v}}',
-  'Şifre sıfırlama e-postaları henüz gönderilemiyor. Bu özellik açılınca bağlantı {{email}} adresine gidecek.':
-    'Password reset emails can’t be sent yet. Once this feature opens, the link will go to {{email}}.',
   'Şifre tekrar': 'Repeat password',
   'Şifre çok uzun (en fazla 72 bayt).': 'Password is too long (at most 72 bytes).',
   'Şifre çok uzun.': 'Password is too long.',
@@ -249,4 +245,42 @@ export default {
   '“{{q}}” ile eşleşen oda yok.': 'No room matches “{{q}}”.',
   '← Lobiye dön': '← Back to Lobby',
   '⏸ {{formatClock}} · Duraklatıldı · {{current}}': '⏸ {{formatClock}} · Paused · {{current}}',
+  '{{email}} adresine kayıtlı bir hesap varsa şifre sıfırlama bağlantısını gönderdik. Bağlantı 30 dakika geçerli.':
+    'If an account is registered to {{email}}, we sent a password reset link. The link is valid for 30 minutes.',
+  'Yeni şifre belirle':
+    'Set a new password',
+  'Şifremi değiştir':
+    'Change my password',
+  'Şifre değiştirilemedi. Tekrar dene.':
+    'Couldn’t change the password. Try again.',
+  'Yeni bağlantı iste':
+    'Request a new link',
+  'Şifren değişince bütün cihazlardan çıkış yapılır; yeni şifrenle yeniden giriş yaparsın.':
+    'Changing your password signs you out on all devices; then you sign in again with the new password.',
+  'Şifren değişti. Yeni şifrenle giriş yap.':
+    'Your password was changed. Sign in with your new password.',
+  'Sunucudaki hesap bilgilerin, odaların ve puanların; bu tarayıcıdaki odak geçmişin, hedeflerin ve Odam ayarların tek bir JSON dosyasında.':
+    'Your account details, rooms and points from the server, plus the focus history, goals and My Room settings in this browser, in one JSON file.',
+  'Hazırlanıyor…':
+    'Preparing…',
+  'Verilerin indirilemedi. Tekrar dene.':
+    'Couldn’t download your data. Try again.',
+  'Hesabı sil':
+    'Delete account',
+  'Hesabın ve kurduğun odalar kalıcı olarak silinir. Bu geri alınamaz.':
+    'Your account and the rooms you created are deleted permanently. This can’t be undone.',
+  'Kurduğun odalar silinir, bütün cihazlardan çıkış yapılır. Geçmiş oda kayıtlarında adın yerine anonim bir ad görünür. İstersen önce verilerini indir.':
+    'The rooms you created are deleted and you are signed out on all devices. Past room records show an anonymous name instead of yours. You may want to download your data first.',
+  'Onaylamak için şifreni yaz':
+    'Enter your password to confirm',
+  'Şifreni yaz.':
+    'Enter your password.',
+  'Şifre yanlış.':
+    'The password is wrong.',
+  'Hesabımı kalıcı olarak sil':
+    'Delete my account permanently',
+  'Siliniyor…':
+    'Deleting…',
+  'Hesap silinemedi. Tekrar dene.':
+    'Couldn’t delete the account. Try again.',
 }

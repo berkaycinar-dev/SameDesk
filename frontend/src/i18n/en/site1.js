@@ -80,7 +80,6 @@ export default {
   'Boş koltuk': 'Empty seat',
   Boşluk: 'Space',
   'Bu GitHub hesabı başka bir SameDesk hesabına bağlı.': 'This GitHub account is connected to another SameDesk account.',
-  'Bu cihazda oturumun açık.': 'You’re signed in on this device.',
   'Bu commit daha önce sayıldı.': 'This commit was already counted.',
   'Bu commit sayılmadı.': 'This commit wasn’t counted.',
   'Bu e-posta adresiyle zaten bir hesap var.': 'An account with this email address already exists.',
@@ -101,8 +100,6 @@ export default {
   'Bu odaya girmek için önce GitHub hesabını bağla.': 'Connect your GitHub account first to enter this room.',
   'Bu süre ön ayarı geçersiz.': 'This duration preset is invalid.',
   'Bu tarayıcı bildirim göstermiyor.': 'This browser doesn’t show notifications.',
-  'Bu tarayıcıdaki odak geçmişin, hedeflerin, avatarın, profilin ve Odam ayarların tek bir JSON dosyasında.':
-    'Your focus history, goals, avatar, profile and My room settings from this browser in a single JSON file.',
   Bugün: 'Today',
   'Bugün bir pomodoro seriyi başlatır': 'One pomodoro today starts a streak',
   'Bugün hangi odada çalışırsın?': 'Which room will you work in today?',
@@ -225,7 +222,6 @@ export default {
   'Gönderilemedi. Tekrar dene.': 'Couldn’t send. Try again.',
   'Gönderiliyor…': 'Sending…',
   'Görünen ad': 'Display name',
-  'Görünen adın kaydedildi.': 'Your display name was saved.',
   'Görünen adını yaz.': 'Enter your display name.',
   Görünüm: 'Appearance',
   'Görünüm, dil, oda sahnesi ve ses.': 'Appearance, language, room scene and sound.',
@@ -286,4 +282,90 @@ export default {
   'adin_soyadin': 'first_last',
   'Kaydedildi.': 'Saved.',
   'Silindi.': 'Deleted.',
+  'Bunun için önce e-posta adresini doğrula. Bağlantı gelmediyse sayfanın üstündeki uyarıdan yeniden gönderebilirsin.':
+    'Verify your email address first. If the link didn’t arrive, you can resend it from the notice at the top of the page.',
+  'E-posta adresin zaten doğrulanmış.':
+    'Your email address is already verified.',
+  'Bu bağlantı geçersiz ya da süresi dolmuş. Yeni bir bağlantı iste.':
+    'This link is invalid or has expired. Request a new one.',
+  'Şu an e-posta gönderilemiyor. Biraz sonra tekrar dene.':
+    'Emails can’t be sent right now. Try again a bit later.',
+  'E-posta doğrulama':
+    'Email verification',
+  'E-posta adresin doğrulanıyor…':
+    'Verifying your email address…',
+  'E-posta adresin doğrulandı.':
+    'Your email address is verified.',
+  'E-posta adresin doğrulanamadı.':
+    'Couldn’t verify your email address.',
+  'Bağlantıyı yeniden gönder':
+    'Resend link',
+  'Yeni bir doğrulama bağlantısı gönderdik. E-postanı kontrol et.':
+    'We sent a new verification link. Check your email.',
+  'Bağlantı gönderilemedi. Tekrar dene.':
+    'Couldn’t send the link. Try again.',
+  'E-posta adresini doğrula: oda kurmak ve GitHub bağlamak için gerekli. Bağlantıyı e-postana gönderdik.':
+    'Verify your email address: you need it to create rooms and connect GitHub. We sent the link to your email.',
+  'Cihazlar':
+    'Devices',
+  'Hesabının açık olduğu cihazlar. Tanımadığın bir cihaz varsa çıkar ve şifreni değiştir.':
+    'Devices where your account is signed in. If you don’t recognize one, remove it and change your password.',
+  'Bu cihaz':
+    'This device',
+  'Son kullanım: {{date}}':
+    'Last used: {{date}}',
+  'Çıkar':
+    'Remove',
+  'Diğer cihazlardan çık':
+    'Sign out other devices',
+  'Her yerden çık':
+    'Sign out everywhere',
+  'Cihazlar yükleniyor…':
+    'Loading devices…',
+  'Cihaz listesi okunamadı.':
+    'Couldn’t load the device list.',
+  'Çıkış yapılamadı. Tekrar dene.':
+    'Couldn’t sign out. Try again.',
+  'Cihazın oturumu kapatıldı.':
+    'The device was signed out.',
+  'Diğer cihazlardaki oturumların kapatıldı.':
+    'You were signed out on your other devices.',
+  'E-postayı değiştir':
+    'Change email',
+  'Doğrulanmadı':
+    'Not verified',
+  'Profilin kaydedildi.':
+    'Your profile was saved.',
+  'Mevcut şifre yanlış.':
+    'The current password is wrong.',
+  'Şifren değişti. Diğer cihazlardan çıkış yapıldı.':
+    'Your password was changed. Your other devices were signed out.',
+  'Yeni e-posta':
+    'New email',
+  'Bu zaten hesabının e-posta adresi.':
+    'This is already your account’s email address.',
+  'Onay bağlantısı gönder':
+    'Send confirmation link',
+  '{{email}} adresine bir onay bağlantısı gönderdik. Bağlantıya tıklayınca e-posta adresin değişir.':
+    'We sent a confirmation link to {{email}}. Your email address changes when you open the link.',
+  'E-posta değiştirilemedi. Tekrar dene.':
+    'Couldn’t change the email. Try again.',
+  'İstek anlaşılamadı. Sayfayı yenileyip tekrar dene.':
+    'The request wasn’t understood. Reload the page and try again.',
+  'Gönderdiğin bilgi çok büyük.':
+    'What you sent is too large.',
+  'Aynı anda başka bir değişiklik oldu. Tekrar dene.':
+    'Something else changed at the same time. Try again.',
+  'Sunucuda bir sorun oldu. Biraz sonra tekrar dene.':
+    'Something went wrong on the server. Try again a bit later.',
+  'Bu cihazın oturumu zaten kapanmış.':
+    'This device is already signed out.',
+  'Çok fazla deneme yaptın. {{count}} saniye sonra tekrar dene._one':
+    'Too many attempts. Try again in {{count}} second.',
+  'Çok fazla deneme yaptın. {{count}} saniye sonra tekrar dene._other':
+    'Too many attempts. Try again in {{count}} seconds.',
+  'Çok fazla deneme yaptın. {{count}} dakika sonra tekrar dene._one':
+    'Too many attempts. Try again in {{count}} minute.',
+  'Çok fazla deneme yaptın. {{count}} dakika sonra tekrar dene._other':
+    'Too many attempts. Try again in {{count}} minutes.',
 }

@@ -1,9 +1,9 @@
 import { Suspense, lazy, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { SIGNED_OUT_EVENT, errorText, isWakingText, readSession, serverWaking, wakeServer } from './api'
-import { currentUser, logout } from './auth'
+import { currentUser, logout, refreshUser } from './auth'
 import SettingsPage from './SettingsPage'
 import HelpPage from './HelpPage'
-import { ForgotPasswordPage, LoginPage, RegisterPage } from './AuthPages'
+import { ForgotPasswordPage, LoginPage, RegisterPage, ResetPasswordPage, VerifyEmailNotice, VerifyEmailPage } from './AuthPages'
 import UnsavedAvatarDialog from './UnsavedAvatarDialog'
 import { loadAvatar, sameLook, saveAvatar, saveAvatarToServer, syncAvatar } from './avatarStore'
 import LobbyPage from './LobbyPage'
@@ -67,7 +67,7 @@ const DELETED_COPY = { get note() { return t('Hesabın ve bu tarayıcıdaki kay�
 // Başka bir odaya geçildiğinde (ör. başka sekmede) eski odada görünen not.
 const MOVED_COPY = { get note() { return t('Başka bir odaya geçtin.') }, get back() { return t('Buraya dön') } }
 // Token yenilenemedi (oturum sunucuda bitti): giriş sayfasında, öbür bildirimlerden ayrı durur, onlarca ezilmez.
-const SESSION_COPY = { get ended() { return t('Oturumun sona erdi; yeniden giriş yap.') } }
+const SESSION_COPY = { get ended() { return t('Oturumun sona erdi; yeniden giriş yap.') }, get reset() { return t('Şifren değişti. Yeni şifrenle giriş yap.') } }
 
 // Sitenin kabuğu: sayfa akışı, oturum ve sitenin tasarım çerçevesi.
 // Sayfa adres çubuğundaki yolla seçilir: /sayfam, /odam... (ana sayfa /).
@@ -105,8 +105,9 @@ const NAV_OF = { olustur: 'lobi', oda: 'lobi' }
 // Eski adresler: Odaya katıl sayfası Lobi'ye taşındı.
 const MOVED = { katil: 'lobi' }
 const GUEST_PAGES = new Set(['giris', 'kayit', 'sifremi-unuttum'])
-// Oturum olsun olmasın herkesin açabildiği sayfalar.
-const PUBLIC_PAGES = new Set(['anasayfa', 'kosullar', 'gizlilik'])
+// Oturum olsun olmasın herkesin açabildiği sayfalar. Mail bağlantılarının sayfaları (doğrulama, şifre sıfırlama)
+// oturumlu tarayıcıda da açılabilir.
+const PUBLIC_PAGES = new Set(['anasayfa', 'kosullar', 'gizlilik', 'eposta-dogrula', 'sifre-sifirla'])
 // Ortak odaya giriş düğmesi olan sayfalar: odadan çıkınca geri dönülür.
 const ROOM_ENTRY_PAGES = new Set(['lobi', 'sayfam', 'anasayfa'])
 
@@ -517,6 +518,24 @@ export default function Site() {
     setUser(u)
     setJoined(loadJoined(u))
   }
+  // Girişte kullanıcı sunucudan bir kez yenilenir (emailVerified, değişmiş e-posta). Doğrulanmamışken sekmeye her
+  // dönüşte de: bağlantı mail'den başka sekmede açılınca bant burada da kalkar.
+  const syncUser = () => {
+    refreshUser()
+      .then((u) => u && changeUser(u))
+      .catch(() => {})
+  }
+  const syncUserNow = useEffectEvent(syncUser)
+  useEffect(() => {
+    if (userId) syncUserNow()
+  }, [userId])
+  const unverified = user?.emailVerified === false
+  useEffect(() => {
+    if (!unverified) return undefined
+    const back = () => document.visibilityState === 'visible' && syncUserNow()
+    document.addEventListener('visibilitychange', back)
+    return () => document.removeEventListener('visibilitychange', back)
+  }, [unverified])
   const go = (id, { force = false, theme } = {}) => {
     const target = parsePath(id).page
     if (!force && leaveGuard.current && target !== 'avatar') {
@@ -936,7 +955,8 @@ export default function Site() {
     if (timer.running || stopwatchRunning) setConfirm({ kind: 'signout' })
     else signOutNow()
   }
-  const signOutNow = () => {
+  // to: çıkıştan sonra açılacak sayfa (şifre sıfırlandıktan sonra giriş)
+  const signOutNow = (to = 'anasayfa') => {
     // ortak bilgisayarda sonraki kişi odaları görmesin
     if (user) clearRoomsCache(user.id)
     logout()
@@ -948,7 +968,7 @@ export default function Site() {
     setRooms([])
     setServerAvatar(undefined)
     setGithub(null)
-    go('anasayfa', { force: true })
+    go(to, { force: true })
   }
 
   const roomPage = page === 'odam' || (page === 'oda' && roomOnPage)
@@ -1027,6 +1047,8 @@ export default function Site() {
             {MOVED_COPY.note}
           </Notice>
         )}
+        {/* mail bağlantılarının sayfalarında yok: doğrulama ve şifre sıfırlama adresi zaten doğrular */}
+        {unverified && !roomPage && page !== 'eposta-dogrula' && page !== 'sifre-sifirla' && <VerifyEmailNotice onAlready={syncUser} />}
         {page === 'anasayfa' && deletedNote && (
           <Notice className="notice--page" kind="success" onClose={() => setDeletedNote(false)}>
             {DELETED_COPY.note}
@@ -1039,6 +1061,18 @@ export default function Site() {
             {page === 'giris' && <LoginPage onDone={signedIn} onGo={go} />}
             {page === 'kayit' && <RegisterPage onDone={signedIn} onGo={go} />}
             {page === 'sifremi-unuttum' && <ForgotPasswordPage onGo={go} />}
+            {page === 'sifre-sifirla' && (
+              <ResetPasswordPage
+                onGo={go}
+                onDone={() => {
+                  // sunucu bütün oturumları kapattı; bu tarayıcıdaki de kapanır
+                  if (user) signOutNow('giris')
+                  else go('giris')
+                  say(SESSION_COPY.reset, 'success')
+                }}
+              />
+            )}
+            {page === 'eposta-dogrula' && <VerifyEmailPage user={user} onVerified={user ? syncUser : null} onGo={go} />}
             {page === 'sayfam' && <HomePage user={user} avatar={myAvatar} timer={timer} goals={goals} rooms={rooms} joined={joined} onGo={go} onEnter={enter} />}
             {page === 'odam' && <SoloRoomPage user={user} avatar={myAvatar} timer={timer} stopwatch={stopwatch} timerMode={timerMode} onTimerModeChange={setTimerMode} goals={goals} onGoalsChange={setGoals} focusMode={focusMode} onFocusModeChange={setFocusMode} arriving={arriving} isDark={isDark} />}
             {page === 'oda' && (

@@ -237,11 +237,7 @@ export default {
   'İçeriğe geç': 'Zum Inhalt springen',
   İçindekiler: 'Inhalt',
   Şifre: 'Passwort',
-  'Şifre değiştirme henüz açık değil; şifren değişmedi. Bu özellik açılınca buradan değiştirebileceksin.':
-    'Passwort ändern ist noch nicht verfügbar; dein Passwort wurde nicht geändert. Du kannst es hier ändern, sobald diese Funktion freigeschaltet ist.',
   'Şifre gücü: {{v}}': 'Passwortstärke: {{v}}',
-  'Şifre sıfırlama e-postaları henüz gönderilemiyor. Bu özellik açılınca bağlantı {{email}} adresine gidecek.':
-    'E-Mails zum Zurücksetzen des Passworts können noch nicht gesendet werden. Sobald diese Funktion freigeschaltet ist, geht der Link an {{email}}.',
   'Şifre tekrar': 'Passwort wiederholen',
   'Şifre çok uzun (en fazla 72 bayt).': 'Das Passwort ist zu lang (höchstens 72 Byte).',
   'Şifre çok uzun.': 'Das Passwort ist zu lang.',
@@ -273,4 +269,42 @@ export default {
   '“{{q}}” ile eşleşen oda yok.': 'Kein Raum passt zu „{{q}}“.',
   '← Lobiye dön': '← Zurück zur Lobby',
   '⏸ {{formatClock}} · Duraklatıldı · {{current}}': '⏸ {{formatClock}} · Pausiert · {{current}}',
+  '{{email}} adresine kayıtlı bir hesap varsa şifre sıfırlama bağlantısını gönderdik. Bağlantı 30 dakika geçerli.':
+    'Wenn zu {{email}} ein Konto existiert, haben wir einen Link zum Zurücksetzen des Passworts gesendet. Der Link ist 30 Minuten gültig.',
+  'Yeni şifre belirle':
+    'Neues Passwort festlegen',
+  'Şifremi değiştir':
+    'Passwort ändern',
+  'Şifre değiştirilemedi. Tekrar dene.':
+    'Das Passwort konnte nicht geändert werden. Versuche es erneut.',
+  'Yeni bağlantı iste':
+    'Neuen Link anfordern',
+  'Şifren değişince bütün cihazlardan çıkış yapılır; yeni şifrenle yeniden giriş yaparsın.':
+    'Wenn du dein Passwort änderst, wirst du auf allen Geräten abgemeldet; danach meldest du dich mit dem neuen Passwort an.',
+  'Şifren değişti. Yeni şifrenle giriş yap.':
+    'Dein Passwort wurde geändert. Melde dich mit dem neuen Passwort an.',
+  'Sunucudaki hesap bilgilerin, odaların ve puanların; bu tarayıcıdaki odak geçmişin, hedeflerin ve Odam ayarların tek bir JSON dosyasında.':
+    'Deine Kontodaten, Räume und Punkte vom Server sowie Fokusverlauf, Ziele und Mein-Raum-Einstellungen aus diesem Browser in einer JSON-Datei.',
+  'Hazırlanıyor…':
+    'Wird vorbereitet…',
+  'Verilerin indirilemedi. Tekrar dene.':
+    'Deine Daten konnten nicht heruntergeladen werden. Versuche es erneut.',
+  'Hesabı sil':
+    'Konto löschen',
+  'Hesabın ve kurduğun odalar kalıcı olarak silinir. Bu geri alınamaz.':
+    'Dein Konto und die Räume, die du erstellt hast, werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.',
+  'Kurduğun odalar silinir, bütün cihazlardan çıkış yapılır. Geçmiş oda kayıtlarında adın yerine anonim bir ad görünür. İstersen önce verilerini indir.':
+    'Die Räume, die du erstellt hast, werden gelöscht, und du wirst auf allen Geräten abgemeldet. In früheren Raumeinträgen steht statt deines Namens ein anonymer Name. Lade vorher bei Bedarf deine Daten herunter.',
+  'Onaylamak için şifreni yaz':
+    'Gib zur Bestätigung dein Passwort ein',
+  'Şifreni yaz.':
+    'Gib dein Passwort ein.',
+  'Şifre yanlış.':
+    'Das Passwort ist falsch.',
+  'Hesabımı kalıcı olarak sil':
+    'Mein Konto endgültig löschen',
+  'Siliniyor…':
+    'Wird gelöscht…',
+  'Hesap silinemedi. Tekrar dene.':
+    'Das Konto konnte nicht gelöscht werden. Versuche es erneut.',
 }
