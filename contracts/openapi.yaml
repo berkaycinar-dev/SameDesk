@@ -157,8 +157,10 @@ tags:
 
       **Linking.** `POST .../authorize` gives the URL to send the browser to, with a signed `state` (valid
       10 minutes, bound to the caller). GitHub sends the user back to the frontend page `/github-baglandi`
-      with `code` and `state`; the frontend posts both to `POST .../link`. Only the GitHub user id and login
-      are kept; the OAuth token is used once and thrown away. One GitHub account per SameDesk account and the
+      with `code` and `state`; the frontend posts both to `POST .../link`. The GitHub user id and login
+      are kept, and so is the GitHub App user token (access and refresh token, encrypted with AES-GCM and
+      bound to the user, see "Late commit credit" below). The token is deleted when the account is unlinked
+      or another one is linked; the grant on GitHub's side is not revoked by unlinking. One GitHub account per SameDesk account and the
       other way round (409 `GITHUB_ALREADY_LINKED`). Server without GitHub settings: 409 `GITHUB_NOT_CONFIGURED`.
 
       **Commit-bonus rooms.** Chosen when the room is created (`commitBonusEnabled`, only together with
