@@ -109,7 +109,8 @@ const LANGUAGES = [
   { id: 'ru', label: 'Русский' },
 ]
 
-// 3:2 bayraklar (İngilizce için Birleşik Krallık; 2:1 bayrak ortadan kırpılır)
+// 3:2 bayraklar (İngilizce için Birleşik Krallık; 2:1 bayrak ortadan kırpılır). Şeritler üst üste tam boy
+// çizilmez: yuvarlak köşede alttaki rengin kenarı sızar; her şerit bir öncekinin altına biraz uzanır (görünen şeritler eşit kalır).
 const FLAGS = {
   tr: (
     <svg viewBox="0 0 30 20">
@@ -133,15 +134,15 @@ const FLAGS = {
   ),
   de: (
     <svg viewBox="0 0 3 2">
-      <rect width="3" height="2" fill="#ffce00" />
-      <rect width="3" height="1.334" fill="#dd0000" />
+      <rect y="1.3" width="3" height="0.7" fill="#ffce00" />
+      <rect y="0.6" width="3" height="0.733" fill="#dd0000" />
       <rect width="3" height="0.667" fill="#000" />
     </svg>
   ),
   fr: (
     <svg viewBox="0 0 3 2">
-      <rect width="3" height="2" fill="#ed2939" />
-      <rect width="2" height="2" fill="#fff" />
+      <rect x="1.95" width="1.05" height="2" fill="#ed2939" />
+      <rect x="0.95" width="1.05" height="2" fill="#fff" />
       <rect width="1" height="2" fill="#002395" />
     </svg>
   ),
@@ -185,8 +186,8 @@ const FLAGS = {
   ),
   ru: (
     <svg viewBox="0 0 3 2">
-      <rect width="3" height="2" fill="#d52b1e" />
-      <rect width="3" height="1.334" fill="#0039a6" />
+      <rect y="1.3" width="3" height="0.7" fill="#d52b1e" />
+      <rect y="0.6" width="3" height="0.733" fill="#0039a6" />
       <rect width="3" height="0.667" fill="#fff" />
     </svg>
   ),

@@ -6306,8 +6306,9 @@ button.people__row.people__row--me {
   position: relative;
   display: grid;
   place-items: center;
-  width: 72px;
-  height: 56px;
+  /* bayrak 48×32, kenar boşlukları 16 / 12: %125 ve %150 ölçekte de tam piksel, bayrak yuvarlanıp kaymaz */
+  width: 82px;
+  height: 58px;
   padding: 0;
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
@@ -6325,10 +6326,15 @@ button.people__row.people__row--me {
   box-shadow: inset 0 0 0 1px var(--sel-ring), var(--voxel-face);
 }
 
+/* seçili kutunun altındaki 2 px koyu şerit (voxel yüzü) görünen alanı daraltır: bayrak üst yüzün ortasına */
+.settings__lang[aria-pressed='true'] .settings__flag {
+  margin-bottom: 2px;
+}
+
 .settings__flag {
   display: block;
-  width: 42px;
-  height: 28px;
+  width: 48px;
+  height: 32px;
   overflow: hidden;
   border-radius: 4px;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
