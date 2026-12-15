@@ -117,7 +117,6 @@ export default {
   'Oda silinsin mi?': 'Удалить комнату?',
   'Oda sınırına geldin': 'Достигнут лимит комнат',
   'Oda sınırına geldin. Birini silip tekrar dene.': 'Достигнут лимит комнат. Удали одну и попробуй снова.',
-  'Oda ya da tema ara': 'Поиск комнат или тем',
   'Oda önizlemesi': 'Просмотр комнаты',
   Odada: 'В комнате',
   'Odada bu listeyi aç': 'Открыть этот список в комнате',

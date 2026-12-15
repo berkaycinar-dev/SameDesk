@@ -261,7 +261,6 @@ export default {
     'Es gibt keine Seite namens „{{path}}“. Der Link ist vielleicht alt oder falsch geschrieben.',
   '“{{q}}” ile eşleşen açık oda yok.': 'Kein offener Raum passt zu „{{q}}“.',
   '“{{q}}” ile eşleşen davetli oda yok.': 'Kein Einladungsraum passt zu „{{q}}“.',
-  '“{{q}}” ile eşleşen oda yok.': 'Kein Raum passt zu „{{q}}“.',
   '← Lobiye dön': '← Zurück zur Lobby',
   '⏸ {{formatClock}} · Duraklatıldı · {{current}}': '⏸ {{formatClock}} · Pausiert · {{current}}',
   '{{email}} adresine kayıtlı bir hesap varsa şifre sıfırlama bağlantısını gönderdik. Bağlantı 30 dakika geçerli.':
@@ -308,4 +307,15 @@ export default {
     'Die Nachricht konnte nicht gesendet werden. Dein Text steht noch hier; versuche es erneut.',
   'E-posta adresin değiştirildi.':
     'Deine E-Mail-Adresse wurde geändert.',
+  'Aramana uyan oda yok.': 'Kein Raum passt zu deiner Suche.',
+  'Filtreleri temizle': 'Filter zurücksetzen',
+  'Boş yeri olanlar': 'Nur mit freiem Platz',
+  'Hepsi': 'Alle',
+  'Yarışlı': 'Mit Wettbewerb',
+  'Yarışsız': 'Ohne Wettbewerb',
+  'Sırala': 'Sortieren',
+  'En yeni': 'Neueste',
+  'En kalabalık': 'Am vollsten',
+  '{{count}} oda bulundu_one': '{{count}} Raum gefunden',
+  '{{count}} oda bulundu_other': '{{count}} Räume gefunden',
 }

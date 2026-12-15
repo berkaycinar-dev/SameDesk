@@ -20,7 +20,6 @@ export default {
   'Anahtarın var mı?': 'Есть ключ?',
   Anasayfa: 'Главная',
   'Aradığın şey bulunamadı.': 'То, что ты ищешь, не найдено.',
-  'Aramayı temizle': 'Очистить поиск',
   'Ateş, buhar, kuşlar ve yürüyen kişiler. Kapalıyken oda durgun çizilir; pil ve dikkat için.':
     'Огонь, пар, птицы и гуляющие люди. Когда выключено, комната рисуется неподвижной; бережёт батарею и внимание.',
   Atla: 'Пропустить',

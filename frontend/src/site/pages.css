@@ -5088,6 +5088,18 @@ p.account__nochange {
   gap: 8px;
 }
 
+/* açık odaların süzgeci: boş yer onayı, yarış ve sıralama şeritleri tek satırda; dar ekranda alt alta kayar */
+.lobby-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.lobby-filters .lobby-filters__check {
+  margin: 0;
+}
+
 /* sayfa düğmeleri: solda hangi odaların gösterildiği, sağda Önceki · numaralar · Sonraki */
 .lobby-pager {
   display: flex;

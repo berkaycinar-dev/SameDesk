@@ -19,7 +19,6 @@ export default {
   'Anahtarın var mı?': '¿Tienes una clave?',
   Anasayfa: 'Inicio',
   'Aradığın şey bulunamadı.': 'No se encontró lo que buscas.',
-  'Aramayı temizle': 'Borrar búsqueda',
   'Ateş, buhar, kuşlar ve yürüyen kişiler. Kapalıyken oda durgun çizilir; pil ve dikkat için.':
     'Fuego, vapor, pájaros y gente paseando. Si lo desactivas, la sala se dibuja quieta; mejor para la batería y la atención.',
   Atla: 'Saltar',

@@ -57,12 +57,63 @@ export const leaveRoom = (roomId) => api(`/api/v1/rooms/${roomId}/leave`, { meth
  */
 export const fetchRoom = async (roomId) => fromApi(await api(`/api/v1/rooms/${roomId}`))
 
-/** Herkese açık odalar + üyesi olduğun (gizliler dahil) odalar; en yeni başta, tekrarsız. */
+/**
+ * Herkese açık odalar + üyesi olduğun (gizliler dahil) odalar; tekrarsız. Açık odalar sunucunun sırasında
+ * (en yeni başta) önde, yalnızca üyesi olunanlar arkada; aynı oda iki listedeyse MINE'daki kaydı kullanılır.
+ */
 export async function fetchRooms() {
   const [open, mine] = await Promise.all([api('/api/v1/rooms?scope=PUBLIC'), api('/api/v1/rooms?scope=MINE')])
-  const byId = new Map()
-  for (const r of [...mine, ...open]) if (!byId.has(r.id)) byId.set(r.id, fromApi(r))
-  return [...byId.values()]
+  const byId = new Map(mine.map((r) => [r.id, fromApi(r)]))
+  const list = open.map((r) => byId.get(r.id) ?? fromApi(r))
+  const listed = new Set(list.map((r) => r.id))
+  return [...list, ...[...byId.values()].filter((r) => !listed.has(r.id))]
+}
+
+// Lobi'de herkese açık odaların bir sayfası. Sunucu arar, süzer, sıralar ve sayfalar (contracts/openapi.yaml,
+// GET /api/v1/rooms, scope=PUBLIC). Sonuç önbelleğe yazılmaz: önbellek fetchRooms'un süzgeçsiz ilk sayfasıdır.
+export const PUBLIC_PAGE_SIZE = 12
+export const ROOM_QUERY_MAX = 60
+export const DEFAULT_ROOM_FILTERS = { q: '', available: false, race: 'all', sort: 'NEWEST' }
+
+/** filters: { q, available, race: 'all' | 'yes' | 'no', sort: 'NEWEST' | 'POPULAR' }. Dönüş: { rooms, total }. */
+export async function fetchPublicRooms({ q, available, race, sort }, page = 0, size = PUBLIC_PAGE_SIZE) {
+  const params = new URLSearchParams({ scope: 'PUBLIC', sort, page, size })
+  const text = q.trim().slice(0, ROOM_QUERY_MAX)
+  if (text) params.set('q', text)
+  if (available) params.set('available', 'true')
+  if (race !== 'all') params.set('race', String(race === 'yes'))
+  const { data, headers } = await api(`/api/v1/rooms?${params}`, { withHeaders: true })
+  const raw = headers.get('X-Total-Count')
+  // başlık okunamazsa (CORS açmadıysa) toplam bu sayfaya kadar olanlar: sonraki sayfa düğmesi çıkmaz
+  const total = raw !== null && /^\d+$/.test(raw) ? Number(raw) : page * size + data.length
+  return { rooms: data.map(fromApi), total }
+}
+
+// Lobi süzgeci sekme oturumunda (sessionStorage) kalır: odaya girip Lobi'ye dönünce aynı süzgeç gelir,
+// sekme kapanınca biter. Kullanıcı başına: aynı sekmede başka hesaba geçilirse karışmaz.
+//   samedesk.roomFilters.<kullanıcı adı>  { q, available, race, sort }
+const FILTERS_PREFIX = 'samedesk.roomFilters.'
+
+export function loadRoomFilters(username) {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(FILTERS_PREFIX + username) ?? 'null')
+    return {
+      q: typeof v?.q === 'string' ? v.q.slice(0, ROOM_QUERY_MAX) : '',
+      available: v?.available === true,
+      race: ['yes', 'no'].includes(v?.race) ? v.race : 'all',
+      sort: v?.sort === 'POPULAR' ? 'POPULAR' : 'NEWEST',
+    }
+  } catch {
+    return DEFAULT_ROOM_FILTERS
+  }
+}
+
+export function saveRoomFilters(username, filters) {
+  try {
+    sessionStorage.setItem(FILTERS_PREFIX + username, JSON.stringify(filters))
+  } catch {
+    /* yazılamazsa süzgeç yalnızca bu sayfada kalır */
+  }
 }
 
 /** Odayı sunucuda oluşturur (oluşturan otomatik üye olur). Dönüş: sitenin oda biçimi. */
@@ -164,7 +215,11 @@ export function loadRoomsCache(userId) {
     .map((r) => ({ ...r, insideCount: 0 }))
 }
 
-export const saveRoomsCache = (userId, rooms) => write(ROOMS_PREFIX + userId, rooms)
+/** Yalnızca süzgeçsiz ilk sayfa saklanır: açık odalardan ilk PUBLIC_PAGE_SIZE (en yeni), üyesi olunanların hepsi. */
+export function saveRoomsCache(userId, rooms) {
+  let open = 0
+  write(ROOMS_PREFIX + userId, rooms.filter((r) => r.access !== 'public' || r.myRole || open++ < PUBLIC_PAGE_SIZE))
+}
 
 export function clearRoomsCache(userId) {
   try {

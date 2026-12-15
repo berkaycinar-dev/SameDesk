@@ -18,7 +18,6 @@ export default {
   'Anahtarın var mı?': 'Have a key?',
   Anasayfa: 'Home',
   'Aradığın şey bulunamadı.': 'What you’re looking for wasn’t found.',
-  'Aramayı temizle': 'Clear search',
   'Ateş, buhar, kuşlar ve yürüyen kişiler. Kapalıyken oda durgun çizilir; pil ve dikkat için.':
     'Fire, steam, birds and people walking around. When off, the room is drawn still; easier on battery and attention.',
   Atla: 'Skip',
