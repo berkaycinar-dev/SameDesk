@@ -235,6 +235,48 @@ class GithubLinkServiceTest {
     }
 
     @Test
+    void unlinkRemovesTheLinkAndRevokesTheGrantOnGithub() {
+        GithubLinkService service = service(false, "client-id");
+        GithubLink link = new GithubLink(ME, 42L, "ayse", NOW);
+        when(links.existsById(ME)).thenReturn(true);
+        when(links.findById(ME)).thenReturn(Optional.of(link));
+        when(tokenService.accessToken(ME)).thenReturn(Optional.of("user-token"));
+
+        service.unlink(ME);
+
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(tokenService, links, github);
+        order.verify(tokenService).accessToken(ME); // read before the link (and its token) is gone
+        order.verify(links).delete(link);
+        order.verify(github).revokeGrant("user-token");
+    }
+
+    @Test
+    void unlinkGoesThroughWhenGithubRefusesTheRevocation() {
+        GithubLinkService service = service(false, "client-id");
+        GithubLink link = new GithubLink(ME, 42L, "ayse", NOW);
+        when(links.existsById(ME)).thenReturn(true);
+        when(links.findById(ME)).thenReturn(Optional.of(link));
+        when(tokenService.accessToken(ME)).thenReturn(Optional.of("user-token"));
+        org.mockito.Mockito.doThrow(new GithubOAuthClient.GithubUnavailableException("down"))
+                .when(github).revokeGrant("user-token");
+
+        org.assertj.core.api.Assertions.assertThatCode(() -> service.unlink(ME)).doesNotThrowAnyException();
+        verify(links).delete(link);
+    }
+
+    @Test
+    void unlinkWithoutATokenOnlyRemovesTheLink() {
+        GithubLinkService service = service(true, "");
+        GithubLink link = new GithubLink(ME, -1L, "dev-ayse", NOW);
+        when(links.findById(ME)).thenReturn(Optional.of(link));
+
+        service.unlink(ME);
+
+        verify(links).delete(link);
+        verifyNoInteractions(github);
+    }
+
+    @Test
     void noTokenForRevocationWithoutALink() {
         UUID userId = UUID.randomUUID();
         when(links.existsById(userId)).thenReturn(false);

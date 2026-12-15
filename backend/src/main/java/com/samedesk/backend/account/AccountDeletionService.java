@@ -103,7 +103,7 @@ public class AccountDeletionService {
         sessions.findOpenRoomIds(userId).forEach(roomId -> sessionService.exit(userId, roomId));
         members.findRoomIdsByUserIdAndRole(userId, RoomRole.MEMBER).forEach(roomId -> roomService.leave(userId, roomId));
         rooms.findIdsByOwnerId(userId).forEach(roomId -> roomService.delete(userId, roomId));
-        github.unlink(userId);
+        github.removeLink(userId);
 
         entityManager.flush();
         for (String table : PERSONAL_TABLES) {
