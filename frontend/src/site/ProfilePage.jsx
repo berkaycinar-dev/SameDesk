@@ -667,6 +667,13 @@ function BadgesCard({ badges }) {
 // Her değişiklik taslağa yazılır ve üstteki kartta hemen görünür; Kaydet bu tarayıcıya yazar, Vazgeç atar.
 function ProfileEditor({ draft, onChange, badges, onSave, onCancel }) {
   const [errors, setErrors] = useState({})
+  const box = useRef(null)
+  // açılınca düzenleyici aşağıda kalır: ona kaydır, ad alanına odak (kaydırma bitmeden sayfa zıplamasın)
+  useEffect(() => {
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    box.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+    box.current?.querySelector('#profilAd')?.focus({ preventScroll: true })
+  }, [])
   const full = draft.featured.length >= LIMITS.featured
   const move = (i, step) => {
     const order = [...draft.order]
@@ -677,7 +684,7 @@ function ProfileEditor({ draft, onChange, badges, onSave, onCancel }) {
   const save = () => setErrors(onSave() ?? {})
 
   return (
-    <section className="site-card profile__card profile__editor" aria-labelledby="profilDuzenle">
+    <section ref={box} className="site-card profile__card profile__editor" aria-labelledby="profilDuzenle">
       <div className="profile__card-head">
         <h2 id="profilDuzenle">{COPY.editTitle}</h2>
         <p className="site-muted">{COPY.preview}</p>
