@@ -84,6 +84,7 @@ public class GithubTokenService {
             return Optional.empty();
         }
         Instant now = clock.instant();
+        rewriteIfStale(kept, access, now);
         Instant expires = kept.getAccessExpiresAt();
         if (expires == null || expires.minus(RENEW_BEFORE).isAfter(now)) {
             return Optional.of(access);
@@ -113,6 +114,38 @@ public class GithubTokenService {
             log.warn("github user token not renewed now user={}: {}", userId, e.getMessage());
             return expired ? Optional.empty() : Optional.of(access);
         }
+    }
+
+    /**
+     * Re-encrypts every kept token that is not yet in the current format with the current key (after the key was
+     * separated from the JWT secret or rotated), so the old key can later be removed. Values no key opens are
+     * left as they are; they are dropped on their next read. Returns how many were re-encrypted.
+     */
+    @Transactional
+    public int rewriteStale() {
+        Instant now = clock.instant();
+        int rewritten = 0;
+        for (GithubToken kept : tokens.findAll()) {
+            String access = cipher.decrypt(kept.getAccessToken(), kept.getUserId());
+            if (access != null && rewriteIfStale(kept, access, now)) {
+                rewritten++;
+            }
+        }
+        return rewritten;
+    }
+
+    private boolean rewriteIfStale(GithubToken kept, String access, Instant now) {
+        boolean refreshStale = kept.getRefreshToken() != null && !cipher.isCurrent(kept.getRefreshToken());
+        if (cipher.isCurrent(kept.getAccessToken()) && !refreshStale) {
+            return false;
+        }
+        UUID userId = kept.getUserId();
+        String refresh = kept.getRefreshToken() == null ? null : cipher.decrypt(kept.getRefreshToken(), userId);
+        // A refresh token no key opens is dropped from the row; the access token is kept until it runs out.
+        kept.replace(cipher.encrypt(access, userId), kept.getAccessExpiresAt(),
+                refresh == null ? null : cipher.encrypt(refresh, userId),
+                refresh == null ? null : kept.getRefreshExpiresAt(), now);
+        return true;
     }
 
     private void drop(GithubToken kept, String why) {

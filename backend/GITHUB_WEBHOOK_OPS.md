@@ -111,8 +111,9 @@ Bir secret sızdıysa ya da emin değilseniz hemen değiştirin. Sıra önemlidi
   ayrıştırmadan önce saklanmış ve henüz yeni anahtarla yeniden yazılmamış token'lar eski `JWT_SECRET`'tan türetilmiş
   anahtarla okunur; o token'lar geçersiz olur (kullanıcı GitHub'ı yeniden bağlar).
 - **`GITHUB_TOKEN_KEY`:** Eski değeri `GITHUB_TOKEN_KEYS_PREVIOUS`'a taşıyın, yenisini `GITHUB_TOKEN_KEY`'e girin.
-  Eski anahtarla saklanan token'lar okunmaya devam eder, yeni yazılanlar yeni anahtarla şifrelenir. Eski anahtar
-  listede kaldıkça kesinti olmaz. Eski anahtarı listeden çıkarmak, onunla kalan token'ları geçersiz kılar; puanlar
+  Eski anahtarla saklanan token'lar okunmaya devam eder, yeni yazılanlar yeni anahtarla şifrelenir. Uygulama her
+  açılışta eski anahtarla ya da eski biçimde (`v1:`) kalan token'ları güncel anahtarla yeniden yazar (log:
+  `github user tokens re-encrypted`). Bu satır göründükten sonra eski anahtar listeden çıkarılabilir. Eski anahtarı listeden çıkarmak, onunla kalan token'ları geçersiz kılar; puanlar
   ve bağlantılar silinmez, yalnızca geç kredi için yeniden bağlamak gerekir.
 
 Hiçbir secret repoya, issue'ya, PR açıklamasına, sohbet mesajına veya CI loguna yazılmaz.
