@@ -21,6 +21,11 @@ app:
     # The host's proxy puts the caller's IP here. Without it every caller would share
     # the proxy's address and one bucket.
     client-ip-header: ${RATE_LIMIT_CLIENT_IP_HEADER:X-Forwarded-For}
+    # On Render two proxies append to X-Forwarded-For: Cloudflare adds the caller, Render's balancer
+    # adds the Cloudflare edge ("<client-supplied...>, <caller>, <cloudflare edge>"). So the caller is
+    # the second from the right; anything further left is client-supplied and ignored.
+    # Check after a deploy: backend/README.md "İstek sınırı".
+    trusted-proxies: ${RATE_LIMIT_TRUSTED_PROXIES:2}
   github:
     # Fixed: stand-in accounts and the test push must never run on a server.
     dev-mode: false

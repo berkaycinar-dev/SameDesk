@@ -6,22 +6,38 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /**
  * Settings under {@code app.rate-limit} in application.yml.
  *
- * @param enabled        false turns every limit off
- * @param windowSeconds  length of one counting window
- * @param clientIpHeader header with the caller's IP behind a proxy; blank = TCP peer address
- * @param limits         request path -> allowed POST requests per client IP per window
+ * @param enabled                    false turns every limit off (per IP and per email)
+ * @param windowSeconds              length of one counting window for the per-IP limits
+ * @param clientIpHeader             header with the caller's IP behind a proxy; blank = TCP peer address
+ * @param trustedProxies             how many addresses at the end of {@code clientIpHeader} were added by
+ *                                   proxies we trust (Render: 2, Cloudflare and Render's balancer). The client
+ *                                   IP is the one that many places from the right; anything to its left came
+ *                                   from the client and is ignored
+ * @param limits                     request path -> allowed POST requests per client IP per window
+ * @param loginPerEmail              allowed login attempts per email per {@code loginPerEmailWindowSeconds},
+ *                                   whatever the IP; 0 or less = no per-email limit
+ * @param loginPerEmailWindowSeconds length of one counting window for the per-email login limit
  */
 @ConfigurationProperties(prefix = "app.rate-limit")
 public record RateLimitProperties(
         boolean enabled,
         long windowSeconds,
         String clientIpHeader,
-        Map<String, Integer> limits) {
+        int trustedProxies,
+        Map<String, Integer> limits,
+        int loginPerEmail,
+        long loginPerEmailWindowSeconds) {
 
     public RateLimitProperties {
         limits = limits == null ? Map.of() : Map.copyOf(limits);
         if (windowSeconds <= 0) {
             windowSeconds = 60;
+        }
+        if (trustedProxies < 1) {
+            trustedProxies = 1;
+        }
+        if (loginPerEmailWindowSeconds <= 0) {
+            loginPerEmailWindowSeconds = 900;
         }
     }
 }

@@ -1237,6 +1237,8 @@ components:
       description: |
         Too many requests from this IP to this endpoint (`code` is RATE_LIMITED). Wait `Retry-After`
         seconds. Default limits per minute: login 10, register 5, refresh 30, logout 30, join-by-code 10.
+        Login also has a limit per email, whatever the IP (default 10 attempts per 15 minutes); it gives
+        this same answer, for registered and unknown emails alike.
       headers:
         Retry-After:
           description: Seconds until the limit resets

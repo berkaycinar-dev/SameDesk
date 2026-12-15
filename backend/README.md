@@ -72,14 +72,27 @@ değişken yüzünden geliştirme değeri sessizce kullanılmasın. Repodaki gel
 |---|---|---|
 | `DB_POOL_SIZE` | `5` | Veritabanı bağlantı havuzu. Ücretsiz planlarda küçük kalsın |
 | `RATE_LIMIT_CLIENT_IP_HEADER` | `X-Forwarded-For` | Proxy arkasında istemci IP'sinin geldiği başlık |
+| `RATE_LIMIT_TRUSTED_PROXIES` | `2` | Bu başlığa sondan ekleme yapan güvenilir proxy sayısı (Render: Cloudflare + Render) |
 
 ### İstek sınırı (rate limit)
 
 `POST /api/v1/auth/login`, `register`, `refresh` ve `logout` uçları IP başına dakikada sınırlıdır:
 login 10, register 5, refresh 30, logout 30. Sınır aşılırsa cevap `429`, `code: RATE_LIMITED` ve
 `Retry-After` başlığıdır. Sayaç bellektedir: tek sunucu için yeterli, yeniden başlatınca sıfırlanır.
-Proxy arkasında IP `X-Forwarded-For` başlığının ilk adresinden okunur. İstemci bu başlığı
-değiştirebildiği için bu sınır kaba kuvvete karşı bir yavaşlatmadır, tam koruma değildir.
+Proxy arkasında IP `X-Forwarded-For` başlığından **sondan** sayılarak okunur: güvenilir proxy'ler
+listenin sonuna ekler, istemcinin yazdığı değerler solda kalır ve okunmaz. Render'da iki proxy var
+(Cloudflare istemciyi, Render'ın dengeleyicisi Cloudflare kenar adresini ekler), bu yüzden istemci sondan
+ikinci adrestir (`RATE_LIMIT_TRUSTED_PROXIES=2`). Başlıkta bundan az adres varsa TCP adresi kullanılır.
+Sahte `X-Forwarded-For` göndermek sınırı aşmaz.
+
+Login'de ayrıca **e-posta başına** sınır var, IP'den bağımsız: 15 dakikada 10 deneme
+(`RATE_LIMIT_LOGIN_PER_EMAIL`, `0` = kapalı). Kayıtlı ve kayıtsız e-posta aynı `429 RATE_LIMITED` cevabını
+aynı sayıda denemeden sonra alır; e-posta varlığı sızmaz. Bedeli: biri bir e-postayı bilerek 15 dakika
+kilitleyebilir.
+
+Deploy sonrası doğrulama (Render davranışı değişirse sayı yanlış kalır): login'e 11 kez, her seferinde
+farklı sahte `X-Forwarded-For` ile istek at. 11. istek `429` dönmeli. Dönmüyorsa Render başlığa
+beklenenden az ekliyor demektir; sayıyı ya da başlığı (`CF-Connecting-IP`, sayı `1`) değiştir.
 
 ### GitHub commit bonusu
 
@@ -157,7 +170,7 @@ Paketler özelliğe göre ayrılır, her özelliğin içinde katmanlar bulunur:
 com.samedesk.backend
 ├── common/
 │   ├── config/      Clock, CORS
-│   ├── ratelimit/   Auth uçlarına IP başına istek sınırı (429 RATE_LIMITED)
+│   ├── ratelimit/   Auth uçlarına IP başına, login'e e-posta başına istek sınırı (429 RATE_LIMITED)
 │   └── error/       GlobalExceptionHandler, NotFoundException, BusinessRuleException, UnauthorizedException (401)
 ├── realtime/        oda ve kişisel olay yayıncıları, STOMP yetkisi, presence ve bağlantı heartbeat'i (D)
 ├── ping/            H1 örneği: Controller → Service → DTO

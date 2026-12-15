@@ -6,16 +6,22 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.samedesk.backend.common.error.BusinessRuleException;
+import com.samedesk.backend.common.error.RateLimitedException;
 import com.samedesk.backend.common.error.UnauthorizedException;
+import com.samedesk.backend.common.ratelimit.FixedWindowRateLimiter;
+import com.samedesk.backend.common.ratelimit.LoginAttemptLimiter;
+import com.samedesk.backend.common.ratelimit.RateLimitProperties;
 import com.samedesk.backend.user.User;
 import com.samedesk.backend.user.UserRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -30,6 +36,8 @@ class AuthServiceTest {
     private final UserRepository users = mock(UserRepository.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private final TokenService tokens = mock(TokenService.class);
+    /** Per-email login limit: 3 attempts per 15 minutes. */
+    private static final int LOGIN_PER_EMAIL = 3;
     private final AuthService service;
 
     AuthServiceTest() {
@@ -37,7 +45,10 @@ class AuthServiceTest {
         when(tokens.createAccessToken(any(), anyString())).thenReturn("access-jwt");
         when(tokens.issueRefreshToken(any())).thenReturn("refresh-raw");
         when(tokens.accessTtlSeconds()).thenReturn(900L);
-        service = new AuthService(users, encoder, tokens, Clock.fixed(NOW, ZoneOffset.UTC));
+        Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
+        RateLimitProperties props = new RateLimitProperties(true, 60, "", 1, Map.of(), LOGIN_PER_EMAIL, 900);
+        LoginAttemptLimiter loginLimiter = new LoginAttemptLimiter(props, new FixedWindowRateLimiter(clock, 900));
+        service = new AuthService(users, encoder, tokens, clock, loginLimiter);
     }
 
     @Test
@@ -110,6 +121,57 @@ class AuthServiceTest {
                     .isInstanceOfSatisfying(UnauthorizedException.class,
                             e -> assertThat(e.getCode()).isEqualTo("INVALID_CREDENTIALS"));
         }
+    }
+
+    @Test
+    void loginPerEmailLimitGivesSame429ForRegisteredAndUnknownEmail() {
+        User user = new User("ada@example.com", "ada_l", "hash", NOW);
+        when(users.findByEmail("ada@example.com")).thenReturn(Optional.of(user));
+        when(users.findByEmail("ghost@example.com")).thenReturn(Optional.empty());
+        when(encoder.matches(anyString(), anyString())).thenReturn(false);
+
+        for (String email : new String[] {"ada@example.com", "ghost@example.com"}) {
+            for (int i = 0; i < LOGIN_PER_EMAIL; i++) {
+                assertThatThrownBy(() -> service.login(new LoginRequest(email, "wrong-password")))
+                        .isInstanceOf(UnauthorizedException.class);
+            }
+            assertThatThrownBy(() -> service.login(new LoginRequest(email, "wrong-password")))
+                    .isInstanceOfSatisfying(RateLimitedException.class,
+                            e -> assertThat(e.getRetryAfterSeconds()).isEqualTo(900));
+        }
+    }
+
+    @Test
+    void loginPerEmailLimitStopsEvenTheRightPasswordAndSkipsTheLookup() {
+        User user = new User("ada@example.com", "ada_l", "hash", NOW);
+        when(users.findByEmail("ada@example.com")).thenReturn(Optional.of(user));
+        when(encoder.matches("wrong-password", "hash")).thenReturn(false);
+        when(encoder.matches("password123", "hash")).thenReturn(true);
+        for (int i = 0; i < LOGIN_PER_EMAIL; i++) {
+            // Case and spaces do not make a new bucket: the email is normalized first.
+            String email = i % 2 == 0 ? " Ada@Example.com" : "ada@example.com";
+            assertThatThrownBy(() -> service.login(new LoginRequest(email, "wrong-password")))
+                    .isInstanceOf(UnauthorizedException.class);
+        }
+
+        assertThatThrownBy(() -> service.login(new LoginRequest("ADA@example.com", "password123")))
+                .isInstanceOf(RateLimitedException.class);
+        verify(users, times(LOGIN_PER_EMAIL)).findByEmail("ada@example.com");
+    }
+
+    @Test
+    void loginPerEmailLimitDoesNotTouchOtherEmails() {
+        when(users.findByEmail(anyString())).thenReturn(Optional.empty());
+        for (int i = 0; i <= LOGIN_PER_EMAIL; i++) {
+            try {
+                service.login(new LoginRequest("ghost@example.com", "wrong-password"));
+            } catch (UnauthorizedException | RateLimitedException ignored) {
+                // Filling ghost's bucket.
+            }
+        }
+
+        assertThatThrownBy(() -> service.login(new LoginRequest("other@example.com", "wrong-password")))
+                .isInstanceOf(UnauthorizedException.class);
     }
 
     @Test

@@ -17,7 +17,12 @@ class AuthRateLimitFilterTest {
     private final FixedWindowRateLimiterTest.MovableClock clock = new FixedWindowRateLimiterTest.MovableClock();
 
     private AuthRateLimitFilter filter(boolean enabled, String ipHeader) {
-        RateLimitProperties props = new RateLimitProperties(enabled, 60, ipHeader, Map.of(LOGIN, 2));
+        return filter(enabled, ipHeader, 1);
+    }
+
+    private AuthRateLimitFilter filter(boolean enabled, String ipHeader, int trustedProxies) {
+        RateLimitProperties props =
+                new RateLimitProperties(enabled, 60, ipHeader, trustedProxies, Map.of(LOGIN, 2), 0, 900);
         return new AuthRateLimitFilter(props, new FixedWindowRateLimiter(clock, 60));
     }
 
@@ -77,12 +82,62 @@ class AuthRateLimitFilterTest {
     }
 
     @Test
-    void behindProxyUsesFirstForwardedAddress() throws Exception {
-        AuthRateLimitFilter filter = filter(true, "X-Forwarded-For");
+    void behindOneProxyUsesLastForwardedAddress() {
+        AuthRateLimitFilter filter = filter(true, "X-Forwarded-For", 1);
         MockHttpServletRequest request = post(LOGIN, "10.0.0.1");
-        request.addHeader("X-Forwarded-For", " 203.0.113.7 , 10.0.0.1");
+        request.addHeader("X-Forwarded-For", " 6.6.6.6 , 203.0.113.7 ");
 
         assertThat(filter.clientIp(request)).isEqualTo("203.0.113.7");
+    }
+
+    @Test
+    void behindRenderUsesSecondAddressFromTheRight() {
+        // Render: "<client-supplied...>, <caller added by Cloudflare>, <Cloudflare edge added by Render>".
+        AuthRateLimitFilter filter = filter(true, "X-Forwarded-For", 2);
+        MockHttpServletRequest request = post(LOGIN, "10.21.157.68");
+        request.addHeader("X-Forwarded-For", "6.6.6.6, 203.0.113.7, 104.22.17.40");
+
+        assertThat(filter.clientIp(request)).isEqualTo("203.0.113.7");
+    }
+
+    @Test
+    void fakeForwardedForCannotDodgeTheLimit() throws Exception {
+        AuthRateLimitFilter filter = filter(true, "X-Forwarded-For", 2);
+        // Every request claims a new address on the left; the proxies append the real caller and the edge.
+        for (int i = 1; i <= 2; i++) {
+            MockHttpServletRequest request = post(LOGIN, "10.21.157.68");
+            request.addHeader("X-Forwarded-For", "198.51.100." + i + ", 203.0.113.7, 104.22.17.40");
+            assertThat(run(filter, request).getStatus()).isEqualTo(200);
+        }
+
+        MockHttpServletRequest third = post(LOGIN, "10.21.157.68");
+        third.addHeader("X-Forwarded-For", "1.2.3.4, 5.6.7.8, 198.51.100.99, 203.0.113.7, 104.22.17.40");
+        assertThat(run(filter, third).getStatus()).isEqualTo(429);
+
+        // A different real caller still gets in.
+        MockHttpServletRequest other = post(LOGIN, "10.21.157.68");
+        other.addHeader("X-Forwarded-For", "203.0.113.8, 104.22.17.40");
+        assertThat(run(filter, other).getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void forwardedForSplitOverSeveralHeaderLinesIsReadAsOneList() {
+        AuthRateLimitFilter filter = filter(true, "X-Forwarded-For", 2);
+        MockHttpServletRequest request = post(LOGIN, "10.0.0.1");
+        request.addHeader("X-Forwarded-For", "6.6.6.6, 203.0.113.7");
+        request.addHeader("X-Forwarded-For", "104.22.17.40");
+
+        assertThat(filter.clientIp(request)).isEqualTo("203.0.113.7");
+    }
+
+    @Test
+    void headerShorterThanTrustedProxiesFallsBackToPeerAddress() {
+        // It did not pass through all trusted proxies, so its only entry may be client-written.
+        AuthRateLimitFilter filter = filter(true, "X-Forwarded-For", 2);
+        MockHttpServletRequest request = post(LOGIN, "10.0.0.1");
+        request.addHeader("X-Forwarded-For", "6.6.6.6");
+
+        assertThat(filter.clientIp(request)).isEqualTo("10.0.0.1");
     }
 
     @Test
