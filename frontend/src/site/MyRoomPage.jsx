@@ -7,6 +7,7 @@ import { accessLabel, sceneLabel } from './access'
 import RoomStage, { FocusModeButton, FocusModeNote, ShortcutHelp } from './RoomStage'
 import { TimerArea, TimerModePicker } from './TimerModePicker'
 import { focusStateOf, stageTimerOf } from './timerMode'
+import useSharedRoomTimer from './useSharedRoomTimer'
 import Dotted from './Dotted'
 import ThemeLabel from './ThemeLabel'
 import Icon from './AvatarIcons'
@@ -375,7 +376,17 @@ export default function MyRoomPage({ room, onBrowse, waiting = false, problem = 
       </div>
     )
   }
-  return <RoomView key={room.id} room={room} {...rest} />
+  return <RoomTimers key={room.id} room={room} {...rest} />
+}
+
+// Odanın sayacı: ortak sayaçlı odada (oda ayarı; yalnız sahip yönetir, herkes aynı sayacı görür) ortak sayaç,
+// değilse kişisel sayaçlar. Ayar oda içindeyken değişirse görünüm yeniden kurulmadan sayaç değişir.
+function RoomTimers({ room, timer, stopwatch, timerMode, onTimerModeChange, subscribeLive, ...rest }) {
+  const shared = useSharedRoomTimer({ room, isOwner: room.myRole === 'OWNER', subscribe: subscribeLive, personal: timer, personalStopwatch: stopwatch })
+  if (!shared.active) {
+    return <RoomView room={room} timer={timer} stopwatch={stopwatch} timerMode={timerMode} onTimerModeChange={onTimerModeChange} {...rest} />
+  }
+  return <RoomView room={room} timer={shared.timer} stopwatch={shared.stopwatch} timerMode={shared.mode} onTimerModeChange={shared.setMode} timerReadOnly={shared.readOnly} {...rest} />
 }
 
 // Durum düğmeleri: Molada'ya basınca en yakın boş mola yerine yürürsün; zemindeki bir halkaya
@@ -609,7 +620,7 @@ function StatusMenu({ status, away, onAway, spotName, aside, children }) {
   )
 }
 
-function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, onTimerModeChange, onLeave, onDelete, onRenewCode, onSettings, onGone, focusMode, onFocusModeChange, arriving, githubDevMode = false, visit = 0 }) {
+function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, onTimerModeChange, timerReadOnly = false, onLeave, onDelete, onRenewCode, onSettings, onGone, focusMode, onFocusModeChange, arriving, githubDevMode = false, visit = 0 }) {
   const [spot, setSpot] = useState(null)
   const [spots, setSpots] = useState([])
   const [names, setNames] = useState(false)
@@ -999,7 +1010,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
               inert={tab !== 'timer'}
               aria-hidden={tab !== 'timer' || undefined}
             >
-              <TimerModePicker mode={timerMode} onPick={onTimerModeChange} />
+              <TimerModePicker mode={timerMode} onPick={onTimerModeChange} disabled={timerReadOnly} />
               {timerCard}
             </div>
             {room.race && (

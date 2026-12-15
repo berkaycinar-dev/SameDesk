@@ -1,0 +1,30 @@
+meta {
+  name: Get room shared timer
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/api/v1/rooms/{{roomId}}/timer
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("roomTimerVersion", res.body.version);
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Ortak sayaçlı odanın (sharedTimer: true) sayacı. Odayı görebilen herkes okur; özel oda üye olmayana 404.
+  Oda kişisel sayaçlıysa 409 SHARED_TIMER_OFF. Dönen version roomTimerVersion değişkenine yazılır.
+}

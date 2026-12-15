@@ -1,6 +1,6 @@
 # STOMP mesaj sözleşmesi
 
-Sürüm 11 · Sahip D · Güncel oda görünürlüğü, kişisel sayaç, heartbeat, yük doğrulaması, oda olayları MEMBER_LEFT, ROOM_DELETED, ROOM_UPDATED, MEMBER_REMOVED, kişisel oda kuyruğu (REMOVED_FROM_ROOM, INVITE_CODE_RENEWED), herkese açık oda lobisi `/topic/lobby` (ROOM_OPENED, ROOM_UPDATED, ROOM_CLOSED, ROOM_COUNTS) ve token iptali
+Sürüm 12 · Sahip D · Güncel oda görünürlüğü, kişisel sayaç (pomodoro ve kronometre), heartbeat, yük doğrulaması, oda olayları MEMBER_LEFT, ROOM_DELETED, ROOM_UPDATED, MEMBER_REMOVED, ROOM_TIMER_CHANGED (ortak oda sayacı), kişisel oda kuyruğu (REMOVED_FROM_ROOM, INVITE_CODE_RENEWED), herkese açık oda lobisi `/topic/lobby` (ROOM_OPENED, ROOM_UPDATED, ROOM_CLOSED, ROOM_COUNTS) ve token iptali
 
 ## Bağlantı ve yetki
 
@@ -115,10 +115,47 @@ Sahip odayı düzenledi (`PATCH /api/v1/rooms/{roomId}`). Aynı kanal ve zarf, i
     "theme": "cabin",
     "maxMembers": 6,
     "raceEnabled": true,
-    "commitBonusEnabled": false
+    "commitBonusEnabled": false,
+    "sharedTimer": false
   }
 }
 ```
+
+`sharedTimer` (sürüm 12): oda kişisel sayaçtan ortak sayaca (ya da tersine) geçti. `true` olunca istemci `GET /api/v1/rooms/{roomId}/timer` ile ortak sayacı okur ve `ROOM_TIMER_CHANGED` olaylarını izler; `false` olunca herkes kendi sayacına döner.
+
+### ROOM_TIMER_CHANGED
+
+Ortak sayaçlı odanın (`sharedTimer: true`) sayacı değişti. Aynı oda kanalı ve zarf; işlem bittikten sonra yayınlanır. Sayacı yalnız sahip yönetir (`POST /api/v1/rooms/{roomId}/timer/commands`); odayı görebilen herkes `GET /api/v1/rooms/{roomId}/timer` ile okur. `payload` tam bir anlık görüntüdür (`TimerStateResponse` alanları + `roomId` ve `change`): istemci `version` değeri elindekinden büyükse doğrudan uygular, küçük ya da eşitse atlar. Sürüm boşluğu ya da yeniden bağlantıda REST'ten okur.
+
+`change`: `STARTED`, `PAUSED`, `RESET` (sahibin komutu; RESET, SET_PRESET ve SET_MODE de `RESET` olur) ya da `SETTLED` (pomodoro aşaması kendiliğinden bitti ya da kronometre koşusu 240 dakika sınırında durdu; bunu sunucu ilk okumada ya da komutta fark eder). Sunucu her saniye yayın yapmaz: pomodoro aşaması `endsAt` anında bitince istemci `GET .../timer` çağırır, gelen `SETTLED` olayı odadaki herkese gider.
+
+```json
+{
+  "schemaVersion": 1,
+  "eventId": "2f6e1a9c-3b7d-4c8e-9f0a-1b2c3d4e5f60",
+  "type": "ROOM_TIMER_CHANGED",
+  "roomId": "d7aa307f-34e1-4435-bc7f-7338520b552d",
+  "occurredAt": "2026-12-15T12:00:00Z",
+  "payload": {
+    "roomId": "d7aa307f-34e1-4435-bc7f-7338520b552d",
+    "change": "STARTED",
+    "mode": "POMODORO",
+    "preset": "25-5",
+    "phase": "FOCUS",
+    "status": "RUNNING",
+    "endsAt": "2026-12-15T12:25:00Z",
+    "remainingSeconds": 1500,
+    "totalSeconds": 1500,
+    "startedAt": null,
+    "elapsedSeconds": 0,
+    "version": 3,
+    "completedFocusBlocks": 0,
+    "serverTime": "2026-12-15T12:00:00Z"
+  }
+}
+```
+
+Kronometre (`mode` `STOPWATCH`): `endsAt` boş, çalışırken `startedAt` dolu, `elapsedSeconds` `serverTime` anındaki saniye. Mola `phase` `BREAK` + `status` `PAUSED` ile görünür (süre korunur). Ortak sayaç kendisi puan vermez: herkesin odak süresi kendi oda oturumundan sayılır; site durumunu (Odakta/Molada/Masada) ortak sayaçtan türetip her zamanki gibi yazar.
 
 ### MEMBER_REMOVED ve REMOVED_FROM_ROOM
 
@@ -222,12 +259,13 @@ Komutlar mevcut REST `POST /api/v1/timer/commands` üzerinden gider. `UserEventP
     "endsAt": "2026-11-26T12:25:00Z",
     "remainingSeconds": 1500,
     "version": 1,
-    "occurredAt": "2026-11-26T12:00:00Z"
+    "occurredAt": "2026-11-26T12:00:00Z",
+    "mode": "POMODORO"
   }
 }
 ```
 
-Kişisel zarfta `roomId` yerine `userId` bulunur. Olay tipleri:
+Kişisel zarfta `roomId` yerine `userId` bulunur. `mode` (sürüm 12): `POMODORO` ya da `STOPWATCH`; kronometrede `endsAt` boştur ve `TIMER_FINISHED` gelmez. Olay tipleri:
 
 | Tip | Tetikleyen işlem |
 | --- | --- |
@@ -293,5 +331,4 @@ Frontend bağlantı yöneticisi ayrıca `node frontend/scripts/realtime-smoke.mj
 
 ## Sonraki teslimler
 
-- Ortak çalışma veya mola göstergesi, kişisel sayaç akışından ayrı oda olayı olarak ele alınır.
 - A'nın ekranlarını ortak bağlantı yöneticisine bağlama, sekme aktif/pasif bildirimi, hareket, sohbet ve kalıcı olay teslimi kendi aşamalarında ele alınır.

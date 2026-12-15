@@ -57,5 +57,5 @@ export function focusStateOf(mode, timer, stopwatch) {
 /** Telefondaki alt sayaç çubuğu için sayaç nesnesi: kronometrede geçen süre ve kronometrenin Başlat'ı. */
 export function stageTimerOf(mode, timer, stopwatch) {
   if (mode !== 'stopwatch') return timer
-  return { phase: stopwatch.onBreak ? 'break' : 'focus', running: stopwatch.running, fresh: stopwatch.fresh, toggle: stopwatch.toggle, label: t('Kronometre'), clock: formatElapsed(stopwatch.elapsed) }
+  return { phase: stopwatch.onBreak ? 'break' : 'focus', running: stopwatch.running, fresh: stopwatch.fresh, toggle: stopwatch.toggle, label: t('Kronometre'), clock: formatElapsed(stopwatch.elapsed), readOnly: stopwatch.readOnly === true }
 }

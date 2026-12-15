@@ -27,4 +27,14 @@ export default {
   'Kodu yenile': 'Renouveler le code',
   'Davet kodu yenilendi. Eski kod ve bağlantı artık çalışmaz.': 'Code d’invitation renouvelé. L’ancien code et le lien ne fonctionnent plus.',
   'Davet kodu yenilenemedi.': 'Impossible de renouveler le code d’invitation.',
+  // ortak oda sayacı (paket D)
+  'Sayaç türü geçersiz.': 'Le type de minuteur n’est pas valide.',
+  'Bu odada ortak sayaç kapalı; herkes kendi sayacını kullanıyor.': 'Le minuteur partagé est désactivé dans cette salle ; chacun utilise son propre minuteur.',
+  'Oda sayacı': 'Minuteur de la salle',
+  'Herkes kendi sayacıyla': 'Chacun son minuteur',
+  'Herkes kendi pomodorosunu ya da kronometresini kullanır.': 'Chacun utilise son propre pomodoro ou chronomètre.',
+  'Ortak sayaç': 'Minuteur partagé',
+  'Sayacı sen yönetirsin; odadaki herkes aynı sayaçla çalışır.': 'Tu gères le minuteur ; tout le monde dans la salle travaille avec le même minuteur.',
+  'Sayacı yalnız sen yönetirsin; odadaki herkes aynı sayacı görür.': 'Toi seul gères le minuteur ; tout le monde dans la salle voit le même minuteur.',
+  'Sayacı oda sahibi yönetir.': 'Le propriétaire de la salle gère le minuteur.',
 }

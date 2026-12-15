@@ -32,6 +32,8 @@ export function fromApi(r) {
     race: r.raceEnabled === true,
     // commit bonusu (yalnızca yarışla): commit'ler puan sayılır, girmek için GitHub bağlı olmalı
     commitBonus: r.commitBonusEnabled === true,
+    // ortak sayaç: sahip yönetir, odadaki herkes aynı sayacı görür (yoksa herkes kendi sayacıyla)
+    sharedTimer: r.sharedTimer === true,
   }
 }
 
@@ -112,7 +114,7 @@ export function saveRoomFilters(username, filters) {
 }
 
 /** Odayı sunucuda oluşturur (oluşturan otomatik üye olur). Dönüş: sitenin oda biçimi. */
-export async function createRoom({ name, theme, capacity, access, race = false, commitBonus = false }) {
+export async function createRoom({ name, theme, capacity, access, race = false, commitBonus = false, sharedTimer = false }) {
   const r = await api('/api/v1/rooms', {
     method: 'POST',
     body: {
@@ -123,6 +125,7 @@ export async function createRoom({ name, theme, capacity, access, race = false, 
       raceEnabled: race === true,
       // kuranın GitHub'ı bağlı değilse sunucu GITHUB_NOT_LINKED (409) der
       commitBonusEnabled: race === true && commitBonus === true,
+      sharedTimer: sharedTimer === true,
     },
   })
   return fromApi(r)
@@ -135,6 +138,19 @@ export async function createRoom({ name, theme, capacity, access, race = false, 
 export async function updateRoom(roomId, patch) {
   return fromApi(await api(`/api/v1/rooms/${roomId}`, { method: 'PATCH', body: patch }))
 }
+
+/** Ortak oda sayacı (sözleşme: TimerStateResponse). Ortak sayacı kapalı odada ApiError SHARED_TIMER_OFF (409). */
+export const fetchRoomTimer = (roomId) => api(`/api/v1/rooms/${roomId}/timer`)
+
+/**
+ * Ortak sayaca komut (yalnız sahip): { type, expectedVersion, preset?, mode? }. Her basış yeni commandId.
+ * Hata: ApiError (NOT_ROOM_OWNER, SHARED_TIMER_OFF, STALE_VERSION, INVALID_TIMER_TRANSITION).
+ */
+export const sendRoomTimerCommand = (roomId, { type, expectedVersion, preset = null, mode = null }) =>
+  api(`/api/v1/rooms/${roomId}/timer/commands`, {
+    method: 'POST',
+    body: { commandId: crypto.randomUUID(), expectedVersion, type, preset, mode },
+  })
 
 /** Sahip, davetli odanın bir üyesini çıkarır. Çıkarılanın oturumu kapanır. */
 export const removeMember = (roomId, userId) => api(`/api/v1/rooms/${roomId}/members/${userId}`, { method: 'DELETE' })

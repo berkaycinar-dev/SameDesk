@@ -27,4 +27,14 @@ export default {
   'Kodu yenile': 'Renovar código',
   'Davet kodu yenilendi. Eski kod ve bağlantı artık çalışmaz.': 'Código de invitación renovado. El código y el enlace anteriores ya no funcionan.',
   'Davet kodu yenilenemedi.': 'No se pudo renovar el código de invitación.',
+  // ortak oda sayacı (paket D)
+  'Sayaç türü geçersiz.': 'El tipo de temporizador no es válido.',
+  'Bu odada ortak sayaç kapalı; herkes kendi sayacını kullanıyor.': 'El temporizador compartido está desactivado en esta sala; cada uno usa el suyo.',
+  'Oda sayacı': 'Temporizador de la sala',
+  'Herkes kendi sayacıyla': 'Cada uno con su temporizador',
+  'Herkes kendi pomodorosunu ya da kronometresini kullanır.': 'Cada uno usa su propio pomodoro o cronómetro.',
+  'Ortak sayaç': 'Temporizador compartido',
+  'Sayacı sen yönetirsin; odadaki herkes aynı sayaçla çalışır.': 'Tú manejas el temporizador; todos en la sala trabajan con el mismo temporizador.',
+  'Sayacı yalnız sen yönetirsin; odadaki herkes aynı sayacı görür.': 'Solo tú manejas el temporizador; todos en la sala ven el mismo temporizador.',
+  'Sayacı oda sahibi yönetir.': 'El dueño de la sala maneja el temporizador.',
 }

@@ -10,7 +10,11 @@ import org.springframework.data.repository.query.Param;
 
 public interface TimerCommandRepository extends JpaRepository<TimerCommand, UUID> {
 
-    Optional<TimerCommand> findByUserIdAndCommandId(UUID userId, UUID commandId);
+    /** A command for the person's own timer (room_id is null). */
+    Optional<TimerCommand> findByUserIdAndCommandIdAndRoomIdIsNull(UUID userId, UUID commandId);
+
+    /** A command for a room's shared timer. */
+    Optional<TimerCommand> findByRoomIdAndCommandId(UUID roomId, UUID commandId);
 
     /** @return how many remembered commands were deleted */
     @Modifying

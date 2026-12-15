@@ -4760,6 +4760,15 @@ p.account__saved {
   color: var(--muted);
 }
 
+/* ortak oda sayacı, sahip olmayan: düğmenin yerinde aynı yükseklikte kısa not */
+.timer-card__readonly {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  margin: 0;
+  text-align: center;
+}
+
 /* bugünkü sayıma eklenen dakikalar: sayının yanında yükselip söner */
 .timer-card__stats {
   position: relative;

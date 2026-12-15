@@ -24,17 +24,17 @@ const StopwatchIcon = () => (
   </svg>
 )
 
-/** Yan yana iki kutu: Pomodoro / Kronometre. */
-export function TimerModePicker({ mode, onPick }) {
+/** Yan yana iki kutu: Pomodoro / Kronometre. disabled: ortak sayaçta sahip değilsen tür seçilemez. */
+export function TimerModePicker({ mode, onPick, disabled = false }) {
   return (
     <div className="timer-mode" role="group" aria-label={MODE_COPY.group}>
-      <button type="button" className="timer-mode__opt" aria-pressed={mode === 'pomodoro'} onClick={() => onPick('pomodoro')}>
+      <button type="button" className="timer-mode__opt" aria-pressed={mode === 'pomodoro'} disabled={disabled} onClick={() => onPick('pomodoro')}>
         <PomodoroIcon />
         <span className="timer-mode__text">
           <span className="timer-mode__name">{MODE_COPY.pomodoro}</span>
         </span>
       </button>
-      <button type="button" className="timer-mode__opt" aria-pressed={mode === 'stopwatch'} onClick={() => onPick('stopwatch')}>
+      <button type="button" className="timer-mode__opt" aria-pressed={mode === 'stopwatch'} disabled={disabled} onClick={() => onPick('stopwatch')}>
         <StopwatchIcon />
         <span className="timer-mode__text">
           <span className="timer-mode__name">{MODE_COPY.stopwatch}</span>
@@ -44,11 +44,15 @@ export function TimerModePicker({ mode, onPick }) {
   )
 }
 
-/** Seçili türün kartı: pomodoro sayacı ya da kronometre. compact: odak modunda yalnızca halka ve tek eylem. */
+/**
+ * Seçili türün kartı: pomodoro sayacı ya da kronometre. compact: odak modunda yalnızca halka ve tek eylem.
+ * Ortak oda sayacında (timer.shared) başlık "Ortak sayaç"; sahip değilsen (readOnly) düğmeler yerine not çıkar.
+ */
 export function TimerArea({ mode, timer, stopwatch, compact = false, hints = false }) {
+  const shared = timer.shared === true
   return mode === 'stopwatch' ? (
-    <StopwatchCard stopwatch={stopwatch} stats={timer.stats} compact={compact} />
+    <StopwatchCard stopwatch={stopwatch} stats={timer.stats} compact={compact} title={shared ? t('Ortak sayaç') : undefined} readOnly={stopwatch.readOnly === true} />
   ) : (
-    <TimerCard timer={timer} title={t('Odak sayacı')} compact={compact} hints={hints} />
+    <TimerCard timer={timer} title={shared ? t('Ortak sayaç') : t('Odak sayacı')} compact={compact} hints={hints} readOnly={timer.readOnly === true} />
   )
 }

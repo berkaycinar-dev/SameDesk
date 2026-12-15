@@ -1,0 +1,42 @@
+meta {
+  name: Set mode (stopwatch)
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/v1/timer/commands
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "commandId": "{{$guid}}",
+    "expectedVersion": {{timerVersion}},
+    "type": "SET_MODE",
+    "mode": "STOPWATCH"
+  }
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("timerVersion", res.body.version);
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.mode: eq STOPWATCH
+  res.body.status: eq IDLE
+}
+
+docs {
+  Sayacı kronometreye (STOPWATCH) ya da pomodoroya (POMODORO) çevirir; sayaç IDLE'a döner.
+  Kronometrede START/PAUSE/RESUME aynı, SKIP molaya çıkar (süre korunur), moladan SKIP ya da RESUME devam ettirir.
+  Geçen süre: elapsedSeconds (serverTime anına göre), çalışırken startedAt. Mode olmadan 409 INVALID_TIMER_MODE.
+}

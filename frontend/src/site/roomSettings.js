@@ -17,7 +17,7 @@ export function roomThemeOf(r, themes) {
 
 /**
  * Ayar formundan PATCH gövdesi: yalnız değişen alanlar. room: sitenin oda biçimi; form: { name, theme,
- * capacity, race, commitBonus }. Ad kırpılır; yarış kapalıyken commit bonusu da kapalı gönderilir.
+ * capacity, race, commitBonus, sharedTimer }. Ad kırpılır; yarış kapalıyken commit bonusu da kapalı gönderilir.
  * Değişiklik yoksa boş nesne.
  */
 export function settingsPatch(room, form) {
@@ -30,6 +30,7 @@ export function settingsPatch(room, form) {
   const bonus = race && form.commitBonus === true
   if (race !== (room.race === true)) patch.raceEnabled = race
   if (bonus !== (room.commitBonus === true)) patch.commitBonusEnabled = bonus
+  if (typeof form.sharedTimer === 'boolean' && form.sharedTimer !== (room.sharedTimer === true)) patch.sharedTimer = form.sharedTimer
   return patch
 }
 

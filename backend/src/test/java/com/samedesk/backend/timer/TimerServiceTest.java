@@ -162,7 +162,7 @@ class TimerServiceTest {
         TimerCommand done = new TimerCommand(commandId, TimerCommandType.START, after, NOW.minusSeconds(2));
 
         TimerState current = stubState(TimerState.idle(ME));
-        when(commands.findByUserIdAndCommandId(ME, commandId)).thenReturn(Optional.of(done));
+        when(commands.findByUserIdAndCommandIdAndRoomIdIsNull(ME, commandId)).thenReturn(Optional.of(done));
 
         TimerStateResponse res = service.execute(ME,
                 new TimerCommandRequest(commandId, 0L, TimerCommandType.START, null));
@@ -262,7 +262,7 @@ class TimerServiceTest {
         after.apply(TimerCommandType.START, null, NOW.minusSeconds(2));
         UUID commandId = UUID.randomUUID();
         stubState(TimerState.idle(ME));
-        when(commands.findByUserIdAndCommandId(ME, commandId))
+        when(commands.findByUserIdAndCommandIdAndRoomIdIsNull(ME, commandId))
                 .thenReturn(Optional.of(new TimerCommand(commandId, TimerCommandType.START, after, NOW)));
 
         service.execute(ME, new TimerCommandRequest(commandId, 0L, TimerCommandType.START, null));

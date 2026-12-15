@@ -93,9 +93,12 @@ function StageBar({ timer, away }) {
       {/* label / clock: sayaç dışı bir süre (kronometre) kendi etiketini ve saatini verir */}
       <span className="stage-bar__phase">{timer.label ?? (isFocus ? t('Odak') : t('Mola'))}</span>
       <span className="stage-bar__clock">{timer.clock ?? formatClock(timer.remaining)}</span>
-      <button type="button" className="site-btn site-btn--primary stage-bar__toggle" onClick={timer.toggle} aria-keyshortcuts="Space">
-        {timer.running ? t('Duraklat') : timer.fresh ? t('Başlat') : t('Devam et')}
-      </button>
+      {/* ortak oda sayacını yalnız sahip yönetir: ötekilerde düğme yok */}
+      {!timer.readOnly && (
+        <button type="button" className="site-btn site-btn--primary stage-bar__toggle" onClick={timer.toggle} aria-keyshortcuts="Space">
+          {timer.running ? t('Duraklat') : timer.fresh ? t('Başlat') : t('Devam et')}
+        </button>
+      )}
     </div>
   )
 }

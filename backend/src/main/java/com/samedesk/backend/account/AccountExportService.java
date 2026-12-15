@@ -72,7 +72,8 @@ public class AccountExportService {
                        commit_points, updated_at
                 from room_race_scores where user_id = ? order by period_start, room_id""", userId));
         out.put("timer", rows("""
-                select preset, phase, status, ends_at, remaining_seconds, completed_focus_blocks, updated_at
+                select mode, preset, phase, status, ends_at, remaining_seconds, started_at, elapsed_seconds,
+                       completed_focus_blocks, updated_at
                 from timer_states where user_id = ?""", userId).stream().findFirst().orElse(null));
         out.put("github", rows("""
                 select github_user_id, login, linked_at from github_links where user_id = ?""", userId)

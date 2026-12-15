@@ -1,0 +1,39 @@
+meta {
+  name: Start room shared timer (owner)
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/v1/rooms/{{roomId}}/timer/commands
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "commandId": "{{$guid}}",
+    "expectedVersion": {{roomTimerVersion}},
+    "type": "START"
+  }
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("roomTimerVersion", res.body.version);
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq RUNNING
+}
+
+docs {
+  Ortak sayacı yalnız oda sahibi yönetir (başkası 409 NOT_ROOM_OWNER). Komutlar kişisel sayaçla aynı
+  (START, PAUSE, RESUME, SKIP, RESET, SET_PRESET, SET_MODE). Odadakilere ROOM_TIMER_CHANGED gider.
+}

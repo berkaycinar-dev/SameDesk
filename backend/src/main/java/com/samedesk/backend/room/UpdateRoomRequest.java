@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Size;
  * is. description: an empty or blank text removes it. maxMembers may not go below the people already in the room
  * (409 CAPACITY_BELOW_MEMBERS). commitBonusEnabled is kept only with the race; turning it on needs the owner's
  * linked GitHub (409 GITHUB_NOT_LINKED). Visibility does not change (a private room keeps its members and code).
+ * sharedTimer switches between everyone's own timer (false) and one shared timer driven by the owner (true).
  */
 public record UpdateRoomRequest(
         @Size(max = 60) String name,
@@ -17,5 +18,12 @@ public record UpdateRoomRequest(
         @Pattern(regexp = RoomTheme.PATTERN, message = "unknown theme") String theme,
         @Min(2) @Max(10) Integer maxMembers,
         Boolean raceEnabled,
-        Boolean commitBonusEnabled) {
+        Boolean commitBonusEnabled,
+        Boolean sharedTimer) {
+
+    /** Without the timer choice (older clients, tests). */
+    public UpdateRoomRequest(String name, String description, String theme, Integer maxMembers, Boolean raceEnabled,
+                             Boolean commitBonusEnabled) {
+        this(name, description, theme, maxMembers, raceEnabled, commitBonusEnabled, null);
+    }
 }

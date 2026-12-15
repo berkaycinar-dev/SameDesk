@@ -358,6 +358,8 @@ const SETTINGS_COPY = {
   get capacityNote() { return t('Odadaki kişi sayısının altına inemez.') },
   get race() { return t('Puan yarışı') },
   get commitBonus() { return t('Commit bonusu (GitHub)') },
+  get sharedTimer() { return t('Ortak sayaç') },
+  get sharedTimerNote() { return t('Sayacı yalnız sen yönetirsin; odadaki herkes aynı sayacı görür.') },
   get members() { return t('Üyeler') },
   get noMembers() { return t('Henüz başka üye yok.') },
   get remove() { return t('Çıkar') },
@@ -370,7 +372,7 @@ const SETTINGS_COPY = {
 }
 
 /**
- * Oda ayarları (yalnızca sahip): ad, tema, kapasite, yarış ve commit bonusu; davetli odada üyeler ve "Çıkar".
+ * Oda ayarları (yalnızca sahip): ad, tema, kapasite, ortak sayaç, yarış ve commit bonusu; davetli odada üyeler ve "Çıkar".
  * room: sitenin oda biçimi | null (kapalı). themes: [[anahtar, { label }]] (LISTED_THEMES).
  * onSave(patch): Promise<hata metni | null>. loadMembers(): Promise<[{ userId, username, role }]>.
  * onRemoveMember(member): Promise<hata metni | null>. Üye çıkarma iki aşamalı (Çıkar → Emin misin?).
@@ -404,6 +406,7 @@ export function RoomSettingsDialog({ room, onClose, ...rest }) {
 function SettingsForm({ room, themes, minCapacity, maxCapacity, onClose, onSave, loadMembers, onRemoveMember, toPatch, busyRef, armedRef }) {
   const [form, setForm] = useState(() => ({
     name: room.name, theme: room.theme, capacity: room.capacity, race: room.race === true, commitBonus: room.commitBonus === true,
+    sharedTimer: room.sharedTimer === true,
   }))
   const [busy, setBusyState] = useState(false)
   const [error, setError] = useState('')
@@ -491,6 +494,13 @@ function SettingsForm({ room, themes, minCapacity, maxCapacity, onClose, onSave,
           {SETTINGS_COPY.capacityNote}
         </span>
       </label>
+      <label className="room-settings__check">
+        <input type="checkbox" checked={form.sharedTimer} onChange={(e) => set('sharedTimer', e.target.checked)} aria-describedby="roomSettingsSharedTimer" />
+        {SETTINGS_COPY.sharedTimer}
+      </label>
+      <span id="roomSettingsSharedTimer" className="site-muted room-settings__note">
+        {SETTINGS_COPY.sharedTimerNote}
+      </span>
       <label className="room-settings__check">
         <input type="checkbox" checked={form.race} onChange={(e) => set('race', e.target.checked)} />
         {SETTINGS_COPY.race}
