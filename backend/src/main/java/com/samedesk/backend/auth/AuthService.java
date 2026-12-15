@@ -2,6 +2,7 @@ package com.samedesk.backend.auth;
 
 import com.samedesk.backend.common.error.BusinessRuleException;
 import com.samedesk.backend.common.error.UnauthorizedException;
+import com.samedesk.backend.common.ratelimit.LoginAttemptLimiter;
 import com.samedesk.backend.user.User;
 import com.samedesk.backend.user.UserRepository;
 import com.samedesk.backend.user.UserResponse;
@@ -25,14 +26,17 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokens;
     private final Clock clock;
+    private final LoginAttemptLimiter loginLimiter;
     /** Hash of a throw-away password. Login compares against it when the email is unknown, so timing stays similar. */
     private final String dummyHash;
 
-    public AuthService(UserRepository users, PasswordEncoder passwordEncoder, TokenService tokens, Clock clock) {
+    public AuthService(UserRepository users, PasswordEncoder passwordEncoder, TokenService tokens, Clock clock,
+            LoginAttemptLimiter loginLimiter) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.tokens = tokens;
         this.clock = clock;
+        this.loginLimiter = loginLimiter;
         this.dummyHash = passwordEncoder.encode("not-a-real-password");
     }
 
@@ -66,7 +70,11 @@ public class AuthService {
 
     @Transactional
     public AuthResponse login(LoginRequest request) {
-        User user = users.findByEmail(normalizeEmail(request.email())).orElse(null);
+        String email = normalizeEmail(request.email());
+        // Per-email limit, independent of the IP. Checked before the lookup, so a registered and an
+        // unknown email both get the same 429 after the same number of attempts.
+        loginLimiter.check(email);
+        User user = users.findByEmail(email).orElse(null);
         String hash = user != null ? user.getPasswordHash() : dummyHash;
         boolean matches = passwordEncoder.matches(request.password(), hash);
         if (user == null || !matches) {
