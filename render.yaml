@@ -27,6 +27,7 @@ services:
       # Render makes a random value once and keeps it.
       - key: JWT_SECRET
         generateValue: true
+      # The site's address is in four values below; moving to another domain: docs/domain-gecisi.md.
       - key: CORS_ORIGINS
         value: https://samedesk.vercel.app
       # GitHub commit bonus (optional; see backend/README.md). Secrets are typed into Render, never here.
@@ -47,6 +48,14 @@ services:
         generateValue: true
       - key: GITHUB_CALLBACK_URL
         value: https://samedesk.vercel.app/github-baglandi
+      # Sign in with Google (optional; docs/google-giris-kurulum.md). Off while the id or secret is empty. The return
+      # page has a localhost default, so it must be set here.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        value: https://samedesk.vercel.app/google-giris
       # E-mail (password reset, verification). Without MAIL_PROVIDER=resend and the key, e-mail stays off and
       # those features answer 503 MAIL_DISABLED. The key is typed into Render, never here.
       - key: MAIL_PROVIDER
