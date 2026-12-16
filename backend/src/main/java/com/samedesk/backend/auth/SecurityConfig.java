@@ -1,5 +1,6 @@
 package com.samedesk.backend.auth;
 
+import com.samedesk.backend.common.web.RequestPaths;
 import jakarta.servlet.DispatcherType;
 import java.nio.charset.StandardCharsets;
 import org.springframework.context.annotation.Bean;
@@ -78,7 +79,7 @@ public class SecurityConfig {
      */
     private BearerTokenResolver metricsAwareBearerTokenResolver() {
         DefaultBearerTokenResolver delegate = new DefaultBearerTokenResolver();
-        return request -> "/actuator/prometheus".equals(request.getRequestURI()) ? null : delegate.resolve(request);
+        return request -> "/actuator/prometheus".equals(RequestPaths.of(request)) ? null : delegate.resolve(request);
     }
 
     @Bean

@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -39,6 +40,12 @@ class StompRoomAccess implements ChannelInterceptor {
 
     /** Above this many entries, expired ones are dropped when a new one is added. */
     private static final int MAX_CACHED = 5000;
+    /**
+     * Subscriptions one connection may have open (the site uses about six) and connections one person may have open
+     * (tabs and devices). Each costs memory on the server; the write limits do not cover WebSocket frames.
+     */
+    static final int MAX_SUBSCRIPTIONS = 50;
+    static final int MAX_CONNECTIONS_PER_USER = 20;
     /** The lobby: public room events for every signed-in user (nothing private is ever sent on it). */
     static final String LOBBY_DESTINATION = "/topic/lobby";
     private static final String ROOM_PREFIX = "/topic/rooms/";
@@ -52,6 +59,8 @@ class StompRoomAccess implements ChannelInterceptor {
     private final AuthSessionService authSessions;
     private final Clock clock;
     private final ConcurrentMap<String, SessionIdentity> sessions = new ConcurrentHashMap<>();
+    /** Open subscription ids per connection, for {@link #MAX_SUBSCRIPTIONS}. */
+    private final ConcurrentMap<String, Set<String>> subscriptions = new ConcurrentHashMap<>();
     /**
      * Who may receive which room, kept briefly (R35). Every outgoing message asks for each receiving session; a
      * presence snapshot goes out every 2 seconds, so without this each delivery cost two database queries. Only
@@ -101,14 +110,32 @@ class StompRoomAccess implements ChannelInterceptor {
                         && !mayReceiveRoom(identity, frame.getDestination())) {
                     throw new AccessDeniedException("FORBIDDEN");
                 }
+                countSubscription(frame);
             }
-            case UNSUBSCRIBE -> requireIdentity(frame.getSessionId());
+            case UNSUBSCRIBE -> {
+                requireIdentity(frame.getSessionId());
+                Set<String> open = subscriptions.get(frame.getSessionId());
+                if (open != null && frame.getSubscriptionId() != null) {
+                    open.remove(frame.getSubscriptionId());
+                }
+            }
             default -> {
                 requireIdentity(frame.getSessionId());
                 throw new AccessDeniedException("FORBIDDEN");
             }
         }
         return message;
+    }
+
+    private void countSubscription(StompHeaderAccessor frame) {
+        if (frame.getSubscriptionId() == null) {
+            return; // the broker ignores a subscription without an id
+        }
+        Set<String> open = subscriptions.computeIfAbsent(frame.getSessionId(), id -> ConcurrentHashMap.newKeySet());
+        open.add(frame.getSubscriptionId());
+        if (open.size() > MAX_SUBSCRIPTIONS) {
+            throw new AccessDeniedException("FORBIDDEN");
+        }
     }
 
     private void connect(StompHeaderAccessor frame) {
@@ -135,6 +162,12 @@ class StompRoomAccess implements ChannelInterceptor {
         if (sessionId == null || !identity.expiresAt().isAfter(clock.instant())
                 || sessions.putIfAbsent(sessionId, identity) != null) {
             throw unauthenticated();
+        }
+        // Counted after adding, so connections opened at the same moment cannot all pass.
+        if (sessions.values().stream().filter(s -> s.userId().equals(identity.userId())).count()
+                > MAX_CONNECTIONS_PER_USER) {
+            sessions.remove(sessionId);
+            throw new AccessDeniedException("FORBIDDEN");
         }
         frame.setUser(identity);
     }
@@ -238,6 +271,7 @@ class StompRoomAccess implements ChannelInterceptor {
     @EventListener
     void disconnected(SessionDisconnectEvent event) {
         sessions.remove(event.getSessionId());
+        subscriptions.remove(event.getSessionId());
     }
 
     private static BadCredentialsException unauthenticated() {

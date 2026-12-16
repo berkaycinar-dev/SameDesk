@@ -118,6 +118,7 @@ class PasswordServiceTest {
         assertThat(ada.isEmailVerified()).as("the link reached the mailbox").isTrue();
         verify(tokens).signOutEverywhere(ada.getId());
         verify(links).useUpOpen(ada.getId(), AccountTokenPurpose.PASSWORD_RESET);
+        verify(links).useUpOpen(ada.getId(), AccountTokenPurpose.EMAIL_CHANGE);
         verify(mailer).sendAfterCommit(any());
     }
 

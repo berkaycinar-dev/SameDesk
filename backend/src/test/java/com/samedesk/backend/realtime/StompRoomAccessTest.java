@@ -246,6 +246,52 @@ class StompRoomAccessTest {
         assertThat(access.authorizeDelivery(timerEvent(SESSION_ID, "/user/queue/notifications"))).isNull();
     }
 
+    @Test
+    void oneConnectionMayHoldOnlySoManySubscriptions() {
+        for (int i = 0; i < StompRoomAccess.MAX_SUBSCRIPTIONS; i++) {
+            subscribe("/topic/lobby", "sub-" + i);
+        }
+        assertThatThrownBy(() -> subscribe("/topic/lobby", "one-more")).isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void endedAndRepeatedSubscriptionsDoNotAddUp() {
+        for (int i = 0; i < StompRoomAccess.MAX_SUBSCRIPTIONS * 3; i++) {
+            subscribe("/topic/lobby", "sub-" + i);
+            subscribe("/topic/lobby", "sub-" + i);
+            StompHeaderAccessor end = StompHeaderAccessor.create(StompCommand.UNSUBSCRIBE);
+            end.setSessionId(SESSION_ID);
+            end.setSubscriptionId("sub-" + i);
+            access.preSend(MessageBuilder.createMessage(new byte[0], end.getMessageHeaders()), null);
+        }
+    }
+
+    @Test
+    void onePersonMayHoldOnlySoManyConnections() {
+        // One is open already (subscribeAsMember).
+        for (int i = 1; i < StompRoomAccess.MAX_CONNECTIONS_PER_USER; i++) {
+            connect("connection-" + i);
+        }
+        assertThatThrownBy(() -> connect("one-more")).isInstanceOf(AccessDeniedException.class);
+        assertThat(access.connectionCount()).isEqualTo(StompRoomAccess.MAX_CONNECTIONS_PER_USER);
+    }
+
+    private void connect(String sessionId) {
+        StompHeaderAccessor frame = StompHeaderAccessor.create(StompCommand.CONNECT);
+        frame.setSessionId(sessionId);
+        frame.setNativeHeader("Authorization", "Bearer test-token");
+        frame.setLeaveMutable(true);
+        access.preSend(MessageBuilder.createMessage(new byte[0], frame.getMessageHeaders()), null);
+    }
+
+    private void subscribe(String destination, String id) {
+        StompHeaderAccessor frame = StompHeaderAccessor.create(StompCommand.SUBSCRIBE);
+        frame.setSessionId(SESSION_ID);
+        frame.setSubscriptionId(id);
+        frame.setDestination(destination);
+        access.preSend(MessageBuilder.createMessage(new byte[0], frame.getMessageHeaders()), null);
+    }
+
     private void subscribe(String destination) {
         StompHeaderAccessor frame = StompHeaderAccessor.create(StompCommand.SUBSCRIBE);
         frame.setSessionId(SESSION_ID);

@@ -1,5 +1,6 @@
 package com.samedesk.backend.common.observability;
 
+import com.samedesk.backend.common.web.RequestPaths;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -27,7 +28,7 @@ public class MetricsAccessFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !PATH.equals(request.getRequestURI());
+        return !PATH.equals(RequestPaths.of(request));
     }
 
     @Override

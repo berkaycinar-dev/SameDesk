@@ -94,6 +94,8 @@ Heartbeat dakikada yaklaşık 4 istektir, normal kullanım bunun çok altında k
 mesajları (istemci yalnız kendi kişisel ve oda kanallarına abone olur, uygulama hedeflerine yayın yapamaz) ve
 okuma uçları; istisnalar herkese açık `GET users/username-availability` (IP başına 30) ve `GET users/me/export` (5), `app.rate-limit.read-limits`.
 E-posta bağlantısı gönderen istekler ayrıca adres başına saatte 3 ile sınırlıdır (`app.account.mails-per-email-per-hour`).
+Yollar çözülmüş hâliyle karşılaştırılır (`/auth/%6Cogin` de `login` sayılır) ve `HEAD`, `GET` gibi sayılır; metrik
+token'ı denetimi de aynı yolu kullanır (`RequestPaths`).
 Sınır aşılırsa cevap `429`, `code: RATE_LIMITED` ve
 `Retry-After` başlığıdır.
 
@@ -127,8 +129,9 @@ beklenenden az ekliyor demektir; sayıyı ya da başlığı (`CF-Connecting-IP`,
 
 Metin alanlarının üst sınırı var: e-posta 254, giriş şifresi 128 (kayıtta 8-72), refresh token 128, davet kodu 32,
 sayaç `preset` 20. Aşılırsa 400 `VALIDATION_ERROR`. GitHub webhook gövdesi en çok 5 MB'tır (`app.github.webhook-max-bytes`);
-fazlası imza denetiminden önce 413 alır ve bellekte 5 MB'tan fazlası okunmaz. Tomcat'in JSON gövdesi için genel
-bir boyut sınırı yoktur; avatar gibi serbest gövdeler yalnız alan sayısı ve uzunluğuyla (`AvatarRules`) sınırlıdır.
+fazlası imza denetiminden önce 413 alır ve bellekte 5 MB'tan fazlası okunmaz. Diğer bütün `/api`
+istek gövdeleri en çok 128 KB'tır (`app.http.max-body-bytes`, `BodyLimitFilter`): uzunluğu bildirilen gövde okunmadan,
+parça parça gönderilen gövde sınırı geçtiği anda 413 `PAYLOAD_TOO_LARGE` alır.
 
 ### E-posta
 
@@ -272,7 +275,7 @@ Uygulamanın canlı olması ve veritabanıyla istek karşılamaya hazır olması
 
 50 kişilik gerçek zamanlı bağlantı testi, bellek/CPU sınırları olan geçici Docker ortamını tek komutla kurar ve kaynak kullanım raporu üretir: [CAPACITY_TEST.md](CAPACITY_TEST.md).
 
-STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan eder (`app.websocket.heartbeat-ms`). İstemci de heartbeat desteğini ilan etmelidir; `0,0` kullanan istemcilerde bu kontrol devreye girmez. Bu, REST oda oturumunun heartbeat'inden ayrıdır ve kullanıcının çalışma/puan durumunu değiştirmez. Her giden mesajda alıcının odaya erişimi için veritabanına gidilmez: olumlu sonuç `app.websocket.access-cache-seconds` (10 sn) hatırlanır, üyelik değişince (`MEMBER_LEFT`, `ROOM_DELETED`) oda için silinir (R35). Bağlantı ayrıntıları ve frontend yeniden bağlantı adımları: [STOMP sözleşmesi](../contracts/stomp-messages.md#bağlantı-sağlığı-ve-yeniden-bağlantı).
+STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan eder (`app.websocket.heartbeat-ms`). İstemci de heartbeat desteğini ilan etmelidir; `0,0` kullanan istemcilerde bu kontrol devreye girmez. Bu, REST oda oturumunun heartbeat'inden ayrıdır ve kullanıcının çalışma/puan durumunu değiştirmez. Her giden mesajda alıcının odaya erişimi için veritabanına gidilmez: olumlu sonuç `app.websocket.access-cache-seconds` (10 sn) hatırlanır, üyelik değişince (`MEMBER_LEFT`, `ROOM_DELETED`) oda için silinir (R35). Bir bağlantı en çok 50 abonelik, bir kişi en çok 20 açık bağlantı tutabilir (`StompRoomAccess`); fazlası `FORBIDDEN` alır. Bağlantı ayrıntıları ve frontend yeniden bağlantı adımları: [STOMP sözleşmesi](../contracts/stomp-messages.md#bağlantı-sağlığı-ve-yeniden-bağlantı).
 
 | Test | Ne kontrol eder | Gerekenler |
 |---|---|---|
