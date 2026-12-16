@@ -36,6 +36,9 @@ import {
   loadRoomsCache,
   recordJoin,
   removeMember,
+  banMember,
+  roomBans,
+  unbanMember,
   renewInviteCode,
   saveRoomsCache,
   setRoomStatus,
@@ -104,7 +107,7 @@ const GITHUB_APP_NOT_INSTALLED = 'GITHUB_APP_NOT_INSTALLED'
 // Sunucuda GitHub bağlama kapalı (ortam değişkenleri girilmemiş): bağlanılamaz, commit bonuslu oda kurulamaz.
 const GITHUB_NOT_CONFIGURED = 'GITHUB_NOT_CONFIGURED'
 // Odaya girişin reddi: Lobi'den, davet koduyla ve hatırlanan odaya otomatik girişte aynı not.
-const ENTER_COPY = { get full() { return t('Oda dolu.') }, get notFound() { return t('Oda bulunamadı ya da davet kodu yanlış.') }, get badCode() { return t('Bu kodla bir oda bulunamadı. Kodu kontrol et.') }, get gone() { return t('Bu oda artık yok.') }, get failed() { return t('Odaya girilemedi.') } }
+const ENTER_COPY = { get banned() { return t('Oda sahibi seni bu odadan banladı; banı kaldırana kadar giremezsin.') }, get full() { return t('Oda dolu.') }, get notFound() { return t('Oda bulunamadı ya da davet kodu yanlış.') }, get badCode() { return t('Bu kodla bir oda bulunamadı. Kodu kontrol et.') }, get gone() { return t('Bu oda artık yok.') }, get failed() { return t('Odaya girilemedi.') } }
 const GITHUB_SITE_COPY = {
   get enterBlocked() { return t('Bu odaya girmek için önce GitHub hesabını bağla.') },
   get createBlocked() { return t('Commit bonuslu oda kurmak için önce GitHub hesabını bağla.') },
@@ -618,7 +621,26 @@ export default function Site() {
   const bounceToLobby = useEffectEvent((code) => {
     setCurrentId(null)
     go('lobi', { force: true })
-    say(code === 'ROOM_FULL' ? ENTER_COPY.full : ENTER_COPY.gone, 'warn')
+    say(code === 'ROOM_FULL' ? ENTER_COPY.full : code === 'BANNED_FROM_ROOM' ? ENTER_COPY.banned : ENTER_COPY.gone, 'warn')
+  })
+  // Oda sahibi seni attı ya da banladı (canlı REMOVED_FROM_ROOM ya da sinyalin 409 REMOVED_FROM_ROOM'u):
+  // davetli odada üyelik gittiği için oda listeden çıkar; açık oda listede kalır (atılan yeniden girebilir,
+  // banlıysa geçmişten de çıkar). İçindeysen Lobi'ye dönülür ve kendiliğinden geri girilmez; not görünür.
+  const removedFrom = useEffectEvent(({ roomId, roomName, banned }) => {
+    const inside = currentId === roomId || (page === 'oda' && urlRoomId === roomId)
+    const room = rooms.find((r) => r.id === roomId)
+    // davetli oda (ya da listede yok): listeden de çıkar; açık oda listede kalır, banlıysa geçmişten çıkar
+    if (!room || room.access === 'invite') setRooms((list) => list.filter((r) => r.id !== roomId))
+    if (!room || room.access === 'invite' || banned) setJoined(forgetJoin(user, roomId))
+    if (currentId === roomId) setCurrentId(null)
+    if (inside) go('lobi', { force: true })
+    const name = roomName || room?.name || ''
+    say(
+      banned
+        ? name ? t('Oda sahibi seni “{{name}}” odasından banladı.', { name }) : t('Oda sahibi seni bir odadan banladı.')
+        : name ? t('Oda sahibi seni “{{name}}” odasından çıkardı.', { name }) : t('Oda sahibi seni bir odadan çıkardı.'),
+      'warn',
+    )
   })
   // Arka plandaki sekmede tarayıcı zamanlayıcıları yavaşlatır; sinyal gecikip sunucu oturumu kapatırsa
   // (SESSION_NOT_FOUND) odaya yeniden girilir (sunucu boşsa eski koltuğu geri verir). Sekme öne gelince
@@ -634,7 +656,7 @@ export default function Site() {
     // uyarı açılır. Oda dolu ya da artık yok: Lobi'ye dönülür, not görünür (oda açıkmış gibi kalmaz).
     const refused = (e) => {
       if (stopped) return false
-      if (e.code === 'ROOM_FULL' || e.code === 'ROOM_NOT_FOUND') {
+      if (e.code === 'ROOM_FULL' || e.code === 'ROOM_NOT_FOUND' || e.code === 'BANNED_FROM_ROOM') {
         bounceToLobby(e.code)
         return true
       }
@@ -659,6 +681,11 @@ export default function Site() {
           away = true
           clearInterval(beat)
           setMoved({ from: inRoomId, to: e.roomId ?? null })
+        } else if (next === 'removed') {
+          // atıldın ya da banlandın: SESSION_MOVED gibi sinyal durur, geri girilmez
+          away = true
+          clearInterval(beat)
+          removedFrom({ roomId: inRoomId, roomName: '', banned: e.banned === true })
         } else if (next === 'reenter') {
           enterRoom(inRoomId)
             .then(() => {
@@ -751,7 +778,7 @@ export default function Site() {
     } catch (e) {
       if (showLimit(e.code)) return false
       if (askGithub(e.code, returnTo)) return false
-      const why = { ROOM_FULL: ENTER_COPY.full, ROOM_NOT_FOUND: ENTER_COPY.notFound }[e.code]
+      const why = { ROOM_FULL: ENTER_COPY.full, ROOM_NOT_FOUND: ENTER_COPY.notFound, BANNED_FROM_ROOM: ENTER_COPY.banned }[e.code]
       say(why ?? errorText(e, ENTER_COPY.failed), why ? 'warn' : 'error')
       return false
     }
@@ -771,6 +798,7 @@ export default function Site() {
       if (askGithub(e.code, { kind: 'code', code })) return blockedText(e.code)
       if (e.code === 'ROOM_NOT_FOUND') return ENTER_COPY.badCode
       if (e.code === 'ROOM_FULL') return ENTER_COPY.full
+      if (e.code === 'BANNED_FROM_ROOM') return ENTER_COPY.banned
       if (showLimit(e.code)) return t('Davetli oda sınırına geldin. Birinden ayrılıp tekrar dene.')
       return errorText(e, ENTER_COPY.failed)
     }
@@ -927,7 +955,7 @@ export default function Site() {
   }
   // Canlı bağlantı (STOMP, tek bağlantı): kişisel oda kuyruğu her zaman, herkese açık odaların lobisi yalnızca
   // Lobi açıkken dinlenir. Kaçırılan olay beklenmez: bağlantı (yeniden) kurulunca liste REST'ten okunur.
-  //   /user/queue/rooms  REMOVED_FROM_ROOM: oda listeden ve geçmişten çıkar, içindeysen Lobi'ye dönülür, not görünür
+  //   /user/queue/rooms  REMOVED_FROM_ROOM: atıldın / banlandın (removedFrom): içindeysen Lobi'ye dönülür, not görünür
   //                      INVITE_CODE_RENEWED: sahibin öbür sekmesinde yeni kod görünür
   //   /topic/lobby       oda açıldı / değişti / kapandı ve içerideki kişi sayısı değişimi
   const live = useRef(null)
@@ -939,10 +967,7 @@ export default function Site() {
   const onRoomsQueue = useEffectEvent((event) => {
     const removed = removedFromRoom(event)
     if (removed) {
-      const inside = currentId === removed.roomId || (page === 'oda' && urlRoomId === removed.roomId)
-      forgetRoom(removed.roomId)
-      if (inside) go('lobi', { force: true })
-      say(removed.roomName ? t('Oda sahibi seni “{{name}}” odasından çıkardı.', { name: removed.roomName }) : t('Oda sahibi seni bir odadan çıkardı.'), 'warn')
+      removedFrom(removed)
       return
     }
     setRooms((list) => withRenewedCode(list, event))
@@ -1266,13 +1291,24 @@ export default function Site() {
               return errorText(e, t('Ayarlar kaydedilemedi.'))
             }
           }}
-          onRemoveMember={async (m) => {
+          onRemoveMember={async (m, { ban = false } = {}) => {
             try {
-              await removeMember(settingsRoom.id, m.userId)
-              setRooms((list) => list.map((r) => (r.id === settingsRoom.id ? { ...r, memberCount: Math.max(1, (r.memberCount ?? 1) - 1) } : r)))
+              await (ban ? banMember : removeMember)(settingsRoom.id, m.userId)
+              if (settingsRoom.access === 'invite') {
+                setRooms((list) => list.map((r) => (r.id === settingsRoom.id ? { ...r, memberCount: Math.max(1, (r.memberCount ?? 1) - 1) } : r)))
+              }
               return null
             } catch (e) {
-              return errorText(e, t('Üye çıkarılamadı.'))
+              return errorText(e, ban ? t('Kişi banlanamadı.') : t('Üye çıkarılamadı.'))
+            }
+          }}
+          loadBans={() => roomBans(settingsRoom.id)}
+          onUnban={async (b) => {
+            try {
+              await unbanMember(settingsRoom.id, b.userId)
+              return null
+            } catch (e) {
+              return errorText(e, t('Ban kaldırılamadı.'))
             }
           }}
         />

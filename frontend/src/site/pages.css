@@ -8051,7 +8051,17 @@ ul.create-room__race-note li::before {
   flex-wrap: wrap;
 }
 
-/* üye satırı: portre, ad ve @kullanıcı adı solda (kısalır), Çıkar sağda; onay sığmazsa alt satıra iner */
+/* Çıkar ve Banla yan yana sağda; dar pencerede adın altına iner, sağa yaslı, satırdan taşmaz */
+.room-settings__acts {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* üye satırı: portre, ad ve @kullanıcı adı solda (kısalır), Çıkar / Banla sağda; onay sığmazsa alt satıra iner */
 .room-settings__row {
   flex-wrap: wrap;
   padding: 8px 8px 8px 10px;

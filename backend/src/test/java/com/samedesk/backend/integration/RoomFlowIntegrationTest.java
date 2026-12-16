@@ -104,11 +104,68 @@ class RoomFlowIntegrationTest extends PostgresIntegrationTest {
         assertThat(send(delete("/api/v1/rooms/" + roomId + "/members/" + guestId), owner, null).getStatus()).isEqualTo(204);
         assertThat(send(delete("/api/v1/rooms/" + roomId + "/members/" + guestId), owner, null).getStatus()).isEqualTo(404);
         assertThat(send(get("/api/v1/rooms/" + roomId), guest, null).getStatus()).isEqualTo(404);
-        assertThat(send(post("/api/v1/rooms/" + roomId + "/sessions/current/heartbeat"), guest, null).getStatus())
-                .isEqualTo(404);
+        // the kicked tab hears it and stops instead of entering back
+        MockHttpServletResponse beat = send(post("/api/v1/rooms/" + roomId + "/sessions/current/heartbeat"), guest, null);
+        assertThat(beat.getStatus()).isEqualTo(409);
+        assertThat(field(beat, "code")).isEqualTo("REMOVED_FROM_ROOM");
         assertThat(jdbc.queryForObject(
-                "select count(*) from room_sessions where room_id = ?::uuid and end_reason = 'LEFT_ROOM'", Long.class, roomId))
+                "select count(*) from room_sessions where room_id = ?::uuid and end_reason = 'KICKED'", Long.class, roomId))
                 .isOne();
+        // kicked, not banned: the invite code lets them back in
+        assertThat(send(post("/api/v1/rooms/join-by-code"), guest, "{\"inviteCode\":\"" + code + "\"}").getStatus())
+                .isEqualTo(200);
+    }
+
+    @Test
+    void aBannedPersonStaysOutOfBothRoomKindsUntilTheOwnerLiftsTheBan() throws Exception {
+        String owner = register();
+        String guestName = "b" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        String guest = register(guestName);
+        String guestId = jdbc.queryForObject("select id::text from users where username = ?", String.class, guestName);
+
+        // private room: ban a member who is inside
+        MockHttpServletResponse created = send(post("/api/v1/rooms"), owner,
+                "{\"name\":\"Ban\",\"visibility\":\"PRIVATE\",\"maxMembers\":4}");
+        String roomId = field(created, "id");
+        String code = field(created, "inviteCode");
+        assertThat(send(post("/api/v1/rooms/join-by-code"), guest, "{\"inviteCode\":\"" + code + "\"}").getStatus())
+                .isEqualTo(200);
+        assertThat(send(post("/api/v1/rooms/" + roomId + "/sessions"), guest, null).getStatus()).isEqualTo(200);
+
+        assertThat(send(put("/api/v1/rooms/" + roomId + "/bans/" + guestId), guest, null).getStatus()).isEqualTo(409);
+        String ownerId = jdbc.queryForObject("select owner_id::text from rooms where id = ?::uuid", String.class, roomId);
+        assertThat(send(put("/api/v1/rooms/" + roomId + "/bans/" + ownerId), owner, null).getStatus()).isEqualTo(409);
+        assertThat(send(put("/api/v1/rooms/" + roomId + "/bans/" + guestId), owner, null).getStatus()).isEqualTo(204);
+
+        MockHttpServletResponse beat = send(post("/api/v1/rooms/" + roomId + "/sessions/current/heartbeat"), guest, null);
+        assertThat(beat.getStatus()).isEqualTo(409);
+        assertThat(beat.getContentAsString()).contains("\"code\":\"REMOVED_FROM_ROOM\"", "\"banned\":true");
+        MockHttpServletResponse refused = send(post("/api/v1/rooms/join-by-code"), guest,
+                "{\"inviteCode\":\"" + code + "\"}");
+        assertThat(refused.getStatus()).isEqualTo(409);
+        assertThat(field(refused, "code")).isEqualTo("BANNED_FROM_ROOM");
+        assertThat(send(post("/api/v1/rooms/" + roomId + "/join"), guest, "{\"inviteCode\":\"" + code + "\"}")
+                .getStatus()).isEqualTo(409);
+
+        MockHttpServletResponse list = send(get("/api/v1/rooms/" + roomId + "/bans"), owner, null);
+        assertThat(list.getStatus()).isEqualTo(200);
+        assertThat(list.getContentAsString()).contains(guestId, guestName);
+        assertThat(send(get("/api/v1/rooms/" + roomId + "/bans"), guest, null).getStatus()).isEqualTo(404);
+
+        assertThat(send(delete("/api/v1/rooms/" + roomId + "/bans/" + guestId), owner, null).getStatus()).isEqualTo(204);
+        assertThat(send(post("/api/v1/rooms/join-by-code"), guest, "{\"inviteCode\":\"" + code + "\"}").getStatus())
+                .isEqualTo(200);
+
+        // public room: ban someone inside; entering again is refused until the ban is lifted
+        String publicId = field(send(post("/api/v1/rooms"), owner, "{\"name\":\"Açık\",\"visibility\":\"PUBLIC\"}"), "id");
+        assertThat(send(post("/api/v1/rooms/" + publicId + "/sessions"), guest, null).getStatus()).isEqualTo(200);
+        assertThat(send(put("/api/v1/rooms/" + publicId + "/bans/" + guestId), owner, null).getStatus()).isEqualTo(204);
+        MockHttpServletResponse enter = send(post("/api/v1/rooms/" + publicId + "/sessions"), guest, null);
+        assertThat(enter.getStatus()).isEqualTo(409);
+        assertThat(field(enter, "code")).isEqualTo("BANNED_FROM_ROOM");
+        assertThat(send(post("/api/v1/rooms/" + publicId + "/join"), guest, null).getStatus()).isEqualTo(409);
+        assertThat(send(delete("/api/v1/rooms/" + publicId + "/bans/" + guestId), owner, null).getStatus()).isEqualTo(204);
+        assertThat(send(post("/api/v1/rooms/" + publicId + "/sessions"), guest, null).getStatus()).isEqualTo(200);
     }
 
     @Test

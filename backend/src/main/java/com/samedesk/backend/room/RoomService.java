@@ -34,8 +34,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Business rules for rooms: create, list, read, edit, renew the invite code, preview an invite, join, leave, remove a
- * member and delete.
+ * Business rules for rooms: create, list, read, edit, renew the invite code, preview an invite, join, leave and
+ * delete. Kicking and banning: RoomModerationService.
  *
  * Public rooms have no members: anyone enters while there is a free seat, works and leaves
  * (RoomSessionService). Private (invite) rooms keep members: you join once with the invite code and stay
@@ -64,6 +64,7 @@ public class RoomService {
     private final RoomRepository rooms;
     private final RoomMemberRepository members;
     private final RoomSessionRepository sessions;
+    private final RoomBanRepository bans;
     private final UserRepository users;
     private final RoomEventPublisher events;
     private final UserEventPublisher userEvents;
@@ -76,13 +77,14 @@ public class RoomService {
     private final SecureRandom random = new SecureRandom();
 
     public RoomService(RoomRepository rooms, RoomMemberRepository members, RoomSessionRepository sessions,
-                       UserRepository users, RoomEventPublisher events, UserEventPublisher userEvents,
+                       RoomBanRepository bans, UserRepository users, RoomEventPublisher events, UserEventPublisher userEvents,
                        RaceService race, GithubLinkRepository githubLinks, GithubProperties github,
                        GithubInstallationService githubInstallations, EmailVerificationGate verifiedEmail,
                        Clock clock) {
         this.rooms = rooms;
         this.members = members;
         this.sessions = sessions;
+        this.bans = bans;
         this.users = users;
         this.events = events;
         this.userEvents = userEvents;
@@ -226,7 +228,7 @@ public class RoomService {
     @Transactional
     public RoomResponse update(UUID userId, UUID roomId, UpdateRoomRequest request) {
         Room room = rooms.findByIdForUpdate(roomId).orElseThrow(RoomService::notFound);
-        requireOwner(room, userId, "Only the owner can change the room.");
+        requireOwner(members, room, userId, "Only the owner can change the room.");
 
         if (request.name() != null) {
             String name = request.name().trim();
@@ -283,11 +285,14 @@ public class RoomService {
      * ROOM_FULL, MAX_JOINED_ROOMS reached JOIN_LIMIT. The room row is locked while counting, so the
      * last seat cannot be taken twice. A commit-bonus room needs a linked GitHub account (409
      * GITHUB_NOT_LINKED), the owner too; for a private room this is checked after the invite code.
+     * Someone the owner banned is refused (409 BANNED_FROM_ROOM); for a private room after the invite code, so a
+     * banned person cannot learn more than a stranger with a wrong code.
      */
     @Transactional
     public RoomResponse join(UUID userId, UUID roomId, String inviteCode) {
         Room room = rooms.findByIdForUpdate(roomId).orElseThrow(RoomService::notFound);
         if (room.getVisibility() == RoomVisibility.PUBLIC) {
+            RoomSessionService.requireNotBanned(bans, roomId, userId);
             requireGithub(room, userId);
             return RoomResponse.of(room, 0, sessions.countByRoomIdAndEndedAtIsNull(roomId), roleOf(room, userId, null));
         }
@@ -301,6 +306,7 @@ public class RoomService {
         if (!inviteCodeMatches(room.getInviteCode(), inviteCode)) {
             throw notFound(); // same answer as an unknown room: ids cannot be probed
         }
+        RoomSessionService.requireNotBanned(bans, roomId, userId);
         requireGithub(room, userId);
         long count = members.countByRoomId(roomId);
         if (count >= room.getMaxMembers()) {
@@ -345,7 +351,7 @@ public class RoomService {
     @Transactional
     public RoomResponse renewInviteCode(UUID userId, UUID roomId) {
         Room room = rooms.findByIdForUpdate(roomId).orElseThrow(RoomService::notFound);
-        requireOwner(room, userId, "Only the owner can renew the invite code.");
+        requireOwner(members, room, userId, "Only the owner can renew the invite code.");
         if (room.getVisibility() != RoomVisibility.PRIVATE) {
             throw new BusinessRuleException("ROOM_NOT_PRIVATE", "A public room has no invite code.");
         }
@@ -403,40 +409,6 @@ public class RoomService {
     }
 
     /**
-     * The owner removes a member from a private room. Their open visit ends (LEFT_ROOM, so its heartbeat answers
-     * SESSION_NOT_FOUND and entering again is refused as ROOM_NOT_FOUND), their race row goes as on leaving, the
-     * membership is deleted. After the commit MEMBER_REMOVED goes to the room and REMOVED_FROM_ROOM to the removed
-     * person's own queue (they can no longer hear the room). Only the owner (409 NOT_ROOM_OWNER; to a non-member the
-     * room does not exist); the owner cannot remove themselves (409 OWNER_CANNOT_BE_REMOVED). A public room has no
-     * members, and someone who is not a member gives 404 MEMBER_NOT_FOUND.
-     */
-    @Transactional
-    public void removeMember(UUID userId, UUID roomId, UUID memberId) {
-        Room room = rooms.findByIdForUpdate(roomId).orElseThrow(RoomService::notFound);
-        requireOwner(room, userId, "Only the owner can remove members.");
-        if (memberId.equals(room.getOwnerId())) {
-            throw new BusinessRuleException("OWNER_CANNOT_BE_REMOVED", "The owner cannot be removed from the room.");
-        }
-        RoomMember member = room.getVisibility() == RoomVisibility.PRIVATE
-                ? members.findByRoomIdAndUserId(roomId, memberId).orElse(null) : null;
-        if (member == null) {
-            throw new NotFoundException("MEMBER_NOT_FOUND", "This person is not a member of the room.");
-        }
-        String username = users.findById(memberId).map(User::getUsername).orElse(null);
-        sessions.findByRoomIdAndUserIdAndEndedAtIsNull(roomId, memberId)
-                .ifPresent(s -> s.end(SessionEndReason.LEFT_ROOM, clock.instant()));
-        members.delete(member);
-        race.left(roomId, memberId);
-
-        MemberRemovedEvent event = new MemberRemovedEvent(roomId, memberId, username, member.getRole());
-        RemovedFromRoomEvent personal = new RemovedFromRoomEvent(roomId, room.getName());
-        AfterCommit.run(() -> {
-            events.publish(roomId.toString(), MemberRemovedEvent.TYPE, event);
-            userEvents.publish(UserQueue.ROOMS, memberId, RemovedFromRoomEvent.TYPE, personal);
-        });
-    }
-
-    /**
      * Deletes the room. Only the owner can (409 NOT_ROOM_OWNER); for a non-member a private room looks like it
      * does not exist. The row is kept (soft delete, V15): open visits are closed, memberships are removed, past
      * visits, race scores, focus spans and commit credits stay as history. ROOM_DELETED is published after the
@@ -445,7 +417,7 @@ public class RoomService {
     @Transactional
     public void delete(UUID userId, UUID roomId) {
         Room room = rooms.findByIdForUpdate(roomId).orElseThrow(RoomService::notFound);
-        requireOwner(room, userId, "Only the owner can delete the room.");
+        requireOwner(members, room, userId, "Only the owner can delete the room.");
         Instant now = clock.instant();
         sessions.findByRoomIdAndEndedAtIsNull(roomId).forEach(s -> s.end(SessionEndReason.LEFT_ROOM, now));
         members.deleteByRoomId(roomId);
@@ -476,7 +448,7 @@ public class RoomService {
     }
 
     /** 409 NOT_ROOM_OWNER for anyone but the owner; a private room looks missing (404) to a non-member. */
-    private void requireOwner(Room room, UUID userId, String message) {
+    static void requireOwner(RoomMemberRepository members, Room room, UUID userId, String message) {
         if (!room.getOwnerId().equals(userId)) {
             if (room.getVisibility() == RoomVisibility.PRIVATE && !members.existsByRoomIdAndUserId(room.getId(), userId)) {
                 throw notFound();

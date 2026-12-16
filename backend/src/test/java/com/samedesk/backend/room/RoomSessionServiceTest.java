@@ -36,12 +36,13 @@ class RoomSessionServiceTest {
     private final RoomRepository rooms = mock(RoomRepository.class);
     private final RoomMemberRepository members = mock(RoomMemberRepository.class);
     private final RoomSessionRepository sessions = mock(RoomSessionRepository.class);
+    private final RoomBanRepository bans = mock(RoomBanRepository.class);
     private final RaceService race = mock(RaceService.class);
     private final FocusDays focusDays = mock(FocusDays.class);
     private final GithubLinkRepository githubLinks = mock(GithubLinkRepository.class);
     private final GithubInstallationService githubInstallations = mock(GithubInstallationService.class);
     private final RoomSessionService service =
-            new RoomSessionService(rooms, members, sessions, race, focusDays, githubLinks, githubInstallations,
+            new RoomSessionService(rooms, members, sessions, bans, race, focusDays, githubLinks, githubInstallations,
                     Clock.fixed(NOW, ZoneOffset.UTC), 86_400, 1_440); // stale and focus-cap rules: RoomSessionStaleTest
 
     // ---------- enter ----------
@@ -233,6 +234,66 @@ class RoomSessionServiceTest {
         assertThatThrownBy(() -> service.heartbeat(ME, ROOM))
                 .isInstanceOfSatisfying(NotFoundException.class,
                         e -> assertThat(e.getCode()).isEqualTo("SESSION_NOT_FOUND"));
+    }
+
+    // ---------- kick and ban ----------
+
+    @Test
+    void aBannedPersonCannotEnterAPublicOrAPrivateRoom() {
+        for (RoomVisibility visibility : RoomVisibility.values()) {
+            stubRoom(visibility, true);
+            when(bans.existsByRoomIdAndUserId(ROOM, ME)).thenReturn(true);
+
+            assertThatThrownBy(() -> service.enter(ME, ROOM))
+                    .isInstanceOfSatisfying(BusinessRuleException.class,
+                            e -> assertThat(e.getCode()).isEqualTo("BANNED_FROM_ROOM"));
+        }
+        verify(sessions, never()).save(any());
+    }
+
+    @Test
+    void heartbeatAfterAKickIsRemovedFromRoomSoTheClientDoesNotEnterBack() {
+        when(sessions.findByRoomIdAndUserIdAndEndedAtIsNull(ROOM, ME)).thenReturn(Optional.empty());
+        when(sessions.findFirstByRoomIdAndUserIdAndEndedAtIsNotNullOrderByStartedAtDesc(ROOM, ME))
+                .thenReturn(Optional.of(ended(ROOM, SessionEndReason.KICKED)));
+
+        assertThatThrownBy(() -> service.heartbeat(ME, ROOM))
+                .isInstanceOfSatisfying(BusinessRuleException.class, e -> {
+                    assertThat(e.getCode()).isEqualTo("REMOVED_FROM_ROOM");
+                    assertThat(e.getDetails()).containsEntry("banned", false);
+                });
+
+        when(bans.existsByRoomIdAndUserId(ROOM, ME)).thenReturn(true);
+        stubRoom(RoomVisibility.PUBLIC, false);
+        assertThatThrownBy(() -> service.changeStatus(ME, ROOM,
+                new ChangeStatusRequest(PresenceStatus.FOCUS, null, null, null, null, null)))
+                .isInstanceOfSatisfying(BusinessRuleException.class, e -> {
+                    assertThat(e.getCode()).isEqualTo("REMOVED_FROM_ROOM");
+                    assertThat(e.getDetails()).containsEntry("banned", true);
+                });
+    }
+
+    @Test
+    void kickOutClosesTheVisitAsKickedCountsTheFocusAndClearsThePublicRace() {
+        Room room = raceRoom(RoomVisibility.PUBLIC);
+        when(rooms.findById(ROOM)).thenReturn(Optional.of(room));
+        RoomSession open = new RoomSession(ROOM, ME, NOW.minusSeconds(30));
+        open.changeStatus(PresenceStatus.FOCUS, null, null, NOW.minusSeconds(30));
+        when(sessions.findByRoomIdAndUserIdAndEndedAtIsNull(ROOM, ME)).thenReturn(Optional.of(open));
+
+        assertThat(service.kickOut(ROOM, ME)).isTrue();
+
+        assertThat(open.isOpen()).isFalse();
+        assertThat(open.getEndReason()).isEqualTo(SessionEndReason.KICKED);
+        verify(race).recordFocus(eq(room), eq(ME), any(RoomSession.FocusStretch.class));
+        verify(race).exited(room, ME);
+    }
+
+    @Test
+    void kickOutOfSomeoneNotInsideChangesNothing() {
+        when(sessions.findByRoomIdAndUserIdAndEndedAtIsNull(ROOM, ME)).thenReturn(Optional.empty());
+
+        assertThat(service.kickOut(ROOM, ME)).isFalse();
     }
 
     // ---------- exit ----------

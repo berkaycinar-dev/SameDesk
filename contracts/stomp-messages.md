@@ -1,6 +1,6 @@
 # STOMP mesaj sözleşmesi
 
-Sürüm 12 · Sahip D · Güncel oda görünürlüğü, kişisel sayaç (pomodoro ve kronometre), heartbeat, yük doğrulaması, oda olayları MEMBER_LEFT, ROOM_DELETED, ROOM_UPDATED, MEMBER_REMOVED, ROOM_TIMER_CHANGED (ortak oda sayacı), kişisel oda kuyruğu (REMOVED_FROM_ROOM, INVITE_CODE_RENEWED), herkese açık oda lobisi `/topic/lobby` (ROOM_OPENED, ROOM_UPDATED, ROOM_CLOSED, ROOM_COUNTS) ve token iptali
+Sürüm 13 · Sahip D · Güncel oda görünürlüğü, kişisel sayaç (pomodoro ve kronometre), heartbeat, yük doğrulaması, oda olayları MEMBER_LEFT, ROOM_DELETED, ROOM_UPDATED, MEMBER_REMOVED, ROOM_TIMER_CHANGED (ortak oda sayacı), kişisel oda kuyruğu (REMOVED_FROM_ROOM, INVITE_CODE_RENEWED), herkese açık oda lobisi `/topic/lobby` (ROOM_OPENED, ROOM_UPDATED, ROOM_CLOSED, ROOM_COUNTS) ve token iptali
 
 ## Bağlantı ve yetki
 
@@ -159,9 +159,9 @@ Kronometre (`mode` `STOPWATCH`): `endsAt` boş, çalışırken `startedAt` dolu,
 
 ### MEMBER_REMOVED ve REMOVED_FROM_ROOM
 
-`MEMBER_REMOVED`: sahip özel odanın bir üyesini çıkardı (`DELETE /api/v1/rooms/{roomId}/members/{userId}`). Aynı kanal ve zarf; `payload` `MEMBER_LEFT` ile aynı alanları taşır (`roomId`, `userId`, `username`, `role`). Çıkarılanın açık oturumu `LEFT_ROOM` ile kapanmıştır.
+`MEMBER_REMOVED`: sahip birini odadan attı (`DELETE /api/v1/rooms/{roomId}/members/{userId}`) ya da banladı (`PUT /api/v1/rooms/{roomId}/bans/{userId}`): özel odanın bir üyesini ya da herkese açık odada içerideki birini. Aynı kanal ve zarf; `payload` `MEMBER_LEFT` ile aynı alanları taşır (`roomId`, `userId`, `username`, `role`; herkese açık odada `role` boş). Çıkarılanın açık oturumu `KICKED` ile kapanmıştır.
 
-Çıkarılan kişi artık oda kanalını alamaz (teslim anında üyelik yeniden sorulur). Bu yüzden ona kişisel kuyrukta `/user/queue/rooms` ayrıca `REMOVED_FROM_ROOM` gider. Zarf kişisel sayaçla aynıdır (`schemaVersion`, `eventId`, `type`, `userId`, `occurredAt`, `payload`); `payload` `{ "roomId", "roomName" }`. İstemci odadaysa lobiye döner ve kişiye söyler. Bağlı değilse olay kaybolur; sonraki heartbeat `SESSION_NOT_FOUND`, yeniden giriş 404 `ROOM_NOT_FOUND` alır.
+Çıkarılan kişi artık oda kanalını alamaz (teslim anında üyelik yeniden sorulur). Bu yüzden ona kişisel kuyrukta `/user/queue/rooms` ayrıca `REMOVED_FROM_ROOM` gider. Zarf kişisel sayaçla aynıdır (`schemaVersion`, `eventId`, `type`, `userId`, `occurredAt`, `payload`); `payload` `{ "roomId", "roomName", "banned" }` (`banned`: sahip banladıysa true, yalnız attıysa false). İstemci odadaysa lobiye döner, kişiye söyler ve kendiliğinden geri girmez. Bağlı değilse olay kaybolur; sonraki heartbeat 409 `REMOVED_FROM_ROOM` (`banned` ile) alır, istemci yine durur. Atılan kişi isterse yeniden katılabilir/girebilir; banlı kişi sahip banı kaldırana kadar 409 `BANNED_FROM_ROOM` alır.
 
 ```json
 {
@@ -172,7 +172,8 @@ Kronometre (`mode` `STOPWATCH`): `endsAt` boş, çalışırken `startedAt` dolu,
   "occurredAt": "2026-12-15T12:05:00Z",
   "payload": {
     "roomId": "d7aa307f-34e1-4435-bc7f-7338520b552d",
-    "roomName": "Algoritma gece odası"
+    "roomName": "Algoritma gece odası",
+    "banned": false
   }
 }
 ```

@@ -73,4 +73,18 @@ export default {
   'Ortak sayaçta odak başladı.': 'Auf dem gemeinsamen Timer hat ein Fokusblock begonnen.',
   'Ortak sayaç kronometreye geçti.': 'Der gemeinsame Timer ist jetzt eine Stoppuhr.',
   'Ortak sayaç pomodoroya geçti.': 'Der gemeinsame Timer ist jetzt ein Pomodoro.',
+  // atma ve banlama
+  'Oda sahibi seni bu odadan banladı; banı kaldırana kadar giremezsin.': 'Der Raumbesitzer hat dich aus diesem Raum gesperrt; du kannst erst wieder hinein, wenn er die Sperre aufhebt.',
+  'Oda sahibi seni “{{name}}” odasından banladı.': 'Der Raumbesitzer hat dich aus „{{name}}“ gesperrt.',
+  'Oda sahibi seni bir odadan banladı.': 'Der Raumbesitzer hat dich aus einem Raum gesperrt.',
+  'Kişi banlanamadı.': 'Die Person konnte nicht gesperrt werden.',
+  'Ban kaldırılamadı.': 'Die Sperre konnte nicht aufgehoben werden.',
+  'İçeridekiler': 'Im Raum',
+  'Şu an içeride başka kimse yok.': 'Gerade ist sonst niemand im Raum.',
+  'Banla': 'Sperren',
+  '{{name}} kişisini odadan banla': '{{name}} aus dem Raum sperren',
+  'Banlansın mı?': 'Wirklich sperren?',
+  'Banlılar': 'Gesperrt',
+  'Banı kaldır': 'Sperre aufheben',
+  '{{name}} kişisinin banını kaldır': 'Sperre für {{name}} aufheben',
 }

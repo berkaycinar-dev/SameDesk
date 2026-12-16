@@ -5,11 +5,13 @@
  * Sinyal (heartbeat) hatasından sonra yapılacak:
  * - 'moved': başka bir odaya geçtin (SESSION_MOVED, ör. başka sekmede). Sinyal durur, kendiliğinden geri
  *   girilmez; girilseydi öbür odadaki oturum kapanır, iki sekme birbirini sırayla çıkarırdı.
+ * - 'removed': oda sahibi seni attı ya da banladı (REMOVED_FROM_ROOM). Sinyal durur, kendiliğinden geri girilmez.
  * - 'reenter': oturum zaman aşımıyla kapandı (SESSION_NOT_FOUND, ör. uykudan uyanan sekme). Odaya yeniden girilir.
  * - null: başka bir hata (ağ, sunucu uyuyor); sonraki sinyal yeniden dener.
  */
 export function afterBeatError(code) {
   if (code === 'SESSION_MOVED') return 'moved'
+  if (code === 'REMOVED_FROM_ROOM') return 'removed'
   if (code === 'SESSION_NOT_FOUND') return 'reenter'
   return null
 }

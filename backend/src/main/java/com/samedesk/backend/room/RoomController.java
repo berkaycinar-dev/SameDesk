@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -28,9 +29,11 @@ public class RoomController {
     static final String PAGE_SIZE = "X-Page-Size";
 
     private final RoomService roomService;
+    private final RoomModerationService moderation;
 
-    public RoomController(RoomService roomService) {
+    public RoomController(RoomService roomService, RoomModerationService moderation) {
         this.roomService = roomService;
+        this.moderation = moderation;
     }
 
     @GetMapping
@@ -70,11 +73,31 @@ public class RoomController {
         return roomService.update(userId(jwt), roomId, request);
     }
 
-    /** The owner removes a member from a private room. */
+    /** The owner kicks someone out (a private room's member or someone inside a public room); they may come back. */
     @DeleteMapping("/{roomId}/members/{userId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void removeMember(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID roomId, @PathVariable UUID userId) {
-        roomService.removeMember(userId(jwt), roomId, userId);
+        moderation.kick(userId(jwt), roomId, userId);
+    }
+
+    /** The owner's list of people banned from the room. */
+    @GetMapping("/{roomId}/bans")
+    public List<RoomBanResponse> bans(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID roomId) {
+        return moderation.bans(userId(jwt), roomId);
+    }
+
+    /** The owner kicks someone out and bans them until the ban is lifted. */
+    @PutMapping("/{roomId}/bans/{userId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void ban(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID roomId, @PathVariable UUID userId) {
+        moderation.ban(userId(jwt), roomId, userId);
+    }
+
+    /** The owner lifts a ban. */
+    @DeleteMapping("/{roomId}/bans/{userId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unban(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID roomId, @PathVariable UUID userId) {
+        moderation.unban(userId(jwt), roomId, userId);
     }
 
     /** The owner renews a private room's invite code; the old code stops working. */

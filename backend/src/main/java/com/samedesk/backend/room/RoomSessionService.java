@@ -38,12 +38,15 @@ public class RoomSessionService {
     static final String SESSION_MOVED = "SESSION_MOVED";
     static final String SPOT_TAKEN = "SPOT_TAKEN";
     static final String SESSION_CONFLICT = "SESSION_CONFLICT";
+    static final String REMOVED_FROM_ROOM = "REMOVED_FROM_ROOM";
+    static final String BANNED_FROM_ROOM = "BANNED_FROM_ROOM";
     /** Most break spots have two places (frontend AvatarCrowd); used when the client does not say. */
     static final int DEFAULT_SPOT_CAPACITY = 2;
 
     private final RoomRepository rooms;
     private final RoomMemberRepository members;
     private final RoomSessionRepository sessions;
+    private final RoomBanRepository bans;
     private final RaceService race;
     private final FocusDays focusDays;
     private final GithubLinkRepository githubLinks;
@@ -53,7 +56,8 @@ public class RoomSessionService {
     private final Duration maxFocus;
 
     public RoomSessionService(RoomRepository rooms, RoomMemberRepository members,
-                              RoomSessionRepository sessions, RaceService race, FocusDays focusDays,
+                              RoomSessionRepository sessions, RoomBanRepository bans, RaceService race,
+                              FocusDays focusDays,
                               GithubLinkRepository githubLinks,
                               GithubInstallationService githubInstallations, Clock clock,
                               @Value("${app.room-sessions.timeout-seconds:60}") long timeoutSeconds,
@@ -61,6 +65,7 @@ public class RoomSessionService {
         this.rooms = rooms;
         this.members = members;
         this.sessions = sessions;
+        this.bans = bans;
         this.race = race;
         this.focusDays = focusDays;
         this.githubLinks = githubLinks;
@@ -87,10 +92,13 @@ public class RoomSessionService {
      * (see {@link #noOpenSession}), so a second tab stops instead of entering back. If two enters of the same
      * person into different rooms race each other, the one-open-session index (V14) refuses the second:
      * 409 SESSION_CONFLICT, the client enters again.
+     *
+     * Someone the owner banned is refused (409 BANNED_FROM_ROOM), in a public room too.
      */
     @Transactional
     public RoomSessionResponse enter(UUID userId, UUID roomId) {
         Room room = rooms.findByIdForUpdate(roomId).orElseThrow(RoomSessionService::roomNotFound);
+        requireNotBanned(bans, roomId, userId);
         RoomMember member = room.getVisibility() == RoomVisibility.PRIVATE ? requireMember(room, userId) : null;
         if (room.isCommitBonusEnabled()) {
             if (!githubLinks.existsById(userId)) {
@@ -235,8 +243,32 @@ public class RoomSessionService {
     }
 
     /**
-     * Ends an open session: EXIT (on purpose) or MOVED (entered another room). Race: counts the last focus
-     * time; only EXIT tells the race (a public room clears the points), MOVED keeps them, so
+     * The owner kicked or banned the person (RoomModerationService; the room row is locked there): their open
+     * session here closes as KICKED, focus up to now counted, and a public race clears their points as on exit.
+     * Their heartbeat then answers 409 REMOVED_FROM_ROOM (see {@link #noOpenSession}). Returns whether the person
+     * was inside (a stale session closes as TIMEOUT and counts as not inside).
+     */
+    @Transactional
+    public boolean kickOut(UUID roomId, UUID userId) {
+        Instant now = clock.instant();
+        RoomSession session = liveSession(roomId, userId, now);
+        if (session == null) {
+            return false;
+        }
+        close(session, now, SessionEndReason.KICKED);
+        return true;
+    }
+
+    /** 409 BANNED_FROM_ROOM when the owner banned this person from the room (V34). */
+    static void requireNotBanned(RoomBanRepository bans, UUID roomId, UUID userId) {
+        if (bans.existsByRoomIdAndUserId(roomId, userId)) {
+            throw new BusinessRuleException(BANNED_FROM_ROOM, "The owner banned you from this room.");
+        }
+    }
+
+    /**
+     * Ends an open session: EXIT (on purpose), KICKED (by the owner) or MOVED (entered another room). Race: counts
+     * the last focus time; EXIT and KICKED tell the race (a public room clears the points), MOVED keeps them, so
      * {@link RaceService#entered} carries them on when the person comes back within the reconnect grace.
      */
     private void close(RoomSession session, Instant now, SessionEndReason reason) {
@@ -244,7 +276,7 @@ public class RoomSessionService {
         addFocusDays(session.getUserId(), stretch);
         rooms.findById(session.getRoomId()).filter(Room::isRaceEnabled).ifPresent(room -> {
             race.recordFocus(room, session.getUserId(), stretch);
-            if (reason == SessionEndReason.EXIT) {
+            if (reason == SessionEndReason.EXIT || reason == SessionEndReason.KICKED) {
                 race.exited(room, session.getUserId());
             }
         });
@@ -359,12 +391,20 @@ public class RoomSessionService {
      * person's last visit here was closed because they entered another room (MOVED) and they are still inside
      * that other room (an open session whose last heartbeat is within the timeout; its id is sent as roomId):
      * the client stops instead of entering back, which would close the other room in turn. Otherwise 404 SESSION_NOT_FOUND (timed
-     * out, exited, or the other room's tab is gone too): the client enters again. Read only.
+     * out, exited, or the other room's tab is gone too): the client enters again. 409 REMOVED_FROM_ROOM when the
+     * owner kicked or banned the person (last visit KICKED; banned=true while the ban lasts): the client stops and
+     * does not enter back. Read only.
      */
     private RuntimeException noOpenSession(UUID roomId, UUID userId, Instant now) {
-        boolean movedAway = sessions.findFirstByRoomIdAndUserIdAndEndedAtIsNotNullOrderByStartedAtDesc(roomId, userId)
-                .filter(last -> last.getEndReason() == SessionEndReason.MOVED)
-                .isPresent();
+        SessionEndReason lastReason = sessions.findFirstByRoomIdAndUserIdAndEndedAtIsNotNullOrderByStartedAtDesc(roomId, userId)
+                .map(RoomSession::getEndReason).orElse(null);
+        if (lastReason == SessionEndReason.KICKED) {
+            boolean banned = bans.existsByRoomIdAndUserId(roomId, userId);
+            return new BusinessRuleException(REMOVED_FROM_ROOM,
+                    banned ? "The owner banned you from this room." : "The owner removed you from this room.",
+                    Map.of("banned", banned));
+        }
+        boolean movedAway = lastReason == SessionEndReason.MOVED;
         Instant cutoff = now.minus(timeout);
         UUID currentRoom = null;
         if (movedAway) {

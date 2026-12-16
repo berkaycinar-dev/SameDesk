@@ -81,4 +81,18 @@ export default {
   'Ortak sayaçta odak başladı.': 'На общем таймере начался блок фокуса.',
   'Ortak sayaç kronometreye geçti.': 'Общий таймер переключён на секундомер.',
   'Ortak sayaç pomodoroya geçti.': 'Общий таймер переключён на помодоро.',
+  // atma ve banlama
+  'Oda sahibi seni bu odadan banladı; banı kaldırana kadar giremezsin.': 'Владелец комнаты заблокировал тебя в этой комнате; войти можно будет, только когда он снимет блокировку.',
+  'Oda sahibi seni “{{name}}” odasından banladı.': 'Владелец комнаты заблокировал тебя в «{{name}}».',
+  'Oda sahibi seni bir odadan banladı.': 'Владелец комнаты заблокировал тебя в одной из комнат.',
+  'Kişi banlanamadı.': 'Не удалось заблокировать человека.',
+  'Ban kaldırılamadı.': 'Не удалось снять блокировку.',
+  'İçeridekiler': 'Сейчас в комнате',
+  'Şu an içeride başka kimse yok.': 'Сейчас больше никого нет.',
+  'Banla': 'Заблокировать',
+  '{{name}} kişisini odadan banla': 'Заблокировать {{name}} в комнате',
+  'Banlansın mı?': 'Заблокировать?',
+  'Banlılar': 'Заблокированные',
+  'Banı kaldır': 'Снять блокировку',
+  '{{name}} kişisinin banını kaldır': 'Снять блокировку с {{name}}',
 }

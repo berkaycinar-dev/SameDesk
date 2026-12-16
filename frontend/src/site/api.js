@@ -11,10 +11,12 @@ export const SIGNED_OUT_EVENT = 'samedesk:signed-out'
 
 /** Sunucu hatası: status 0 = sunucuya ulaşılamadı. code: sözleşmedeki makine kodu (ROOM_FULL...).
  * roomId: bazı hatalarda ilgili oda (SESSION_MOVED: şu an içinde olduğun oda), yoksa null.
+ * banned: REMOVED_FROM_ROOM'da sahip banladıysa true (yalnız attıysa false).
  * retryAfter: 429'da Retry-After başlığındaki saniye; okunamazsa null. */
 export class ApiError extends Error {
-  constructor(status, code, message, fieldErrors = {}, roomId = null, retryAfter = null) {
+  constructor(status, code, message, fieldErrors = {}, roomId = null, retryAfter = null, banned = false) {
     super(message)
+    this.banned = banned
     this.status = status
     this.code = code
     this.fieldErrors = fieldErrors
@@ -118,7 +120,7 @@ async function send(path, { method = 'GET', body, token, withHeaders = false } =
     // (ör. MAIL_DISABLED) backend'in kendi cevabıdır.
     const detail = GATEWAY_STATUSES.includes(res.status) && !data?.code ? t(SERVER_WAKING_TEXT) : data?.detail ?? t('İstek başarısız ({{status}}).', { status: res.status })
     // 409 kuralları alan adını tek `field` olarak verir (INVALID_PROFILE): alan hatası olarak taşınır
-    throw new ApiError(res.status, data?.code ?? `HTTP_${res.status}`, detail, data?.fieldErrors ?? (typeof data?.field === 'string' ? { [data.field]: detail } : {}), data?.roomId ?? null, res.status === 429 ? retryAfterOf(res) : null)
+    throw new ApiError(res.status, data?.code ?? `HTTP_${res.status}`, detail, data?.fieldErrors ?? (typeof data?.field === 'string' ? { [data.field]: detail } : {}), data?.roomId ?? null, res.status === 429 ? retryAfterOf(res) : null, data?.banned === true)
   }
   // withHeaders: gövdeyle birlikte başlıklar (ör. sayfalı listede X-Total-Count); başka kökende yalnızca CORS'un açtıkları okunur
   return withHeaders ? { data, headers: res.headers } : data
@@ -238,6 +240,8 @@ export const ERROR_TEXT = {
   get GITHUB_NOT_CONFIGURED() { return t('GitHub bağlantısı şu an bu sunucuda kapalı; commit bonusu açılamıyor.') },
   get CAPACITY_BELOW_MEMBERS() { return t('Kapasite odadaki kişi sayısının altına inemez.') },
   get OWNER_CANNOT_BE_REMOVED() { return t('Oda sahibi odadan çıkarılamaz.') },
+  get BANNED_FROM_ROOM() { return t('Oda sahibi seni bu odadan banladı; banı kaldırana kadar giremezsin.') },
+  get REMOVED_FROM_ROOM() { return t('Oda sahibi seni bir odadan çıkardı.') },
   get MEMBER_NOT_FOUND() { return t('Bu kişi artık odanın üyesi değil.') },
   get EMAIL_NOT_VERIFIED() { return t('Bunun için önce e-posta adresini doğrula. Bağlantı gelmediyse sayfanın üstündeki uyarıdan yeniden gönderebilirsin.') },
   get EMAIL_ALREADY_VERIFIED() { return t('E-posta adresin zaten doğrulanmış.') },

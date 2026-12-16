@@ -6,6 +6,10 @@ test('a heartbeat after moving to another room stops instead of entering again',
   assert.equal(afterBeatError('SESSION_MOVED'), 'moved')
 })
 
+test('a heartbeat after the owner kicked or banned you stops instead of entering again', () => {
+  assert.equal(afterBeatError('REMOVED_FROM_ROOM'), 'removed')
+})
+
 test('a heartbeat after a timeout enters the room again; other errors wait for the next beat', () => {
   assert.equal(afterBeatError('SESSION_NOT_FOUND'), 'reenter')
   assert.equal(afterBeatError('NETWORK'), null)

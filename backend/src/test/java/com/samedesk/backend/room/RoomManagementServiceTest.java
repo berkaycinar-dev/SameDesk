@@ -31,7 +31,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-/** The owner's room management: theme on create, edit (PATCH) and removing a member. Mocks only. */
+/** The owner's room management: theme on create and edit (PATCH). Mocks only. Kick/ban: RoomModerationServiceTest. */
 class RoomManagementServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-12-15T10:00:00Z");
@@ -47,7 +47,7 @@ class RoomManagementServiceTest {
     private final UserEventPublisher userEvents = mock(UserEventPublisher.class);
     private final RaceService race = mock(RaceService.class);
     private final GithubLinkRepository githubLinks = mock(GithubLinkRepository.class);
-    private final RoomService service = new RoomService(rooms, members, sessions, users, events, userEvents, race,
+    private final RoomService service = new RoomService(rooms, members, sessions, mock(RoomBanRepository.class), users, events, userEvents, race,
             githubLinks, new GithubProperties("", "", "", "", "", "", "http://localhost:5173/github-baglandi", true,
                     new GithubProperties.Commit(5, 5, 100, 10, 3), "", new GithubProperties.Events(true, 60000, 6)),
             mock(GithubInstallationService.class), mock(EmailVerificationGate.class), Clock.fixed(NOW, ZoneOffset.UTC));
@@ -183,77 +183,6 @@ class RoomManagementServiceTest {
         RoomResponse off = service.update(OWNER, room.getId(), new UpdateRoomRequest(null, null, null, null, false, null));
         assertThat(off.raceEnabled()).isFalse();
         assertThat(off.commitBonusEnabled()).as("no bonus without the race").isFalse();
-    }
-
-    // ---------- remove a member ----------
-
-    @Test
-    void theOwnerRemovesAMemberWhoseVisitEndsAndBothSidesHearIt() {
-        Room room = room(RoomVisibility.PRIVATE, 6);
-        RoomMember member = new RoomMember(room.getId(), MEMBER, RoomRole.MEMBER, NOW, 2);
-        RoomSession open = new RoomSession(room.getId(), MEMBER, NOW.minusSeconds(300));
-        when(members.findByRoomIdAndUserId(room.getId(), MEMBER)).thenReturn(Optional.of(member));
-        when(sessions.findByRoomIdAndUserIdAndEndedAtIsNull(room.getId(), MEMBER)).thenReturn(Optional.of(open));
-        when(users.findById(MEMBER)).thenReturn(Optional.of(new User("m@b.co", "mert", "hash", NOW)));
-
-        withCommit(() -> {
-            service.removeMember(OWNER, room.getId(), MEMBER);
-            return null;
-        });
-
-        verify(members).delete(member);
-        verify(race).left(room.getId(), MEMBER);
-        assertThat(open.isOpen()).isFalse();
-        assertThat(open.getEndReason()).isEqualTo(SessionEndReason.LEFT_ROOM);
-        ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
-        verify(events).publish(eq(room.getId().toString()), eq("MEMBER_REMOVED"), payload.capture());
-        assertThat(((MemberRemovedEvent) payload.getValue()).username()).isEqualTo("mert");
-        ArgumentCaptor<Object> personal = ArgumentCaptor.forClass(Object.class);
-        verify(userEvents).publish(eq(UserQueue.ROOMS), eq(MEMBER), eq("REMOVED_FROM_ROOM"), personal.capture());
-        assertThat(((RemovedFromRoomEvent) personal.getValue()).roomName()).isEqualTo("Oda");
-    }
-
-    @Test
-    void nothingIsPublishedBeforeTheRemovalCommits() {
-        Room room = room(RoomVisibility.PRIVATE, 6);
-        when(members.findByRoomIdAndUserId(room.getId(), MEMBER))
-                .thenReturn(Optional.of(new RoomMember(room.getId(), MEMBER, RoomRole.MEMBER, NOW, 1)));
-        TransactionSynchronizationManager.initSynchronization();
-        try {
-            service.removeMember(OWNER, room.getId(), MEMBER);
-            verify(events, never()).publish(any(), any(), any());
-            verify(userEvents, never()).publish(any(UserQueue.class), any(), any(), any());
-        } finally {
-            TransactionSynchronizationManager.clearSynchronization();
-        }
-    }
-
-    @Test
-    void theOwnerCannotRemoveThemselves() {
-        Room room = room(RoomVisibility.PRIVATE, 6);
-        assertThatThrownBy(() -> service.removeMember(OWNER, room.getId(), OWNER))
-                .isInstanceOfSatisfying(BusinessRuleException.class,
-                        e -> assertThat(e.getCode()).isEqualTo("OWNER_CANNOT_BE_REMOVED"));
-        verify(members, never()).delete(any());
-    }
-
-    @Test
-    void aMemberCannotRemoveSomeoneElse() {
-        Room room = room(RoomVisibility.PRIVATE, 6);
-        when(members.existsByRoomIdAndUserId(room.getId(), MEMBER)).thenReturn(true);
-        assertThatThrownBy(() -> service.removeMember(MEMBER, room.getId(), STRANGER))
-                .isInstanceOfSatisfying(BusinessRuleException.class, e -> assertThat(e.getCode()).isEqualTo("NOT_ROOM_OWNER"));
-    }
-
-    @Test
-    void removingSomeoneWhoIsNotAMemberIsNotFound() {
-        Room room = room(RoomVisibility.PRIVATE, 6);
-        assertThatThrownBy(() -> service.removeMember(OWNER, room.getId(), STRANGER))
-                .isInstanceOfSatisfying(NotFoundException.class, e -> assertThat(e.getCode()).isEqualTo("MEMBER_NOT_FOUND"));
-
-        Room open = room(RoomVisibility.PUBLIC, 6);
-        assertThatThrownBy(() -> service.removeMember(OWNER, open.getId(), STRANGER))
-                .isInstanceOfSatisfying(NotFoundException.class, e -> assertThat(e.getCode()).isEqualTo("MEMBER_NOT_FOUND"));
     }
 
     // ---------- helpers ----------
