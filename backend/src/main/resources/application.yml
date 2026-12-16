@@ -96,6 +96,9 @@ app:
     # Refresh tokens that ran out more than this long ago are deleted (hourly job).
     refresh-cleanup-grace-hours: 24
     refresh-cleanup-interval-ms: 3600000
+  http:
+    # Largest request body of the API (413 above it); the GitHub webhook has its own (github.webhook-max-bytes).
+    max-body-bytes: 131072
   rate-limit:
     # Limits on the public auth endpoints, invite-code joins, GitHub link calls and the webhook (slows down code
     # guessing and floods), per client IP, per window. Over the limit = 429.

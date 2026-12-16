@@ -12,6 +12,7 @@ Sürüm 13 · Sahip D · Güncel oda görünürlüğü, kişisel sayaç (pomodor
 - Token süresi dolduğunda açık aboneliğe olay teslimi durur. Sonraki abonelik işlemi de reddedilir. İstemci access token'ı REST üzerinden yenileyip tekrar bağlanır ve abone olur. Üyelik teslim anında yeniden kontrol edilir. Bu kontrolün olumlu sonucu (kişi-oda) en çok 10 saniye hatırlanır (`app.websocket.access-cache-seconds`, 0 = her seferinde sorulur); `MEMBER_LEFT`, `MEMBER_REMOVED` ve `ROOM_DELETED` yayınında oda için hemen unutulur. Başka yoldan silinen üyelik (hesap silme) en geç bu süre sonunda teslimi keser. Olumsuz sonuç hiç hatırlanmaz, yani yeni katılan beklemez.
 - Token iptali: access token hesabın token sürümünü (`ver`) taşır. "Her yerden çık", şifre değişikliği/sıfırlama ve hesap silme bu sürümü artırır; o cihazdan çıkış (`DELETE /api/v1/auth/sessions/{id}`, diğer cihazlardan çıkış ya da logout) da token'ın oturumunu (`sid`) kapatır ve aynı sonucu doğurur; o andan sonra bağlantıya teslim durur, sonraki `SUBSCRIBE`/`UNSUBSCRIBE` `ERROR` `UNAUTHENTICATED` alır, eski token'la yeni `CONNECT` de reddedilir. İstemci REST'te 401 alıp oturumu kapatır (refresh token'ları da iptal edilmiştir).
 - Hatalı işlemde `ERROR` çerçevesinin `message` başlığı `UNAUTHENTICATED`, `FORBIDDEN` veya `INVALID_FRAME` olur ve bağlantı kapanır.
+- Bir bağlantıda en çok 50 abonelik, kişi başına en çok 20 açık bağlantı olabilir; fazlası `FORBIDDEN` alır.
 
 ## Bağlantı sağlığı ve yeniden bağlantı
 

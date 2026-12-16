@@ -1,6 +1,7 @@
 package com.samedesk.backend.common.ratelimit;
 
 import com.samedesk.backend.common.observability.SecurityMetrics;
+import com.samedesk.backend.common.web.RequestPaths;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -28,11 +29,13 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *       of joining with an invite code, the GitHub link calls and the public webhook. Slows down password and
  *       invite-code guessing and mass sign-ups.</li>
  *   <li>Per client IP, for the few GET paths in {@code app.rate-limit.read-limits}: the public username check, so
- *       it cannot be used to list taken names quickly, and the invite link preview, so codes cannot be guessed.</li>
+ *       it cannot be used to list taken names quickly, and the invite link preview, so codes cannot be guessed. HEAD
+ *       counts too: Spring answers it with the GET handler.</li>
  *   <li>Per signed-in user, for every writing request (POST, PUT, PATCH, DELETE) anywhere: one account or bot
  *       cannot flood the database. Reads are not counted. Needs the security chain to have run first, which
  *       is why this filter is registered last.</li>
  * </ul>
+ * Paths are compared decoded ({@link RequestPaths}), so another spelling of a path meets the same limit.
  * Login has a third, per-email limit in {@link LoginAttemptLimiter}.
  */
 public class AuthRateLimitFilter extends OncePerRequestFilter {
@@ -66,20 +69,21 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
                 || (READ_METHODS.contains(request.getMethod()) && !isLimitedRead(request));
     }
 
-    /** A GET of a path in {@code app.rate-limit.read-limits} (the path itself or its wildcard pattern). */
+    /** A GET (or HEAD) of a path in {@code app.rate-limit.read-limits} (the path itself or its wildcard pattern). */
     private boolean isLimitedRead(HttpServletRequest request) {
         return readRuleFor(request) != null;
     }
 
     private String readRuleFor(HttpServletRequest request) {
-        return "GET".equals(request.getMethod()) ? ruleFor(request.getRequestURI(), props.readLimits(), readPatterns) : null;
+        boolean read = "GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod());
+        return read ? ruleFor(RequestPaths.of(request), props.readLimits(), readPatterns) : null;
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         long retryAfter = 0;
-        String path = request.getRequestURI();
+        String path = RequestPaths.of(request);
         String rule = "POST".equals(request.getMethod()) ? ruleFor(path, props.limits(), patterns) : null;
         String readRule = rule == null ? readRuleFor(request) : null;
         if (rule != null) {

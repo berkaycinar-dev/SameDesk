@@ -87,6 +87,33 @@ class PasswordIntegrationTest extends PostgresIntegrationTest {
         assertThat(login(api, ada.email(), "brand-new-pass-1").getStatus()).isEqualTo(200);
     }
 
+    @Test
+    void aNewPasswordEndsAnOpenEmailChangeLink() throws Exception {
+        AccountApi api = new AccountApi(mvc);
+        // Someone who knew the old password asked to move the account to their own address; the owner reacts with
+        // a new password (a reset once, a change in the settings the other time).
+        for (boolean byReset : new boolean[] {true, false}) {
+            AccountApi.Account ada = api.register();
+            UUID id = UUID.fromString(ada.id());
+            String stolen = links.issue(id, AccountTokenPurpose.EMAIL_CHANGE,
+                    "thief-" + UUID.randomUUID() + "@example.test", Duration.ofHours(24));
+            if (byReset) {
+                String reset = links.issue(id, AccountTokenPurpose.PASSWORD_RESET, ada.email(), Duration.ofMinutes(30));
+                assertThat(api.send(post("/api/v1/auth/password/reset"), null,
+                        "{\"token\":\"" + reset + "\",\"newPassword\":\"brand-new-pass-1\"}").getStatus()).isEqualTo(204);
+            } else {
+                assertThat(api.send(put("/api/v1/users/me/password"), ada.accessToken(), "{\"currentPassword\":\""
+                        + AccountApi.PASSWORD + "\",\"newPassword\":\"brand-new-pass-1\"}").getStatus()).isEqualTo(200);
+            }
+
+            MockHttpServletResponse late = api.send(post("/api/v1/auth/email/verify"), null,
+                    "{\"token\":\"" + stolen + "\"}");
+            assertThat(late.getStatus()).as("by reset: " + byReset).isEqualTo(409);
+            assertThat(late.getContentAsString()).contains("TOKEN_INVALID");
+            assertThat(login(api, ada.email(), "brand-new-pass-1").getStatus()).isEqualTo(200);
+        }
+    }
+
     private static MockHttpServletResponse login(AccountApi api, String email, String password) throws Exception {
         return api.send(post("/api/v1/auth/login"), null,
                 "{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}");

@@ -162,6 +162,8 @@ public class PasswordService {
         user.changePasswordHash(passwordEncoder.encode(newPassword));
         tokens.signOutEverywhere(user.getId());
         links.useUpOpen(user.getId(), AccountTokenPurpose.PASSWORD_RESET);
+        // Someone who knew the old password may have asked to move the account to their own address.
+        links.useUpOpen(user.getId(), AccountTokenPurpose.EMAIL_CHANGE);
         mailer.sendAfterCommit(mails.passwordChanged(user.getEmail(), user.getUsername()));
     }
 
