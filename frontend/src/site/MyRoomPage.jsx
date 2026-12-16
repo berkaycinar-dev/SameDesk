@@ -20,7 +20,7 @@ import { RACE_COPY, listLayout, useRace } from './race'
 import WorkingOnField from './WorkingOnField'
 import useWorkingOn from './workingOn'
 import { PLACEHOLDER } from './placeholders'
-import { matesDiff, needsRestMembers, presenceMembers } from './roomPresence'
+import { matesDiff, needsRestMembers, presenceMembers, roomDeleted } from './roomPresence'
 import { useAutoAway } from './autoAway'
 import useShortcut from './useShortcut'
 import Notice from './Notice'
@@ -102,6 +102,10 @@ function useLiveMates(roomId, meId, onGone, { subscribe, listenResync } = {}) {
       lastLive = Date.now()
       apply(list)
     })
+    // oda silindi (ROOM_DELETED): kişi listesi kanaldan geldiği için REST'in ROOM_NOT_FOUND'unu beklemeden çıkılır
+    const offEvents = subscribe?.(`/topic/rooms/${roomId}/events`, (event) => {
+      if (!stopped && roomDeleted(event, roomId)) goneRef.current?.(roomId)
+    })
     const offResync = listenResync?.(load)
     loadRef.current = loadIfQuiet
     load()
@@ -110,6 +114,7 @@ function useLiveMates(roomId, meId, onGone, { subscribe, listenResync } = {}) {
       stopped = true
       clearInterval(id)
       offLive?.()
+      offEvents?.()
       offResync?.()
       loadRef.current = () => {}
     }
@@ -665,12 +670,14 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
   const now = useClock(30000)
   // Odaya girişteki sayaç özeti: çıkarken bu oturumun fişi (blok, odak dakikası, odada kalınan süre)
   // bununla farkı alınarak çıkarılır.
-  const [entry] = useState(() => ({ blocks: timer.stats.pomodoros, minutes: timer.stats.minutes, at: Date.now() }))
+  // fiş yalnız bu tarayıcının sayımından (sunucudan sonradan gelen öbür cihaz odağı bu oturuma yazılmasın)
+  const own = timer.localStats ?? timer.stats
+  const [entry] = useState(() => ({ blocks: own.pomodoros, minutes: own.minutes, at: Date.now() }))
   const leave = () => {
     const e = entry
     onLeave({
-      blocks: Math.max(0, timer.stats.pomodoros - e.blocks),
-      minutes: Math.max(0, timer.stats.minutes - e.minutes),
+      blocks: Math.max(0, own.pomodoros - e.blocks),
+      minutes: Math.max(0, own.minutes - e.minutes),
       stay: Math.max(0, Math.round((Date.now() - e.at) / 60000)),
     })
   }

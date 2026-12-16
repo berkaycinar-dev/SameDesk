@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CALENDAR_WEEKS, DEFAULT_COVER, DEFAULT_PROFILE, normalizeProfile, badgeView, badgesView, historyOf, calendarOf, coverOf, lastDaysOf, levelInfo, levelOf, weeklyTotalsOf, longestStreakOf, seededRandom, streakOf, totalsOf } from '../src/site/profileStats.js'
+import { mergeFocusHistory, CALENDAR_WEEKS, DEFAULT_COVER, DEFAULT_PROFILE, normalizeProfile, badgeView, badgesView, historyOf, calendarOf, coverOf, lastDaysOf, levelInfo, levelOf, weeklyTotalsOf, longestStreakOf, seededRandom, streakOf, totalsOf } from '../src/site/profileStats.js'
 
 // 2026-12-11 cuma
 const NOW = new Date(2026, 11, 11, 15)
@@ -105,4 +105,18 @@ test('haftalık toplamlar pazartesiden, son eleman bu hafta; son günler bugünl
   // NOW cuma 11 Aralık: bu hafta 7-11 Aralık (geri 0 ve 4), geçen hafta 30 Kasım-6 Aralık (geri 5 ve 11)
   assert.deepEqual(weeklyTotalsOf(hist(0, 4, 5, 11), 3, NOW), [0, 100, 100])
   assert.deepEqual(lastDaysOf(hist(0, 2), 4, NOW), [false, true, false, true])
+})
+
+test('mergeFocusHistory: her gün yerel ile sunucudan büyük olan; sunucu yoksa yerel', () => {
+  const localHistory = { '2026-12-16': { minutes: 30, pomodoros: 1 }, '2026-12-15': { minutes: 50, pomodoros: 2 } }
+  const localStats = { day: '2026-12-16', minutes: 30, pomodoros: 1 }
+  const server = { days: [{ date: '2026-12-16', focusSeconds: 3600, pomodoros: 0 }, { date: '2026-12-14', focusSeconds: 1500, pomodoros: 1 }] }
+  const m = mergeFocusHistory(localHistory, localStats, server)
+  assert.deepEqual(m.stats, { day: '2026-12-16', minutes: 60, pomodoros: 1 })
+  assert.deepEqual(m.history['2026-12-15'], { minutes: 50, pomodoros: 2 })
+  assert.deepEqual(m.history['2026-12-14'], { minutes: 25, pomodoros: 1 })
+  assert.equal(localHistory['2026-12-14'], undefined)
+  const none = mergeFocusHistory(localHistory, localStats, null)
+  assert.equal(none.history, localHistory)
+  assert.equal(none.stats, localStats)
 })

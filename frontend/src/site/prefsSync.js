@@ -1,7 +1,8 @@
 import { api } from './api.js'
 
 // Tercihlerin sunucuyla senkronu (W20): GET/PUT /api/v1/users/me/preferences. localStorage önbellek olarak kalır;
-// ayarları okuyan modüller (dil, mod, kalite, zil, bildirim, uzakta, odam, kombinler) olduğu gibi çalışır.
+// ayarları okuyan modüller (dil, mod, kalite, zil, bildirim, uzakta, sayaç türü, oda hareketi, gün zamanı, odam,
+// kombinler) olduğu gibi çalışır.
 //
 // - Girişte sunucu kazanır: sunucuda tercih varsa yerele yazılır (değişen olduysa sayfa bir kez yenilenir ki
 //   modüller yeni değerleri okusun). Sunucuda hiç tercih yoksa yereldekiler bir kez yüklenir.
@@ -22,6 +23,10 @@ const SIMPLE = {
   chime: 'samedesk.chime',
   notify: 'samedesk.notify',
   autoAway: 'samedesk.autoAway',
+  // sayaç türü (Pomodoro / Kronometre), oda hareketi (avatar yürüyüşü) ve sahnedeki gün zamanı seçimi
+  timerMode: 'samedesk.timer-mode',
+  roomMotion: 'samedesk.roomMotion',
+  timeOfDay: 'samedesk.timeOfDay',
 }
 const JSON_KEYS = { presets: 'samedesk.avatar.presets' }
 export const PREF_NAMES = [...Object.keys(SIMPLE), ...Object.keys(JSON_KEYS), 'myRoom']

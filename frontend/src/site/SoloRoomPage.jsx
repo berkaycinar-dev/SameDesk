@@ -46,7 +46,9 @@ const sweptToday = () => {
 // "canlı blok" olur ve sayaçla birlikte alttan dolar.
 function DayBlocks({ timer, pomodoro, dailyGoal }) {
   const count = timer.stats.pomodoros
-  const [initial] = useState(count)
+  // ışık geçişi yalnız bu sayfada biten bloklarla (sunucudan sonradan gelen sayı tetiklemesin)
+  const own = (timer.localStats ?? timer.stats).pomodoros
+  const [initial] = useState(own)
   const [swept] = useState(sweptToday)
   const focusMin = timer.presetInfo.focus
   const target = Math.max(1, Math.ceil(dailyGoal / focusMin))
@@ -56,7 +58,7 @@ function DayBlocks({ timer, pomodoro, dailyGoal }) {
   const guide = count === 0 ? BLOCKS_COPY.first(focusMin) : left > 0 ? BLOCKS_COPY.left(left) : BLOCKS_COPY.done
   const done = left <= 0
   // hedef bu sayfa açıkken tamamlandıysa: hedef blokları üzerinde bir kez ışık geçer
-  const sweep = done && initial < target && !swept
+  const sweep = own >= target && initial < target && !swept
   const canStart = pomodoro && timer.phase === 'focus' && !timer.running
 
   useEffect(() => {
@@ -132,7 +134,8 @@ export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode
   const { label, Room } = THEMES[settings.theme]
   // Günlük hedef bu oturumda tamamlanınca avatar büyük konfetiyle sevinir (sayfa açıldığında zaten
   // tamamsa değil; ertesi gün sayaç sıfırlanınca yeniden)
-  const goalMet = timer.stats.minutes >= goals.daily
+  // konfeti yalnız bu tarayıcıda tamamlanınca (sunucudan sonradan gelen toplam açılışta kutlatmasın)
+  const goalMet = (timer.localStats ?? timer.stats).minutes >= goals.daily
   const [goalSeen, setGoalSeen] = useState(goalMet)
   const [party, setParty] = useState(0)
   if (goalMet !== goalSeen) {

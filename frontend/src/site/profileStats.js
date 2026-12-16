@@ -215,6 +215,24 @@ export function historyOf(stats) {
   return out
 }
 
+/**
+ * Bu tarayıcının gün gün sayımı (usePomodoro: history, bugün stats) ile sunucununki (GET /users/me/stats) birleşir:
+ * her gün için ikisinden büyük olan (dakika ve pomodoro ayrı ayrı). Sunucu öbür cihazları da görür; yerel sayım
+ * sayfa açıkken anında artar (sunucu birkaç dakika geriden gelir, oda dışı blokları pomodoro saymaz). Dönüş:
+ * { history, stats } (stats: { day, minutes, pomodoros } bugün için). serverStats yoksa yerel olduğu gibi döner.
+ */
+export function mergeFocusHistory(localHistory, localStats, serverStats) {
+  if (!serverStats) return { history: localHistory, stats: localStats }
+  const history = { ...localHistory }
+  for (const [day, v] of Object.entries(historyOf(serverStats))) {
+    const mine = history[day]
+    history[day] = mine ? { minutes: Math.max(mine.minutes, v.minutes), pomodoros: Math.max(mine.pomodoros, v.pomodoros) } : v
+  }
+  const today = history[localStats.day]
+  const stats = today ? { ...localStats, minutes: Math.max(localStats.minutes, today.minutes), pomodoros: Math.max(localStats.pomodoros, today.pomodoros) } : localStats
+  return { history, stats }
+}
+
 /** Son `weeks` haftanın (pazartesi başlar, en eskisi önce) toplam dakikası; sonuncusu bu hafta. */
 export function weeklyTotalsOf(history, weeks, now = new Date()) {
   const monday = dayAt(now, (now.getDay() + 6) % 7)

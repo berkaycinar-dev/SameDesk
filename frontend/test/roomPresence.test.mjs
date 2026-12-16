@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { AUTO_AWAY_MS, PRESENCE_FRESH_MS, afterBeatError, autoAwayDue, matesDiff, needsRestMembers, presenceMembers, timerTarget } from '../src/site/roomPresence.js'
+import { AUTO_AWAY_MS, PRESENCE_FRESH_MS, afterBeatError, autoAwayDue, matesDiff, needsRestMembers, presenceMembers, roomDeleted, timerTarget } from '../src/site/roomPresence.js'
 
 test('a heartbeat after moving to another room stops instead of entering again', () => {
   assert.equal(afterBeatError('SESSION_MOVED'), 'moved')
@@ -68,4 +68,11 @@ test('the member list falls back to REST only while the live channel is quiet', 
   assert.equal(needsRestMembers(0, 1_000_000), true)
   assert.equal(needsRestMembers(1_000_000, 1_000_000 + 2_000), false)
   assert.equal(needsRestMembers(1_000_000, 1_000_000 + PRESENCE_FRESH_MS + 1), true)
+})
+
+test('ROOM_DELETED is matched only for this room', () => {
+  assert.equal(roomDeleted({ type: 'ROOM_DELETED', payload: { roomId: 'r1' } }, 'r1'), true)
+  assert.equal(roomDeleted({ type: 'ROOM_DELETED', payload: { roomId: 'r2' } }, 'r1'), false)
+  assert.equal(roomDeleted({ type: 'MEMBER_LEFT', payload: { roomId: 'r1' } }, 'r1'), false)
+  assert.equal(roomDeleted(null, 'r1'), false)
 })
