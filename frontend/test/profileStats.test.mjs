@@ -58,6 +58,10 @@ test('rozetler sunucudan: kademe adı, sonraki eşik ve başlangıç; tek kademe
   assert.equal(badgeView({ id: 'hours', have: 2, steps: [10, 50, 200, 1000], tier: 1, next: 200 }).tierId, 'silver')
   assert.equal(badgeView({ id: 'github', have: 1, steps: [1], tier: 0, next: null }).tierId, 'single')
   assert.equal(badgeView({ id: 'uydurma', steps: [1], tier: 0 }), null)
+  // kazanma tarihi yalnız kazanılmış rozette
+  assert.equal(badgeView({ id: 'streak', have: 4, steps: [3, 7], tier: 0, earnedAt: '2026-12-01T10:00:00Z' }).earnedAt, '2026-12-01T10:00:00Z')
+  assert.equal(badgeView({ id: 'streak', have: 1, steps: [3, 7], tier: -1, earnedAt: '2026-12-01T10:00:00Z' }).earnedAt, null)
+  assert.equal(badgeView({ id: 'streak', have: 4, steps: [3, 7], tier: 0 }).earnedAt, null)
   const all = badgesView([{ id: 'pomodoro', have: 2000, steps: [10, 100, 500, 2000], tier: 3, next: null }])
   assert.deepEqual(all.map((b) => b.id), ['streak', 'hours', 'pomodoro', 'goals', 'github'])
   assert.deepEqual(all.map((b) => b.tier), [-1, -1, 3, -1, -1])

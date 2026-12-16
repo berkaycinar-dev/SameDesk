@@ -63,7 +63,7 @@ import { stageTimerOf, useTimerMode } from './timerMode'
 import { loadMyRoom } from './myRoom'
 import { docTitle, pageName } from './pageTitle'
 import { afterBeatError, timerTarget } from './roomPresence'
-import { LOBBY_RESYNC, LOBBY_TOPIC, ROOMS_QUEUE, applyLobbyEvent, removedFromRoom, withRenewedCode } from './liveRooms'
+import { LOBBY_RESYNC, LOBBY_TOPIC, POINTS_QUEUE, ROOMS_QUEUE, applyLobbyEvent, pointsAwarded, removedFromRoom, withRenewedCode } from './liveRooms'
 import { createSiteRealtimeConnection } from '../realtime/siteConnection.js'
 import { LISTED_THEMES, THEMES } from '../rooms/themes'
 import LoadGuard from '../rooms/core/LoadGuard'
@@ -961,6 +961,7 @@ export default function Site() {
   //   /user/queue/rooms  REMOVED_FROM_ROOM: atıldın / banlandın (removedFrom): içindeysen Lobi'ye dönülür, not görünür
   //                      INVITE_CODE_RENEWED: sahibin öbür sekmesinde yeni kod görünür
   //   /topic/lobby       oda açıldı / değişti / kapandı ve içerideki kişi sayısı değişimi
+  //   /user/queue/points POINTS_AWARDED: ekran okuyucuya kısa duyuru; profil puanını yeniden okur (listenPoints)
   const live = useRef(null)
   const lobbyOpen = page === 'lobi'
   const lobbyOpenRef = useRef(lobbyOpen)
@@ -986,7 +987,19 @@ export default function Site() {
     setRooms((list) => applyLobbyEvent(list, event, fromApi))
     lobbyListeners.current.forEach((fn) => fn(event))
   })
-  // bağlantı yeniden kurulunca oda sayfası ortak sayacı REST'ten okur (useSharedRoomTimer: listenResync)
+  const pointsListeners = useRef(new Set())
+  const listenPoints = useCallback((fn) => {
+    pointsListeners.current.add(fn)
+    return () => pointsListeners.current.delete(fn)
+  }, [])
+  const [pointsNote, setPointsNote] = useState('')
+  const onPointsEvent = useEffectEvent((event) => {
+    const award = pointsAwarded(event)
+    if (!award) return
+    if (award.points > 0) setPointsNote(t('+{{points}} puan kazandın. Toplam {{count}} puan.', { points: award.points, count: award.totalPoints }))
+    pointsListeners.current.forEach((fn) => fn(award))
+  })
+  // bağlantı yeniden kurulunca oda sayfası ortak sayacı, profil puanı REST'ten okur (listenResync)
   const resyncListeners = useRef(new Set())
   const listenResync = useCallback((fn) => {
     resyncListeners.current.add(fn)
@@ -1006,6 +1019,7 @@ export default function Site() {
     if (!userId || !readSession()) return undefined
     const connection = createSiteRealtimeConnection({ onResync: resyncRooms })
     connection.subscribe(ROOMS_QUEUE, onRoomsQueue)
+    connection.subscribe(POINTS_QUEUE, onPointsEvent)
     live.current = connection
     connection.start()
     return () => {
@@ -1157,6 +1171,9 @@ export default function Site() {
       {/* Sayfa adı gezinmeden sonra burada duyurulur. */}
       <p className="sr-only" role="status" aria-live="polite">
         {announce}
+      </p>
+      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {pointsNote}
       </p>
 
       <main key={page} id={MAIN_ID} ref={mainRef} className={mainClass}>
@@ -1365,7 +1382,7 @@ export default function Site() {
         {page === GITHUB_INSTALLED_PAGE && <GithubInstalledPage onDone={githubInstalled} onGo={go} />}
         <LoadGuard>
           <Suspense fallback={null}>
-            {page === 'profil' && <ProfilePage key={route.param ?? ''} user={user} username={route.param} avatar={headerAvatar} timer={timer} goals={goals} github={github} onGo={go} onUserChange={changeUser} />}
+            {page === 'profil' && <ProfilePage key={route.param ?? ''} user={user} username={route.param} avatar={headerAvatar} timer={timer} goals={goals} github={github} onGo={go} onUserChange={changeUser} listenPoints={listenPoints} listenResync={listenResync} />}
             {page === 'olustur' && <CreateRoomPage initialTheme={createTheme} onCreate={create} onBack={() => go('lobi')} isDark={isDark} githubConfigured={githubAvailable(github)} />}
             {page === 'avatar' && <AvatarPage avatar={myAvatar} onChange={changeAvatar} cloud={avatarCloudState} onEnterRoom={() => go('odam')} />}
           </Suspense>

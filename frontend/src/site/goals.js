@@ -28,8 +28,23 @@ export function legacyGoals(storage, username) {
   }
 }
 
-/** Sunucu cevabı -> sayfaların biçimi: { daily, weekly, todayMinutes, weekMinutes, saved }. */
-export const goalsOf = (r) => ({ daily: r.dailyMinutes, weekly: r.weeklyMinutes, todayMinutes: r.todayMinutes, weekMinutes: r.weekMinutes, saved: r.updatedAt != null })
+/**
+ * Sunucu cevabı -> sayfaların biçimi: { daily, weekly, today, todayMinutes, weekStart, weekMinutes, saved }. today ve
+ * weekStart sunucunun saat dilimindeki gün ('YYYY-MM-DD'; hafta pazartesi başlar); weekMinutes o haftanın toplamı.
+ */
+export const goalsOf = (r) => ({ daily: r.dailyMinutes, weekly: r.weeklyMinutes, today: r.today, todayMinutes: r.todayMinutes, weekStart: r.weekStart, weekMinutes: r.weekMinutes, saved: r.updatedAt != null })
+
+/**
+ * Oda dışı odak gönderilince (POST /focus/solo) sunucunun bugünkü toplamı (todayFocusSeconds) ilerlemeye yazılır;
+ * haftalık toplam aynı farkla artar. Dönüş: yeni hedef nesnesi; bugün azaldıysa (sunucuda gün döndü) ya da ilerleme
+ * henüz okunmadıysa null: sunucudan yeniden okunmalı.
+ */
+export function withTodayFocus(goals, todayFocusSeconds) {
+  const today = Math.floor(todayFocusSeconds / 60)
+  if (!goals || !Number.isFinite(today) || !Number.isFinite(goals.todayMinutes) || !Number.isFinite(goals.weekMinutes) || today < goals.todayMinutes) return null
+  if (today === goals.todayMinutes) return goals
+  return { ...goals, todayMinutes: today, weekMinutes: goals.weekMinutes + (today - goals.todayMinutes) }
+}
 
 /**
  * Girişte: sunucudaki hedef okunur; hiç kaydedilmemişse ve tarayıcıda eski hedef varsa o yüklenir. Yerel kayıt
@@ -69,6 +84,19 @@ export function refreshGoals() {
       }
     })
     .catch(() => {})
+}
+
+/** Oturumdaki kullanıcının ilerlemesine POST /focus/solo cevabını uygular (withTodayFocus). */
+export function applyTodayFocus(todayFocusSeconds) {
+  if (!state.username) return
+  const next = withTodayFocus(state.goals, todayFocusSeconds)
+  if (!next) {
+    refreshGoals()
+    return
+  }
+  if (next === state.goals) return
+  state = { ...state, goals: next }
+  emit()
 }
 
 /**

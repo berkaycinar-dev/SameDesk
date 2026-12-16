@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { applyLobbyEvent, removedFromRoom, withRenewedCode } from '../src/site/liveRooms.js'
+import { applyLobbyEvent, pointsAwarded, removedFromRoom, withRenewedCode } from '../src/site/liveRooms.js'
 import { createRealtimeConnection } from '../src/realtime/connection.js'
 
 const A = '11111111-1111-1111-1111-111111111111'
@@ -8,6 +8,15 @@ const B = '22222222-2222-2222-2222-222222222222'
 const room = (id, extra = {}) => ({ id, name: id.slice(0, 2), theme: 'cabin', capacity: 8, access: 'public', insideCount: 0, myRole: null, memberCount: 0, ...extra })
 const fromApi = (r) => ({ id: r.id, name: r.name, capacity: r.maxMembers, access: r.visibility === 'PRIVATE' ? 'invite' : 'public', insideCount: r.insideCount, myRole: r.myRole ?? null, memberCount: r.memberCount })
 const api = (id, extra = {}) => ({ id, name: 'Yeni', description: null, visibility: 'PUBLIC', maxMembers: 6, memberCount: 0, insideCount: 0, ownerId: B, myRole: null, inviteCode: null, raceEnabled: true, commitBonusEnabled: false, theme: 'cabin', ...extra })
+
+test('POINTS_AWARDED: puan ve toplamlar okunur, bozuk olay yok sayılır', () => {
+  const payload = { pointEventId: A, kind: 'FOCUS_BLOCK', points: 25, basePoints: 25, bonusPoints: 0, totalPoints: 170, todayPoints: 60 }
+  assert.deepEqual(pointsAwarded({ type: 'POINTS_AWARDED', payload }), { points: 25, totalPoints: 170, todayPoints: 60 })
+  assert.equal(pointsAwarded({ type: 'POINTS_AWARDED', payload: { ...payload, totalPoints: '170' } }), null)
+  assert.equal(pointsAwarded({ type: 'POINTS_AWARDED', payload: { ...payload, points: -1 } }), null)
+  assert.equal(pointsAwarded({ type: 'REMOVED_FROM_ROOM', payload }), null)
+  assert.equal(pointsAwarded(null), null)
+})
 
 test('REMOVED_FROM_ROOM: oda kimliği, adı ve ban okunur, bozuk olay yok sayılır', () => {
   assert.deepEqual(removedFromRoom({ type: 'REMOVED_FROM_ROOM', payload: { roomId: A, roomName: 'Gece' } }), { roomId: A, roomName: 'Gece', banned: false })

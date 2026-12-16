@@ -20,7 +20,7 @@ import { RACE_COPY, listLayout, useRace } from './race'
 import WorkingOnField from './WorkingOnField'
 import useWorkingOn from './workingOn'
 import { PLACEHOLDER } from './placeholders'
-import { matesDiff } from './roomPresence'
+import { matesDiff, needsRestMembers, presenceMembers } from './roomPresence'
 import { useAutoAway } from './autoAway'
 import useShortcut from './useShortcut'
 import Notice from './Notice'
@@ -28,8 +28,9 @@ import { roomUrl } from './links'
 import { inviteLink } from './invite'
 import { t, tk } from '../i18n/index.js'
 
-// Odadaki gerçek kişiler (ve molaya kalkan, uzağa geçen) bu aralıkla sunucudan tazelenir. Kendi durumun
-// değişince hemen de tazelenir. (Canlı bağlantı siteye bağlanınca aynı veri 2 sn'de bir kendiliğinden gelir.)
+// Odadaki gerçek kişiler canlı kanaldan gelir (/topic/rooms/{id}/presence, 2 sn'de bir tam liste). REST
+// (/sessions/active) yalnızca açılışta, bağlantı yeniden kurulunca ve kanal sustuğunda (PRESENCE_FRESH_MS) yedek
+// olarak okunur; yedekte bu aralıkla. Kendi durumun değişince de (yalnız yedekteyken) hemen okunur.
 const MEMBERS_POLL_MS = 3_000
 
 // Liste art arda bu kadar kez okunamazsa panelde "güncellenemiyor" notu çıkar (tek hata ağ titremesi olabilir).
@@ -43,7 +44,7 @@ const PRESENCE = { IDLE: 'idle', FOCUS: 'focus', BREAK: 'break', AWAY: 'away' }
  * başarısız (gösterilen liste eski olabilir). mates: [{ id, name, avatar, seat, joinedAt, presence: { status, spot, slot,
  * since } }] ya da yüklenene kadar []. seat / mySeat: sunucunun verdiği koltuk numarası (herkeste aynı),
  * bilinmiyorsa null. joinedAt / since: ms (sunucunun startedAt / statusSince değeri), okunamazsa null. */
-function useLiveMates(roomId, meId, onGone) {
+function useLiveMates(roomId, meId, onGone, { subscribe, listenResync } = {}) {
   const [members, setMembers] = useState([])
   const [health, setHealth] = useState({ loaded: false, stale: false })
   const loadRef = useRef(() => {})
@@ -55,19 +56,33 @@ function useLiveMates(roomId, meId, onGone) {
     let stopped = false
     let last = ''
     let fails = 0
+    // kanaldan son listenin geldiği an (ms); 0: hiç gelmedi
+    let lastLive = 0
     // aynı değer tekrar çizdirmesin
     const report = (next) => setHealth((h) => (h.loaded === next.loaded && h.stale === next.stale ? h : next))
-    const load = () =>
-      activeMembers(roomId)
+    const apply = (list) => {
+      fails = 0
+      report({ loaded: true, stale: false })
+      // aynı liste tekrar çizdirmesin
+      const key = JSON.stringify(list)
+      if (key === last) return
+      last = key
+      setMembers(list)
+    }
+    // açılış, ilk bağlantı ve kendi durum yazımı aynı anda okumak ister: süren okuma varken yenisi atlanır
+    let inFlight = false
+    const load = () => {
+      if (inFlight) return
+      inFlight = true
+      const asked = Date.now()
+      return activeMembers(roomId)
+        .finally(() => {
+          inFlight = false
+        })
         .then((list) => {
-          if (stopped) return
-          fails = 0
-          report({ loaded: true, stale: false })
-          // aynı cevap tekrar çizdirmesin
-          const key = JSON.stringify(list)
-          if (key === last) return
-          last = key
-          setMembers(list)
+          // okurken kanaldan daha yeni liste geldiyse eski cevap onu ezmesin
+          if (stopped || lastLive > asked) return
+          apply(list)
         })
         .catch((e) => {
           if (stopped) return
@@ -76,15 +91,29 @@ function useLiveMates(roomId, meId, onGone) {
           fails += 1
           if (fails >= MEMBERS_STALE_AFTER) setHealth((h) => (h.stale ? h : { ...h, stale: true }))
         })
-    loadRef.current = load
+    }
+    const loadIfQuiet = () => {
+      if (needsRestMembers(lastLive, Date.now())) load()
+    }
+    // davetli odada içeride olmayan üye de gelir (online=false, startedAt=null); listede kalır
+    const offLive = subscribe?.(`/topic/rooms/${roomId}/presence`, (event) => {
+      const list = presenceMembers(event)
+      if (stopped || !list) return
+      lastLive = Date.now()
+      apply(list)
+    })
+    const offResync = listenResync?.(load)
+    loadRef.current = loadIfQuiet
     load()
-    const id = setInterval(load, MEMBERS_POLL_MS)
+    const id = setInterval(loadIfQuiet, MEMBERS_POLL_MS)
     return () => {
       stopped = true
       clearInterval(id)
+      offLive?.()
+      offResync?.()
       loadRef.current = () => {}
     }
-  }, [roomId])
+  }, [roomId, subscribe, listenResync])
   const reload = useCallback(() => loadRef.current(), [])
   const mates = useMemo(
     () =>
@@ -384,10 +413,11 @@ export default function MyRoomPage({ room, onBrowse, waiting = false, problem = 
 // değilse kişisel sayaçlar. Ayar oda içindeyken değişirse görünüm yeniden kurulmadan sayaç değişir.
 function RoomTimers({ room, timer, stopwatch, timerMode, onTimerModeChange, subscribeLive, listenResync, ...rest }) {
   const shared = useSharedRoomTimer({ room, isOwner: room.myRole === 'OWNER', subscribe: subscribeLive, listenResync, personal: timer, personalStopwatch: stopwatch })
+  const live = { subscribeLive, listenResync }
   if (!shared.active) {
-    return <RoomView room={room} timer={timer} stopwatch={stopwatch} timerMode={timerMode} onTimerModeChange={onTimerModeChange} {...rest} />
+    return <RoomView room={room} timer={timer} stopwatch={stopwatch} timerMode={timerMode} onTimerModeChange={onTimerModeChange} {...live} {...rest} />
   }
-  return <RoomView room={room} timer={shared.timer} stopwatch={shared.stopwatch} timerMode={shared.mode} onTimerModeChange={shared.setMode} timerReadOnly={shared.readOnly} {...rest} />
+  return <RoomView room={room} timer={shared.timer} stopwatch={shared.stopwatch} timerMode={shared.mode} onTimerModeChange={shared.setMode} timerReadOnly={shared.readOnly} {...live} {...rest} />
 }
 
 // Durum düğmeleri: Molada'ya basınca en yakın boş mola yerine yürürsün; zemindeki bir halkaya
@@ -621,7 +651,7 @@ function StatusMenu({ status, away, onAway, spotName, aside, children }) {
   )
 }
 
-function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, onTimerModeChange, timerReadOnly = false, onLeave, onDelete, onRenewCode, onSettings, onGone, focusMode, onFocusModeChange, arriving, githubDevMode = false, visit = 0 }) {
+function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, onTimerModeChange, timerReadOnly = false, onLeave, onDelete, onRenewCode, onSettings, onGone, focusMode, onFocusModeChange, arriving, githubDevMode = false, visit = 0, subscribeLive, listenResync }) {
   const [spot, setSpot] = useState(null)
   const [spots, setSpots] = useState([])
   const [names, setNames] = useState(false)
@@ -648,7 +678,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
   const [away, setAway] = useState(false)
   // U: Uzaktayım / döndüm (durum değişimi çipin role=status'u ile duyurulur)
   useShortcut('u', () => setAway((v) => !v))
-  const { mates, mySeat, reload: reloadMates, loaded, stale } = useLiveMates(room.id, meId, onGone)
+  const { mates, mySeat, reload: reloadMates, loaded, stale } = useLiveMates(room.id, meId, onGone, { subscribe: subscribeLive, listenResync })
   // Giren / çıkan: önceki ve yeni liste farkı ekran okuyucuya duyurulur; görsel olarak yalnızca Kişiler
   // sekmesindeki sayı bir kez büyüyüp oturur (odağı bölmez). İlk liste duyurulmaz.
   const [seenMates, setSeenMates] = useState(null)

@@ -1,4 +1,4 @@
-import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { randomAvatar, sanitizeAvatar } from '../avatars/options.js'
 import { api, errorText } from './api'
 import { DISPLAY_NAME_MAX, applyDisplayName } from './auth'
@@ -7,6 +7,7 @@ import NameHint from './NameHint'
 import { displayNameProblem, nameStatus } from './nameRules'
 import Icon from './AvatarIcons'
 import NavLink from './NavLink'
+import Notice from './Notice'
 import { PortraitShot } from './PersonCard'
 import { roomMotionReduced, subscribeRoomMotion } from '../rooms/core/quality'
 import { GOAL_DEFAULTS, goalPercent } from './goals'
@@ -58,6 +59,8 @@ const COPY = {
   get streakStart() { return t('Bugün bir pomodoro seriyi başlatır') },
   get streakNone() { return t('Şu an seri yok') },
   get best() { return t('En iyi gün') },
+  get allTime() { return t('Toplam') },
+  allTimeSub: (n) => t('{{count}} pomodoro', { count: n }),
   get bestNone() { return t('Henüz yok') },
   get calendar() { return t('Odak takvimi') },
   calendarSummary: (days, total) => t('Son 26 haftada {{count}} gün çalışıldı, toplam {{total}}.', { count: days, total }),
@@ -107,6 +110,8 @@ const COPY = {
   get levelMax() { return t('En üst seviye') },
   levelLabel: (n, name, pct) => t('Seviye {{n}}, {{name}}. Sonraki seviyenin yüzde {{pct}}’i tamam.', { n, name, pct }),
   points: (n) => t('{{count}} puan', { count: n }),
+  get pointsTitle() { return t('Puan') },
+  pointsSub: (today, blocks) => `${t('Bugün +{{n}}', { n: today })} · ${t('{{count}} odak bloğu', { count: blocks })}`,
   joined: (when) => t('{{when}} katıldı', { when }),
   get github() { return t('GitHub bağlı') },
   get focusing() { return t('Şu an odakta') },
@@ -127,6 +132,18 @@ const COPY = {
   get stepBioHint() { return t('Bir iki cümle: ne üzerinde çalışıyorsun?') },
   get stepBioGo() { return t('Yaz') },
   get done() { return t('Tamam') },
+  // puan geçmişi (GET /points/me/events)
+  get history() { return t('Puan geçmişi') },
+  historyTotal: (total, blocks) => `${t('Toplam {{count}} puan', { count: total })} · ${t('{{count}} blok', { count: blocks })}`,
+  // ön ayar ("90-15") tirede bölünmesin
+  historyWhat: (minutes, preset) => tJsx('{{minutes}} odak · {{preset}}', { minutes: formatMinutes(minutes), preset: <span className="profile__history-preset">{preset}</span> }),
+  historyBase: (n) => t('{{n}} temel', { n }),
+  historyBonus: (base, bonus) => t('{{base}} temel + {{bonus}} bonus', { base, bonus }),
+  get historyLoading() { return t('Puan geçmişi yükleniyor…') },
+  get historyFailed() { return t('Puan geçmişi yüklenemedi.') },
+  get historyRetry() { return t('Tekrar dene') },
+  get historyEmpty() { return t('Henüz puan yok. Odada bir odak bloğunu sonuna kadar bitirince burada görünür.') },
+  get historyMore() { return t('Daha fazla göster') },
 }
 
 // her rozetin kendi simgesi; kilitliyken aynı simge soluk çizilir
@@ -200,7 +217,7 @@ function useOtherProfile(username) {
   return res.name === username ? res : { name: username, state: 'loading', data: null }
 }
 
-export default function ProfilePage({ user, username, avatar, timer, goals, github, onGo, onUserChange }) {
+export default function ProfilePage({ user, username, avatar, timer, goals, github, onGo, onUserChange, listenPoints, listenResync }) {
   const mine = !username || username.toLowerCase() === user.username.toLowerCase()
   const myProfile = useMyProfile(user.id)
   const profile = profileView(myProfile)
@@ -228,16 +245,25 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
   useEffect(() => {
     if (!mine) return undefined
     let live = true
-    api('/api/v1/points/me')
-      .then((p) => live && setPoints(p))
-      .catch(() => {})
-    api('/api/v1/users/me/stats')
-      .then((st) => live && setMyStats(st))
-      .catch(() => {})
+    // puan kazanınca (POINTS_AWARDED: biten odak bloğu istatistiği de değiştirir) ve bağlantı yeniden kurulunca
+    // (kaçan olay) ikisi de yeniden okunur
+    const read = () => {
+      api('/api/v1/points/me')
+        .then((p) => live && setPoints(p))
+        .catch(() => {})
+      api('/api/v1/users/me/stats')
+        .then((st) => live && setMyStats(st))
+        .catch(() => {})
+    }
+    read()
+    const offPoints = listenPoints?.(read)
+    const offResync = listenResync?.(read)
     return () => {
       live = false
+      offPoints?.()
+      offResync?.()
     }
-  }, [mine])
+  }, [mine, listenPoints, listenResync])
 
   const otherData = other.data
   // aynı nesne kalsın: 3B önizleme her yeni avatar nesnesinde modeli yeniden kurar (sayaç her saniye çizdirir)
@@ -378,13 +404,14 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
         .filter((id) => show[id] && !(id === 'stats' && fresh) && (id === 'badges' || view.stats))
         .map((id) =>
           id === 'stats' ? (
-            <StatsCard key={id} history={history} stats={view.stats} weeklyGoal={mine ? goals?.weekly : 0} mine={mine} />
+            <StatsCard key={id} history={history} stats={view.stats} points={mine ? points : null} goals={mine ? goals : null} mine={mine} />
           ) : id === 'calendar' ? (
             <CalendarCard key={id} history={history} />
           ) : (
             <BadgesCard key={id} badges={badges} />
           ),
         )}
+      {mine && <PointsHistoryCard summary={points} />}
     </div>
   )
 }
@@ -506,13 +533,17 @@ function Bars({ values }) {
   )
 }
 
-function StatsCard({ history, stats, weeklyGoal, mine }) {
+function StatsCard({ history, stats, points, goals, mine }) {
   const tm = totalsOf(history)
-  const week = weekOf(history)
+  // günler sunucunun saat diliminde (stats.today); hafta, seri ve grafikler o günden sayılır, tarayıcının saatinden değil
+  const now = stats?.today ? new Date(`${stats.today}T12:00`) : new Date()
+  const week = weekOf(history, now)
   const streak = stats?.currentStreak ?? 0
   const longest = stats?.longestStreak ?? 0
   const weekDays = week.days.filter((d) => d.minutes > 0).length
-  const weekPct = weeklyGoal > 0 ? goalPercent(week.total, weeklyGoal) : null
+  // haftalık hedef: sunucunun aynı hafta için saydığı (GoalsResponse.weekStart pazartesisi) varsa o
+  const weekGoalMinutes = goals?.weekStart === week.days[0].key && Number.isFinite(goals.weekMinutes) ? goals.weekMinutes : week.total
+  const weekPct = goals?.weekly > 0 ? goalPercent(weekGoalMinutes, goals.weekly) : null
   const bestLabel = tm.bestDay ? new Date(`${tm.bestDay}T12:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long' }) : null
   const tiles = [
     {
@@ -524,23 +555,26 @@ function StatsCard({ history, stats, weeklyGoal, mine }) {
       // son 7 gün: çalışılan gün dolu kare
       chart: (
         <span className="profile__dots" aria-hidden="true">
-          {lastDaysOf(history).map((on, i) => (
+          {lastDaysOf(history, 7, now).map((on, i) => (
             <span key={i} data-on={on || undefined} />
           ))}
         </span>
       ),
     },
     { id: 'week', icon: 'stopwatch', label: COPY.week, value: formatMinutes(week.total), sub: weekPct != null ? COPY.weekGoal(weekPct) : COPY.weekDays(weekDays), chart: <Bars values={week.days.map((d) => d.minutes)} /> },
-    { id: 'total', icon: 'grid', label: COPY.total, value: formatMinutes(tm.minutes), sub: COPY.totalSub(tm.pomodoros, tm.days), chart: <Bars values={weeklyTotalsOf(history, 12)} /> },
+    { id: 'total', icon: 'grid', label: COPY.total, value: formatMinutes(tm.minutes), sub: COPY.totalSub(stats?.pomodoros ?? tm.pomodoros, stats?.activeDays ?? tm.days), chart: <Bars values={weeklyTotalsOf(history, 12, now)} /> },
+    { id: 'allTime', icon: 'focus', label: COPY.allTime, value: formatMinutes(Math.floor((stats?.allTimeFocusSeconds ?? 0) / 60)), sub: COPY.allTimeSub(stats?.allTimePomodoros ?? 0) },
     { id: 'best', icon: 'trophy', label: COPY.best, value: tm.best ? formatMinutes(tm.best) : '–', sub: bestLabel ?? COPY.bestNone },
-  ]
+    // yalnız kendi profilinde (GET /points/me); puan kazanınca canlı tazelenir
+    points && { id: 'points', icon: 'star', label: COPY.pointsTitle, value: COPY.points(points.totalPoints), sub: COPY.pointsSub(points.todayPoints, points.completedBlocks) },
+  ].filter(Boolean)
   return (
     <section className="site-card profile__card" aria-labelledby="profilIstatistik">
       <div className="profile__card-head">
         <h2 id="profilIstatistik">{COPY.stats}</h2>
         {mine && tm.minutes === 0 && <p className="site-muted">{COPY.firstSteps}</p>}
       </div>
-      <dl className="profile__stats">
+      <dl className="profile__stats" data-count={tiles.length}>
         {tiles.map((s) => (
           <div key={s.id} className="profile__stat">
             <dt>
@@ -557,6 +591,93 @@ function StatsCard({ history, stats, weeklyGoal, mine }) {
           </div>
         ))}
       </dl>
+    </section>
+  )
+}
+
+const HISTORY_SIZE = 10
+const historyWhen = (iso) => new Date(iso).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })
+
+// Puan geçmişi (yalnız kendi profilinde): en yeni başta, 10'ar kayıt; "Daha fazla göster" sonraki sayfayı ekler ve
+// odağı ilk yeni satıra taşır. summary (GET /points/me) değişince (puan kazanıldı, yeniden bağlanıldı) ilk sayfa
+// yeniden okunur.
+function PointsHistoryCard({ summary }) {
+  const [hist, setHist] = useState({ items: null, page: 0, totalPages: 0, error: '' })
+  const [loadingMore, setLoadingMore] = useState(false)
+  const req = useRef(0)
+  const focusFrom = useRef(-1)
+  const listRef = useRef(null)
+  const load = useCallback((page) => {
+    const id = ++req.current
+    return api(`/api/v1/points/me/events?page=${page}&size=${HISTORY_SIZE}`)
+      .then((r) => {
+        if (id !== req.current) return
+        setHist((h) => ({ items: page === 0 ? r.items : [...(h.items ?? []), ...r.items], page: r.page, totalPages: r.totalPages, error: '' }))
+      })
+      .catch((e) => {
+        if (id === req.current) setHist((h) => ({ ...h, error: errorText(e, COPY.historyFailed) }))
+      })
+      .finally(() => {
+        if (id === req.current) setLoadingMore(false)
+      })
+  }, [])
+  const total = summary?.totalPoints
+  const blocks = summary?.completedBlocks
+  // yeni okuma eskisinin geç yanıtını geçersiz kılar (req)
+  useEffect(() => {
+    load(0)
+  }, [load, total, blocks])
+  useEffect(() => {
+    if (focusFrom.current < 0) return
+    listRef.current?.children[focusFrom.current]?.focus()
+    focusFrom.current = -1
+  }, [hist.items])
+  const more = () => {
+    focusFrom.current = hist.items.length
+    setLoadingMore(true)
+    load(hist.page + 1)
+  }
+  const retry = () => {
+    setHist((h) => ({ ...h, error: '' }))
+    load(hist.items ? hist.page + 1 : 0)
+  }
+  const { items, error } = hist
+  return (
+    <section className="site-card profile__card" aria-labelledby="profilPuanGecmisi">
+      <div className="profile__card-head">
+        <h2 id="profilPuanGecmisi">{COPY.history}</h2>
+        {summary && summary.completedBlocks > 0 && <p className="site-muted">{COPY.historyTotal(summary.totalPoints, summary.completedBlocks)}</p>}
+      </div>
+      {items?.length === 0 && <p className="site-muted profile__history-empty">{COPY.historyEmpty}</p>}
+      {items?.length > 0 && (
+        <ol ref={listRef} className="profile__history">
+          {items.map((e) => (
+            <li key={e.id} tabIndex={-1} className="profile__history-row">
+              <strong className="profile__history-points">+{e.points}</strong>
+              <span className="profile__history-line">
+                <span>{COPY.historyWhat(Math.round(e.focusSeconds / 60), e.preset)}</span>
+                <time className="site-muted" dateTime={e.earnedAt}>
+                  {historyWhen(e.earnedAt)}
+                </time>
+              </span>
+              <span className="site-muted">{e.bonusPoints ? COPY.historyBonus(e.basePoints, e.bonusPoints) : COPY.historyBase(e.basePoints)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {!items && !error && <Notice busy>{COPY.historyLoading}</Notice>}
+      {error && (
+        <Notice kind="error" action={{ label: COPY.historyRetry, onClick: retry }}>
+          {error}
+        </Notice>
+      )}
+      {items && !error && hist.page + 1 < hist.totalPages && (
+        <div className="profile__history-more">
+          <button type="button" className="site-btn" onClick={more} disabled={loadingMore} aria-busy={loadingMore || undefined}>
+            {COPY.historyMore}
+          </button>
+        </div>
+      )}
     </section>
   )
 }
@@ -689,6 +810,11 @@ function BadgesCard({ badges }) {
               )}
               {COPY.progress(b)}
             </span>
+            {b.earnedAt && (
+              <span className="profile__trophy-date">
+                {tJsx('Kazanıldı: {{date}}', { date: <time dateTime={b.earnedAt}>{new Date(b.earnedAt).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long', year: 'numeric' })}</time> })}
+              </span>
+            )}
           </li>
         ))}
       </ul>

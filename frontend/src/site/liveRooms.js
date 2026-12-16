@@ -1,11 +1,22 @@
 // Canlı oda olayları (sözleşme: contracts/stomp-messages.md). Saf işlevler: Site.jsx durumu bunlarla günceller.
 //   /user/queue/rooms   kişisel: REMOVED_FROM_ROOM, INVITE_CODE_RENEWED
 //   /topic/lobby        herkese açık odalar: ROOM_OPENED, ROOM_UPDATED, ROOM_CLOSED, ROOM_COUNTS
+//   /user/queue/points  kişisel: POINTS_AWARDED (odak bloğu puan kazandırdı)
 
 export const ROOMS_QUEUE = '/user/queue/rooms'
 export const LOBBY_TOPIC = '/topic/lobby'
+export const POINTS_QUEUE = '/user/queue/points'
 
 const isId = (v) => typeof v === 'string' && v.length > 0
+const isCount = (v) => Number.isInteger(v) && v >= 0
+
+/** POINTS_AWARDED: { points, totalPoints, todayPoints } | null (bozuk olay). Toplamlar bu puan dahil (GET /points/me ile aynı). */
+export function pointsAwarded(event) {
+  const p = event?.type === 'POINTS_AWARDED' ? event.payload : null
+  return p && isCount(p.points) && isCount(p.totalPoints) && isCount(p.todayPoints)
+    ? { points: p.points, totalPoints: p.totalPoints, todayPoints: p.todayPoints }
+    : null
+}
 
 /** REMOVED_FROM_ROOM: { roomId, roomName, banned } | null (bozuk olay). banned: sahip banladı (yalnız attıysa false). */
 export function removedFromRoom(event) {
