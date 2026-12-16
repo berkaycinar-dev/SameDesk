@@ -1,0 +1,321 @@
+package com.samedesk.backend.google;
+
+import com.samedesk.backend.account.AccountTokenPurpose;
+import com.samedesk.backend.account.AccountTokenService;
+import com.samedesk.backend.account.PasswordService;
+import com.samedesk.backend.auth.AuthResponse;
+import com.samedesk.backend.auth.AuthService;
+import com.samedesk.backend.common.error.UnauthorizedException;
+import com.samedesk.backend.user.User;
+import com.samedesk.backend.user.UserRepository;
+import com.samedesk.backend.user.UserResponse;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.HexFormat;
+import java.util.Locale;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.web.util.UriUtils;
+
+/**
+ * "Sign in with Google" (OpenID Connect, authorization code flow with PKCE).
+ * <ol>
+ *   <li>Start: a random state, PKCE verifier (S256 challenge in the URL) and nonce; stored on the server
+ *       ({@link GoogleAuthRequests}), the browser gets Google's URL and the state.</li>
+ *   <li>Google sends the browser back to the site's return page with code and state; the site checks the state
+ *       against the one it kept in the tab and posts both here.</li>
+ *   <li>The state is used up (once, 10 minutes, the same purpose and user), the code swapped for the id_token
+ *       with the verifier, the id_token checked ({@link GoogleIdTokenVerifier}, nonce included).</li>
+ * </ol>
+ * Accounts: a sign-in finds the account only by the linked Google id (sub). There is no silent merge by e-mail:
+ * when another account already has the address, the answer is 409 GOOGLE_EMAIL_IN_USE (sign in with the password
+ * and link Google in the settings), because e-mail addresses of existing accounts are not proven here. A Google
+ * account is linked to an existing account only by its signed-in owner's explicit request (LINK; with the password
+ * when the account has one). A new account has no password; it proves itself with Google (REAUTH) where others give
+ * their password, and may set a password later.
+ * Sessions and tokens are the usual ones (AuthService); network calls to Google never hold a database transaction.
+ */
+@Service
+public class GoogleSignInService {
+
+    private static final Logger log = LoggerFactory.getLogger(GoogleSignInService.class);
+    private static final Base64.Encoder B64 = Base64.getUrlEncoder().withoutPadding();
+    private static final int USERNAME_BASE_MAX = 14;
+
+    private final GoogleProperties properties;
+    private final GoogleAuthRequests requests;
+    private final GoogleOidcClient client;
+    private final GoogleIdTokenVerifier verifier;
+    private final UserRepository users;
+    private final AuthService auth;
+    private final PasswordService passwords;
+    private final AccountTokenService links;
+    private final TransactionTemplate tx;
+    private final Clock clock;
+    private final SecureRandom random = new SecureRandom();
+
+    public GoogleSignInService(GoogleProperties properties, GoogleAuthRequests requests, GoogleOidcClient client,
+                               GoogleIdTokenVerifier verifier, UserRepository users, AuthService auth,
+                               PasswordService passwords, AccountTokenService links, TransactionTemplate tx,
+                               Clock clock) {
+        this.properties = properties;
+        this.requests = requests;
+        this.client = client;
+        this.verifier = verifier;
+        this.users = users;
+        this.auth = auth;
+        this.passwords = passwords;
+        this.links = links;
+        this.tx = tx;
+        this.clock = clock;
+    }
+
+    public boolean enabled() {
+        return properties.configured();
+    }
+
+    /** Signed out: starts a sign-in (or sign-up). 503 GOOGLE_NOT_CONFIGURED when the server has no client. */
+    public GoogleStartResponse startLogin() {
+        return start(GooglePurpose.LOGIN, null, null);
+    }
+
+    /**
+     * Signed in: starts a LINK (409 GOOGLE_ALREADY_LINKED when the account has one; an account with a password must
+     * give it, 409 WRONG_PASSWORD / 429 like login) or a REAUTH (409 GOOGLE_NOT_LINKED without a linked account).
+     */
+    public GoogleStartResponse startForUser(UUID userId, GooglePurpose purpose, String currentPassword) {
+        if (purpose == GooglePurpose.LOGIN) {
+            throw GoogleErrors.stateInvalid();
+        }
+        requireConfigured();
+        User user = tx.execute(s -> {
+            User u = load(userId);
+            if (purpose == GooglePurpose.LINK) {
+                if (u.isGoogleLinked()) {
+                    throw GoogleErrors.conflict(GoogleErrors.ALREADY_LINKED, "A Google account is already linked.");
+                }
+                if (u.hasPassword()) {
+                    passwords.requirePassword(u, currentPassword);
+                }
+            } else if (!u.isGoogleLinked()) {
+                throw GoogleErrors.conflict(GoogleErrors.NOT_LINKED, "No Google account is linked.");
+            }
+            return u;
+        });
+        return start(purpose, user.getId(), purpose == GooglePurpose.REAUTH ? user.getGoogleEmail() : null);
+    }
+
+    /**
+     * Finishes a signed-out sign-in: the account linked to this Google account signs in; with none, a new account
+     * is opened (no password, address verified) unless the address belongs to another account (409
+     * GOOGLE_EMAIL_IN_USE, nothing is linked). A new device session and token pair as with a password sign-in.
+     */
+    public AuthResponse login(String code, String state) {
+        GoogleAuthRequests.Pending pending = take(state, GooglePurpose.LOGIN, null);
+        GoogleIdentity identity = identify(code, pending);
+        try {
+            return tx.execute(s -> {
+                User existing = users.findByGoogleSub(identity.sub()).orElse(null);
+                if (existing != null) {
+                    if (existing.getDeletedAt() != null) {
+                        throw GoogleErrors.failed();
+                    }
+                    // the Google address may have changed since linking; the SameDesk e-mail stays as it is
+                    if (!identity.email().equals(existing.getGoogleEmail())) {
+                        existing.linkGoogle(identity.sub(), identity.email());
+                    }
+                    log.info("google sign-in user={}", existing.getId());
+                    return auth.tokensFor(existing);
+                }
+                if (users.existsByEmail(identity.email())) {
+                    throw GoogleErrors.conflict(GoogleErrors.EMAIL_IN_USE,
+                            "An account with this e-mail exists. Sign in with its password, then link Google.");
+                }
+                User created = users.saveAndFlush(User.fromGoogle(identity.email(), freeUsername(identity.email()),
+                        identity.sub(), identity.email(), clock.instant()));
+                log.info("google sign-up user={}", created.getId());
+                return auth.tokensFor(created);
+            });
+        } catch (DataIntegrityViolationException e) {
+            // a parallel sign-in with the same Google account or address won the insert: try again
+            throw GoogleErrors.failed();
+        }
+    }
+
+    /** Finishes a LINK of the signed-in user. 409 GOOGLE_ACCOUNT_IN_USE when another account has this Google account. */
+    public UserResponse link(UUID userId, String code, String state) {
+        GoogleAuthRequests.Pending pending = take(state, GooglePurpose.LINK, userId);
+        GoogleIdentity identity = identify(code, pending);
+        try {
+            return tx.execute(s -> {
+                User user = load(userId);
+                if (user.isGoogleLinked()) {
+                    throw GoogleErrors.conflict(GoogleErrors.ALREADY_LINKED, "A Google account is already linked.");
+                }
+                if (users.existsByGoogleSub(identity.sub())) {
+                    throw GoogleErrors.conflict(GoogleErrors.ACCOUNT_IN_USE,
+                            "This Google account is linked to another SameDesk account.");
+                }
+                user.linkGoogle(identity.sub(), identity.email());
+                // Google vouched for this address; when it is the account's own, it counts as verified too.
+                if (identity.email().equals(user.getEmail())) {
+                    user.markEmailVerified(clock.instant());
+                }
+                users.flush();
+                log.info("google linked user={}", user.getId());
+                return UserResponse.from(user);
+            });
+        } catch (DataIntegrityViolationException e) {
+            throw GoogleErrors.conflict(GoogleErrors.ACCOUNT_IN_USE,
+                    "This Google account is linked to another SameDesk account.");
+        }
+    }
+
+    /**
+     * Finishes a REAUTH: the same Google account as the linked one (else 409 GOOGLE_ACCOUNT_MISMATCH) gives a
+     * one-time token that stands in for the password for a few minutes.
+     */
+    public GoogleReauthResponse reauth(UUID userId, String code, String state) {
+        GoogleAuthRequests.Pending pending = take(state, GooglePurpose.REAUTH, userId);
+        GoogleIdentity identity = identify(code, pending);
+        Duration ttl = Duration.ofMinutes(properties.reauthTtlMinutes());
+        String token = tx.execute(s -> {
+            User user = load(userId);
+            if (!identity.sub().equals(user.getGoogleSub())) {
+                throw GoogleErrors.conflict(GoogleErrors.ACCOUNT_MISMATCH,
+                        "This is not the Google account linked to your account.");
+            }
+            return links.issue(user.getId(), AccountTokenPurpose.GOOGLE_REAUTH, user.getEmail(), ttl);
+        });
+        return new GoogleReauthResponse(token, ttl.toSeconds());
+    }
+
+    /** Removes the link. 409 PASSWORD_REQUIRED when the account has no password (it could not sign in any more). */
+    public UserResponse unlink(UUID userId) {
+        return tx.execute(s -> {
+            User user = load(userId);
+            if (!user.isGoogleLinked()) {
+                throw GoogleErrors.conflict(GoogleErrors.NOT_LINKED, "No Google account is linked.");
+            }
+            if (!user.hasPassword()) {
+                throw GoogleErrors.conflict(GoogleErrors.PASSWORD_REQUIRED,
+                        "Set a password first; without it the account could not sign in.");
+            }
+            user.unlinkGoogle();
+            log.info("google unlinked user={}", user.getId());
+            return UserResponse.from(user);
+        });
+    }
+
+    private GoogleStartResponse start(GooglePurpose purpose, UUID userId, String loginHint) {
+        requireConfigured();
+        String state = randomToken(32);
+        String verifierValue = randomToken(48);
+        String nonce = randomToken(24);
+        Instant now = clock.instant();
+        requests.save(state, new GoogleAuthRequests.Pending(purpose, userId, verifierValue, nonce,
+                now.plus(Duration.ofMinutes(properties.requestTtlMinutes()))), now);
+        // Every value fully percent-encoded ("+" in an address must not turn into a space).
+        UriComponentsBuilder url = UriComponentsBuilder.fromUriString(properties.authorizationUri())
+                .queryParam("client_id", enc(properties.clientId()))
+                .queryParam("redirect_uri", enc(properties.redirectUri()))
+                .queryParam("response_type", "code")
+                .queryParam("scope", enc("openid email"))
+                .queryParam("state", enc(state))
+                .queryParam("nonce", enc(nonce))
+                .queryParam("code_challenge", enc(challenge(verifierValue)))
+                .queryParam("code_challenge_method", "S256")
+                .queryParam("prompt", "select_account");
+        if (loginHint != null && !loginHint.isBlank()) {
+            url.queryParam("login_hint", enc(loginHint));
+        }
+        return new GoogleStartResponse(url.build(true).toUriString(), state);
+    }
+
+    /** Uses the state up; 409 GOOGLE_STATE_INVALID when unknown, used, run out, of another purpose or user. */
+    private GoogleAuthRequests.Pending take(String state, GooglePurpose purpose, UUID userId) {
+        requireConfigured();
+        GoogleAuthRequests.Pending pending = requests.take(state).orElseThrow(GoogleErrors::stateInvalid);
+        boolean ok = pending.purpose() == purpose
+                && (userId == null ? pending.userId() == null : userId.equals(pending.userId()))
+                && pending.expiresAt().isAfter(clock.instant());
+        if (!ok) {
+            throw GoogleErrors.stateInvalid();
+        }
+        return pending;
+    }
+
+    private GoogleIdentity identify(String code, GoogleAuthRequests.Pending pending) {
+        return verifier.verify(client.exchange(code, pending.codeVerifier()), pending.nonce());
+    }
+
+    private void requireConfigured() {
+        if (!properties.configured()) {
+            throw GoogleErrors.notConfigured();
+        }
+    }
+
+    private User load(UUID userId) {
+        return users.findById(userId)
+                .filter(u -> u.getDeletedAt() == null)
+                .orElseThrow(() -> new UnauthorizedException("UNAUTHENTICATED", "Account no longer exists."));
+    }
+
+    /**
+     * A free user name from the address's local part (the 3-20 a-z, 0-9, _ rule), with a number when taken. The
+     * person can change it in the settings.
+     */
+    String freeUsername(String email) {
+        String base = email.substring(0, Math.max(0, email.indexOf('@'))).toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9_]+", "_").replaceAll("_+", "_").replaceAll("^_|_$", "");
+        if (base.length() > USERNAME_BASE_MAX) {
+            base = base.substring(0, USERNAME_BASE_MAX).replaceAll("_$", "");
+        }
+        if (base.length() < 3 || User.isReservedUsername(base)) {
+            base = "user";
+        }
+        if (base.length() >= 3 && !users.existsByUsernameIgnoreCase(base)) {
+            return base;
+        }
+        for (int i = 0; i < 20; i++) {
+            String candidate = base + "_" + (1000 + random.nextInt(9000));
+            if (!users.existsByUsernameIgnoreCase(candidate)) {
+                return candidate;
+            }
+        }
+        byte[] tail = new byte[4];
+        random.nextBytes(tail);
+        return "user_" + HexFormat.of().formatHex(tail);
+    }
+
+    private static String enc(String value) {
+        return UriUtils.encode(value, StandardCharsets.UTF_8);
+    }
+
+    private String randomToken(int bytes) {
+        byte[] b = new byte[bytes];
+        random.nextBytes(b);
+        return B64.encodeToString(b);
+    }
+
+    /** PKCE S256: base64url(SHA-256(verifier)). */
+    static String challenge(String verifier) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII));
+            return B64.encodeToString(digest);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is not available", e);
+        }
+    }
+}

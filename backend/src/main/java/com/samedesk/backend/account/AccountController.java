@@ -62,7 +62,8 @@ public class AccountController {
 
     @PutMapping("/users/me/password")
     public AuthResponse changePassword(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ChangePasswordRequest request) {
-        return passwords.change(UUID.fromString(jwt.getSubject()), request.currentPassword(), request.newPassword());
+        return passwords.change(UUID.fromString(jwt.getSubject()), request.currentPassword(), request.reauthToken(),
+                request.newPassword());
     }
 
     @PostMapping("/auth/email/verify")
@@ -79,13 +80,14 @@ public class AccountController {
     @PostMapping("/users/me/email")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public void changeEmail(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ChangeEmailRequest request) {
-        emailChange.request(UUID.fromString(jwt.getSubject()), request.newEmail(), request.currentPassword());
+        emailChange.request(UUID.fromString(jwt.getSubject()), request.newEmail(), request.currentPassword(),
+                request.reauthToken());
     }
 
     @PostMapping("/users/me/delete")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteAccount(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody DeleteAccountRequest request) {
-        deletion.delete(UUID.fromString(jwt.getSubject()), request.password());
+        deletion.delete(UUID.fromString(jwt.getSubject()), request.password(), request.reauthToken());
     }
 
     /** Everything kept about the caller, as a JSON file download (KVKK). */

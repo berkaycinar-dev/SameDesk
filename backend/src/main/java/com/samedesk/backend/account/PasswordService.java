@@ -28,6 +28,7 @@ public class PasswordService {
 
     public static final String TOKEN_INVALID = "TOKEN_INVALID";
     public static final String WRONG_PASSWORD = "WRONG_PASSWORD";
+    public static final String REAUTH_REQUIRED = "REAUTH_REQUIRED";
     private static final Logger log = LoggerFactory.getLogger(PasswordService.class);
 
     private final UserRepository users;
@@ -106,20 +107,54 @@ public class PasswordService {
      */
     @Transactional
     public AuthResponse change(UUID userId, String currentPassword, String newPassword) {
+        return change(userId, currentPassword, null, newPassword);
+    }
+
+    /**
+     * Like {@link #change(UUID, String, String)}; an account opened with Google that has no password yet sets its
+     * first one with a Google re-authentication token instead of the current password (see {@link #requireProof}).
+     */
+    @Transactional
+    public AuthResponse change(UUID userId, String currentPassword, String reauthToken, String newPassword) {
         AuthService.requirePasswordFits(newPassword);
         User user = users.findById(userId)
                 .orElseThrow(() -> new UnauthorizedException("UNAUTHENTICATED", "Account no longer exists."));
-        requirePassword(user, currentPassword);
+        boolean first = !user.hasPassword();
+        requireProof(user, currentPassword, reauthToken);
+        // Using a re-authentication token clears the persistence context (AccountTokenRepository.markUsed): change a
+        // freshly read row, or the new hash would not be written.
+        user = users.findById(userId)
+                .orElseThrow(() -> new UnauthorizedException("UNAUTHENTICATED", "Account no longer exists."));
         setPassword(user, newPassword);
-        log.info("password changed user={}", user.getId());
+        log.info(first ? "password set user={}" : "password changed user={}", user.getId());
         return auth.tokensFor(user);
     }
 
     /** 409 WRONG_PASSWORD unless it is the user's password; counts against the per-e-mail login limit (429). */
-    void requirePassword(User user, String password) {
+    public void requirePassword(User user, String password) {
         passwordAttempts.check(user.getEmail());
-        if (!passwordEncoder.matches(password, user.getPasswordHash())) {
+        if (password == null || !user.hasPassword() || !passwordEncoder.matches(password, user.getPasswordHash())) {
             throw new BusinessRuleException(WRONG_PASSWORD, "The password is wrong.");
+        }
+    }
+
+    /**
+     * The proof a sensitive change needs (password change, e-mail change, account deletion). An account with a
+     * password: its password ({@link #requirePassword}). An account opened with Google that has none: a Google
+     * re-authentication token of this user (POST /users/me/google/reauth; 5 minutes, works once); missing, run out
+     * or someone else's: 409 REAUTH_REQUIRED. The token is used up in the caller's transaction, so a change that
+     * fails afterwards leaves it usable.
+     */
+    void requireProof(User user, String password, String reauthToken) {
+        if (user.hasPassword()) {
+            requirePassword(user, password);
+            return;
+        }
+        boolean proven = links.consume(reauthToken, AccountTokenPurpose.GOOGLE_REAUTH)
+                .filter(t -> t.getUserId().equals(user.getId()))
+                .isPresent();
+        if (!proven) {
+            throw new BusinessRuleException(REAUTH_REQUIRED, "Confirm it is you with Google first.");
         }
     }
 

@@ -31,8 +31,17 @@ public class User {
     @Column(nullable = false, length = 30)
     private String username;
 
-    @Column(name = "password_hash", nullable = false, length = 100)
+    // Null for an account opened with Google that never set a password (V35).
+    @Column(name = "password_hash", length = 100)
     private String passwordHash;
+
+    // The linked Google account's stable id (id_token "sub", V35); null = not linked.
+    @Column(name = "google_sub", length = 255)
+    private String googleSub;
+
+    // The Google address seen at the last link or Google sign-in, shown in the settings (V35).
+    @Column(name = "google_email", length = 254)
+    private String googleEmail;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -94,6 +103,46 @@ public class User {
 
     public String getPasswordHash() {
         return passwordHash;
+    }
+
+    /** False for an account opened with Google that never set a password: password sign-in is refused. */
+    public boolean hasPassword() {
+        return passwordHash != null;
+    }
+
+    /**
+     * An account opened with Google (V35): no password, the Google account linked, the address verified (Google
+     * vouched for it with email_verified).
+     */
+    public static User fromGoogle(String email, String username, String googleSub, String googleEmail, Instant at) {
+        User user = new User(email, username, null, at);
+        user.linkGoogle(googleSub, googleEmail);
+        user.markEmailVerified(at);
+        return user;
+    }
+
+    public String getGoogleSub() {
+        return googleSub;
+    }
+
+    public String getGoogleEmail() {
+        return googleEmail;
+    }
+
+    public boolean isGoogleLinked() {
+        return googleSub != null;
+    }
+
+    /** Links a Google account (uniqueness of the sub checked by the caller and the DB index). */
+    public void linkGoogle(String sub, String email) {
+        this.googleSub = sub;
+        this.googleEmail = email;
+    }
+
+    /** Removes the Google link; the caller makes sure the account keeps a password. */
+    public void unlinkGoogle() {
+        this.googleSub = null;
+        this.googleEmail = null;
     }
 
     public Instant getCreatedAt() {
@@ -165,6 +214,8 @@ public class User {
         this.username = DELETED_USERNAME_PREFIX + compact.substring(0, 12);
         // Not a BCrypt hash: no password matches it.
         this.passwordHash = "deleted";
+        this.googleSub = null;
+        this.googleEmail = null;
         this.avatar = null;
         this.displayName = null;
         this.workingOn = null;

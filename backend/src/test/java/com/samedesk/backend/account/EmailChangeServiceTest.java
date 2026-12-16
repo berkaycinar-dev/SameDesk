@@ -61,7 +61,7 @@ class EmailChangeServiceTest {
 
     @Test
     void requestNeedsThePasswordAndAFreeNewAddress() {
-        doThrow(new BusinessRuleException(PasswordService.WRONG_PASSWORD, "wrong")).when(passwords).requirePassword(ada, "bad");
+        doThrow(new BusinessRuleException(PasswordService.WRONG_PASSWORD, "wrong")).when(passwords).requireProof(ada, "bad", null);
         assertThatThrownBy(() -> service.request(ada.getId(), "new@example.com", "bad"))
                 .extracting("code").isEqualTo(PasswordService.WRONG_PASSWORD);
 

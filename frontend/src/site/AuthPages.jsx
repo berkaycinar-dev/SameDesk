@@ -8,6 +8,7 @@ import { LegalDialog } from './LegalPages'
 import RoomShot from './RoomShot'
 import Notice from './Notice'
 import NavLink from './NavLink'
+import { GoogleAuthButton } from './GoogleSignIn'
 import { t, tJsx, tk } from '../i18n/index.js'
 
 // Marka paneli: madde listesi yerine odanın kendisi. Görsel süstür. Uzun formda (kayıt) panel de
@@ -109,6 +110,8 @@ export function LoginPage({ onDone, onGo }) {
   // Hatanın bağlı olduğu alanlar: boş bırakılanlar ya da (giriş reddedilince) ikisi birden.
   const [bad, setBad] = useState({})
   const [busy, setBusy] = useState(false)
+  // Google düğmesinin altındaki koşullar / gizlilik bağlantıları (Google ile ilk girişte hesap açılır)
+  const [legal, setLegal] = useState(null)
 
   const fail = (text, fields) => {
     setError(text)
@@ -192,6 +195,8 @@ export function LoginPage({ onDone, onGo }) {
           {busy ? t('Giriş yapılıyor…') : t('Giriş yap')}
         </button>
       </form>
+      <GoogleAuthButton onLegal={setLegal} />
+      <LegalDialog kind={legal} onClose={() => setLegal(null)} onAccept={() => {}} />
       <p className="auth__switch">
         {t('SameDesk’te yeni misin?')}{' '}
         <NavLink to="kayit" onGo={onGo} className="link-btn link-btn--strong">
@@ -496,6 +501,7 @@ export function RegisterPage({ onDone, onGo }) {
           {busy ? t('Hesap oluşturuluyor…') : t('Kayıt ol')}
         </button>
       </form>
+      <GoogleAuthButton onLegal={setLegal} />
       <LegalDialog kind={legal} onClose={() => setLegal(null)} onAccept={acceptTerms} />
       <p className="auth__switch">
         {t('Zaten hesabın var mı?')}{' '}
