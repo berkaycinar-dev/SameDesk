@@ -51,3 +51,16 @@ export const AUTO_AWAY_MS = 10 * 60_000
 export function autoAwayDue(hiddenAt, now, running) {
   return hiddenAt != null && !running && now - hiddenAt >= AUTO_AWAY_MS
 }
+
+// Oda kişi listesi canlı kanaldan (/topic/rooms/{id}/presence, sunucu 2 sn'de bir tam liste yayınlar). Son liste
+// bundan eskiyse kanal yok sayılır, liste REST'ten okunur (yedek).
+export const PRESENCE_FRESH_MS = 5_000
+
+/** PRESENCE_SNAPSHOT olayının kişi listesi (REST /sessions/active ile aynı biçim) ya da null (başka / bozuk olay). */
+export function presenceMembers(event) {
+  const members = event?.type === 'PRESENCE_SNAPSHOT' ? event.payload?.members : null
+  return Array.isArray(members) ? members.filter((m) => m && typeof m.userId === 'string') : null
+}
+
+/** REST'ten okumalı mı: kanaldan son liste (lastLive, ms; hiç gelmediyse 0) PRESENCE_FRESH_MS'den eski. */
+export const needsRestMembers = (lastLive, now) => now - lastLive > PRESENCE_FRESH_MS

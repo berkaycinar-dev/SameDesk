@@ -195,6 +195,8 @@ export function badgeView(b) {
     steps,
     tier,
     earned: tier >= 0,
+    // ulaşılan en üst kademenin kazanıldığı an (ISO) ya da null
+    earnedAt: tier >= 0 && typeof b.earnedAt === 'string' ? b.earnedAt : null,
     from: tier >= 0 ? steps[tier] : 0,
     next: b.next ?? null,
     tierId: steps.length > 1 && tier >= 0 ? BADGE_TIERS[tier].id : tier >= 0 ? 'single' : null,

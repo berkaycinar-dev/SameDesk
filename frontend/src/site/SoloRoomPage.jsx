@@ -123,7 +123,10 @@ function DayBlocks({ timer, pomodoro, dailyGoal }) {
 
 export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode, onTimerModeChange, goals, onGoalsChange, focusMode, onFocusModeChange, arriving, isDark = false }) {
   const [goalsOpen, setGoalsOpen] = useState(false)
-  const weekMinutes = weekOf(timer.history ?? {}).total
+  // hedef özeti: bu tarayıcının saydığı ile sunucununki (öbür cihazlar dahil; oda dışı odak gönderildikçe
+  // POST /focus/solo cevabıyla tazelenir) arasında büyük olan. Sunucu birkaç dakika geriden gelebilir.
+  const todayMinutes = Math.max(timer.stats.minutes, goals.todayMinutes ?? 0)
+  const weekMinutes = Math.max(weekOf(timer.history ?? {}).total, goals.weekMinutes ?? 0)
   const [settings, setSettings] = useState(() => loadMyRoom(user))
   const [settingsOpen, setSettingsOpen] = useState(false)
   const { label, Room } = THEMES[settings.theme]
@@ -213,7 +216,7 @@ export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode
           {/* hedefler: bugün ve bu hafta; düzenleme penceresi açılır (Sayfam aynı hedefleri okur) */}
           <div className="field">
             <p className="field__label">{t('Hedefler')}</p>
-            <GoalSummary today={timer.stats.minutes} week={weekMinutes} goals={goals} onEdit={() => setGoalsOpen(true)} />
+            <GoalSummary today={todayMinutes} week={weekMinutes} goals={goals} onEdit={() => setGoalsOpen(true)} />
           </div>
 
           <fieldset className="field">

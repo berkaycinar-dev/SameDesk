@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { api } from './api'
+import { applyTodayFocus } from './goals'
 import { dueReport } from './soloFocus'
 
 // Aralığın dolup dolmadığına bu sıklıkla bakılır.
@@ -32,10 +33,13 @@ export default function useSoloFocusReport({ active, mode }) {
         return
       }
       from.current = stopped ? null : Date.parse(report.endedAt)
-      sendSoloFocus({ ...report, mode: modeRef.current === 'stopwatch' ? 'STOPWATCH' : 'POMODORO' }).catch(() => {
-        // gönderilemedi (ağ, uyuyan sunucu): odak sürüyorsa aralık bir sonrakine eklenir
-        if (from.current !== null) from.current = Math.min(from.current, start)
-      })
+      sendSoloFocus({ ...report, mode: modeRef.current === 'stopwatch' ? 'STOPWATCH' : 'POMODORO' })
+        // sunucunun bugünkü toplamı hedef ilerlemesine yazılır (Ayarlar, Odam'daki hedef özeti)
+        .then((r) => applyTodayFocus(r?.todayFocusSeconds))
+        .catch(() => {
+          // gönderilemedi (ağ, uyuyan sunucu): odak sürüyorsa aralık bir sonrakine eklenir
+          if (from.current !== null) from.current = Math.min(from.current, start)
+        })
     }
     const id = setInterval(() => send(false), CHECK_MS)
     return () => {

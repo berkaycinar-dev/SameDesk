@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { AUTO_AWAY_MS, afterBeatError, autoAwayDue, matesDiff, timerTarget } from '../src/site/roomPresence.js'
+import { AUTO_AWAY_MS, PRESENCE_FRESH_MS, afterBeatError, autoAwayDue, matesDiff, needsRestMembers, presenceMembers, timerTarget } from '../src/site/roomPresence.js'
 
 test('a heartbeat after moving to another room stops instead of entering again', () => {
   assert.equal(afterBeatError('SESSION_MOVED'), 'moved')
@@ -51,4 +51,21 @@ test('auto away waits ten hidden minutes and never interrupts a running timer', 
   assert.equal(autoAwayDue(t0, t0 + AUTO_AWAY_MS - 1, false), false)
   assert.equal(autoAwayDue(t0, t0 + AUTO_AWAY_MS, false), true)
   assert.equal(autoAwayDue(t0, t0 + AUTO_AWAY_MS * 3, true), false)
+})
+
+test('presence snapshot: the member list is read, other or broken events are ignored', () => {
+  const a = { userId: 'a', username: 'ada', online: true, startedAt: '2026-12-16T10:00:00Z' }
+  const offline = { userId: 'b', username: 'bo', online: false, status: 'AWAY', startedAt: null }
+  assert.deepEqual(presenceMembers({ type: 'PRESENCE_SNAPSHOT', payload: { members: [a, offline] } }), [a, offline])
+  assert.deepEqual(presenceMembers({ type: 'PRESENCE_SNAPSHOT', payload: { members: [] } }), [])
+  assert.deepEqual(presenceMembers({ type: 'PRESENCE_SNAPSHOT', payload: { members: [a, null, { username: 'x' }] } }), [a])
+  assert.equal(presenceMembers({ type: 'MEMBER_JOINED', payload: { members: [a] } }), null)
+  assert.equal(presenceMembers({ type: 'PRESENCE_SNAPSHOT', payload: {} }), null)
+  assert.equal(presenceMembers(null), null)
+})
+
+test('the member list falls back to REST only while the live channel is quiet', () => {
+  assert.equal(needsRestMembers(0, 1_000_000), true)
+  assert.equal(needsRestMembers(1_000_000, 1_000_000 + 2_000), false)
+  assert.equal(needsRestMembers(1_000_000, 1_000_000 + PRESENCE_FRESH_MS + 1), true)
 })
