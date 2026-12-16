@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { chime } from './ambient'
 import { notifyPhase } from './notify'
 import { pausePomodoroAt, siteLeftAt } from './siteAlive'
+import { pomodoroFromServer, samePomodoro } from './serverTimer'
 import { t, tk } from '../i18n/index.js'
 
 // Pomodoro sayacı. Bitiş zamanı (endAt) tutulur; sekme arka planda kalsa da süre kaymaz.
@@ -24,6 +25,11 @@ const TIMER_VERSION = 1
 const LATE_MS = 5000
 const UNDO_MS = 8000
 const NOTE_MS = 12000
+// Aşama bitince sunucu bu kadar sonra okunur: sunucu aşamayı geçirip biten bloğun puanını yazar.
+const SETTLE_DELAY_MS = 1500
+// Sunucudan gelen hâlde aşama bu kadar içinde bitecekse ve bu sekme o aşamayı zaten geçirdiyse eski aşamaya
+// dönülmez (saat farkı); kısa süre sonra yeniden okunur.
+const ABOUT_TO_END_MS = 3000
 
 // Gün, kullanıcının yerel takvim günüdür (UTC değil): gece yarısından sonra biten blok o güne yazılır.
 export const localDay = (d = new Date()) =>
@@ -137,6 +143,9 @@ export const NOTIFY_TEXT = {
 /**
  * track: true ise sayaç kalıcıdır (localStorage, sekme başlığı, ekran uyanık kalır) ve biten odak
  *   blokları bugünkü istatistiğe yazılır.
+ * sync / synced: girişli kullanıcıda sayaç sunucuda da sürer (serverTimer.js). Her işlem sync.push ile sunucuya
+ *   gider, sunucunun hâli adopt ile gelir. synced iken site kapalıyken çalışan sayaç duraklatılmaz (sunucuda
+ *   sürmüştür); girişsiz kullanıcıda sayaç eskisi gibi yalnız bu tarayıcıdadır.
  * Dönüş: { phase, remaining, total, running, fresh, preset, presetInfo, setPreset, toggle, reset, skip,
  *   stats, history, completed, notice, dismissNotice, holdNotice, announcement }.
  *   history: gün gün odak geçmişi, { 'YYYY-MM-DD': { minutes, pomodoros } } (bkz. readHistory).
@@ -145,13 +154,14 @@ export const NOTIFY_TEXT = {
  *   notice: { id, text, undo? } görünür kısa not (sıfırlamayı geri alma, sen yokken biten aşamalar).
  *   announcement: { id, text } ekran okuyucuya aşama değişimi duyurusu.
  *   gain: { id, minutes } bugünkü sayıma son eklenen dakikalar (biten blok ya da atlama).
+ *   adopt(s): sunucudaki sayacı (timerFromApi biçimi) ekrana alır.
  */
-export default function usePomodoro({ track = true } = {}) {
-  // Site kapalıyken çalışan sayaç, sitenin kapandığı anda duraklatılmış olarak açılır.
+export default function usePomodoro({ track = true, sync = null, synced = false } = {}) {
+  // Site kapalıyken çalışan sayaç, sitenin kapandığı anda duraklatılmış olarak açılır (girişliyse sunucuda sürmüştür).
   const [start] = useState(() => {
     const saved = track && readTimer()
     if (!saved) return { timer: idle(PRESETS[0].id), away: false }
-    const leftAt = siteLeftAt()
+    const leftAt = synced ? null : siteLeftAt()
     const tm = leftAt === null ? saved : pausePomodoroAt(saved, leftAt, phaseSecs(presetOf(saved.preset), saved.phase))
     return { timer: tm, away: tm !== saved }
   })
@@ -165,6 +175,11 @@ export default function usePomodoro({ track = true } = {}) {
   // Bugünkü sayıma eklenen son dakikalar: { id, minutes }. Sayaç kartında "+25 dk" olarak görünür.
   const [gain, setGain] = useState(null)
   const written = useRef(null)
+  // Bu sekmede en son sayılan odak blokunun bitişi: sunucudan gelen hâl aşamayı geri alırsa aynı blok iki kez sayılmasın.
+  const lastFocusEnd = useRef(0)
+  const live = Boolean(track && synced && sync)
+  // Sunucuya niyet gönderir (girişsizken bir şey yapmaz). Dönüş: bekletilen niyetin kimliği ya da null.
+  const emit = (intent, opts) => (live ? sync.push(intent, opts) : null)
   const baseTitle = useRef(typeof document === 'undefined' ? 'SameDesk' : document.title)
   const p = presetOf(timer.preset)
 
@@ -211,10 +226,13 @@ export default function usePomodoro({ track = true } = {}) {
     const now = Date.now()
     const late = now - tm.endAt > LATE_MS
     const tp = presetOf(tm.preset)
-    if (tm.phase === 'focus') {
+    if (tm.phase === 'focus' && Math.abs(tm.endAt - lastFocusEnd.current) > 60_000) {
+      lastFocusEnd.current = tm.endAt
       if (dayOf(tm.endAt) === today()) credit(tp.focus, 1)
       if (!late) setCompleted((n) => n + 1)
     }
+    // sunucu da aşamayı geçirsin (biten odak bloku puana orada yazılır) ve hâli buraya gelsin
+    if (live) setTimeout(() => sync.refresh(), SETTLE_DELAY_MS)
     const phase = tm.phase === 'focus' ? 'break' : 'focus'
     const secs = phaseSecs(tp, phase)
     const endAt = tm.endAt + secs * 1000
@@ -324,6 +342,13 @@ export default function usePomodoro({ track = true } = {}) {
     }
   }, [track])
 
+  // Geri alınabilir işlem (sıfırla / atla) not açıkken sunucuya gönderilmez; not kapanınca gider, Geri al ile hiç gitmez.
+  const heldId = notice?.intentId ?? null
+  useEffect(() => {
+    if (heldId === null) return undefined
+    return () => sync?.release(heldId)
+  }, [heldId, sync])
+
   // Not kendiliğinden kapanır; üstünde fare ya da odak varken bekler.
   useEffect(() => {
     if (!notice || hold) return undefined
@@ -338,23 +363,28 @@ export default function usePomodoro({ track = true } = {}) {
   }
 
   const toggle = () =>
-    act(() =>
+    act(() => {
+      emit(timer.running ? { kind: 'pause', mode: 'pomodoro' } : { kind: 'run', mode: 'pomodoro', preset: timer.preset })
       setTimer((tm) =>
         tm.running ? { ...tm, running: false, remaining: Math.max(1, leftOf(tm)) } : { ...tm, running: true, endAt: Date.now() + tm.remaining * 1000 },
-      ),
-    )
+      )
+    })
 
   // Seans sürerken ön ayar değişmez (ilerleme sessizce silinmesin); arayüz de kilitler.
   const setPreset = (id) => {
     if (!fresh || id === timer.preset) return
-    act(() => setTimer(idle(id)))
+    act(() => {
+      emit({ kind: 'preset', preset: id })
+      setTimer(idle(id))
+    })
   }
 
   const reset = () => {
     if (fresh && timer.phase === 'focus') return
     const snapshot = timer
+    const intentId = emit({ kind: 'reset', mode: 'pomodoro' }, { hold: true })
     setTimer(idle(timer.preset))
-    note(t('Sayaç sıfırlandı.'), { undo: snapshot })
+    note(t('Sayaç sıfırlandı.'), { undo: snapshot, intentId })
     say(t('Sayaç sıfırlandı.'))
   }
 
@@ -362,6 +392,7 @@ export default function usePomodoro({ track = true } = {}) {
   // geri alınınca o atlamanın yazdığı dakikalar da geri çekilir.
   const undoNotice = () => {
     if (!notice?.undo) return
+    if (notice.intentId != null) sync?.cancel(notice.intentId)
     setTimer(notice.undo)
     uncredit(notice.credited ?? 0)
     setNotice(null)
@@ -379,12 +410,29 @@ export default function usePomodoro({ track = true } = {}) {
       if (minutes > 0) credit(minutes, 0)
       const phase = timer.phase === 'focus' ? 'break' : 'focus'
       const secs = phaseSecs(p, phase)
+      const intentId = emit({ kind: 'skip', running: timer.running }, { hold: true })
       setTimer({ ...timer, phase, remaining: secs, endAt: Date.now() + secs * 1000 })
-      note(phase === 'break' ? SKIP_TEXT.toBreak(minutes) : SKIP_TEXT.toFocus, { undo: snapshot, credited: minutes, kind: 'skip' })
+      note(phase === 'break' ? SKIP_TEXT.toBreak(minutes) : SKIP_TEXT.toFocus, { undo: snapshot, credited: minutes, kind: 'skip', intentId })
       say(phase === 'break' ? t('Molaya geçildi, {{break}} dakika.', { break: p.break }) : t('Odağa geçildi, {{focus}} dakika.', { focus: p.focus }))
     })
 
   const dismissNotice = useCallback(() => setNotice(null), [])
+
+  // Sunucudaki sayaç (kuyruk boşken gelir). Aynıysa dokunulmaz; bu sekmede yeni biten aşamaya sunucu henüz
+  // geçmediyse eski aşamaya dönülmez, biraz sonra yeniden okunur.
+  const adopt = (s) => {
+    if (!live || !s) return
+    const sp = presetOf(s.preset)
+    const next = pomodoroFromServer({ ...s, preset: sp.id }, { focusSecs: sp.focus * 60, phaseSecs: (ph) => phaseSecs(sp, ph) })
+    if (samePomodoro(timer, next)) return
+    if (next.running && next.phase !== timer.phase && next.endAt - Date.now() < ABOUT_TO_END_MS) {
+      setTimeout(() => sync.refresh(), ABOUT_TO_END_MS)
+      return
+    }
+    setTimer(next)
+    // "siteden çıkınca duraklatıldı" notu sunucu hâli gelince geçersizdir
+    setNotice((n) => (n && !n.undo && n.text === t(AWAY_TEXT) ? null : n))
+  }
 
   return {
     phase: timer.phase,
@@ -408,6 +456,7 @@ export default function usePomodoro({ track = true } = {}) {
     dismissNotice,
     holdNotice: setHold,
     announcement,
+    adopt,
   }
 }
 

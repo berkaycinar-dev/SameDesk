@@ -56,6 +56,7 @@ import useDaypart from './useDaypart'
 import usePomodoro, { formatClock } from './usePomodoro'
 import useStopwatch from './useStopwatch'
 import useSoloFocusReport from './useSoloFocusReport'
+import useServerTimer, { TIMERS_QUEUE } from './useServerTimer'
 import { focusingNow } from './soloFocus'
 import { startAliveBeat } from './siteAlive'
 import { useGoals } from './goals'
@@ -288,7 +289,10 @@ export default function Site() {
   const mainRef = useRef(null)
   const { pref: modePref, isDark, setPref: setModePref } = useColorMode()
   useDaypart()
-  const timer = usePomodoro()
+  // Girişli kullanıcıda kişisel pomodoro / kronometre sunucuda da sürer (puan yalnız sunucunun gördüğü bloktan
+  // yazılır): işlemler sunucuya gider, sunucunun hâli (başka sekme / cihaz) buraya gelir. Girişsizken yalnız yerel.
+  const timerSync = useServerTimer({ userId: user?.id, onState: (s) => onServerTimer.current(s) })
+  const timer = usePomodoro({ sync: timerSync, synced: Boolean(user) })
   // günlük / haftalık odak hedefi: Odam'da seçilir, Sayfam okur
   const [goals, setGoals] = useGoals(user)
   // Odam'daki kronometre: pomodoro gibi sayfadan bağımsız sayar; her tam dakika bugünkü odağa eklenir.
@@ -296,10 +300,21 @@ export default function Site() {
   const stopwatch = useStopwatch({
     onMinutes: timer.addFocus,
     onStart: () => timer.running && timer.toggle(),
+    sync: timerSync,
+    synced: Boolean(user),
   })
   const { running: stopwatchRunning, pause: pauseStopwatch } = stopwatch
   // sayaç türü (Pomodoro / Kronometre): bütün odalarda ortak
-  const [timerMode, setTimerMode] = useTimerMode(timer, stopwatch)
+  const [timerMode, setTimerMode, adoptTimerMode] = useTimerMode(timer, stopwatch)
+  // sunucudaki sayacın son hâli: başka cihazda öbür türde çalışan sayaç varsa bu sekme de o türü gösterir
+  const onServerTimer = useRef(() => {})
+  useEffect(() => {
+    onServerTimer.current = (s) => {
+      if (s.status === 'running' && s.mode !== timerMode) adoptTimerMode(s.mode)
+      timer.adopt(s)
+      stopwatch.adopt(s)
+    }
+  })
   useEffect(() => {
     if (timer.running && stopwatchRunning) pauseStopwatch()
     // yalnızca pomodoro başlayınca bakılır; kronometrenin başlaması onStart'ta pomodoroyu durdurur
@@ -993,6 +1008,8 @@ export default function Site() {
     return () => resyncListeners.current.delete(fn)
   }, [])
   const resyncRooms = useEffectEvent(({ isCurrent }) => {
+    // bağlantı yokken kaçan kişisel sayaç olayları
+    timerSync.refresh()
     resyncListeners.current.forEach((fn) => fn())
     if (!lobbyOpenRef.current) return
     lobbyListeners.current.forEach((fn) => fn(LOBBY_RESYNC))
@@ -1013,6 +1030,15 @@ export default function Site() {
       void connection.stop()
     }
   }, [userId])
+  // Kişisel sayaç başka sekmede / cihazda değişti ya da aşaması bitti: sunucudan okunur (bu sekmenin kendi
+  // komutunun olayı zaten bilinen sürümdedir, okunmaz).
+  useEffect(() => {
+    if (!userId) return undefined
+    return live.current?.subscribe(TIMERS_QUEUE, (event) => {
+      const version = event?.payload?.version
+      if (!(Number.isFinite(version) && version <= (timerSync.state?.version ?? -1))) timerSync.refresh()
+    })
+  }, [userId, timerSync])
   useEffect(() => {
     if (!userId || !lobbyOpen) return undefined
     return live.current?.subscribe(LOBBY_TOPIC, onLobbyEvent)
