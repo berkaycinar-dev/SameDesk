@@ -45,4 +45,6 @@ export default {
     'Wenn du dich mit Google anmeldest oder dein Google-Konto verbindest: deine Google-Kontonummer und deine Google-E-Mail-Adresse. Von Google erhalten wir nur deine Identität und deine bestätigte E-Mail-Adresse; dein Google-Passwort sehen wir nie, und wir verlangen keinen weiteren Zugriff auf dein Google-Konto. Ein mit Google eröffnetes Konto hat kein Passwort; du kannst später eins festlegen. Diese Angaben werden gelöscht, wenn du die Verbindung trennst oder dein Konto löschst.',
   'Google ile giriş seçersen tarayıcın Google’ın giriş sayfasına gider ve Google bu adımda kendi gizlilik politikasına göre veri işler. Bu düğmeyi kullanmazsan Google’a giriş için hiçbir bilgi gitmez.':
     'Wählst du die Anmeldung mit Google, öffnet dein Browser Googles Anmeldeseite, und Google verarbeitet dabei Daten nach seiner eigenen Datenschutzerklärung. Nutzt du diese Schaltfläche nicht, geht für die Anmeldung nichts an Google.',
+  'Şifreyi belirle': 'Passwort festlegen',
+  'Kimlik doğrulama': 'Identitätsprüfung',
 }

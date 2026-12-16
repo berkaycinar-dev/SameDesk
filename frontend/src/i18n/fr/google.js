@@ -45,4 +45,6 @@ export default {
     'Si tu te connectes avec Google ou connectes ton compte Google : l’identifiant de ton compte Google et ton adresse e-mail Google. De Google, nous recevons seulement ton identité et ton adresse e-mail vérifiée ; nous ne voyons jamais ton mot de passe Google et ne demandons aucun autre accès à ton compte Google. Un compte créé avec Google n’a pas de mot de passe ; tu peux en définir un plus tard. Ces informations sont supprimées quand tu déconnectes Google ou supprimes ton compte.',
   'Google ile giriş seçersen tarayıcın Google’ın giriş sayfasına gider ve Google bu adımda kendi gizlilik politikasına göre veri işler. Bu düğmeyi kullanmazsan Google’a giriş için hiçbir bilgi gitmez.':
     'Si tu choisis la connexion avec Google, ton navigateur ouvre la page de connexion de Google, et Google traite alors des données selon sa propre politique de confidentialité. Si tu n’utilises pas ce bouton, rien n’est envoyé à Google pour la connexion.',
+  'Şifreyi belirle': 'Définir le mot de passe',
+  'Kimlik doğrulama': 'Vérification d’identité',
 }

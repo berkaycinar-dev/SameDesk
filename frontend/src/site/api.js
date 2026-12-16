@@ -240,7 +240,7 @@ export const ERROR_TEXT = {
   get GITHUB_NOT_CONFIGURED() { return t('GitHub bağlantısı şu an bu sunucuda kapalı; commit bonusu açılamıyor.') },
   get CAPACITY_BELOW_MEMBERS() { return t('Kapasite odadaki kişi sayısının altına inemez.') },
   get OWNER_CANNOT_BE_REMOVED() { return t('Oda sahibi odadan çıkarılamaz.') },
-  get BANNED_FROM_ROOM() { return t('Oda sahibi seni bu odadan banladı; banı kaldırana kadar giremezsin.') },
+  get BANNED_FROM_ROOM() { return t('Oda sahibi bu odaya girmeni yasakladı; yasağı kaldırana kadar giremezsin.') },
   get REMOVED_FROM_ROOM() { return t('Oda sahibi seni bir odadan çıkardı.') },
   get MEMBER_NOT_FOUND() { return t('Bu kişi artık odanın üyesi değil.') },
   get EMAIL_NOT_VERIFIED() { return t('Bunun için önce e-posta adresini doğrula. Bağlantı gelmediyse sayfanın üstündeki uyarıdan yeniden gönderebilirsin.') },

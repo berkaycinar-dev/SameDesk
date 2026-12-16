@@ -8,7 +8,7 @@ import { ERROR_TEXT, errorText } from './api'
 import { GITHUB_COPY, githubAvailable, githubErrorText, githubInstallMissing, githubLateOnly, startGithubInstall, startGithubLink, unlinkGithub } from './github'
 import Notice from './Notice'
 import { GoogleIcon, GoogleProof } from './GoogleSignIn'
-import { googleErrorText, googleReauthToken, settleGoogleReauth, takeGoogleOpen, startGoogle, unlinkGoogle, useGoogleEnabled } from './google'
+import { googleErrorText, googleReauthToken, hasGoogleReauth, settleGoogleReauth, takeGoogleOpen, startGoogle, unlinkGoogle, useGoogleEnabled } from './google'
 import { dateLocale, t } from '../i18n/index.js'
 
 // Hesap kartları: Ayarlar sayfasının Hesap grubu (SettingsPage.jsx). Ayrı hesap sayfası yok; /hesap adresi
@@ -356,7 +356,7 @@ function GoogleRows({ user, onUserChange }) {
             )}
             {problem && <Notice kind="error">{problem}</Notice>}
             <div className="account__actions">
-              <button type="submit" className="site-btn site-btn--primary google-btn" disabled={busy}>
+              <button type="submit" className="site-btn google-btn" disabled={busy}>
                 {!busy && <GoogleIcon size={18} />}
                 <span>{busy ? GOOGLE_CARD_COPY.busy : GOOGLE_CARD_COPY.linkGo}</span>
               </button>
@@ -571,6 +571,7 @@ const LOGIN_COPY = {
   get same() { return t('Yeni şifre mevcut şifrenden farklı olmalı.') },
   get mismatch() { return t('Şifreler aynı değil.') },
   get submit() { return t('Şifreyi değiştir') },
+  get setSubmit() { return t('Şifreyi belirle') },
   get busy() { return t('Kaydediliyor…') },
   get wrong() { return t('Mevcut şifre yanlış.') },
   get done() { return t('Şifren değişti. Diğer cihazlardan çıkış yapıldı.') },
@@ -597,7 +598,8 @@ function validatePasswords({ current, next, next2 }, hasPassword = true) {
 function PasswordForm({ user, onUserChange }) {
   const f = useForm(EMPTY_PASSWORDS)
   const hasPassword = user.hasPassword !== false
-  const filled = (!hasPassword || f.form.current) && f.form.next && f.form.next2
+  // şifresiz hesap Google doğrulaması gelmeden gönderemez (gönderse sunucu REAUTH_REQUIRED derdi)
+  const filled = (hasPassword ? f.form.current : hasGoogleReauth()) && f.form.next && f.form.next2
   const set = f.set
 
   const submit = async (e) => {
@@ -675,7 +677,7 @@ function PasswordForm({ user, onUserChange }) {
       {f.errors.form && <Notice kind="error">{f.errors.form}</Notice>}
       <div className="account__actions">
         <button type="submit" className="site-btn site-btn--primary" disabled={!filled || f.busy}>
-          {f.busy ? LOGIN_COPY.busy : LOGIN_COPY.submit}
+          {f.busy ? LOGIN_COPY.busy : hasPassword ? LOGIN_COPY.submit : LOGIN_COPY.setSubmit}
         </button>
         <Saved text={f.saved} />
       </div>
@@ -748,7 +750,7 @@ function EmailForm({ user }) {
       {f.errors.form && <Notice kind="error">{f.errors.form}</Notice>}
       {f.saved && <Notice kind="success">{f.saved}</Notice>}
       <div className="account__actions">
-        <button type="submit" className="site-btn site-btn--primary" disabled={!f.form.email || (hasPassword && !f.form.password) || f.busy}>
+        <button type="submit" className="site-btn site-btn--primary" disabled={!f.form.email || (hasPassword ? !f.form.password : !hasGoogleReauth()) || f.busy}>
           {f.busy ? EMAIL_COPY.busy : EMAIL_COPY.submit}
         </button>
       </div>

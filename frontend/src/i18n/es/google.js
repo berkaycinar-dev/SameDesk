@@ -45,4 +45,6 @@ export default {
     'Si inicias sesión con Google o conectas tu cuenta de Google: el identificador de tu cuenta de Google y tu correo de Google. De Google solo recibimos tu identidad y tu correo verificado; nunca vemos tu contraseña de Google ni pedimos otro acceso a tu cuenta de Google. Una cuenta creada con Google no tiene contraseña; puedes crear una después. Estos datos se borran al desconectar Google o al eliminar tu cuenta.',
   'Google ile giriş seçersen tarayıcın Google’ın giriş sayfasına gider ve Google bu adımda kendi gizlilik politikasına göre veri işler. Bu düğmeyi kullanmazsan Google’a giriş için hiçbir bilgi gitmez.':
     'Si eliges iniciar sesión con Google, tu navegador abre la página de inicio de sesión de Google y, en ese paso, Google trata datos según su propia política de privacidad. Si no usas ese botón, no se envía nada a Google para iniciar sesión.',
+  'Şifreyi belirle': 'Establecer contraseña',
+  'Kimlik doğrulama': 'Verificación de identidad',
 }

@@ -110,7 +110,7 @@ const GITHUB_APP_NOT_INSTALLED = 'GITHUB_APP_NOT_INSTALLED'
 // Sunucuda GitHub bağlama kapalı (ortam değişkenleri girilmemiş): bağlanılamaz, commit bonuslu oda kurulamaz.
 const GITHUB_NOT_CONFIGURED = 'GITHUB_NOT_CONFIGURED'
 // Odaya girişin reddi: Lobi'den, davet koduyla ve hatırlanan odaya otomatik girişte aynı not.
-const ENTER_COPY = { get banned() { return t('Oda sahibi seni bu odadan banladı; banı kaldırana kadar giremezsin.') }, get full() { return t('Oda dolu.') }, get notFound() { return t('Oda bulunamadı ya da davet kodu yanlış.') }, get badCode() { return t('Bu kodla bir oda bulunamadı. Kodu kontrol et.') }, get gone() { return t('Bu oda artık yok.') }, get failed() { return t('Odaya girilemedi.') } }
+const ENTER_COPY = { get banned() { return t('Oda sahibi bu odaya girmeni yasakladı; yasağı kaldırana kadar giremezsin.') }, get full() { return t('Oda dolu.') }, get notFound() { return t('Oda bulunamadı ya da davet kodu yanlış.') }, get badCode() { return t('Bu kodla bir oda bulunamadı. Kodu kontrol et.') }, get gone() { return t('Bu oda artık yok.') }, get failed() { return t('Odaya girilemedi.') } }
 const GITHUB_SITE_COPY = {
   get enterBlocked() { return t('Bu odaya girmek için önce GitHub hesabını bağla.') },
   get createBlocked() { return t('Commit bonuslu oda kurmak için önce GitHub hesabını bağla.') },
@@ -655,7 +655,7 @@ export default function Site() {
     const name = roomName || room?.name || ''
     say(
       banned
-        ? name ? t('Oda sahibi seni “{{name}}” odasından banladı.', { name }) : t('Oda sahibi seni bir odadan banladı.')
+        ? name ? t('Oda sahibi “{{name}}” odasına girmeni yasakladı.', { name }) : t('Oda sahibi bir odaya girmeni yasakladı.')
         : name ? t('Oda sahibi seni “{{name}}” odasından çıkardı.', { name }) : t('Oda sahibi seni bir odadan çıkardı.'),
       'warn',
     )
@@ -1340,7 +1340,7 @@ export default function Site() {
               }
               return null
             } catch (e) {
-              return errorText(e, ban ? t('Kişi banlanamadı.') : t('Üye çıkarılamadı.'))
+              return errorText(e, ban ? t('Kişi yasaklanamadı.') : t('Üye çıkarılamadı.'))
             }
           }}
           loadBans={() => roomBans(settingsRoom.id)}
@@ -1349,7 +1349,7 @@ export default function Site() {
               await unbanMember(settingsRoom.id, b.userId)
               return null
             } catch (e) {
-              return errorText(e, t('Ban kaldırılamadı.'))
+              return errorText(e, t('Yasak kaldırılamadı.'))
             }
           }}
         />
