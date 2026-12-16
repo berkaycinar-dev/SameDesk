@@ -8,7 +8,7 @@ import { Field, PasswordInput } from './AuthPages'
 import { deleteAccount, exportAccount } from './auth'
 import { errorText } from './api'
 import { GoogleProof } from './GoogleSignIn'
-import { googleErrorText, googleReauthToken, settleGoogleReauth, takeGoogleOpen } from './google'
+import { googleErrorText, googleReauthToken, hasGoogleReauth, settleGoogleReauth, takeGoogleOpen } from './google'
 import { saveMyProfile, useMyProfile } from './profileStore'
 import Notice from './Notice'
 import SettingsNav from './SettingsNav'
@@ -648,7 +648,7 @@ function DeleteAccountRow({ user, onDeleted }) {
               </>
             )}
             <div className="account__actions">
-              <button type="submit" className="site-btn site-btn--primary" disabled={busy}>
+              <button type="submit" className="site-btn site-btn--primary" disabled={busy || (!hasPassword && !hasGoogleReauth())}>
                 {!busy && <Icon name="trash" size={18} />}
                 {busy ? SETTINGS_COPY.deleteBusy : SETTINGS_COPY.deleteYes}
               </button>

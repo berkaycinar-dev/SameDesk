@@ -80,6 +80,7 @@ export function GoogleAuthButton({ onLegal }) {
 }
 
 const PROOF_COPY = {
+  get label() { return t('Kimlik doğrulama') },
   get note() { return t('Hesabının şifresi yok. Devam etmek için kimliğini Google ile doğrula; birkaç dakika geçerli olur.') },
   get verify() { return t('Google ile doğrula') },
   get busy() { return t('Google’a yönlendiriliyor…') },
@@ -107,7 +108,10 @@ export function GoogleProof({ open }) {
     }
   }
   return (
-    <div className="google-proof">
+    <div className="google-proof" role="group" aria-labelledby="googleProofLabel">
+      <span id="googleProofLabel" className="field__label">
+        {PROOF_COPY.label}
+      </span>
       <p className="site-muted">{PROOF_COPY.note}</p>
       {problem && <Notice kind="error">{problem}</Notice>}
       <button type="button" className="site-btn google-btn" onClick={start} disabled={busy}>
@@ -202,9 +206,11 @@ export function GoogleReturnPage({ user, onSignedIn, onLinked, onGo }) {
             ) : (
               <>
                 <RetryButton />
-                <button type="button" className="site-btn site-btn--wide" onClick={() => onGo('giris')}>
-                  {RETURN_COPY.login}
-                </button>
+                <p className="auth__switch">
+                  <button type="button" className="link-btn link-btn--strong" onClick={() => onGo('giris')}>
+                    {RETURN_COPY.login}
+                  </button>
+                </p>
               </>
             )}
           </>
@@ -231,7 +237,7 @@ function RetryButton() {
   return (
     <>
       {problem && <Notice kind="error">{problem}</Notice>}
-      <button type="button" className="site-btn site-btn--primary site-btn--wide google-btn" onClick={retry} disabled={busy}>
+      <button type="button" className="site-btn site-btn--wide google-btn" onClick={retry} disabled={busy}>
         <GoogleIcon />
         <span>{busy ? BUTTON_COPY.busy : RETURN_COPY.retry}</span>
       </button>

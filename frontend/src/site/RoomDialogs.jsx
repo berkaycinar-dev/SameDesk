@@ -388,12 +388,12 @@ const SETTINGS_COPY = {
   get sure() { return t('Emin misin?') },
   get inside() { return t('İçeridekiler') },
   get nobodyInside() { return t('Şu an içeride başka kimse yok.') },
-  get ban() { return t('Banla') },
-  banLabel: (name) => t('{{name}} kişisini odadan banla', { name }),
-  get banSure() { return t('Banlansın mı?') },
-  get bans() { return t('Banlılar') },
-  get unban() { return t('Banı kaldır') },
-  unbanLabel: (name) => t('{{name}} kişisinin banını kaldır', { name }),
+  get ban() { return t('Yasakla') },
+  banLabel: (name) => t('{{name}} kişisini odadan yasakla', { name }),
+  get banSure() { return t('Yasaklansın mı?') },
+  get bans() { return t('Yasaklılar') },
+  get unban() { return t('Yasağı kaldır') },
+  unbanLabel: (name) => t('{{name}} kişisinin yasağını kaldır', { name }),
   get save() { return t('Kaydet') },
   get saved() { return t('Ayarlar kaydedildi.') },
   get unchanged() { return t('Değişiklik yok') },
@@ -712,9 +712,6 @@ function SettingsForm({ room, themes, minCapacity, maxCapacity, isDark, github, 
           <h3 id="roomSettingsMembers" className="field__label">
             {invite ? SETTINGS_COPY.members : SETTINGS_COPY.inside}
           </h3>
-          {members && members.filter((m) => !isOwner(m)).length === 0 && (
-            <p className="site-muted">{invite ? SETTINGS_COPY.noMembers : SETTINGS_COPY.nobodyInside}</p>
-          )}
           {members && members.length > 0 && (
             <ul className="room-limit__list">
               {members.map((m) => (
@@ -732,9 +729,10 @@ function SettingsForm({ room, themes, minCapacity, maxCapacity, isDark, github, 
                     </span>
                   ) : (
                     <span className="room-settings__acts">
+                      {/* Çıkar sakin (kişi geri dönebilir), Banla kırmızı çerçeveli (sahip kaldırana kadar giremez) */}
                       <button
                         type="button"
-                        className="site-btn site-btn--small room-limit__remove"
+                        className="site-btn site-btn--small"
                         disabled={busy}
                         onClick={() => setArmed({ id: m.userId, ban: false })}
                         aria-label={SETTINGS_COPY.removeLabel(nameOf(m))}
@@ -756,6 +754,10 @@ function SettingsForm({ room, themes, minCapacity, maxCapacity, isDark, github, 
               ))}
             </ul>
           )}
+          {/* sahibin satırının altında: listede başka kimse yok */}
+          {members && members.filter((m) => !isOwner(m)).length === 0 && (
+            <p className="site-muted room-settings__empty">{invite ? SETTINGS_COPY.noMembers : SETTINGS_COPY.nobodyInside}</p>
+          )}
         </section>
         {bans.length > 0 && (
           <section className="room-settings__members" aria-labelledby="roomSettingsBans">
@@ -768,7 +770,7 @@ function SettingsForm({ room, themes, minCapacity, maxCapacity, isDark, github, 
                   <MemberLine member={b} />
                   <button
                     type="button"
-                    className="site-btn site-btn--small"
+                    className="site-btn site-btn--small room-settings__unban"
                     disabled={busy}
                     onClick={() => unban(b)}
                     aria-label={SETTINGS_COPY.unbanLabel(nameOf(b))}

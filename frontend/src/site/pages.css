@@ -885,10 +885,11 @@ p.auth-google__note {
   overflow-wrap: anywhere;
 }
 
-/* şifresi olmayan hesapta şifre alanının yerine: not ve "Google ile doğrula" */
+/* şifresi olmayan hesapta şifre alanının yerine: alan gibi etiketli, girdi kutusu tonunda bir blok (not ve "Google
+   ile doğrula"); formun bir adımı olduğu görünür, sayfaya serbest yazı gibi dağılmaz */
 .google-proof {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   justify-items: start;
   min-width: 0;
 }
@@ -896,6 +897,16 @@ p.auth-google__note {
 .google-proof p {
   margin: 0;
   font-size: var(--text-label);
+  text-wrap: pretty;
+}
+
+.google-proof .google-btn {
+  margin-top: 2px;
+}
+
+/* alanın etiketi gibi; aradaki boşluğu blok kendi verir */
+.google-proof .field__label {
+  margin-bottom: 0;
 }
 
 /* uzun Google adresi dar ekranda satırı taşırmaz */
@@ -6941,14 +6952,16 @@ button.people__row.people__row--me {
 /* onayda birincil düğme silme / ayrılma: uyarı renginde dolgu. Koyu modda dolgu koyu kalır (--danger-soft),
    açık ton yalnızca yazı ve kenarda. */
 .room-confirm .room-confirm__yes:not(:disabled),
-.room-limit .room-limit__yes:not(:disabled) {
+.room-limit .room-limit__yes:not(:disabled),
+.room-settings .room-limit__yes:not(:disabled) {
   background: var(--danger);
   box-shadow: none;
   color: var(--on-primary);
 }
 
 :root[data-mode='dark'] .room-confirm .room-confirm__yes:not(:disabled),
-:root[data-mode='dark'] .room-limit .room-limit__yes:not(:disabled) {
+:root[data-mode='dark'] .room-limit .room-limit__yes:not(:disabled),
+:root[data-mode='dark'] .room-settings .room-limit__yes:not(:disabled) {
   background: var(--danger-soft);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 55%, transparent);
   color: var(--danger);
@@ -8117,6 +8130,16 @@ ul.create-room__race-note li::before {
 .room-settings__row .room-limit__ask {
   flex: 1 1 auto;
   flex-wrap: wrap;
+}
+
+/* banlılar listesinde "Banı kaldır": dar pencerede alt satıra inince de sağda */
+.room-settings__unban {
+  margin-left: auto;
+}
+
+/* listede sahipten başka kimse yok: notu sahibin satırının altında */
+p.room-settings__empty {
+  margin: 8px 0 0;
 }
 
 /* Çıkar ve Banla yan yana sağda; dar pencerede adın altına iner, sağa yaslı, satırdan taşmaz */
