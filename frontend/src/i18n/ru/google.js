@@ -45,4 +45,6 @@ export default {
     'Если ты входишь через Google или подключаешь аккаунт Google: идентификатор аккаунта Google и адрес почты Google. От Google мы получаем только твою личность и подтверждённый адрес почты; пароль Google мы не видим и другого доступа к аккаунту Google не запрашиваем. У аккаунта, созданного через Google, нет пароля; его можно задать позже. Эти данные удаляются, когда ты отключаешь Google или удаляешь аккаунт.',
   'Google ile giriş seçersen tarayıcın Google’ın giriş sayfasına gider ve Google bu adımda kendi gizlilik politikasına göre veri işler. Bu düğmeyi kullanmazsan Google’a giriş için hiçbir bilgi gitmez.':
     'Если ты выбираешь вход через Google, браузер открывает страницу входа Google, и на этом шаге Google обрабатывает данные по своей политике конфиденциальности. Если не пользоваться этой кнопкой, для входа в Google ничего не отправляется.',
+  'Şifreyi belirle': 'Задать пароль',
+  'Kimlik doğrulama': 'Проверка личности',
 }

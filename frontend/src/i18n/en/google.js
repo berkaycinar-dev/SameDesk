@@ -45,4 +45,6 @@ export default {
     'If you sign in with Google or connect your Google account: your Google account ID and Google email address. From Google we only receive your identity and your verified email address; we never see your Google password and ask for no other access to your Google account. An account opened with Google has no password; you can set one later. This information is deleted when you disconnect Google or delete your account.',
   'Google ile giriş seçersen tarayıcın Google’ın giriş sayfasına gider ve Google bu adımda kendi gizlilik politikasına göre veri işler. Bu düğmeyi kullanmazsan Google’a giriş için hiçbir bilgi gitmez.':
     'If you choose sign in with Google, your browser goes to Google’s sign-in page and Google processes data at that step under its own privacy policy. If you don’t use that button, nothing is sent to Google for signing in.',
+  'Şifreyi belirle': 'Set password',
+  'Kimlik doğrulama': 'Identity check',
 }

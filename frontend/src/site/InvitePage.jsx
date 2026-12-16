@@ -6,7 +6,7 @@ import { GithubIcon } from './RoomDialogs'
 import { RaceIcon, SharedTimerIcon } from './RoomFormParts'
 import { ThemeShot } from './RoomShot'
 import ThemeLabel from './ThemeLabel'
-import { errorText } from './api'
+import { ERROR_TEXT, errorText } from './api'
 import { inviteCodeOf } from './invite'
 import { fetchInvitePreview } from './roomStore'
 import { t } from '../i18n/index.js'
@@ -71,6 +71,8 @@ export default function InvitePage({ code: rawCode, user, isDark = false, onJoin
   }
 
   const p = state.preview
+  // banlıysan yeniden denemek işe yaramaz: katıl düğmesi yerine Lobi'ye dönüş (enterByCode metni döndürür)
+  const banned = joinError === ERROR_TEXT.BANNED_FROM_ROOM
   return (
     <AuthShell rooms={[p?.theme ?? 'cabin']}>
       <div className="auth__head">
@@ -146,11 +148,15 @@ export default function InvitePage({ code: rawCode, user, isDark = false, onJoin
             </article>
             {p.full && <Notice kind="warn">{INVITE_COPY.fullNote}</Notice>}
             {joinError && (
-              <Notice kind="error" id="inviteJoinErr">
+              <Notice kind={banned ? 'warn' : 'error'} id="inviteJoinErr">
                 {joinError}
               </Notice>
             )}
-            {user ? (
+            {user && banned ? (
+              <button type="button" className="site-btn site-btn--wide" onClick={() => onGo('lobi')}>
+                {INVITE_COPY.lobby}
+              </button>
+            ) : user ? (
               <button type="button" className="site-btn site-btn--primary site-btn--wide" onClick={join} disabled={busy || p.full} aria-describedby={joinError ? 'inviteJoinErr' : undefined}>
                 {busy ? INVITE_COPY.joining : INVITE_COPY.join}
               </button>
