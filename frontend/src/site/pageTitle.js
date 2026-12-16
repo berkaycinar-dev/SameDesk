@@ -25,6 +25,7 @@ export const PAGE_TITLE_COPY = {
     get gizlilik() { return t('Gizlilik politikası') },
     get 'github-baglandi'() { return t('GitHub bağlantısı') },
     get 'github-kuruldu'() { return t('GitHub kurulumu') },
+    get 'google-giris'() { return t('Google ile giriş') },
     get davet() { return t('Davet') },
     get bulunamadi() { return t('Sayfa bulunamadı') },
   },

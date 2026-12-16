@@ -47,7 +47,7 @@ public class AccountDeletionService {
     private static final List<String> PERSONAL_TABLES = List.of("point_events", "point_totals",
             "point_period_totals", "focus_spans", "github_commit_credits", "timer_commands", "timer_states",
             "refresh_tokens", "auth_sessions", "account_tokens", "user_preferences", "feedback", "user_profiles",
-            "focus_days", "user_badges", "user_goals", "solo_focus", "room_bans");
+            "focus_days", "user_badges", "user_goals", "solo_focus", "room_bans", "google_auth_requests");
 
     private final UserRepository users;
     private final PasswordService passwords;
@@ -89,7 +89,15 @@ public class AccountDeletionService {
 
     /** Deletes the account. 409 WRONG_PASSWORD (and 429 after too many tries, the login limit per e-mail). */
     public void delete(UUID userId, String password) {
-        tx.executeWithoutResult(s -> passwords.requirePassword(load(userId), password));
+        delete(userId, password, null);
+    }
+
+    /**
+     * Like above; an account opened with Google that has no password proves itself with a Google re-authentication
+     * token instead (409 REAUTH_REQUIRED).
+     */
+    public void delete(UUID userId, String password, String reauthToken) {
+        tx.executeWithoutResult(s -> passwords.requireProof(load(userId), password, reauthToken));
         Optional<String> githubToken = github.tokenForRevocation(userId);
         tx.executeWithoutResult(s -> erase(userId));
         githubToken.ifPresent(token -> github.revokeGrant(userId, token));

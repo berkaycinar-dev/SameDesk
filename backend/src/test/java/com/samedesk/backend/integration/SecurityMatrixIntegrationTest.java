@@ -40,6 +40,10 @@ class SecurityMatrixIntegrationTest extends PostgresIntegrationTest {
             "POST /api/v1/auth/password/forgot",
             "POST /api/v1/auth/password/reset",
             "POST /api/v1/auth/email/verify",
+            // Sign in with Google: on or off, start, finish (the one-time state and Google's id_token are the proof).
+            "GET /api/v1/auth/google",
+            "POST /api/v1/auth/google/start",
+            "POST /api/v1/auth/google/login",
             // Sign-up form: is this user name free?
             "GET /api/v1/users/username-availability",
             // Invite link preview: a signed-out person sees the room before signing up (limited per IP).

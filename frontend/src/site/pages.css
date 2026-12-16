@@ -835,6 +835,74 @@
   gap: 14px;
 }
 
+/* Google ile giriş (GoogleSignIn.jsx): e-posta formunun altında "ya da" ayracı ve ikincil düğme. Asıl yol e-posta
+   formu kalır (dolgulu tek düğme onun); Google düğmesi sitenin çerçeveli ikincil düğmesi, yanında Google'ın kendi
+   renkli işareti. Uzun çeviride yazı kırılır, düğme kartı taşırmaz. */
+.auth-google {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.auth-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-label);
+}
+
+.auth-or::before,
+.auth-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+.google-btn {
+  min-width: 0;
+  max-width: 100%;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.google-btn > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.google-mark {
+  flex: none;
+}
+
+p.auth-google__note {
+  margin: 0;
+  font-size: var(--text-label);
+  text-align: center;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+/* şifresi olmayan hesapta şifre alanının yerine: not ve "Google ile doğrula" */
+.google-proof {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  min-width: 0;
+}
+
+.google-proof p {
+  margin: 0;
+  font-size: var(--text-label);
+}
+
+/* uzun Google adresi dar ekranda satırı taşırmaz */
+.account__row-value--wrap {
+  overflow-wrap: anywhere;
+}
+
 /* davet bağlantısı önizlemesi (InvitePage): oda kartı. Üstte tema görseli ve etiketi, altta ad, açıklama ve
    simgeli bilgi satırları (üye / koltuk, yarış, commit, ortak sayaç). Geniş ekranda tema görseli soldaki büyük
    panelde olduğu için kartta görsel yok; telefonda panel yerine kartın görseli çıkar. */

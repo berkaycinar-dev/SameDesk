@@ -407,6 +407,87 @@ paths:
         "429":
           $ref: "#/components/responses/RateLimited"
 
+  /api/v1/auth/google:
+    get:
+      tags: [auth]
+      operationId: googleStatus
+      summary: Is sign in with Google set up on this server?
+      description: |
+        Off while the server has no Google client (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET unset); the site then
+        hides the Google button. Setup: docs/google-giris-kurulum.md.
+      security: []
+      responses:
+        "200":
+          description: On or off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoogleStatusResponse"
+
+  /api/v1/auth/google/start:
+    post:
+      tags: [auth]
+      operationId: startGoogleLogin
+      summary: Start signing in (or up) with Google
+      description: |
+        OpenID Connect authorization code flow with PKCE (S256) and a nonce. The state, the PKCE verifier and the
+        nonce are kept on the server (10 minutes, once); the browser goes to `url` and Google sends it back to the
+        site's return page (`/google-giris?code=...&state=...`).
+      security: []
+      responses:
+        "200":
+          description: Google's sign-in page and the state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoogleStartResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/GoogleNotConfigured"
+
+  /api/v1/auth/google/login:
+    post:
+      tags: [auth]
+      operationId: finishGoogleLogin
+      summary: Finish signing in with Google
+      description: |
+        Uses the state up, swaps the code for Google's id_token (with the PKCE verifier) and checks it (signature,
+        issuer, audience, expiry, nonce, verified e-mail). The account linked to this Google account signs in; with
+        none, a new account is opened: no password, e-mail verified, a free user name made from the address
+        (changeable). Accounts are found only by the linked Google account, never merged by e-mail: when another
+        account has the address, 409 GOOGLE_EMAIL_IN_USE and nothing changes (sign in with the password, then link
+        Google in the settings). A new device session and token pair, as with a password sign-in.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoogleCallbackRequest"
+      responses:
+        "200":
+          description: Signed in (or signed up)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "409":
+          description: |
+            `code` is GOOGLE_STATE_INVALID (unknown, used, expired or started for something else),
+            GOOGLE_SIGNIN_FAILED (Google refused the code, or the id_token did not pass a check),
+            GOOGLE_EMAIL_NOT_VERIFIED or GOOGLE_EMAIL_IN_USE.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/GoogleNotConfigured"
+
   /api/v1/auth/me:
     get:
       tags: [auth]
@@ -776,8 +857,8 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "409":
           description: |
-            `code` is WRONG_PASSWORD, EMAIL_UNCHANGED (already the account's address) or EMAIL_TAKEN (another account
-            has it).
+            `code` is WRONG_PASSWORD, REAUTH_REQUIRED (account without a password, no valid `reauthToken`),
+            EMAIL_UNCHANGED (already the account's address) or EMAIL_TAKEN (another account has it).
           content:
             application/problem+json:
               schema:
@@ -809,13 +890,159 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "409":
-          description: The password is wrong (`code` WRONG_PASSWORD).
+          description: |
+            The password is wrong (`code` WRONG_PASSWORD), or the account has no password and no valid Google
+            re-authentication token was given (REAUTH_REQUIRED).
           content:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "429":
           $ref: "#/components/responses/RateLimited"
+
+  /api/v1/users/me/google:
+    post:
+      tags: [users]
+      operationId: linkGoogle
+      summary: Finish linking a Google account to the signed-in account
+      description: |
+        Only after POST /users/me/google/start with purpose LINK by the same user (with the password when the
+        account has one): an existing account gets a Google account only by its owner's explicit request. When the
+        Google address is the account's own, the e-mail counts as verified.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoogleCallbackRequest"
+      responses:
+        "200":
+          description: Linked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          description: |
+            `code` is GOOGLE_STATE_INVALID, GOOGLE_SIGNIN_FAILED, GOOGLE_EMAIL_NOT_VERIFIED, GOOGLE_ALREADY_LINKED
+            or GOOGLE_ACCOUNT_IN_USE (this Google account is linked to another SameDesk account).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/GoogleNotConfigured"
+    delete:
+      tags: [users]
+      operationId: unlinkGoogle
+      summary: Remove the linked Google account
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          description: |
+            `code` is GOOGLE_NOT_LINKED, or PASSWORD_REQUIRED (the account has no password; without Google it could
+            not sign in, so a password is set first).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/users/me/google/start:
+    post:
+      tags: [users]
+      operationId: startGoogleForUser
+      summary: Start a Google link or re-authentication for the signed-in user
+      description: |
+        LINK: the account must not have a Google account yet (GOOGLE_ALREADY_LINKED); an account with a password
+        gives it (WRONG_PASSWORD, and the per-e-mail login limit). REAUTH: the account must have one
+        (GOOGLE_NOT_LINKED); Google's page suggests the linked address. The answer is like POST /auth/google/start.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoogleUserStartRequest"
+      responses:
+        "200":
+          description: Google's sign-in page and the state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoogleStartResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          description: "`code` is WRONG_PASSWORD, GOOGLE_ALREADY_LINKED or GOOGLE_NOT_LINKED."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/GoogleNotConfigured"
+
+  /api/v1/users/me/google/reauth:
+    post:
+      tags: [users]
+      operationId: finishGoogleReauth
+      summary: Finish a Google re-authentication
+      description: |
+        The Google account must be the linked one. The answer's token stands in for the password once, for a few
+        minutes, in PUT /users/me/password (an account without a password sets its first one), POST
+        /users/me/email and POST /users/me/delete.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoogleCallbackRequest"
+      responses:
+        "200":
+          description: Proven
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoogleReauthResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          description: "`code` is GOOGLE_STATE_INVALID, GOOGLE_SIGNIN_FAILED, GOOGLE_EMAIL_NOT_VERIFIED or GOOGLE_ACCOUNT_MISMATCH."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/GoogleNotConfigured"
 
   /api/v1/users/me/export:
     get:
@@ -847,8 +1074,9 @@ paths:
       operationId: changePassword
       summary: Change the signed-in user's password
       description: |
-        Needs the current password. Every other device is signed out (refresh tokens revoked, token version raised);
-        the answer is a new token pair for this device, which replaces the old one.
+        Needs the current password; an account opened with Google that has no password sets its first one with a
+        Google re-authentication token instead (`reauthToken`). Every other device is signed out (refresh tokens
+        revoked, token version raised); the answer is a new token pair for this device, which replaces the old one.
       security:
         - bearerAuth: []
       requestBody:
@@ -869,7 +1097,9 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "409":
-          description: The current password is wrong (`code` WRONG_PASSWORD) or the new one is longer than 72 bytes (PASSWORD_TOO_LONG).
+          description: |
+            The current password is wrong (`code` WRONG_PASSWORD), the account has no password and no valid
+            `reauthToken` was given (REAUTH_REQUIRED), or the new one is longer than 72 bytes (PASSWORD_TOO_LONG).
           content:
             application/problem+json:
               schema:
@@ -2568,7 +2798,8 @@ components:
         Too many requests (`code` is RATE_LIMITED). Wait `Retry-After` seconds. Two kinds of limit:
         per IP and endpoint, default per minute: login 10, register 5, refresh 30, logout 30, password forgot 5,
         password reset 10, e-mail verify 10, join-by-code 10,
-        join by room id 20 (all rooms together), GitHub authorize 10, GitHub link 10, GitHub webhook 300; and per
+        join by room id 20 (all rooms together), GitHub authorize 10, GitHub link 10, GitHub webhook 300,
+        Google start 20, Google login 10, Google link / re-authentication start and finish 10 each; and per
         signed-in user, 120 writing requests (POST, PUT, PATCH, DELETE) per minute across all endpoints
         (reads are not counted), so any writing endpoint can answer 429.
         The public user name check (GET) is limited to 30 per minute per IP, the data export to 5.
@@ -2602,6 +2833,17 @@ components:
             title: Service unavailable
             detail: E-mail is not set up on this server.
             code: MAIL_DISABLED
+    GoogleNotConfigured:
+      description: Sign in with Google is not set up on this server (`code` is GOOGLE_NOT_CONFIGURED), or Google could not be reached (GOOGLE_UNAVAILABLE).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            status: 503
+            title: Service unavailable
+            detail: Google sign-in is not set up on this server.
+            code: GOOGLE_NOT_CONFIGURED
     Unauthenticated:
       description: Missing, malformed, expired or revoked access token (`code` is UNAUTHENTICATED).
       content:
@@ -2851,12 +3093,18 @@ components:
 
     DeleteAccountRequest:
       type: object
-      required: [password]
+      description: |
+        An account with a password gives `password`. An account opened with Google that has no password
+        (`UserResponse.hasPassword` false) gives `reauthToken` instead (POST /users/me/google/reauth).
       properties:
         password:
           type: string
           format: password
           maxLength: 128
+        reauthToken:
+          type: string
+          maxLength: 128
+          description: One-time Google re-authentication token; only for an account without a password.
 
     ChangeUsernameRequest:
       type: object
@@ -2877,7 +3125,10 @@ components:
 
     ChangeEmailRequest:
       type: object
-      required: [newEmail, currentPassword]
+      required: [newEmail]
+      description: |
+        `currentPassword` for an account with a password; `reauthToken` (POST /users/me/google/reauth) for an
+        account opened with Google that has none.
       properties:
         newEmail:
           type: string
@@ -2887,14 +3138,23 @@ components:
           type: string
           format: password
           maxLength: 128
+        reauthToken:
+          type: string
+          maxLength: 128
 
     ChangePasswordRequest:
       type: object
-      required: [currentPassword, newPassword]
+      required: [newPassword]
+      description: |
+        `currentPassword` for an account with a password. An account opened with Google that has no password yet
+        sets its first one with `reauthToken` (POST /users/me/google/reauth) instead.
       properties:
         currentPassword:
           type: string
           format: password
+          maxLength: 128
+        reauthToken:
+          type: string
           maxLength: 128
         newPassword:
           type: string
@@ -2912,7 +3172,7 @@ components:
 
     UserResponse:
       type: object
-      required: [id, email, username, createdAt, emailVerified]
+      required: [id, email, username, createdAt, emailVerified, hasPassword, googleLinked]
       properties:
         id:
           type: string
@@ -2937,6 +3197,80 @@ components:
           type: string
           nullable: true
           description: Name shown instead of the user name (PUT /users/me/profile); null when not set.
+        hasPassword:
+          type: boolean
+          description: |
+            False for an account opened with Google that never set a password. Such an account cannot sign in with
+            a password and proves itself with Google (`reauthToken`) where others give their password.
+        googleLinked:
+          type: boolean
+          description: A Google account is linked (sign in with Google opens this account).
+        googleEmail:
+          type: string
+          nullable: true
+          description: The linked Google account's address at link time; null when not linked.
+
+    GoogleStatusResponse:
+      type: object
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
+          description: Sign in with Google is set up on this server. The site shows the Google button only when true.
+
+    GoogleStartResponse:
+      type: object
+      required: [url, state]
+      properties:
+        url:
+          type: string
+          format: uri
+          description: Google's sign-in page (authorization code flow, PKCE S256, nonce). The browser goes there.
+        state:
+          type: string
+          description: |
+            The state in that URL. The site keeps it in the tab and posts Google's answer only when it comes back
+            with the same state (a sign-in started elsewhere is not accepted).
+
+    GoogleCallbackRequest:
+      type: object
+      required: [code, state]
+      properties:
+        code:
+          type: string
+          maxLength: 2048
+          description: The `code` Google added to the return page's address.
+        state:
+          type: string
+          maxLength: 256
+
+    GoogleUserStartRequest:
+      type: object
+      required: [purpose]
+      properties:
+        purpose:
+          type: string
+          enum: [LINK, REAUTH]
+          description: |
+            LINK: link a Google account to the signed-in account. REAUTH: an account without a password proves it is
+            the owner before a password change, e-mail change or account deletion.
+        currentPassword:
+          type: string
+          format: password
+          maxLength: 128
+          description: Needed for LINK when the account has a password.
+
+    GoogleReauthResponse:
+      type: object
+      required: [reauthToken, expiresIn]
+      properties:
+        reauthToken:
+          type: string
+          description: Stands in for the password once (`reauthToken` field of those requests).
+        expiresIn:
+          type: integer
+          format: int64
+          description: Seconds the token is valid (default 300).
 
     StatsDay:
       type: object

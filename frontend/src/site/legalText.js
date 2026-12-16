@@ -67,6 +67,7 @@ export const LEGAL_DOCS = {
           t('Tercihlerin: avatarın ve kombinlerin, dil, açık/koyu mod, grafik kalitesi, ses ve bildirim ayarların, odam teması ve ortam sesi seçimin. Hesabına bağlı olarak sunucuda saklanır, cihazlar arasında taşınır.'),
           t('Oda ve odak verilerin: girdiğin odalar ve üyeliklerin, oda ziyaretlerin (giriş-çıkış zamanı ve masada olup olmadığın), odak aralıkların, sayaç durumun, kazandığın puanlar ve yarış skorların.'),
           t('Bağlarsan GitHub bilgilerin: GitHub kullanıcı numaran ve adın, sayılan commit’lerin (depo adı ve zamanı) ve erişim anahtarın (şifreli saklanır).'),
+          t('Google ile giriş yaparsan ya da Google hesabını bağlarsan: Google hesap numaran ve Google e-posta adresin. Google’dan yalnızca kimliğini ve doğrulanmış e-posta adresini alırız; Google şifreni görmeyiz, Google hesabına başka erişim istemeyiz. Google ile açılan hesabın şifresi olmaz; istersen sonradan belirlersin. Bağlantıyı kaldırınca ya da hesabını silince bu bilgiler silinir.'),
           t('Gönderdiğin geri bildirim mesajları ve giriş yaptığın cihazların kısa adı (ör. “Chrome · Windows”). IP adresin yalnızca kısa süreli istek sınırı sayaçlarında kullanılır, hesabına bağlanıp saklanmaz.'),
           t('Kamera, mikrofon, konum ya da rehber verisi toplamıyoruz. Ortam sesleri cihazında üretilir; ses kaydı yapılmaz.'),
         ] },
@@ -91,6 +92,7 @@ export const LEGAL_DOCS = {
         get body() { return [
           t('Sitenin yazı tipleri Google Fonts üzerinden yüklenir. Bu sırada tarayıcın Google sunucularına bağlanır ve IP adresin gibi teknik bilgiler Google’a iletilebilir. Bunun dışında analiz, reklam ya da takip aracı kullanmıyoruz.'),
           t('Doğrulama ve şifre sıfırlama e-postaları bir e-posta hizmeti üzerinden gönderilir; bu sırada e-posta adresin o hizmete iletilir.'),
+          t('Google ile giriş seçersen tarayıcın Google’ın giriş sayfasına gider ve Google bu adımda kendi gizlilik politikasına göre veri işler. Bu düğmeyi kullanmazsan Google’a giriş için hiçbir bilgi gitmez.'),
         ] },
       },
       {

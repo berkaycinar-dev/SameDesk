@@ -56,10 +56,16 @@ public class EmailChangeService {
      */
     @Transactional
     public void request(UUID userId, String rawNewEmail, String currentPassword) {
+        request(userId, rawNewEmail, currentPassword, null);
+    }
+
+    /** Like above; an account without a password proves itself with a Google re-authentication token (409 REAUTH_REQUIRED). */
+    @Transactional
+    public void request(UUID userId, String rawNewEmail, String currentPassword, String reauthToken) {
         mailer.requireEnabled();
         User user = users.findById(userId)
                 .orElseThrow(() -> new UnauthorizedException("UNAUTHENTICATED", "Account no longer exists."));
-        passwords.requirePassword(user, currentPassword);
+        passwords.requireProof(user, currentPassword, reauthToken);
         String newEmail = AuthService.normalizeEmail(rawNewEmail);
         if (newEmail.equals(user.getEmail())) {
             throw new BusinessRuleException(EMAIL_UNCHANGED, "This is already your e-mail address.");

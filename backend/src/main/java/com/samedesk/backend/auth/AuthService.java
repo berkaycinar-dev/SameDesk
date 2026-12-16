@@ -143,10 +143,13 @@ public class AuthService {
         // unknown email both get the same 429 after the same number of attempts.
         loginLimiter.check(email);
         User user = users.findByEmail(email).orElse(null);
-        String hash = user != null ? user.getPasswordHash() : dummyHash;
+        // An account opened with Google has no password (V35): compared against the dummy hash, so it is refused
+        // with the same answer and about the same timing as a wrong password.
+        boolean withPassword = user != null && user.hasPassword();
+        String hash = withPassword ? user.getPasswordHash() : dummyHash;
         boolean matches = passwordEncoder.matches(request.password(), hash);
         // A pending private registration (R17) signs in only after its e-mail link: the same answer as a wrong password.
-        if (user == null || !matches || user.isRegistrationPending()) {
+        if (!withPassword || !matches || user.isRegistrationPending()) {
             metrics.loginFailed();
             // Same answer for "no such email" and "wrong password": do not leak which emails exist.
             throw new UnauthorizedException("INVALID_CREDENTIALS", "Email or password is wrong.");

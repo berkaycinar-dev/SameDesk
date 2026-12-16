@@ -42,6 +42,11 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/docs/openapi.yaml").permitAll()
                         .requestMatchers("/api/v1/auth/register", "/api/v1/auth/login",
                                 "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
+                        // Sign in with Google: is it on, start, finish (the one-time state and Google's id_token are
+                        // the proof; GoogleSignInService). Linking and re-authentication are under /users/me.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/google").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/google/start",
+                                "/api/v1/auth/google/login").permitAll()
                         // Signed-out flows from an e-mail link; the token in the body is the proof.
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/password/forgot",
                                 "/api/v1/auth/password/reset", "/api/v1/auth/email/verify").permitAll()

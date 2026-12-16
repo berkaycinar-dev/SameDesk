@@ -37,7 +37,7 @@ public class AccountExportService {
     @Transactional(readOnly = true)
     public Map<String, Object> export(UUID userId) {
         List<Map<String, Object>> profile = rows("""
-                select id, email, username, display_name, working_on, created_at, email_verified_at, avatar
+                select id, email, username, display_name, working_on, created_at, email_verified_at, avatar, google_email
                 from users where id = ? and deleted_at is null""", userId);
         if (profile.isEmpty()) {
             throw new UnauthorizedException("UNAUTHENTICATED", "Account no longer exists.");

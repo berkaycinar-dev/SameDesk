@@ -4,6 +4,8 @@ import { currentUser, logout, refreshUser } from './auth'
 import SettingsPage from './SettingsPage'
 import HelpPage from './HelpPage'
 import { ForgotPasswordPage, LoginPage, RegisterPage, ResetPasswordPage, VerifyEmailNotice, VerifyEmailPage } from './AuthPages'
+import { GoogleReturnPage } from './GoogleSignIn'
+import { GOOGLE_PAGE } from './google'
 import UnsavedAvatarDialog from './UnsavedAvatarDialog'
 import { startPrefsSync } from './prefsSync'
 import { syncLegacyProfile } from './profileStore'
@@ -125,7 +127,8 @@ const MOVED = { katil: 'lobi' }
 const GUEST_PAGES = new Set(['giris', 'kayit', 'sifremi-unuttum'])
 // Oturum olsun olmasın herkesin açabildiği sayfalar. Mail bağlantılarının sayfaları (doğrulama, şifre sıfırlama)
 // oturumlu tarayıcıda da açılabilir. Davet bağlantısı (/davet/<kod>) oturumsuz da odayı gösterir.
-const PUBLIC_PAGES = new Set(['anasayfa', 'kosullar', 'gizlilik', 'eposta-dogrula', 'sifre-sifirla', 'davet'])
+// Google'dan dönüş sayfası (GOOGLE_PAGE) da öyle: oturumsuz giriş de, oturumlu bağlama / doğrulama da oraya döner.
+const PUBLIC_PAGES = new Set(['anasayfa', 'kosullar', 'gizlilik', 'eposta-dogrula', 'sifre-sifirla', 'davet', GOOGLE_PAGE])
 // Parametreli sayfalar: ortak oda (/oda/<id>), profil (/profil/<kullanıcı adı>) ve davet (/davet/<kod>).
 const PARAM_PAGES = new Set(['oda', 'profil', 'davet'])
 // Ortak odaya giriş düğmesi olan sayfalar: odadan çıkınca geri dönülür.
@@ -1218,6 +1221,18 @@ export default function Site() {
               />
             )}
             {page === 'eposta-dogrula' && <VerifyEmailPage user={user} onVerified={user ? syncUser : null} onGo={go} />}
+            {page === GOOGLE_PAGE && (
+              <GoogleReturnPage
+                user={user}
+                onGo={go}
+                onSignedIn={signedIn}
+                onLinked={(u, text) => {
+                  changeUser(u)
+                  go('hesap')
+                  say(text, 'success')
+                }}
+              />
+            )}
             {page === 'sayfam' && <HomePage user={user} avatar={myAvatar} timer={timer} goals={goals} rooms={rooms} joined={joined} onGo={go} onEnter={enter} />}
             {page === 'odam' && <SoloRoomPage user={user} avatar={myAvatar} timer={timer} stopwatch={stopwatch} timerMode={timerMode} onTimerModeChange={setTimerMode} goals={goals} onGoalsChange={setGoals} focusMode={focusMode} onFocusModeChange={setFocusMode} arriving={arriving} isDark={isDark} />}
             {page === 'oda' && (

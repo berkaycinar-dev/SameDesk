@@ -51,9 +51,14 @@ function saveName(userId, displayName) {
   }
 }
 
-// Sayfaların kullandığı kullanıcı: { id, displayName, username, email, emailVerified }. emailVerified alanından
-// önce kaydedilmiş oturumda alan yoktur: bilinmiyor sayılır (uyarı çıkmaz), refreshUser sunucudan okuyunca dolar.
-const toUser = (u) => ({ id: u.id, username: u.username, email: u.email, createdAt: u.createdAt ?? null, emailVerified: u.emailVerified ?? null, displayName: u.displayName || readNames()[u.id] || u.username })
+// Sayfaların kullandığı kullanıcı: { id, displayName, username, email, emailVerified, hasPassword, googleLinked,
+// googleEmail }. emailVerified alanından önce kaydedilmiş oturumda alan yoktur: bilinmiyor sayılır (uyarı çıkmaz),
+// refreshUser sunucudan okuyunca dolar. hasPassword da öyle: eski oturumda şifreli hesap varsayılır (eski hesapların
+// hepsinin şifresi var); Google ile açılan hesapta false gelir ve şifre isteyen formlar Google doğrulaması ister.
+const toUser = (u) => ({ id: u.id, username: u.username, email: u.email, createdAt: u.createdAt ?? null, emailVerified: u.emailVerified ?? null, displayName: u.displayName || readNames()[u.id] || u.username, hasPassword: u.hasPassword ?? true, googleLinked: u.googleLinked ?? false, googleEmail: u.googleEmail ?? null })
+
+/** Sunucunun döndüğü kullanıcıyı (Google ile girişte, bağlamada) sayfaların biçimine çevirir ve oturuma yazar. */
+export const applyServerUser = (user) => keepUser(user)
 
 /** Son hatırlanan giriş e-postası; yoksa boş. */
 export function lastLoginId() {
@@ -214,15 +219,16 @@ function keepUser(user) {
  * Şifre değiştirme. Sunucu öbür cihazları çıkarır ve bu cihaza yeni token çifti verir: saklanmazsa bu cihaz da düşer.
  * Hata: ApiError (WRONG_PASSWORD, PASSWORD_TOO_LONG, RATE_LIMITED).
  */
-export async function changePassword(currentPassword, newPassword) {
-  const auth = await api('/api/v1/users/me/password', { method: 'PUT', body: { currentPassword, newPassword } })
+export async function changePassword(currentPassword, newPassword, reauthToken) {
+  // şifresi olmayan (Google ile açılmış) hesap ilk şifresini reauthToken ile belirler; currentPassword boş kalır
+  const auth = await api('/api/v1/users/me/password', { method: 'PUT', body: { currentPassword: currentPassword || undefined, reauthToken: reauthToken || undefined, newPassword } })
   writeSession(auth)
   return toUser(auth.user)
 }
 
-/** Yeni adrese onay bağlantısı yollar; adres bağlantı açılınca değişir. Hata: ApiError (WRONG_PASSWORD, EMAIL_UNCHANGED, EMAIL_TAKEN, RATE_LIMITED, MAIL_DISABLED). */
-export const requestEmailChange = (newEmail, currentPassword) =>
-  api('/api/v1/users/me/email', { method: 'POST', body: { newEmail: newEmail.trim().toLowerCase(), currentPassword } })
+/** Yeni adrese onay bağlantısı yollar; adres bağlantı açılınca değişir. Şifresiz hesap şifre yerine reauthToken verir. Hata: ApiError (WRONG_PASSWORD, REAUTH_REQUIRED, EMAIL_UNCHANGED, EMAIL_TAKEN, RATE_LIMITED, MAIL_DISABLED). */
+export const requestEmailChange = (newEmail, currentPassword, reauthToken) =>
+  api('/api/v1/users/me/email', { method: 'POST', body: { newEmail: newEmail.trim().toLowerCase(), currentPassword: currentPassword || undefined, reauthToken: reauthToken || undefined } })
 
 /** Kullanıcı adı. Dönüş: güncel kullanıcı. Hata: ApiError (USERNAME_TAKEN, VALIDATION_ERROR). */
 export const changeUsername = async (username) => keepUser(await api('/api/v1/users/me/username', { method: 'PUT', body: { username } }))
@@ -239,11 +245,12 @@ export const exportAccount = () => api('/api/v1/users/me/export')
 
 /**
  * Hesabı siler (sunucu odaları siler, kullanıcıyı anonimleştirir, bütün oturumları kapatır). Başarıda bu tarayıcıdaki
- * oturum, görünen ad ve son giriş e-postası da silinir. Hata: ApiError (WRONG_PASSWORD).
+ * oturum, görünen ad ve son giriş e-postası da silinir. Şifresiz hesap şifre yerine reauthToken verir.
+ * Hata: ApiError (WRONG_PASSWORD, REAUTH_REQUIRED).
  */
-export async function deleteAccount(password) {
+export async function deleteAccount(password, reauthToken) {
   const session = readSession()
-  await api('/api/v1/users/me/delete', { method: 'POST', body: { password } })
+  await api('/api/v1/users/me/delete', { method: 'POST', body: { password: password || undefined, reauthToken: reauthToken || undefined } })
   clearSession()
   forgetMyProfile()
   try {

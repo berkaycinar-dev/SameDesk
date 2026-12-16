@@ -7,6 +7,8 @@ import { AccountCard, ProfileCard } from './AccountPage'
 import { Field, PasswordInput } from './AuthPages'
 import { deleteAccount, exportAccount } from './auth'
 import { errorText } from './api'
+import { GoogleProof } from './GoogleSignIn'
+import { googleErrorText, googleReauthToken, settleGoogleReauth, takeGoogleOpen } from './google'
 import { saveMyProfile, useMyProfile } from './profileStore'
 import Notice from './Notice'
 import SettingsNav from './SettingsNav'
@@ -578,27 +580,36 @@ function forgetBrowserData() {
 
 // Hesabı silme: düğme uyarıyı ve şifre alanını açar; kalıcı silme ancak şifreyle. Başarıda tarayıcıdaki kayıtlar
 // silinir ve onDeleted (Site) ana sayfaya döner.
+// Şifresi olmayan (Google ile açılmış) hesapta şifre alanı yerine Google doğrulaması; dönüşte form açık gelir.
 function DeleteAccountRow({ user, onDeleted }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(() => takeGoogleOpen('delete'))
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const hasPassword = user.hasPassword !== false
   const submit = async (e) => {
     e.preventDefault()
-    if (!password) {
+    if (hasPassword && !password) {
       setError(SETTINGS_COPY.deletePasswordEmpty)
       document.getElementById('acc-delete-password')?.focus()
+      return
+    }
+    const reauth = hasPassword ? undefined : googleReauthToken()
+    if (!hasPassword && !reauth) {
+      setError(googleErrorText({ code: 'REAUTH_REQUIRED' }))
       return
     }
     setBusy(true)
     setError('')
     try {
-      await deleteAccount(password)
+      await deleteAccount(hasPassword ? password : undefined, reauth)
+      if (reauth) settleGoogleReauth()
       forgetBrowserData()
       onDeleted()
     } catch (err) {
+      if (reauth) settleGoogleReauth(err)
       setBusy(false)
-      setError(err.code === 'WRONG_PASSWORD' ? SETTINGS_COPY.deleteWrong : errorText(err, SETTINGS_COPY.deleteFailed))
+      setError(err.code === 'WRONG_PASSWORD' ? SETTINGS_COPY.deleteWrong : googleErrorText(err) ?? errorText(err, SETTINGS_COPY.deleteFailed))
       document.getElementById('acc-delete-password')?.focus()
     }
   }
@@ -613,20 +624,29 @@ function DeleteAccountRow({ user, onDeleted }) {
         <div className="account__row-notes" id="hesapSilFormu">
           <form className="auth__form" onSubmit={submit} noValidate aria-label={SETTINGS_COPY.deleteTitle}>
             <Notice kind="warn">{SETTINGS_COPY.deleteWarn}</Notice>
-            {/* parola yöneticisi hangi hesabın şifresi olduğunu bilsin */}
-            <input type="text" name="username" autoComplete="username" value={user.email} readOnly hidden />
-            <Field id="acc-delete-password" label={SETTINGS_COPY.deletePassword} error={error}>
-              <PasswordInput
-                id="acc-delete-password"
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value)
-                  setError('')
-                }}
-                autoComplete="current-password"
-                invalid={!!error}
-              />
-            </Field>
+            {hasPassword ? (
+              <>
+                {/* parola yöneticisi hangi hesabın şifresi olduğunu bilsin */}
+                <input type="text" name="username" autoComplete="username" value={user.email} readOnly hidden />
+                <Field id="acc-delete-password" label={SETTINGS_COPY.deletePassword} error={error}>
+                  <PasswordInput
+                    id="acc-delete-password"
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value)
+                      setError('')
+                    }}
+                    autoComplete="current-password"
+                    invalid={!!error}
+                  />
+                </Field>
+              </>
+            ) : (
+              <>
+                <GoogleProof open="delete" />
+                {error && <Notice kind="error">{error}</Notice>}
+              </>
+            )}
             <div className="account__actions">
               <button type="submit" className="site-btn site-btn--primary" disabled={busy}>
                 {!busy && <Icon name="trash" size={18} />}

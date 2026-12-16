@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import Icon from './AvatarIcons'
-import { DISPLAY_NAME_MAX, EMAIL_RE, USERNAME_COPY, changePassword, changeUsername, currentUser, fetchSessions, logoutEverywhere, passwordProblem, requestEmailChange, revokeOtherSessions, revokeSession, updateProfile } from './auth'
+import { DISPLAY_NAME_MAX, EMAIL_RE, USERNAME_COPY, applyServerUser, changePassword, changeUsername, currentUser, fetchSessions, logoutEverywhere, passwordProblem, requestEmailChange, revokeOtherSessions, revokeSession, updateProfile } from './auth'
 import NameHint from './NameHint'
 import { displayNameProblem, nameStatus, usernameProblem } from './nameRules'
 import { Field, PasswordInput, PasswordStrength } from './AuthPages'
 import { ERROR_TEXT, errorText } from './api'
 import { GITHUB_COPY, githubAvailable, githubErrorText, githubInstallMissing, githubLateOnly, startGithubInstall, startGithubLink, unlinkGithub } from './github'
 import Notice from './Notice'
+import { GoogleIcon, GoogleProof } from './GoogleSignIn'
+import { googleErrorText, googleReauthToken, settleGoogleReauth, takeGoogleOpen, startGoogle, unlinkGoogle, useGoogleEnabled } from './google'
 import { dateLocale, t } from '../i18n/index.js'
 
 // Hesap kartları: Ayarlar sayfasının Hesap grubu (SettingsPage.jsx). Ayrı hesap sayfası yok; /hesap adresi
@@ -255,12 +257,129 @@ const ACCOUNT_COPY = {
   get passwordClose() { return t('Vazgeç') },
   get emailOpen() { return t('E-postayı değiştir') },
   get unverified() { return t('Doğrulanmadı') },
+  get noPasswordHint() { return t('Hesabın Google ile açıldı; şifre yok. İstersen bir şifre belirle.') },
+  get passwordSet() { return t('Şifre belirle') },
 }
 
-// Giriş ve bağlantılar: e-posta ve şifre (formlar düğmenin arkasında katlı), GitHub ve cihazlar tek kartta.
+const GOOGLE_CARD_COPY = {
+  title: 'Google',
+  get off() { return t('Bağlı değil. Bağlarsan Google hesabınla da giriş yapabilirsin.') },
+  on: (email) => t('{{email}} olarak bağlı.', { email }),
+  get link() { return t('Google’ı bağla') },
+  get unlink() { return t('Bağlantıyı kaldır') },
+  get linkPassword() { return t('Bağlamak için mevcut şifreni yaz.') },
+  get linkGo() { return t('Google’a git') },
+  get busy() { return t('Google’a yönlendiriliyor…') },
+  get cancel() { return t('Vazgeç') },
+  get unlinked() { return t('Google bağlantısı kaldırıldı.') },
+  get needPassword() { return t('Bağlantıyı kaldırmak için önce bir şifre belirle; yoksa hesabına giremezsin.') },
+  get failed() { return t('Google bağlantısı başlatılamadı.') },
+  get unlinkFailed() { return t('Bağlantı kaldırılamadı.') },
+}
+
+// Google satırı: bağlı değilse "Google'ı bağla" (şifreli hesap önce şifresini yazar; bağlama yalnız hesabın sahibinin
+// açık isteğiyle olur), bağlıysa adres ve "Bağlantıyı kaldır" (şifresi olmayan hesapta kapalı). Sunucuda Google
+// kapalıysa ve hesap bağlı değilse satır hiç görünmez.
+function GoogleRows({ user, onUserChange }) {
+  const enabled = useGoogleEnabled()
+  const [open, setOpen] = useState(() => takeGoogleOpen('google'))
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState('')
+  const [saved, setSaved] = useState('')
+  if (!enabled && !user.googleLinked) return null
+  const link = async (e) => {
+    e.preventDefault()
+    if (user.hasPassword && !password) {
+      setProblem(GOOGLE_CARD_COPY.linkPassword)
+      document.getElementById('acc-google-password')?.focus()
+      return
+    }
+    setBusy(true)
+    setProblem('')
+    try {
+      await startGoogle('LINK', { currentPassword: password, returnTo: { page: 'hesap', open: 'google' } })
+    } catch (err) {
+      setProblem(err.code === 'WRONG_PASSWORD' ? LOGIN_COPY.wrong : googleErrorText(err) ?? errorText(err, GOOGLE_CARD_COPY.failed))
+      setBusy(false)
+    }
+  }
+  const unlink = async () => {
+    setBusy(true)
+    setProblem('')
+    try {
+      onUserChange?.(applyServerUser(await unlinkGoogle()))
+      setSaved(GOOGLE_CARD_COPY.unlinked)
+    } catch (err) {
+      setProblem(googleErrorText(err) ?? errorText(err, GOOGLE_CARD_COPY.unlinkFailed))
+    }
+    setBusy(false)
+  }
+  return (
+    <>
+      <div className="account__row">
+        <div className="account__row-text">
+          <span className="account__row-label account__row-label--icon">
+            <GoogleIcon size={18} />
+            {GOOGLE_CARD_COPY.title}
+          </span>
+          <span className="site-muted account__row-value--wrap">{user.googleLinked ? GOOGLE_CARD_COPY.on(user.googleEmail ?? user.email) : GOOGLE_CARD_COPY.off}</span>
+        </div>
+        {user.googleLinked ? (
+          <button type="button" className="site-btn" onClick={unlink} disabled={busy || !user.hasPassword}>
+            {GOOGLE_CARD_COPY.unlink}
+          </button>
+        ) : (
+          <button type="button" className="site-btn" aria-expanded={open} aria-controls="googleFormu" onClick={() => setOpen((o) => !o)} disabled={busy || !enabled}>
+            {open ? GOOGLE_CARD_COPY.cancel : GOOGLE_CARD_COPY.link}
+          </button>
+        )}
+      </div>
+      {open && !user.googleLinked && (
+        <div className="account__row-notes" id="googleFormu">
+          <form className="auth__form" onSubmit={link} noValidate aria-label={GOOGLE_CARD_COPY.link}>
+            {user.hasPassword && (
+              <>
+                <input type="text" name="username" autoComplete="username" value={user.email} readOnly hidden />
+                <Field id="acc-google-password" label={LOGIN_COPY.current} hint={GOOGLE_CARD_COPY.linkPassword}>
+                  <PasswordInput
+                    id="acc-google-password"
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value)
+                      setProblem('')
+                    }}
+                    autoComplete="current-password"
+                  />
+                </Field>
+              </>
+            )}
+            {problem && <Notice kind="error">{problem}</Notice>}
+            <div className="account__actions">
+              <button type="submit" className="site-btn site-btn--primary google-btn" disabled={busy}>
+                {!busy && <GoogleIcon size={18} />}
+                <span>{busy ? GOOGLE_CARD_COPY.busy : GOOGLE_CARD_COPY.linkGo}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+      {((user.googleLinked && !user.hasPassword) || (problem && !open) || saved) && (
+        <div className="account__row-notes">
+          {user.googleLinked && !user.hasPassword && <p className="account__nochange">{GOOGLE_CARD_COPY.needPassword}</p>}
+          {problem && !open && <Notice kind="error">{problem}</Notice>}
+          <Saved text={saved} />
+        </div>
+      )}
+    </>
+  )
+}
+
+// Giriş ve bağlantılar: e-posta ve şifre (formlar düğmenin arkasında katlı), Google, GitHub ve cihazlar tek kartta.
+// Google'dan dönülünce (şifresi olmayan hesabın doğrulaması) ilgili form açık gelir.
 export function AccountCard({ user, github, onGithubChange, onLogout, onUserChange }) {
-  const [passwordOpen, setPasswordOpen] = useState(false)
-  const [emailOpen, setEmailOpen] = useState(false)
+  const [passwordOpen, setPasswordOpen] = useState(() => takeGoogleOpen('password'))
+  const [emailOpen, setEmailOpen] = useState(() => takeGoogleOpen('email'))
   return (
     <section className="site-card account__card" aria-labelledby="girisBaslik">
       <h3 id="girisBaslik">
@@ -294,10 +413,10 @@ export function AccountCard({ user, github, onGithubChange, onLogout, onUserChan
               <Icon name="lock" size={18} />
               {ACCOUNT_COPY.password}
             </span>
-            <span className="site-muted">{ACCOUNT_COPY.passwordHint}</span>
+            <span className="site-muted">{user.hasPassword ? ACCOUNT_COPY.passwordHint : ACCOUNT_COPY.noPasswordHint}</span>
           </div>
           <button type="button" className="site-btn" aria-expanded={passwordOpen} aria-controls="sifreFormu" onClick={() => setPasswordOpen((o) => !o)}>
-            {passwordOpen ? ACCOUNT_COPY.passwordClose : ACCOUNT_COPY.passwordOpen}
+            {passwordOpen ? ACCOUNT_COPY.passwordClose : user.hasPassword ? ACCOUNT_COPY.passwordOpen : ACCOUNT_COPY.passwordSet}
           </button>
         </div>
         {passwordOpen && (
@@ -305,6 +424,7 @@ export function AccountCard({ user, github, onGithubChange, onLogout, onUserChan
             <PasswordForm user={user} onUserChange={onUserChange} />
           </div>
         )}
+        <GoogleRows user={user} onUserChange={onUserChange} />
         <GithubRows github={github} onChange={onGithubChange} />
         <DeviceRows onLogout={onLogout} />
       </div>
@@ -454,15 +574,18 @@ const LOGIN_COPY = {
   get busy() { return t('Kaydediliyor…') },
   get wrong() { return t('Mevcut şifre yanlış.') },
   get done() { return t('Şifren değişti. Diğer cihazlardan çıkış yapıldı.') },
+  get setTitle() { return t('Şifre belirle') },
+  get setDone() { return t('Şifren belirlendi. Artık e-posta ve şifrenle de giriş yapabilirsin; diğer cihazlardan çıkış yapıldı.') },
   get failed() { return t('Şifre değiştirilemedi. Tekrar dene.') },
 }
 
 const PASSWORD_ORDER = ['current', 'next', 'next2']
 const EMPTY_PASSWORDS = { current: '', next: '', next2: '' }
 
-function validatePasswords({ current, next, next2 }) {
+// hasPassword false: Google ile açılmış hesap ilk şifresini belirler; mevcut şifre alanı yok (Google doğrulaması var)
+function validatePasswords({ current, next, next2 }, hasPassword = true) {
   const errors = {}
-  if (!current) errors.current = LOGIN_COPY.currentEmpty
+  if (hasPassword && !current) errors.current = LOGIN_COPY.currentEmpty
   const weak = passwordProblem(next)
   if (weak) errors.next = weak
   else if (current && next === current) errors.next = LOGIN_COPY.same
@@ -473,47 +596,60 @@ function validatePasswords({ current, next, next2 }) {
 // Şifre formu: Giriş ve bağlantılar kartında "Şifreyi değiştir" düğmesinin arkasında katlı durur.
 function PasswordForm({ user, onUserChange }) {
   const f = useForm(EMPTY_PASSWORDS)
-  const filled = f.form.current && f.form.next && f.form.next2
+  const hasPassword = user.hasPassword !== false
+  const filled = (!hasPassword || f.form.current) && f.form.next && f.form.next2
   const set = f.set
 
   const submit = async (e) => {
     e.preventDefault()
-    const errors = validatePasswords(f.form)
+    const errors = validatePasswords(f.form, hasPassword)
     const first = PASSWORD_ORDER.find((k) => errors[k])
     if (first) {
       f.setErrors(errors)
       document.getElementById(`acc-pass-${first}`)?.focus()
       return
     }
+    // şifresi olmayan hesap: Google doğrulamasının token'ı (tek kullanımlık); yoksa önce doğrulama istenir
+    const reauth = hasPassword ? undefined : googleReauthToken()
+    if (!hasPassword && !reauth) {
+      f.setErrors({ form: googleErrorText({ code: 'REAUTH_REQUIRED' }) })
+      return
+    }
     f.setBusy(true)
     try {
-      const next = await changePassword(f.form.current, f.form.next)
+      const next = await changePassword(hasPassword ? f.form.current : undefined, f.form.next, reauth)
+      if (reauth) settleGoogleReauth()
       f.setForm(EMPTY_PASSWORDS)
       f.setErrors({})
-      f.setSaved(LOGIN_COPY.done)
+      f.setSaved(hasPassword ? LOGIN_COPY.done : LOGIN_COPY.setDone)
       onUserChange?.(next)
     } catch (err) {
+      if (reauth) settleGoogleReauth(err)
       const field = { WRONG_PASSWORD: 'current', PASSWORD_TOO_LONG: 'next' }[err.code]
-      f.setErrors(field ? { [field]: err.code === 'WRONG_PASSWORD' ? LOGIN_COPY.wrong : errorText(err) } : { form: errorText(err, LOGIN_COPY.failed) })
+      f.setErrors(field ? { [field]: err.code === 'WRONG_PASSWORD' ? LOGIN_COPY.wrong : errorText(err) } : { form: googleErrorText(err) ?? errorText(err, LOGIN_COPY.failed) })
       if (field) document.getElementById(`acc-pass-${field}`)?.focus()
     }
     f.setBusy(false)
   }
 
   return (
-    <form className="auth__form" onSubmit={submit} noValidate aria-label={LOGIN_COPY.passwordTitle}>
+    <form className="auth__form" onSubmit={submit} noValidate aria-label={hasPassword ? LOGIN_COPY.passwordTitle : LOGIN_COPY.setTitle}>
       {/* parola yöneticisi hangi hesabın şifresi olduğunu bilsin */}
       <input type="text" name="username" autoComplete="username" value={user.email} readOnly hidden />
-      <Field id="acc-pass-current" label={LOGIN_COPY.current} error={f.errors.current}>
-        <PasswordInput
-          id="acc-pass-current"
-          value={f.form.current}
-          onChange={set('current')}
-          autoComplete="current-password"
-          invalid={!!f.errors.current}
-          describedBy={f.errors.current ? 'acc-pass-current-err' : undefined}
-        />
-      </Field>
+      {hasPassword ? (
+        <Field id="acc-pass-current" label={LOGIN_COPY.current} error={f.errors.current}>
+          <PasswordInput
+            id="acc-pass-current"
+            value={f.form.current}
+            onChange={set('current')}
+            autoComplete="current-password"
+            invalid={!!f.errors.current}
+            describedBy={f.errors.current ? 'acc-pass-current-err' : undefined}
+          />
+        </Field>
+      ) : (
+        <GoogleProof open="password" />
+      )}
       <Field id="acc-pass-next" label={LOGIN_COPY.next} error={f.errors.next}>
         <PasswordInput
           id="acc-pass-next"
@@ -563,27 +699,33 @@ const EMAIL_COPY = {
 // E-posta değiştirme: yeni adrese bağlantı gider, adres ancak o bağlantı açılınca değişir (/eposta-dogrula).
 function EmailForm({ user }) {
   const f = useForm({ email: '', password: '' })
+  // şifresi olmayan (Google ile açılmış) hesap: şifre alanı yerine Google doğrulaması
+  const hasPassword = user.hasPassword !== false
   const submit = async (e) => {
     e.preventDefault()
     const email = f.form.email.trim().toLowerCase()
     const errors = {}
     if (!EMAIL_RE.test(email)) errors.email = EMAIL_COPY.invalid
     else if (email === user.email) errors.email = EMAIL_COPY.same
-    if (!f.form.password) errors.password = EMAIL_COPY.passwordEmpty
+    if (hasPassword && !f.form.password) errors.password = EMAIL_COPY.passwordEmpty
+    const reauth = hasPassword ? undefined : googleReauthToken()
+    if (!hasPassword && !reauth) errors.form = googleErrorText({ code: 'REAUTH_REQUIRED' })
     if (Object.keys(errors).length) {
       f.setErrors(errors)
-      document.getElementById(errors.email ? 'acc-email-next' : 'acc-email-password')?.focus()
+      if (errors.email || errors.password) document.getElementById(errors.email ? 'acc-email-next' : 'acc-email-password')?.focus()
       return
     }
     f.setBusy(true)
     try {
-      await requestEmailChange(email, f.form.password)
+      await requestEmailChange(email, hasPassword ? f.form.password : undefined, reauth)
+      if (reauth) settleGoogleReauth()
       f.setForm({ email: '', password: '' })
       f.setErrors({})
       f.setSaved(EMAIL_COPY.sent(email))
     } catch (err) {
+      if (reauth) settleGoogleReauth(err)
       const field = { WRONG_PASSWORD: 'password', EMAIL_TAKEN: 'email', EMAIL_UNCHANGED: 'email' }[err.code]
-      const text = err.code === 'WRONG_PASSWORD' ? LOGIN_COPY.wrong : err.code === 'EMAIL_UNCHANGED' ? EMAIL_COPY.same : errorText(err, EMAIL_COPY.failed)
+      const text = err.code === 'WRONG_PASSWORD' ? LOGIN_COPY.wrong : err.code === 'EMAIL_UNCHANGED' ? EMAIL_COPY.same : googleErrorText(err) ?? errorText(err, EMAIL_COPY.failed)
       f.setErrors(field ? { [field]: text } : { form: text })
     }
     f.setBusy(false)
@@ -596,13 +738,17 @@ function EmailForm({ user }) {
           <input {...inputProps('acc-email-next', f.errors, 'email')} type="email" value={f.form.email} onChange={f.set('email')} autoComplete="email" placeholder={t('ornek@posta.com')} />
         </span>
       </Field>
-      <Field id="acc-email-password" label={EMAIL_COPY.password} error={f.errors.password}>
-        <PasswordInput id="acc-email-password" value={f.form.password} onChange={f.set('password')} autoComplete="current-password" invalid={!!f.errors.password} />
-      </Field>
+      {hasPassword ? (
+        <Field id="acc-email-password" label={EMAIL_COPY.password} error={f.errors.password}>
+          <PasswordInput id="acc-email-password" value={f.form.password} onChange={f.set('password')} autoComplete="current-password" invalid={!!f.errors.password} />
+        </Field>
+      ) : (
+        <GoogleProof open="email" />
+      )}
       {f.errors.form && <Notice kind="error">{f.errors.form}</Notice>}
       {f.saved && <Notice kind="success">{f.saved}</Notice>}
       <div className="account__actions">
-        <button type="submit" className="site-btn site-btn--primary" disabled={!f.form.email || !f.form.password || f.busy}>
+        <button type="submit" className="site-btn site-btn--primary" disabled={!f.form.email || (hasPassword && !f.form.password) || f.busy}>
           {f.busy ? EMAIL_COPY.busy : EMAIL_COPY.submit}
         </button>
       </div>
