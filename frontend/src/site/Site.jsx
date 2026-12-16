@@ -1,5 +1,6 @@
-import { Suspense, lazy, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
-import { SIGNED_OUT_EVENT, errorText, isWakingText, readSession, serverWaking, wakeServer } from './api'
+import { Suspense, lazy, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { SIGNED_OUT_EVENT, api, errorText, isWakingText, readSession, serverWaking, wakeServer } from './api'
+import { mergeFocusHistory } from './profileStats'
 import { currentUser, logout, refreshUser } from './auth'
 import SettingsPage from './SettingsPage'
 import HelpPage from './HelpPage'
@@ -292,7 +293,17 @@ export default function Site() {
   // Girişli kullanıcıda kişisel pomodoro / kronometre sunucuda da sürer (puan yalnız sunucunun gördüğü bloktan
   // yazılır): işlemler sunucuya gider, sunucunun hâli (başka sekme / cihaz) buraya gelir. Girişsizken yalnız yerel.
   const timerSync = useServerTimer({ userId: user?.id, onState: (s) => onServerTimer.current(s) })
-  const timer = usePomodoro({ sync: timerSync, synced: Boolean(user) })
+  const localTimer = usePomodoro({ sync: timerSync, synced: Boolean(user) })
+  // Bugünkü ve gün gün odak: bu tarayıcının sayımı ile sunucununki (GET /users/me/stats, öbür cihazlar dahil)
+  // birleşik; her gün büyük olan (profileStats.mergeFocusHistory). Sayfalar timer.stats / timer.history okur.
+  // localStats: yalnız bu tarayıcının bugünkü sayımı (oturum fişi, "bu sayfada tamamlandı" kutlamaları).
+  // serverStats: { userId, stats }; başka hesaba geçilince eski hesabınki kullanılmaz.
+  const [serverStats, setServerStats] = useState(null)
+  const myServerStats = user && serverStats?.userId === user.id ? serverStats.stats : null
+  const timer = useMemo(() => {
+    const merged = mergeFocusHistory(localTimer.history ?? {}, localTimer.stats, myServerStats)
+    return { ...localTimer, stats: merged.stats, history: merged.history, localStats: localTimer.stats }
+  }, [localTimer, myServerStats])
   // günlük / haftalık odak hedefi: Odam'da seçilir, Sayfam okur
   const [goals, setGoals] = useGoals(user)
   // Odam'daki kronometre: pomodoro gibi sayfadan bağımsız sayar; her tam dakika bugünkü odağa eklenir.
@@ -1020,6 +1031,28 @@ export default function Site() {
     resyncListeners.current.add(fn)
     return () => resyncListeners.current.delete(fn)
   }, [])
+  // Sunucunun gün gün odağı: girişte, puan kazanınca, oda dışı odak gönderilince (hedef ilerlemesi değişir), sekme
+  // yeniden görünür olunca (başka cihaz) ve bağlantı yeniden kurulunca okunur.
+  const goalsToday = goals.todayMinutes
+  useEffect(() => {
+    if (!userId) return undefined
+    let live = true
+    const read = () =>
+      api('/api/v1/users/me/stats')
+        .then((st) => live && setServerStats({ userId, stats: st }))
+        .catch(() => {})
+    read()
+    const onVisible = () => document.visibilityState === 'visible' && read()
+    document.addEventListener('visibilitychange', onVisible)
+    const offPoints = listenPoints(read)
+    const offResync = listenResync(read)
+    return () => {
+      live = false
+      document.removeEventListener('visibilitychange', onVisible)
+      offPoints()
+      offResync()
+    }
+  }, [userId, listenPoints, listenResync, goalsToday])
   const resyncRooms = useEffectEvent(({ isCurrent }) => {
     // bağlantı yokken kaçan kişisel sayaç olayları
     timerSync.refresh()

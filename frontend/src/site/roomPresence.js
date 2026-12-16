@@ -64,3 +64,6 @@ export function presenceMembers(event) {
 
 /** REST'ten okumalı mı: kanaldan son liste (lastLive, ms; hiç gelmediyse 0) PRESENCE_FRESH_MS'den eski. */
 export const needsRestMembers = (lastLive, now) => now - lastLive > PRESENCE_FRESH_MS
+
+/** ROOM_DELETED bu oda için mi (payload yalnız roomId taşır). */
+export const roomDeleted = (event, roomId) => event?.type === 'ROOM_DELETED' && event.payload?.roomId === roomId
