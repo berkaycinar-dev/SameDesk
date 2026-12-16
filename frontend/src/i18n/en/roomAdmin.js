@@ -73,4 +73,18 @@ export default {
   'Ortak sayaçta odak başladı.': 'A focus block started on the shared timer.',
   'Ortak sayaç kronometreye geçti.': 'The shared timer switched to the stopwatch.',
   'Ortak sayaç pomodoroya geçti.': 'The shared timer switched to pomodoro.',
+  // atma ve banlama
+  'Oda sahibi seni bu odadan banladı; banı kaldırana kadar giremezsin.': 'The room owner banned you from this room; you can’t enter until they lift the ban.',
+  'Oda sahibi seni “{{name}}” odasından banladı.': 'The room owner banned you from “{{name}}”.',
+  'Oda sahibi seni bir odadan banladı.': 'The room owner banned you from a room.',
+  'Kişi banlanamadı.': 'The person could not be banned.',
+  'Ban kaldırılamadı.': 'The ban could not be lifted.',
+  'İçeridekiler': 'People inside',
+  'Şu an içeride başka kimse yok.': 'Nobody else is inside right now.',
+  'Banla': 'Ban',
+  '{{name}} kişisini odadan banla': 'Ban {{name}} from the room',
+  'Banlansın mı?': 'Ban them?',
+  'Banlılar': 'Banned',
+  'Banı kaldır': 'Lift ban',
+  '{{name}} kişisinin banını kaldır': 'Lift the ban on {{name}}',
 }

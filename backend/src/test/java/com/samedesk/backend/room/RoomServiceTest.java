@@ -42,6 +42,7 @@ class RoomServiceTest {
     private final RoomRepository rooms = mock(RoomRepository.class);
     private final RoomMemberRepository members = mock(RoomMemberRepository.class);
     private final RoomSessionRepository sessions = mock(RoomSessionRepository.class);
+    private final RoomBanRepository bans = mock(RoomBanRepository.class);
     private final UserRepository users = mock(UserRepository.class);
     private final RoomEventPublisher events = mock(RoomEventPublisher.class);
     private final com.samedesk.backend.realtime.UserEventPublisher userEvents =
@@ -57,7 +58,7 @@ class RoomServiceTest {
     private RoomService service(boolean linking) {
         GithubProperties github = new GithubProperties("", "", "", "", "", "", "http://localhost:5173/github-baglandi",
                 linking, new GithubProperties.Commit(5, 5, 100, 10, 3), "", new GithubProperties.Events(true, 60000, 6));
-        return new RoomService(rooms, members, sessions, users, events, userEvents, race, githubLinks, github,
+        return new RoomService(rooms, members, sessions, bans, users, events, userEvents, race, githubLinks, github,
                 githubInstallations, verifiedEmail, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -281,6 +282,36 @@ class RoomServiceTest {
         assertThat(res.myRole()).isEqualTo(RoomRole.MEMBER);
         assertThat(res.inviteCode()).isNull(); // only the owner sees the code
         verify(members).save(any(RoomMember.class));
+    }
+
+    @Test
+    void aBannedPersonCannotJoinAPrivateRoomByIdOrByCode() {
+        Room room = stubPrivateRoomToJoin(4, 1L);
+        when(rooms.findByInviteCode("CODE2345")).thenReturn(Optional.of(room));
+        when(bans.existsByRoomIdAndUserId(room.getId(), ME)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.join(ME, room.getId(), "CODE2345"))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("BANNED_FROM_ROOM"));
+        assertThatThrownBy(() -> service.joinByCode(ME, "code2345"))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("BANNED_FROM_ROOM"));
+        // a wrong code still looks like no room: the ban is not revealed to someone without the code
+        assertThatThrownBy(() -> service.join(ME, room.getId(), "WRONG999"))
+                .isInstanceOfSatisfying(NotFoundException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("ROOM_NOT_FOUND"));
+        verify(members, never()).save(any());
+    }
+
+    @Test
+    void aBannedPersonCannotJoinAPublicRoom() {
+        Room room = room(RoomVisibility.PUBLIC, null, 4);
+        when(rooms.findByIdForUpdate(room.getId())).thenReturn(Optional.of(room));
+        when(bans.existsByRoomIdAndUserId(room.getId(), ME)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.join(ME, room.getId(), null))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("BANNED_FROM_ROOM"));
     }
 
     @Test

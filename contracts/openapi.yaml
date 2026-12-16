@@ -76,9 +76,12 @@ tags:
       otherwise). Memberships go with it, past visits stay as history (soft delete); `ROOM_DELETED` is published so people inside go back.
 
       **Managing.** The owner edits the room (`PATCH /api/v1/rooms/{roomId}`: name, description, theme,
-      seats, race, commit bonus; `ROOM_UPDATED` is published) and removes members of a private room
-      (`DELETE /api/v1/rooms/{roomId}/members/{userId}`; `MEMBER_REMOVED` to the room, `REMOVED_FROM_ROOM`
-      to the removed person). The owner cannot leave or be removed; visibility does not change.
+      seats, race, commit bonus; `ROOM_UPDATED` is published), kicks people out (a private room's members
+      or people inside a public room; `DELETE /api/v1/rooms/{roomId}/members/{userId}`; they may come back)
+      and bans them (`PUT /api/v1/rooms/{roomId}/bans/{userId}`; joining and entering give 409
+      `BANNED_FROM_ROOM` until the owner lifts the ban with `DELETE`, the list is `GET .../bans`). Both send
+      `MEMBER_REMOVED` to the room and `REMOVED_FROM_ROOM` to the person. The owner cannot leave or be
+      removed; visibility does not change.
 
       **Theme.** `theme` is the scene the room is drawn with, one of `RoomTheme` (default `library`). Older
       sites sent it inside the description as `theme:<name>`; a create request like that has it moved to
@@ -1511,7 +1514,8 @@ paths:
             Room is full (`code` is ROOM_FULL), the caller is already in 5 other people's private rooms
             (`code` is JOIN_LIMIT), or the room has the commit bonus and the caller (owner included) has no
             linked GitHub account (`code` is GITHUB_NOT_LINKED; for a private room checked after the invite code)
-            or is linked but the GitHub App is not installed on it and `lateCredit` is false (`code` is GITHUB_APP_NOT_INSTALLED).
+            or is linked but the GitHub App is not installed on it and `lateCredit` is false (`code` is GITHUB_APP_NOT_INSTALLED),
+            or the owner banned the caller (`code` is BANNED_FROM_ROOM; for a private room checked after the invite code).
           content:
             application/problem+json:
               schema:
@@ -1561,7 +1565,8 @@ paths:
             Room is full (`code` is ROOM_FULL), the caller is already in 5 other people's private rooms
             (`code` is JOIN_LIMIT), or the room has the commit bonus and the caller (owner included) has no
             linked GitHub account (`code` is GITHUB_NOT_LINKED; for a private room checked after the invite code)
-            or is linked but the GitHub App is not installed on it and `lateCredit` is false (`code` is GITHUB_APP_NOT_INSTALLED).
+            or is linked but the GitHub App is not installed on it and `lateCredit` is false (`code` is GITHUB_APP_NOT_INSTALLED),
+            or the owner banned the caller (`code` is BANNED_FROM_ROOM; for a private room checked after the invite code).
           content:
             application/problem+json:
               schema:
@@ -1648,38 +1653,122 @@ paths:
     delete:
       tags: [rooms]
       operationId: removeRoomMember
-      summary: Remove a member from a private room (owner only)
+      summary: Kick someone out of the room (owner only)
       description: |
-        The member's open visit ends (`LEFT_ROOM`; their heartbeat then answers `SESSION_NOT_FOUND` and
-        entering again 404 `ROOM_NOT_FOUND`), their race row goes as on leaving and the membership is
-        deleted. They may join again with the invite code; renew the code to stop that. After the commit
-        `MEMBER_REMOVED` goes to the room and `REMOVED_FROM_ROOM` to the removed person's
-        `/user/queue/rooms`. Only the owner (409 `NOT_ROOM_OWNER`); the owner cannot remove themselves
-        (409 `OWNER_CANNOT_BE_REMOVED`). Someone who is not a member, and anyone in a public room (which has
-        no members), gives 404 `MEMBER_NOT_FOUND`.
+        Who: a private room's member, or someone inside a public room now (public rooms have no members).
+        Their open visit ends (`KICKED`, focus up to now counted; their heartbeat then answers 409
+        `REMOVED_FROM_ROOM` so the client does not enter back by itself). A private room also deletes the
+        membership and their race row (as on leaving); a public race clears their points (as on exit). They
+        may come back: join again with the invite code (renew it to stop that) or enter the public room; to
+        keep them out use `banRoomMember`. After the commit `MEMBER_REMOVED` goes to the room and
+        `REMOVED_FROM_ROOM` (`banned: false`) to the person's `/user/queue/rooms`. Only the owner (409
+        `NOT_ROOM_OWNER`; to a non-member a private room does not exist); the owner cannot remove themselves
+        (409 `OWNER_CANNOT_BE_REMOVED`). Someone who is not a member / not inside gives 404 `MEMBER_NOT_FOUND`.
       security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/RoomId"
-        - name: userId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
+        - $ref: "#/components/parameters/TargetUserId"
       responses:
         "204":
-          description: The person is no longer a member
+          description: The person is out of the room
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "404":
-          description: Unknown room (`ROOM_NOT_FOUND`) or not a member (`MEMBER_NOT_FOUND`).
+          description: Unknown room (`ROOM_NOT_FOUND`) or not in the room (`MEMBER_NOT_FOUND`).
           content:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
           description: "`NOT_ROOM_OWNER` or `OWNER_CANNOT_BE_REMOVED`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/rooms/{roomId}/bans:
+    get:
+      tags: [rooms]
+      operationId: listRoomBans
+      summary: People banned from the room (owner only)
+      description: Newest first. Only the owner (409 `NOT_ROOM_OWNER`; to a non-member a private room does not exist).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      responses:
+        "200":
+          description: The bans
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RoomBan"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/RoomNotFound"
+        "409":
+          description: "`NOT_ROOM_OWNER`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/rooms/{roomId}/bans/{userId}:
+    put:
+      tags: [rooms]
+      operationId: banRoomMember
+      summary: Kick someone out and ban them (owner only)
+      description: |
+        Same as `removeRoomMember` (same people, same checks and errors), and the person is kept out until the
+        owner lifts the ban: `joinRoom`, `joinRoomByCode` and `enterRoom` answer 409 `BANNED_FROM_ROOM`
+        (for a private room after the invite code, so a wrong code still looks like no room). The person
+        hears `REMOVED_FROM_ROOM` with `banned: true`; their heartbeat answers 409 `REMOVED_FROM_ROOM`
+        with `banned: true`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+        - $ref: "#/components/parameters/TargetUserId"
+      responses:
+        "204":
+          description: The person is out of the room and banned
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          description: Unknown room (`ROOM_NOT_FOUND`) or not in the room (`MEMBER_NOT_FOUND`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`NOT_ROOM_OWNER` or `OWNER_CANNOT_BE_REMOVED`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      tags: [rooms]
+      operationId: unbanRoomMember
+      summary: Lift a ban (owner only)
+      description: The person may join and enter again. Lifting a ban that does not exist changes nothing (204).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+        - $ref: "#/components/parameters/TargetUserId"
+      responses:
+        "204":
+          description: No ban any more
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/RoomNotFound"
+        "409":
+          description: "`NOT_ROOM_OWNER`."
           content:
             application/problem+json:
               schema:
@@ -1757,7 +1846,8 @@ paths:
             The room is full (`code` is ROOM_FULL), or it has the commit bonus and the caller has no linked
             GitHub account (`code` is GITHUB_NOT_LINKED) or the GitHub App is not installed on it (`code` is
             GITHUB_APP_NOT_INSTALLED), or the caller entered another room at the same moment (`code` is
-            SESSION_CONFLICT; nothing changed, enter again).
+            SESSION_CONFLICT; nothing changed, enter again), or the owner banned the caller (`code` is
+            BANNED_FROM_ROOM).
           content:
             application/problem+json:
               schema:
@@ -1786,6 +1876,10 @@ paths:
         stops heartbeating and does not enter again by itself; entering this room again on purpose moves
         the person back. Once the other room is left or timed out, this answers 404 `SESSION_NOT_FOUND` again.
 
+        **Removed.** If the owner kicked or banned the person (`removeRoomMember`, `banRoomMember`), the answer
+        is 409 `REMOVED_FROM_ROOM` with `banned` (true while the ban lasts). The client stops and does not
+        enter again by itself; a kicked (not banned) person may enter again on purpose.
+
         **Focus cap.** One uninterrupted `FOCUS` counts at most 240 minutes
         (`app.room-sessions.max-focus-minutes`). After that the server sets the person `IDLE` itself
         (`statusSince` = the cap moment) and counts no more focus until the client sends `FOCUS` again.
@@ -1812,7 +1906,8 @@ paths:
         "409":
           description: |
             The caller went to another room and is still inside it (`code` is SESSION_MOVED, `roomId` is
-            that room). Do not enter again by itself.
+            that room), or the owner kicked or banned them (`code` is REMOVED_FROM_ROOM, `banned`). Do not
+            enter again by itself.
           content:
             application/problem+json:
               schema:
@@ -1873,7 +1968,8 @@ paths:
         "409":
           description: |
             The break spot is full (`code` is SPOT_TAKEN), or the caller went to another room and is still
-            inside it (`code` is SESSION_MOVED, `roomId` is that room; see `heartbeatSession`).
+            inside it (`code` is SESSION_MOVED, `roomId` is that room; see `heartbeatSession`), or the owner
+            kicked or banned them (`code` is REMOVED_FROM_ROOM, `banned`).
           content:
             application/problem+json:
               schema:
@@ -2433,6 +2529,14 @@ components:
       schema:
         type: string
         format: uuid
+    TargetUserId:
+      name: userId
+      in: path
+      required: true
+      description: The person kicked, banned or unbanned.
+      schema:
+        type: string
+        format: uuid
 
   responses:
     RoomNotFound:
@@ -2563,6 +2667,9 @@ components:
           type: string
           format: uuid
           description: Only for SESSION_MOVED. The room the caller is inside now.
+        banned:
+          type: boolean
+          description: Only for REMOVED_FROM_ROOM. True when the owner banned the caller (not only kicked).
 
     RegisterRequest:
       type: object
@@ -3328,6 +3435,23 @@ components:
           type: string
           maxLength: 32
           description: The private room's invite code (8 characters, e.g. K7MP3QXA). Spaces and case are ignored.
+
+    RoomBan:
+      type: object
+      required: [userId, username, bannedAt]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        displayName:
+          type: string
+          nullable: true
+          description: The name shown instead of the user name, null when the person set none.
+        bannedAt:
+          type: string
+          format: date-time
 
     InvitePreviewResponse:
       type: object

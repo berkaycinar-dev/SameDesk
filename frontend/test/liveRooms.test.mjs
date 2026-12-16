@@ -9,9 +9,12 @@ const room = (id, extra = {}) => ({ id, name: id.slice(0, 2), theme: 'cabin', ca
 const fromApi = (r) => ({ id: r.id, name: r.name, capacity: r.maxMembers, access: r.visibility === 'PRIVATE' ? 'invite' : 'public', insideCount: r.insideCount, myRole: r.myRole ?? null, memberCount: r.memberCount })
 const api = (id, extra = {}) => ({ id, name: 'Yeni', description: null, visibility: 'PUBLIC', maxMembers: 6, memberCount: 0, insideCount: 0, ownerId: B, myRole: null, inviteCode: null, raceEnabled: true, commitBonusEnabled: false, theme: 'cabin', ...extra })
 
-test('REMOVED_FROM_ROOM: oda kimliği ve adı okunur, bozuk olay yok sayılır', () => {
-  assert.deepEqual(removedFromRoom({ type: 'REMOVED_FROM_ROOM', payload: { roomId: A, roomName: 'Gece' } }), { roomId: A, roomName: 'Gece' })
-  assert.deepEqual(removedFromRoom({ type: 'REMOVED_FROM_ROOM', payload: { roomId: A } }), { roomId: A, roomName: '' })
+test('REMOVED_FROM_ROOM: oda kimliği, adı ve ban okunur, bozuk olay yok sayılır', () => {
+  assert.deepEqual(removedFromRoom({ type: 'REMOVED_FROM_ROOM', payload: { roomId: A, roomName: 'Gece' } }), { roomId: A, roomName: 'Gece', banned: false })
+  assert.deepEqual(removedFromRoom({ type: 'REMOVED_FROM_ROOM', payload: { roomId: A } }), { roomId: A, roomName: '', banned: false })
+  assert.deepEqual(removedFromRoom({ type: 'REMOVED_FROM_ROOM', payload: { roomId: A, roomName: 'Gece', banned: true } }), { roomId: A, roomName: 'Gece', banned: true })
+  // yalnız gerçek true ban sayılır
+  assert.equal(removedFromRoom({ type: 'REMOVED_FROM_ROOM', payload: { roomId: A, banned: 'yes' } }).banned, false)
   assert.equal(removedFromRoom({ type: 'REMOVED_FROM_ROOM', payload: {} }), null)
   assert.equal(removedFromRoom({ type: 'INVITE_CODE_RENEWED', payload: { roomId: A } }), null)
   assert.equal(removedFromRoom(null), null)

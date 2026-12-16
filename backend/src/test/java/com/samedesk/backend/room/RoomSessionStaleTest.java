@@ -44,7 +44,7 @@ class RoomSessionStaleTest {
     private final RoomSessionRepository sessions = mock(RoomSessionRepository.class);
     private final RaceService race = mock(RaceService.class);
     private final FocusDays focusDays = mock(FocusDays.class);
-    private final RoomSessionService service = new RoomSessionService(rooms, members, sessions, race, focusDays,
+    private final RoomSessionService service = new RoomSessionService(rooms, members, sessions, mock(RoomBanRepository.class), race, focusDays,
             mock(GithubLinkRepository.class), mock(GithubInstallationService.class), Clock.fixed(NOW, ZoneOffset.UTC),
             60, 240);
     private final Room room = room();

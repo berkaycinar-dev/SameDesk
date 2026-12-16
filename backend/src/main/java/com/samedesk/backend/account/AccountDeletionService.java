@@ -47,7 +47,7 @@ public class AccountDeletionService {
     private static final List<String> PERSONAL_TABLES = List.of("point_events", "point_totals",
             "point_period_totals", "focus_spans", "github_commit_credits", "timer_commands", "timer_states",
             "refresh_tokens", "auth_sessions", "account_tokens", "user_preferences", "feedback", "user_profiles",
-            "focus_days", "user_badges", "user_goals", "solo_focus");
+            "focus_days", "user_badges", "user_goals", "solo_focus", "room_bans");
 
     private final UserRepository users;
     private final PasswordService passwords;

@@ -77,4 +77,18 @@ export default {
   'Ortak sayaçta odak başladı.': 'Un bloc de concentration a commencé sur le minuteur partagé.',
   'Ortak sayaç kronometreye geçti.': 'Le minuteur partagé est passé en chronomètre.',
   'Ortak sayaç pomodoroya geçti.': 'Le minuteur partagé est passé en pomodoro.',
+  // atma ve banlama
+  'Oda sahibi seni bu odadan banladı; banı kaldırana kadar giremezsin.': 'Le propriétaire de la salle t’a banni de cette salle ; tu ne peux plus y entrer tant qu’il n’a pas levé le bannissement.',
+  'Oda sahibi seni “{{name}}” odasından banladı.': 'Le propriétaire de la salle t’a banni de « {{name}} ».',
+  'Oda sahibi seni bir odadan banladı.': 'Le propriétaire de la salle t’a banni d’une salle.',
+  'Kişi banlanamadı.': 'Impossible de bannir cette personne.',
+  'Ban kaldırılamadı.': 'Impossible de lever le bannissement.',
+  'İçeridekiler': 'Présents',
+  'Şu an içeride başka kimse yok.': 'Personne d’autre n’est là pour le moment.',
+  'Banla': 'Bannir',
+  '{{name}} kişisini odadan banla': 'Bannir {{name}} de la salle',
+  'Banlansın mı?': 'Bannir cette personne ?',
+  'Banlılar': 'Bannis',
+  'Banı kaldır': 'Lever le bannissement',
+  '{{name}} kişisinin banını kaldır': 'Lever le bannissement de {{name}}',
 }

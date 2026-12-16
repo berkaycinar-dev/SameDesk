@@ -77,4 +77,18 @@ export default {
   'Ortak sayaçta odak başladı.': 'Empezó un bloque de enfoque en el temporizador compartido.',
   'Ortak sayaç kronometreye geçti.': 'El temporizador compartido pasó a cronómetro.',
   'Ortak sayaç pomodoroya geçti.': 'El temporizador compartido pasó a pomodoro.',
+  // atma ve banlama
+  'Oda sahibi seni bu odadan banladı; banı kaldırana kadar giremezsin.': 'El dueño de la sala te ha vetado en esta sala; no puedes entrar hasta que levante el veto.',
+  'Oda sahibi seni “{{name}}” odasından banladı.': 'El dueño de la sala te ha vetado en «{{name}}».',
+  'Oda sahibi seni bir odadan banladı.': 'El dueño de la sala te ha vetado en una sala.',
+  'Kişi banlanamadı.': 'No se pudo vetar a la persona.',
+  'Ban kaldırılamadı.': 'No se pudo levantar el veto.',
+  'İçeridekiler': 'Dentro ahora',
+  'Şu an içeride başka kimse yok.': 'Ahora mismo no hay nadie más dentro.',
+  'Banla': 'Vetar',
+  '{{name}} kişisini odadan banla': 'Vetar a {{name}} en la sala',
+  'Banlansın mı?': '¿Vetar a esta persona?',
+  'Banlılar': 'Vetados',
+  'Banı kaldır': 'Levantar veto',
+  '{{name}} kişisinin banını kaldır': 'Levantar el veto a {{name}}',
 }

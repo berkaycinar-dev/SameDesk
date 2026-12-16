@@ -386,6 +386,14 @@ const SETTINGS_COPY = {
   get remove() { return t('Çıkar') },
   removeLabel: (name) => t('{{name}} kişisini odadan çıkar', { name }),
   get sure() { return t('Emin misin?') },
+  get inside() { return t('İçeridekiler') },
+  get nobodyInside() { return t('Şu an içeride başka kimse yok.') },
+  get ban() { return t('Banla') },
+  banLabel: (name) => t('{{name}} kişisini odadan banla', { name }),
+  get banSure() { return t('Banlansın mı?') },
+  get bans() { return t('Banlılar') },
+  get unban() { return t('Banı kaldır') },
+  unbanLabel: (name) => t('{{name}} kişisinin banını kaldır', { name }),
   get save() { return t('Kaydet') },
   get saved() { return t('Ayarlar kaydedildi.') },
   get unchanged() { return t('Değişiklik yok') },
@@ -417,12 +425,15 @@ function MemberLine({ member }) {
 }
 
 /**
- * Oda ayarları (yalnızca sahip): ad, açıklama, tema, kapasite, ortak sayaç, yarış ve commit bonusu; davetli
- * odada üyeler ve "Çıkar". Denetimler kurma sayfasınınkiyle aynı (tema kartları, kapasite adım seçici, seçenek kartları).
+ * Oda ayarları (yalnızca sahip): ad, açıklama, tema, kapasite, ortak sayaç, yarış ve commit bonusu; kişiler
+ * (davetli odada üyeler, açık odada içeridekiler) için "Çıkar" (geri dönebilir) ve "Banla" (sahip kaldırana kadar
+ * giremez), ikisi de iki aşamalı; banlılar listesi ve "Banı kaldır". Denetimler kurma sayfasınınkiyle aynı (tema
+ * kartları, kapasite adım seçici, seçenek kartları).
  * room: sitenin oda biçimi | null (kapalı). themes: [[anahtar, { label }]] (LISTED_THEMES). isDark: tema görselleri.
  * github: GitHub durumu (github.js; null = bilinmiyor): commit bonusunun neden açılamadığını söyler.
  * onSave(patch): Promise<hata metni | null>. loadMembers(): Promise<[{ userId, username, displayName, avatar, role }]>.
- * onRemoveMember(member): Promise<hata metni | null>. Üye çıkarma iki aşamalı (Çıkar → Emin misin?).
+ * onRemoveMember(member, { ban }): Promise<hata metni | null>. loadBans(): Promise<[{ userId, username, displayName, bannedAt }]>.
+ * onUnban(ban): Promise<hata metni | null>.
  */
 export function RoomSettingsDialog({ room, onClose, ...rest }) {
   const ref = useModal(!!room)
@@ -450,7 +461,7 @@ export function RoomSettingsDialog({ room, onClose, ...rest }) {
   )
 }
 
-function SettingsForm({ room, themes, minCapacity, maxCapacity, isDark, github, onClose, onSave, loadMembers, onRemoveMember, toPatch, busyRef, armedRef }) {
+function SettingsForm({ room, themes, minCapacity, maxCapacity, isDark, github, onClose, onSave, loadMembers, onRemoveMember, loadBans, onUnban, toPatch, busyRef, armedRef }) {
   const [form, setForm] = useState(() => ({
     name: room.name, description: room.description ?? '', theme: room.theme, capacity: room.capacity, race: room.race === true,
     commitBonus: room.commitBonus === true, sharedTimer: room.sharedTimer === true,
@@ -459,26 +470,40 @@ function SettingsForm({ room, themes, minCapacity, maxCapacity, isDark, github, 
   const [error, setError] = useState('')
   const [done, setDone] = useState(false)
   const [members, setMembers] = useState(null)
-  const [armedId, setArmedId] = useState(null)
+  const [bans, setBans] = useState([])
+  // iki aşamalı çıkarma / banlama: { id, ban } (hangi kişi, hangi eylem) | null
+  const [armed, setArmed] = useState(null)
+  const armedId = armed?.id ?? null
   const invite = room.access === 'invite'
+  const isOwner = (m) => m.role === 'OWNER' || m.userId === room.ownerId
+  const nameOf = (m) => m.displayName || m.username
+  const refreshBans = () =>
+    loadBans()
+      .then((list) => setBans(Array.isArray(list) ? list : []))
+      .catch(() => {})
   const setBusy = (v) => {
     busyRef.current = v
     setBusyState(v)
   }
   useEffect(() => {
-    armedRef.current = armedId && !busy ? () => setArmedId(null) : null
+    armedRef.current = armedId && !busy ? () => setArmed(null) : null
   }, [armedId, busy, armedRef])
   useEffect(() => {
-    if (!invite) return undefined
     let stale = false
+    // davetli odada üyeler, açık odada şu an içeridekiler
     loadMembers()
       .then((list) => {
         // sahip başta, diğerleri adla
-        if (!stale) setMembers([...list].sort((a, b) => (b.role === 'OWNER') - (a.role === 'OWNER') || (a.displayName || a.username).localeCompare(b.displayName || b.username)))
+        if (!stale) setMembers([...list].sort((a, b) => isOwner(b) - isOwner(a) || nameOf(a).localeCompare(nameOf(b))))
       })
       .catch(() => {
         if (!stale) setMembers([])
       })
+    loadBans()
+      .then((list) => {
+        if (!stale) setBans(Array.isArray(list) ? list : [])
+      })
+      .catch(() => {})
     return () => {
       stale = true
     }
@@ -523,15 +548,27 @@ function SettingsForm({ room, themes, minCapacity, maxCapacity, isDark, github, 
     if (problem) setError(problem)
     else setDone(true)
   }
-  const remove = async (m) => {
+  const remove = async (m, ban) => {
     setBusy(true)
     setError('')
     setDone(false)
-    const problem = await onRemoveMember(m)
+    const problem = await onRemoveMember(m, { ban })
     setBusy(false)
-    setArmedId(null)
+    setArmed(null)
     if (problem) setError(problem)
-    else setMembers((list) => list.filter((x) => x.userId !== m.userId))
+    else {
+      setMembers((list) => list.filter((x) => x.userId !== m.userId))
+      if (ban) refreshBans()
+    }
+  }
+  const unban = async (b) => {
+    setBusy(true)
+    setError('')
+    setDone(false)
+    const problem = await onUnban(b)
+    setBusy(false)
+    if (problem) setError(problem)
+    else setBans((list) => list.filter((x) => x.userId !== b.userId))
   }
   return (
     <form className="code-dialog__panel room-settings__panel" onSubmit={save}>
@@ -671,42 +708,76 @@ function SettingsForm({ room, themes, minCapacity, maxCapacity, isDark, github, 
             )}
           </fieldset>
         )}
-        {invite && (
-          <section className="room-settings__members" aria-labelledby="roomSettingsMembers">
-            <h3 id="roomSettingsMembers" className="field__label">
-              {SETTINGS_COPY.members}
-            </h3>
-            {members && members.length <= 1 && <p className="site-muted">{SETTINGS_COPY.noMembers}</p>}
-            {members && members.length > 0 && (
-              <ul className="room-limit__list">
-                {members.map((m) => (
-                  <li key={m.userId} className="room-limit__item room-settings__row">
-                    <MemberLine member={m} />
-                    {m.role === 'OWNER' ? null : armedId === m.userId ? (
-                      <span className="room-limit__ask">
-                        <span className="room-limit__sure">{SETTINGS_COPY.sure}</span>
-                        <button type="button" className="site-btn site-btn--small room-limit__yes" disabled={busy} onClick={() => remove(m)}>
-                          {SETTINGS_COPY.remove}
-                        </button>
-                        <button type="button" className="site-btn site-btn--small" disabled={busy} onClick={() => setArmedId(null)}>
-                          {SETTINGS_COPY.cancel}
-                        </button>
-                      </span>
-                    ) : (
+        <section className="room-settings__members" aria-labelledby="roomSettingsMembers">
+          <h3 id="roomSettingsMembers" className="field__label">
+            {invite ? SETTINGS_COPY.members : SETTINGS_COPY.inside}
+          </h3>
+          {members && members.filter((m) => !isOwner(m)).length === 0 && (
+            <p className="site-muted">{invite ? SETTINGS_COPY.noMembers : SETTINGS_COPY.nobodyInside}</p>
+          )}
+          {members && members.length > 0 && (
+            <ul className="room-limit__list">
+              {members.map((m) => (
+                <li key={m.userId} className="room-limit__item room-settings__row">
+                  <MemberLine member={isOwner(m) ? { ...m, role: 'OWNER' } : m} />
+                  {isOwner(m) ? null : armedId === m.userId ? (
+                    <span className="room-limit__ask">
+                      <span className="room-limit__sure">{armed.ban ? SETTINGS_COPY.banSure : SETTINGS_COPY.sure}</span>
+                      <button type="button" className="site-btn site-btn--small room-limit__yes" disabled={busy} onClick={() => remove(m, armed.ban)}>
+                        {armed.ban ? SETTINGS_COPY.ban : SETTINGS_COPY.remove}
+                      </button>
+                      <button type="button" className="site-btn site-btn--small" disabled={busy} onClick={() => setArmed(null)}>
+                        {SETTINGS_COPY.cancel}
+                      </button>
+                    </span>
+                  ) : (
+                    <span className="room-settings__acts">
                       <button
                         type="button"
                         className="site-btn site-btn--small room-limit__remove"
                         disabled={busy}
-                        onClick={() => setArmedId(m.userId)}
-                        aria-label={SETTINGS_COPY.removeLabel(m.displayName || m.username)}
+                        onClick={() => setArmed({ id: m.userId, ban: false })}
+                        aria-label={SETTINGS_COPY.removeLabel(nameOf(m))}
                       >
                         {SETTINGS_COPY.remove}
                       </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
+                      <button
+                        type="button"
+                        className="site-btn site-btn--small room-limit__remove"
+                        disabled={busy}
+                        onClick={() => setArmed({ id: m.userId, ban: true })}
+                        aria-label={SETTINGS_COPY.banLabel(nameOf(m))}
+                      >
+                        {SETTINGS_COPY.ban}
+                      </button>
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        {bans.length > 0 && (
+          <section className="room-settings__members" aria-labelledby="roomSettingsBans">
+            <h3 id="roomSettingsBans" className="field__label">
+              {SETTINGS_COPY.bans}
+            </h3>
+            <ul className="room-limit__list">
+              {bans.map((b) => (
+                <li key={b.userId} className="room-limit__item room-settings__row">
+                  <MemberLine member={b} />
+                  <button
+                    type="button"
+                    className="site-btn site-btn--small"
+                    disabled={busy}
+                    onClick={() => unban(b)}
+                    aria-label={SETTINGS_COPY.unbanLabel(nameOf(b))}
+                  >
+                    {SETTINGS_COPY.unban}
+                  </button>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
       </div>

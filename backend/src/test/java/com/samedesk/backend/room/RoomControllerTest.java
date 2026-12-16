@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -43,6 +44,7 @@ class RoomControllerTest {
     private static final UUID ROOM = UUID.randomUUID();
 
     private final RoomService roomService = mock(RoomService.class);
+    private final RoomModerationService moderation = mock(RoomModerationService.class);
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -59,7 +61,7 @@ class RoomControllerTest {
                 return Jwt.withTokenValue("t").header("alg", "HS256").subject(ME.toString()).build();
             }
         };
-        mockMvc = MockMvcBuilders.standaloneSetup(new RoomController(roomService))
+        mockMvc = MockMvcBuilders.standaloneSetup(new RoomController(roomService, moderation))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setCustomArgumentResolvers(jwtResolver)
                 .build();
@@ -124,16 +126,51 @@ class RoomControllerTest {
         UUID member = UUID.randomUUID();
         mockMvc.perform(delete("/api/v1/rooms/" + ROOM + "/members/" + member))
                 .andExpect(status().isNoContent());
-        verify(roomService).removeMember(ME, ROOM, member);
+        verify(moderation).kick(ME, ROOM, member);
     }
 
     @Test
     void removingTheOwnerReturns409() throws Exception {
         doThrow(new BusinessRuleException("OWNER_CANNOT_BE_REMOVED", "no"))
-                .when(roomService).removeMember(ME, ROOM, ME);
+                .when(moderation).kick(ME, ROOM, ME);
         mockMvc.perform(delete("/api/v1/rooms/" + ROOM + "/members/" + ME))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("OWNER_CANNOT_BE_REMOVED"));
+    }
+
+    @Test
+    void banningReturns204AndLiftingItToo() throws Exception {
+        UUID member = UUID.randomUUID();
+        mockMvc.perform(put("/api/v1/rooms/" + ROOM + "/bans/" + member))
+                .andExpect(status().isNoContent());
+        verify(moderation).ban(ME, ROOM, member);
+
+        mockMvc.perform(delete("/api/v1/rooms/" + ROOM + "/bans/" + member))
+                .andExpect(status().isNoContent());
+        verify(moderation).unban(ME, ROOM, member);
+    }
+
+    @Test
+    void theBanListHasTheContractShape() throws Exception {
+        UUID member = UUID.randomUUID();
+        when(moderation.bans(ME, ROOM)).thenReturn(java.util.List.of(
+                new RoomBanResponse(member, "mert", "Mert", Instant.parse("2026-12-16T10:00:00Z"))));
+
+        mockMvc.perform(get("/api/v1/rooms/" + ROOM + "/bans"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].userId").value(member.toString()))
+                .andExpect(jsonPath("$[0].username").value("mert"))
+                .andExpect(jsonPath("$[0].displayName").value("Mert"))
+                .andExpect(jsonPath("$[0].bannedAt").value("2026-12-16T10:00:00Z"));
+    }
+
+    @Test
+    void aNonOwnerBanningReturns409() throws Exception {
+        UUID member = UUID.randomUUID();
+        doThrow(new BusinessRuleException("NOT_ROOM_OWNER", "no")).when(moderation).ban(ME, ROOM, member);
+        mockMvc.perform(put("/api/v1/rooms/" + ROOM + "/bans/" + member))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("NOT_ROOM_OWNER"));
     }
 
     @Test

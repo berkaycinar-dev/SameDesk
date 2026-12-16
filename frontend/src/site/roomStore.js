@@ -154,8 +154,13 @@ export const sendRoomTimerCommand = (roomId, { type, expectedVersion, preset = n
     body: { commandId: crypto.randomUUID(), expectedVersion, type, preset, mode },
   })
 
-/** Sahip, davetli odanın bir üyesini çıkarır. Çıkarılanın oturumu kapanır. */
+/** Sahip birini odadan çıkarır (davetli odanın üyesi ya da açık odada içerideki); oturumu kapanır, isterse geri dönebilir. */
 export const removeMember = (roomId, userId) => api(`/api/v1/rooms/${roomId}/members/${userId}`, { method: 'DELETE' })
+// Sahip birini banlar (odadan da çıkar; banı kaldırana kadar giremez), banları listeler ve kaldırır.
+// Liste: [{ userId, username, displayName, bannedAt }], en yeni başta.
+export const banMember = (roomId, userId) => api(`/api/v1/rooms/${roomId}/bans/${userId}`, { method: 'PUT' })
+export const roomBans = (roomId) => api(`/api/v1/rooms/${roomId}/bans`)
+export const unbanMember = (roomId, userId) => api(`/api/v1/rooms/${roomId}/bans/${userId}`, { method: 'DELETE' })
 
 /** Odaya üye olur (zaten üyeysen bir şey değişmez). Davetli oda için davet kodu gerekir. */
 export async function joinRoom(room, code) {

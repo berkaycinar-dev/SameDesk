@@ -7,10 +7,12 @@ export const LOBBY_TOPIC = '/topic/lobby'
 
 const isId = (v) => typeof v === 'string' && v.length > 0
 
-/** REMOVED_FROM_ROOM: { roomId, roomName } | null (bozuk olay). */
+/** REMOVED_FROM_ROOM: { roomId, roomName, banned } | null (bozuk olay). banned: sahip banladı (yalnız attıysa false). */
 export function removedFromRoom(event) {
   const p = event?.type === 'REMOVED_FROM_ROOM' ? event.payload : null
-  return p && isId(p.roomId) ? { roomId: p.roomId, roomName: typeof p.roomName === 'string' ? p.roomName : '' } : null
+  return p && isId(p.roomId)
+    ? { roomId: p.roomId, roomName: typeof p.roomName === 'string' ? p.roomName : '', banned: p.banned === true }
+    : null
 }
 
 /** INVITE_CODE_RENEWED: yalnızca sahibin odasındaki kodu yeniler (o odayı listede bulursa). */
