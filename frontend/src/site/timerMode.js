@@ -17,7 +17,10 @@ function read() {
   return 'pomodoro'
 }
 
-/** [mode, setMode]: setMode çalışan sayacı duraklatıp türü değiştirir (ikisi aynı anda saymaz). */
+/**
+ * [mode, setMode, adoptMode]: setMode çalışan sayacı duraklatıp türü değiştirir (ikisi aynı anda saymaz). adoptMode
+ * türü yalnız değiştirir: sunucudaki sayaç başka cihazda öbür türde çalışıyorsa bu sekme de onu gösterir.
+ */
 export function useTimerMode(timer, stopwatch) {
   const [mode, setModeState] = useState(read)
   const setMode = useCallback(
@@ -35,7 +38,16 @@ export function useTimerMode(timer, stopwatch) {
     },
     [mode, timer, stopwatch],
   )
-  return [mode, setMode]
+  const adoptMode = useCallback((next) => {
+    if (!MODES.includes(next)) return
+    try {
+      localStorage.setItem(KEY, next)
+    } catch {
+      /* yok say */
+    }
+    setModeState(next)
+  }, [])
+  return [mode, setMode, adoptMode]
 }
 
 /** Seçili türe göre odak durumu: avatarın masada oturup oturmadığı, lamba, kişi kartındaki odak dakikası. */
