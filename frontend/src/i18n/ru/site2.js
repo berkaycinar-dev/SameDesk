@@ -137,12 +137,8 @@ export default {
   'Odak bloku bitti. {{break}} dakika mola.': 'Блок фокуса завершён. Перерыв {{break}} мин.',
   'Odak bloku bitti. {{break}} dakikalık mola başladı.': 'Блок фокуса завершён. Начался перерыв на {{break}} мин.',
   'Odak modu': 'Режим фокуса',
-  'Odak modu. Tam ekran: yalnızca oda ve sayaç kalır. Kısayol F; Esc ile çık.':
-    'Режим фокуса. Полный экран: остаются только комната и таймер. Клавиша F; Esc для выхода.',
   'Odak modundan çık': 'Выйти из режима фокуса',
   'Odak sayacı': 'Таймер фокуса',
-  'Odak süren, haftalık grafiğin ve hedeflerin bu tarayıcıda saklanır. Başka bir cihazdan girersen orada sıfırdan başlar.':
-    'Время фокуса, недельный график и цели хранятся в этом браузере. Если войти с другого устройства, там всё начнётся с нуля.',
   'Odak takvimi': 'Календарь фокуса',
   'Odak ya da mola bitince kısa zil. Seçince bir kez çalar.':
     'Короткий сигнал, когда заканчивается фокус или перерыв. Звучит один раз при выборе.',
@@ -253,10 +249,6 @@ export default {
   'Sayfama git': 'На мою страницу',
   'Sayfam’a dön': 'Назад на «Мою страницу»',
   'Sayıldı: +{{points}} puan.': 'Засчитано очков: +{{points}}.',
-  'Sağ üstteki adına gel, menüden Avatarım’ı seç. Yaptığın değişiklik odalarda da görünür.':
-    'Наведи на своё имя в правом верхнем углу и выбери в меню «Мой аватар». Изменения видны и в комнатах.',
-  'Sağ üstteki adına gelip menüden Görünüm’ü seç ya da Ayarlar’daki Tema satırını kullan.':
-    'Наведи на своё имя в правом верхнем углу и выбери в меню «Внешний вид» или используй строку «Тема» в Настройках.',
   'Seans bitti.': 'Сессия окончена.',
   'Sekme arka plandayken otomatik Uzakta': 'Авто «Отошёл», когда вкладка в фоне',
   'Sembol (!, ?, * gibi)': 'Символ (например, !, ?, *)',

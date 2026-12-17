@@ -6953,7 +6953,8 @@ button.people__row.people__row--me {
    açık ton yalnızca yazı ve kenarda. */
 .room-confirm .room-confirm__yes:not(:disabled),
 .room-limit .room-limit__yes:not(:disabled),
-.room-settings .room-limit__yes:not(:disabled) {
+.room-settings .room-limit__yes:not(:disabled),
+.account__card .room-limit__yes:not(:disabled) {
   background: var(--danger);
   box-shadow: none;
   color: var(--on-primary);
@@ -6961,7 +6962,8 @@ button.people__row.people__row--me {
 
 :root[data-mode='dark'] .room-confirm .room-confirm__yes:not(:disabled),
 :root[data-mode='dark'] .room-limit .room-limit__yes:not(:disabled),
-:root[data-mode='dark'] .room-settings .room-limit__yes:not(:disabled) {
+:root[data-mode='dark'] .room-settings .room-limit__yes:not(:disabled),
+:root[data-mode='dark'] .account__card .room-limit__yes:not(:disabled) {
   background: var(--danger-soft);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 55%, transparent);
   color: var(--danger);
@@ -7735,7 +7737,7 @@ ul.create-room__race-note li::before {
 /* menü öğesi: simge + ad; seçili öğe bir blok yükselir (Raised Selection), terakota yok.
    Dikey menüde uzun adlar (ör. Almanca, Rusça) sütuna sığmazsa alt satıra geçer; kart alanının
    altına taşmaz. Dar ekrandaki yatay sırada tek satır kalır. */
-.settings-nav__menu button {
+.settings-nav__group button {
   display: flex;
   flex: none;
   align-items: center;
@@ -7757,12 +7759,12 @@ ul.create-room__race-note li::before {
   transition: background-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
 }
 
-.settings-nav__menu button:hover {
+.settings-nav__group button:hover {
   background: var(--surface-2);
   color: var(--text);
 }
 
-.settings-nav__menu button[aria-current='true'] {
+.settings-nav__group button[aria-current='true'] {
   border-color: var(--line-strong);
   background: var(--surface);
   box-shadow: var(--voxel-face);
@@ -7781,7 +7783,7 @@ ul.create-room__race-note li::before {
   height: 18px;
 }
 
-.settings-nav__menu button[aria-current='true'] .settings-nav__icon {
+.settings-nav__group button[aria-current='true'] .settings-nav__icon {
   color: var(--text);
 }
 
@@ -7937,12 +7939,14 @@ ul.create-room__race-note li::before {
   transition: transform var(--dur-fast) var(--ease-standard);
 }
 
-.switch[aria-checked='true'] {
+.switch[aria-checked='true'],
+[aria-checked='true'] > .switch {
   border-color: var(--success);
   background: var(--success);
 }
 
-.switch[aria-checked='true']::after {
+.switch[aria-checked='true']::after,
+[aria-checked='true'] > .switch::after {
   transform: translateX(22px);
 }
 
@@ -8232,5 +8236,251 @@ p.room-settings__empty {
 
   .room-settings__foot {
     padding: 12px 20px 16px;
+  }
+}
+
+/* ---------- 1. tur: oda açıklaması, sabitlenen odalar, doluluk, seri, kişi menüsü ---------- */
+
+/* oda açıklaması: odada levhanın altında, lobi kartında en çok iki satır (taşan kısım üç nokta) */
+.desk .desk__desc {
+  color: var(--text-2);
+  font-size: var(--text-label);
+  overflow-wrap: anywhere;
+}
+
+.site .lobby-room__desc {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: var(--text-label);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* sabitle: 44 px hedef; sabitliyken yıldız dolar (seçim: terakota, One Ember'in seçim istisnası) */
+.lobby-room__pin.icon-btn {
+  width: 44px;
+  height: 44px;
+  color: var(--muted);
+}
+
+.lobby-room__pin[aria-pressed='true'] {
+  color: var(--primary);
+}
+
+.lobby-room__pin[aria-pressed='true'] svg path {
+  fill: currentColor;
+}
+
+/* dolu oda: Gir pasif, nedeni adın altında */
+.lobby-recent__full,
+.home__room-full {
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+
+.home__room-enter:disabled svg,
+.home__room-card:hover .home__room-enter:disabled svg {
+  transform: none;
+}
+
+/* Sayfam: Bugün kartında seri satırı */
+.home__streak {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 4px;
+  color: var(--text-2);
+  font-size: var(--text-label);
+}
+
+.home__streak > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--muted);
+}
+
+/* sahibin kişi menüsü: satırın sağında hep görünür (yalnız hover'a bağlı değil) */
+.people__menu {
+  flex: none;
+}
+
+.people__menu-btn.icon-btn {
+  width: 32px;
+  height: 32px;
+}
+
+@media (pointer: coarse) {
+  .people__menu-btn.icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* menü açıkken liste paneli kutuyu kırpmasın */
+.desk-tabs__panel--list:has(.people__menu-btn[aria-expanded='true']) {
+  overflow: visible;
+}
+
+/* son girilen odalarda doluluk da yazılır: dar yan sütunda kesilmesin, alt satıra geçsin */
+.lobby-recent__meta {
+  white-space: normal;
+}
+
+/* kişi menüsü kutusu: dar liste sütununda kartın kenarından taşmasın diye yazısı kadar */
+.people__menu .room-menu__pop {
+  min-width: 0;
+  width: max-content;
+}
+
+/* ---------- Hesap, giriş ve ayarlar (2. tur) ---------- */
+
+/* şifre koşulları: güç çubuğunun altında, sağlanan koşul tikli (PasswordStrength) */
+.strength__rules {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: var(--text-label);
+}
+
+.strength__rules li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.strength__rules li[data-met] {
+  color: var(--text-2);
+}
+
+.strength__rules .icon {
+  flex: none;
+  color: var(--success);
+}
+
+.strength__dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--line-strong);
+}
+
+/* Caps Lock notu: boşken akıştan çıkar ama canlı bölge olarak sayfada kalır (.form-remaining gibi) */
+.pass__caps {
+  color: var(--text-2);
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+
+.pass__caps:empty {
+  position: absolute;
+}
+
+/* hesap satırındaki iki aşamalı onay: dar ekranda kendi içinde sarılır, satırdan taşmaz */
+.account__row .room-limit__ask,
+.account__actions .room-limit__ask {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 560px) {
+  .account__row .room-limit__ask {
+    justify-content: flex-start;
+  }
+}
+
+/* satır altındaki tek düğme (doğrulama bağlantısını yeniden gönder) tam genişliğe yayılmaz */
+.account__row-notes > .site-btn {
+  justify-self: start;
+}
+
+/* Ayarlar araması: menünün başında; sonuç yoksa not ve "Aramayı temizle" */
+.settings-nav__empty {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--text-label);
+}
+
+.settings-nav__empty:empty {
+  position: absolute;
+}
+
+.settings-nav__clear {
+  align-self: flex-start;
+  min-height: 44px;
+}
+
+.settings-nav .account__card[data-miss],
+.settings-nav .account__group:not(:has(.account__card:not([data-miss]))) {
+  display: none;
+}
+
+/* Yardım: SSS araması, sonuç yoksa not; kısayol sorusunda tuş listesi */
+.help__search {
+  margin-bottom: 12px;
+}
+
+.help__empty {
+  margin: 0;
+  padding: 12px 0;
+  color: var(--text-2);
+  font-size: var(--text-label);
+}
+
+.help__empty:empty {
+  position: absolute;
+  padding: 0;
+}
+
+.site .help__item .keys-help__list {
+  margin: 0 0 16px;
+}
+
+/* menü kaydırılabilir (overflow): odak halkası kenarda kırpılmasın */
+.settings-nav__search {
+  width: auto;
+  margin: 4px 4px 0;
+}
+
+.settings-nav__empty:not(:empty) + .settings-nav__clear {
+  margin-top: -12px;
+}
+
+/* iki satıra inen açıklamada tuş uzamasın */
+.site .help__item .keys-help__row dt {
+  align-items: flex-start;
+}
+
+/* tembel sayfa inerken (PageLoading.jsx): sayfa başlığının yerinde üç soluk çubuk */
+.page-loading {
+  display: grid;
+  gap: 14px;
+  width: min(100% - 2 * var(--page-gutter), var(--page-max));
+  min-height: 40vh;
+  margin: 0 auto;
+  align-content: start;
+}
+
+/* hesap menüsündeki koyu mod anahtarı (SiteChrome UserMenu): yalnızca telefonda, header'daki mod düğmesi orada gizli */
+.user-menu__mode {
+  display: none;
+}
+
+.user-menu__mode .switch {
+  margin-left: auto;
+  pointer-events: none;
+}
+
+@media (max-width: 560px) {
+  .user-menu__mode {
+    display: flex;
   }
 }

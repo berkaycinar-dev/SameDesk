@@ -145,12 +145,8 @@ export default {
   'Odak bloku bitti. {{break}} dakikalık mola başladı.':
     'Fokusblock fertig. Eine Pause von {{break}} Minuten hat begonnen.',
   'Odak modu': 'Fokusmodus',
-  'Odak modu. Tam ekran: yalnızca oda ve sayaç kalır. Kısayol F; Esc ile çık.':
-    'Fokusmodus. Vollbild: Nur Raum und Timer bleiben. Kürzel F; Esc zum Beenden.',
   'Odak modundan çık': 'Fokusmodus beenden',
   'Odak sayacı': 'Fokus-Timer',
-  'Odak süren, haftalık grafiğin ve hedeflerin bu tarayıcıda saklanır. Başka bir cihazdan girersen orada sıfırdan başlar.':
-    'Deine Fokuszeit, das Wochendiagramm und deine Ziele werden in diesem Browser gespeichert. Wenn du dich auf einem anderen Gerät anmeldest, beginnt es dort bei null.',
   'Odak takvimi': 'Fokuskalender',
   'Odak ya da mola bitince kısa zil. Seçince bir kez çalar.':
     'Ein kurzer Ton, wenn Fokus oder Pause enden. Wird beim Auswählen einmal abgespielt.',
@@ -264,10 +260,6 @@ export default {
   'Sayfama git': 'Zu meiner Seite',
   'Sayfam’a dön': 'Zurück zu Meine Seite',
   'Sayıldı: +{{points}} puan.': 'Gezählt: +{{points}} Punkte.',
-  'Sağ üstteki adına gel, menüden Avatarım’ı seç. Yaptığın değişiklik odalarda da görünür.':
-    'Fahr oben rechts mit der Maus über deinen Namen und wähle im Menü Mein Avatar. Deine Änderungen sind auch in den Räumen zu sehen.',
-  'Sağ üstteki adına gelip menüden Görünüm’ü seç ya da Ayarlar’daki Tema satırını kullan.':
-    'Fahr oben rechts mit der Maus über deinen Namen und wähle im Menü Darstellung, oder nutze die Zeile Design in den Einstellungen.',
   'Seans bitti.': 'Sitzung beendet.',
   'Sekme arka plandayken otomatik Uzakta': 'Automatisch abwesend, wenn der Tab im Hintergrund ist',
   'Sembol (!, ?, * gibi)': 'Symbol (z. B. !, ?, *)',

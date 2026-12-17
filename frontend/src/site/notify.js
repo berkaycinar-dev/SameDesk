@@ -50,6 +50,33 @@ export function notifyPhase(title, body) {
 }
 
 /**
+ * Ayarlar'daki "Test bildirimi gönder": sekme görünürken de gösterir. İzin sorulmadıysa önce sorar.
+ * Dönüş: 'sent' | 'denied' | 'unsupported' | 'failed' (sayfadan açılamadı, ör. Chrome Android).
+ */
+export async function testNotify(title, body) {
+  if (!notifySupported()) return 'unsupported'
+  if (permission() === 'default') {
+    try {
+      await Notification.requestPermission()
+    } catch {
+      /* izin penceresi açılamadı: aşağıda izin yok sayılır */
+    }
+    window.dispatchEvent(new Event(CHANGED))
+  }
+  if (permission() !== 'granted') return 'denied'
+  try {
+    const n = new Notification(title, { body, tag: TAG, icon: '/favicon.svg' })
+    n.onclick = () => {
+      window.focus()
+      n.close()
+    }
+    return 'sent'
+  } catch {
+    return 'failed'
+  }
+}
+
+/**
  * { on, permission, setOn }. on: tercih açık ve izin var. setOn(true) gerekirse izin ister; izin
  * reddedilirse tercih kapalı kalır.
  */

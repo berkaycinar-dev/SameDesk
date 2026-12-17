@@ -45,7 +45,6 @@ export default {
   '{{name}} zarda değişmez': '{{name}} bleibt beim Würfeln gleich',
   '{{name}} zarda değişsin mi? Kilitle': '{{name}} beim Würfeln behalten? Sperren',
   'Saç ve yüz': 'Haare und Gesicht',
-  'yüz ve saç': 'Gesicht und Haare',
   Yüz: 'Gesicht',
   Saç: 'Haare',
   Kombin: 'Outfit',

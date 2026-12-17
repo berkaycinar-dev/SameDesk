@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import RoomShot from './RoomShot'
 import { PortraitShot } from './PersonCard'
 import NavLink from './NavLink'
+import { LanguagePicker } from './LanguagePicker'
 import { t } from '../i18n/index.js'
 
 // Sitenin çerçevesi: marka, üst menü, açık/koyu mod düğmesi ve alt bilgi.
@@ -85,6 +86,7 @@ const USER_COPY = {
   get settings() { return t('Ayarlar') },
   get help() { return t('Yardım / Geri bildirim') },
   get logout() { return t('Çıkış yap') },
+  get dark() { return t('Koyu mod') },
 }
 
 // Menüdeki bağlantıların simgeleri (yazının rengini alır)
@@ -104,8 +106,9 @@ const ICON_LOGOUT = 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12
 // Hesap menüsü: üst sağdaki ad ve baş harf. Fare üstüne gelince açılır (kısa gecikmeyle kapanır, kutuya
 // geçerken kapanmasın); tıklama, dokunma ve klavye de açar. Esc kapatır ve odağı düğmeye verir, dışarı
 // tıklama kapatır. İçinde: ad ve kullanıcı adı, Profilim (hesap ayarları), Ayarlar,
-// Yardım / Geri bildirim ve Çıkış yap. Avatarım menüde yok (sekmelerde var).
-function UserMenu({ user, avatar, page, onGo, onLogout }) {
+// Yardım / Geri bildirim ve Çıkış yap. Avatarım menüde yok (sekmelerde var). Telefonda header'daki mod düğmesi
+// gizli; orada menüde "Koyu mod" anahtarı var (site.css .user-menu__mode).
+function UserMenu({ user, avatar, page, onGo, onLogout, modePref, onModeChange }) {
   const [open, setOpen] = useState(false)
   const wrapRef = useRef(null)
   const btnRef = useRef(null)
@@ -191,6 +194,11 @@ function UserMenu({ user, avatar, page, onGo, onLogout }) {
           <MenuIcon d={ICON_HELP} />
           {USER_COPY.help}
         </NavLink>
+        <button type="button" role="switch" aria-checked={modePref === 'dark'} className="user-menu__item user-menu__mode" onClick={() => onModeChange(modePref === 'dark' ? 'light' : 'dark')}>
+          <ModeIcon id="dark" />
+          {USER_COPY.dark}
+          <span className="switch" aria-hidden="true" />
+        </button>
         <hr className="user-menu__sep" />
         <button
           type="button"
@@ -400,7 +408,7 @@ export function SiteHeader({ user, avatar = null, pages, page, navPage = page, o
             <ModeToggle pref={modePref} onChange={onModeChange} />
           </span>
           {user ? (
-            <UserMenu user={user} avatar={avatar} page={page} onGo={onGo} onLogout={onLogout} />
+            <UserMenu user={user} avatar={avatar} page={page} onGo={onGo} onLogout={onLogout} modePref={modePref} onModeChange={onModeChange} />
           ) : (
             <>
               <NavLink to="giris" onGo={onGo} className="header-link" aria-current={page === 'giris' || page === 'sifremi-unuttum' ? 'page' : undefined}>
@@ -433,8 +441,8 @@ export function SiteHeader({ user, avatar = null, pages, page, navPage = page, o
   )
 }
 
-// Alt bilgi tek satır: marka ve tek cümle, yasal bağlantılar, telif. Sayfa menüsü üstte zaten var;
-// burada tekrarlanmaz.
+// Alt bilgi tek satır: marka ve tek cümle, yasal bağlantılar, dil seçici, telif. Sayfa menüsü üstte zaten var;
+// burada tekrarlanmaz. Dil seçici giriş yapmamış ziyaretçi için de burada (Ayarlar yalnızca hesapla).
 export function SiteFooter({ onGo }) {
   return (
     <footer className="site-footer">
@@ -454,6 +462,7 @@ export function SiteFooter({ onGo }) {
             {t('Gizlilik politikası')}
           </NavLink>
         </nav>
+        <LanguagePicker />
         <span className="site-footer__copy">{t('© 2026 SameDesk')}</span>
       </div>
     </footer>

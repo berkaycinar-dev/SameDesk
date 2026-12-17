@@ -80,6 +80,34 @@
   gap: 6px;
 }
 
+.portrait-studio__download:disabled {
+  color: var(--muted);
+  text-decoration: none;
+  cursor: default;
+}
+
+/* hazırlanıyor / kopyalandı / hata notu; boşken yer kaplamaz (canlı bölge sayfada kalır) */
+.portrait-studio__note {
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+
+.portrait-studio__note:empty {
+  margin-top: -6px;
+}
+
+.portrait-studio__note[data-error] {
+  color: var(--danger);
+}
+
+/* panoya kopyala, paylaş, varsayılana döndür: yapışkan bloğun altında, sığmazsa alt satıra */
+.portrait-studio__more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  margin: -8px 0 8px;
+}
+
 /* Yakından bakma penceresi: perde üstünde büyük portre ve altında düğmeler. Büyüme ve küçülme JS'te
    (Web Animations, küçük portrenin yerinden); perde solar. Popover (üst katman): bütün ekranı kaplar,
    içerik ortada; boş yere tıklamak kapatır. Perdede bulanıklık yok: animasyon boyunca her karede
@@ -170,9 +198,17 @@
 
 @media (max-width: 900px) {
   .portrait-studio {
-    top: calc(var(--pv-top, 0px) + var(--jump-h) + 7px);
+    /* bölüm çubuğunun alt kenarına bitişik: çubuk --jump-h + 2×2 px kenar; aralık kalırsa içerik görünür */
+    top: calc(var(--pv-top, 0px) + var(--jump-h) + 4px);
     margin: 4px -11px 12px;
     padding: 8px 11px 10px;
+    /* zemin çubuğun arkasına 6 px uzar: çubuğun yuvarlak alt köşeleri ve telefondaki kesirli piksel
+       aralığı içeriği göstermesin. Kart zemini aynı renk; yapışık değilken görünmez. */
+    box-shadow: 0 -6px 0 var(--material-paper);
+  }
+
+  :root[data-mode='dark'] .portrait-studio {
+    box-shadow: 0 -6px 0 var(--surface);
   }
 
   .portrait-studio__shot {

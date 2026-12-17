@@ -3,17 +3,21 @@ import Icon from './AvatarIcons'
 import { Field } from './AuthPages'
 import { errorText } from './api'
 import { sendFeedback } from './feedback'
+import { matches, normalize } from './formKit'
 import Notice from './Notice'
 import NavLink from './NavLink'
+import { KEYS_COPY } from './shortcuts'
 import { t } from '../i18n/index.js'
 
-// Yardım ve geri bildirim: header'daki hesap menüsünden açılır. Solda sık sorulan sorular (açılır kapanır),
-// sağda geri bildirim formu.
+// Yardım ve geri bildirim: header'daki hesap menüsünden açılır. Solda sık sorulan sorular (açılır kapanır, üstte
+// arama), sağda geri bildirim formu. Cevaplar koddan doğrulanır; özellik değişince buradaki cevap da değişmeli.
 // Geri bildirim POST /api/v1/feedback ile gider (girişli kullanıcı, saatte 5 mesaj). Hata olursa yazılan mesaj
 // silinmez; yalnız başarıda form temizlenir.
 const HELP_COPY = {
   get title() { return t('Yardım ve geri bildirim') },
   get faq() { return t('Sık sorulan sorular') },
+  get search() { return t('Sorularda ara') },
+  get noHits() { return t('Aramana uyan soru yok.') },
   get feedback() { return t('Geri bildirim gönder') },
   get kind() { return t('Konu') },
   get message() { return t('Mesajın') },
@@ -55,19 +59,55 @@ const FAQ = [
   },
   {
     get q() { return t('Avatarımı nasıl değiştiririm?') },
-    get a() { return t('Sağ üstteki adına gel, menüden Avatarım’ı seç. Yaptığın değişiklik odalarda da görünür.') },
+    get a() { return t('Üstteki Avatarım sekmesine geç. Yaptığın değişiklik odalarda da görünür.') },
   },
   {
     get q() { return t('Çalışma sürelerim nerede tutuluyor?') },
-    get a() { return t('Odak süren, haftalık grafiğin ve hedeflerin bu tarayıcıda saklanır. Başka bir cihazdan girersen orada sıfırdan başlar.') },
+    get a() { return t('Hedeflerin, profilindeki odak geçmişi ve serin hesabında, sunucuda tutulur: odalarda geçen odak da oda dışında kişisel sayaçla geçen odak da sayılır, başka cihazdan girince aynısını görürsün. Sayfam’daki bugünkü süre ve haftalık grafik ise bu tarayıcıdaki sayaçtan gelir.') },
   },
   {
     get q() { return t('Koyu ya da açık görünümü nasıl seçerim?') },
-    get a() { return t('Sağ üstteki adına gelip menüden Görünüm’ü seç ya da Ayarlar’daki Tema satırını kullan.') },
+    get a() { return t('Üst çubuktaki güneş / ay düğmesine bas ya da Ayarlar’daki Tema satırını kullan.') },
+  },
+  {
+    get q() { return t('Ayarlarım başka cihazda da geçerli mi?') },
+    get a() { return t('Evet. Giriş yaptıysan dil, tema, oda görüntüsü, ses ve zil, bildirim ve otomatik Uzakta tercihleri, sayaç türü, Odam, kombinlerin ve Lobi’de sabitlediğin odalar hesabına kaydedilir; başka cihazdan girince oraya da gelir. Bildirim izni ise her tarayıcıda ayrıca verilir.') },
+  },
+  {
+    get q() { return t('Google ile nasıl giriş yaparım ya da hesabıma bağlarım?') },
+    get a() { return t('Giriş ve kayıt sayfasındaki Google düğmesine bas; Google ile ilk girişte hesabın açılır. Var olan hesabına bağlamak için Ayarlar’da “Giriş ve bağlantılar” kartındaki “Google’ı bağla”yı kullan; hesabının şifresi varsa önce onu yazarsın. Bağlantıyı kaldırmak için hesabında bir şifre olmalı, yoksa hesabına giremezsin.') },
+  },
+  {
+    get q() { return t('GitHub’ı neden ve nasıl bağlarım?') },
+    get a() { return t('GitHub bağlantısı commit bonuslu odalar içindir. Ayarlar’da “Giriş ve bağlantılar” kartındaki “GitHub’ı bağla”ya bas; önce e-posta adresini doğrulamış olmalısın. Commit’lerinin sayılması için SameDesk GitHub uygulaması push ettiğin repolarda kurulu olmalı; kurulu değilse kart seni uyarır.') },
+  },
+  {
+    get q() { return t('E-posta doğrulama bağlantısı gelmedi, ne yapayım?') },
+    get a() { return t('Doğrulama oda kurmak ve GitHub bağlamak için gerekli. Önce gereksiz (spam) klasörüne bak. Gelmediyse sayfanın üstündeki uyarıdan ya da Ayarlar’daki e-posta satırının altındaki “Doğrulama bağlantısını yeniden gönder”den yenisini iste. Aynı adrese saatte en çok 3 bağlantı gönderilir.') },
+  },
+  {
+    get q() { return t('Verilerimi nasıl indiririm?') },
+    get a() { return `${t('Ayarlar’da “Gizlilik ve veri” kartındaki “Verilerimi indir” satırında İndir’e bas.')} ${t('Sunucudaki hesap bilgilerin, odaların ve puanların; bu tarayıcıdaki odak geçmişin, hedeflerin ve Odam ayarların tek bir JSON dosyasında.')}` },
+  },
+  {
+    get q() { return t('Klavye kısayolları neler?') },
+    get a() { return t('Odadayken çalışır; yazı yazarken kapalıdır.') },
+    keys: true,
   },
 ]
 
+// Kısayol listesi shortcuts.js'ten (odadaki "?" kutusu ve Ayarlar da oradan okur); elle kopyalanmaz.
+const keyRows = () =>
+  KEYS_COPY.list.map((row) => ({
+    keys: row.keys,
+    what: row.keys[0] === '?' ? t('Odada bu listeyi aç') : row.away ? t('{{what}} (ortak oda)', { what: row.what }) : row.what,
+  }))
+
+const faqText = (item) => normalize([item.q, item.a, ...(item.keys ? keyRows().flatMap((r) => [...r.keys, r.what]) : [])].join(' '))
+
 export default function HelpPage({ onGo }) {
+  const [query, setQuery] = useState('')
+  const shown = FAQ.filter((item) => matches(faqText(item), query))
   return (
     <div className="account help">
       <div className="page-head">
@@ -76,11 +116,38 @@ export default function HelpPage({ onGo }) {
       <div className="account__grid">
         <section className="site-card account__card" aria-labelledby="yardimSss">
           <h2 id="yardimSss">{HELP_COPY.faq}</h2>
+          <div className="lobby-search help__search" role="search">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-4-4" />
+            </svg>
+            <label className="sr-only" htmlFor="helpSearch">
+              {HELP_COPY.search}
+            </label>
+            <input id="helpSearch" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={HELP_COPY.search} autoComplete="off" />
+          </div>
+          <p className="help__empty" role="status">
+            {shown.length ? '' : HELP_COPY.noHits}
+          </p>
           <div className="help__faq">
-            {FAQ.map((item) => (
+            {shown.map((item) => (
               <details key={item.q} className="help__item">
                 <summary>{item.q}</summary>
                 <p>{item.a}</p>
+                {item.keys && (
+                  <dl className="keys-help__list settings__keys">
+                    {keyRows().map((row) => (
+                      <div key={row.what} className="keys-help__row">
+                        <dt>
+                          {row.keys.map((k) => (
+                            <kbd key={k}>{k}</kbd>
+                          ))}
+                        </dt>
+                        <dd>{row.what}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
               </details>
             ))}
           </div>

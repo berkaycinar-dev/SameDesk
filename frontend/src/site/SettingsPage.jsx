@@ -14,21 +14,22 @@ import Notice from './Notice'
 import SettingsNav from './SettingsNav'
 import { GoalDialog } from './GoalPanel'
 import { goalPercent, refreshGoals } from './goals'
-import useNotifyPref from './notify'
+import useNotifyPref, { testNotify } from './notify'
 import { useAutoAwayPref } from './autoAway'
 import { AUTO_AWAY_MS } from './roomPresence'
 import { loadMyRoom, saveMyRoom } from './myRoom'
 import { KEYS_COPY } from './shortcuts'
+import { useSingleKeysPref } from './useShortcut'
 import { ModeChoice } from './SiteChrome'
 import { PRESETS, formatMinutes } from './usePomodoro'
 import { weekOf } from './weekStats'
-import { setLang, t, useLang } from '../i18n/index.js'
+import { t } from '../i18n/index.js'
+import { LanguageOptions } from './LanguagePicker'
 
 // Ayarlar: header'daki hesap menüsünden ve Profil sayfasından açılır; /hesap adresi Hesap grubunda açar. Üç grup,
 // sık kullanılan önce: Odak (sayaç, hedefler, kısayollar), Oda (görünüm ve dil, oda sahnesi, ses),
 // Hesap (profil; giriş ve bağlantılar: e-posta, şifre, GitHub, oturum; gizlilik ve veri).
-// Dil: Türkçe ve English hazır (seçim bu tarayıcıda saklanır, site hemen yeni dile geçer); diğerleri pasif
-// (aria-disabled: odaklanır, notu okunur).
+// Dil: seçim bu tarayıcıda saklanır, girişliyse hesaba da eşitlenir (prefsSync.js); site hemen yeni dile geçer.
 const SETTINGS_COPY = {
   get title() { return t('Ayarlar') },
   groups: { get hesap() { return t('Hesap') }, get odak() { return t('Odak') }, get oda() { return t('Oda') } },
@@ -40,7 +41,7 @@ const SETTINGS_COPY = {
   get look() { return t('Görünüm') },
   get language() { return t('Dil') },
   get languageGroup() { return t('Site dili') },
-  get languageHint() { return t('Seçtiğin dil bu tarayıcıda saklanır.') },
+  get languageHint() { return t('Seçtiğin dil hesabına kaydedilir; başka cihazdan girince de bu dil açılır.') },
   get theme() { return t('Tema') },
   get quality() { return t('Oda görüntüsü') },
   get qualityGroup() { return t('Oda görüntü kalitesi') },
@@ -68,6 +69,8 @@ const SETTINGS_COPY = {
   get keysList() { return t('Odada bu listeyi aç') },
   keysShared: (what) => t('{{what}} (ortak oda)', { what }),
   get keysHint() { return t('Odadayken çalışır; yazı yazarken kapalıdır.') },
+  get singleKeys() { return t('Tek tuşlu kısayollar') },
+  get singleKeysHint() { return t('Kapalıyken F, U, 1-3, ? ve / tuşları bir şey yapmaz (sesle komut ya da yanlışlıkla basma için). Boşluk, Esc ve Ctrl’li kısayollar çalışır.') },
   get privacy() { return t('Gizlilik ve veri') },
   get visibility() { return t('Profilimi kimler görebilir') },
   get visibilityGroup() { return t('Profil görünürlüğü') },
@@ -89,6 +92,7 @@ const SETTINGS_COPY = {
   get deleteWarn() { return t('Kurduğun odalar silinir, bütün cihazlardan çıkış yapılır. Geçmiş oda kayıtlarında adın yerine anonim bir ad görünür. İstersen önce verilerini indir.') },
   get deletePassword() { return t('Onaylamak için şifreni yaz') },
   get deletePasswordEmpty() { return t('Şifreni yaz.') },
+  get deleteAgree() { return t('Hesabımın ve kurduğum odaların kalıcı olarak silineceğini anlıyorum.') },
   get deleteWrong() { return t('Şifre yanlış.') },
   get deleteYes() { return t('Hesabımı kalıcı olarak sil') },
   get deleteBusy() { return t('Siliniyor…') },
@@ -108,6 +112,14 @@ const SETTINGS_COPY = {
   get notifyHint() { return t('Başka sekmedeyken odak ya da mola bitince haber verir.') },
   get notifyDenied() { return t('Tarayıcı bildirim iznini engelledi. Açmak için adres çubuğundaki site ayarlarından izin ver.') },
   get notifyUnsupported() { return t('Bu tarayıcı bildirim göstermiyor.') },
+  get notifyTest() { return t('Test bildirimi') },
+  get notifyTestBtn() { return t('Test bildirimi gönder') },
+  get notifyTestHint() { return t('Bildirimin bu cihazda nasıl göründüğünü dene.') },
+  get notifyTestDenied() { return t('Önce tarayıcıda bildirim iznini aç; sonra burada deneyebilirsin.') },
+  notifyTestTitle: 'SameDesk',
+  get notifyTestBody() { return t('Test bildirimi: odak ya da mola bitince böyle haber vereceğiz.') },
+  get notifyTestSent() { return t('Bildirim gönderildi. Görmediysen cihazının bildirim ayarlarına ve Rahatsız Etme moduna bak.') },
+  get notifyTestFailed() { return t('Bu tarayıcı sayfadan bildirim açamıyor (ör. Android’de Chrome). Aşama bitince zil yine çalar.') },
   get autoAway() { return t('Otomatik Uzakta') },
   get autoAwayGroup() { return t('Sekme arka plandayken otomatik Uzakta') },
   autoAwayHint: (min) => t('Ortak odada sayaç dururken sekme {{min}} dakika arka planda kalırsa odadakiler seni Uzakta görür. Dönünce eski durumuna geçersin.', { min }),
@@ -118,103 +130,7 @@ const SETTINGS_COPY = {
   progress: (label, pct) => t('{{label}}: hedefin yüzde {{pct}}’i tamam', { label, pct }),
 }
 
-// Dil seçimi bayrakla (ad yalnızca ekran okuyucuda ve ipucunda; her dil kendi adıyla). Bayraklar SVG: Windows
-// bayrak emojisini harf çifti olarak çizer. Sıra i18n/index.js LANGS ile aynı.
-const LANGUAGES = [
-  { id: 'tr', label: 'Türkçe' },
-  { id: 'en', label: 'English' },
-  { id: 'de', label: 'Deutsch' },
-  { id: 'fr', label: 'Français' },
-  { id: 'es', label: 'Español' },
-  { id: 'ru', label: 'Русский' },
-]
-
-// 3:2 bayraklar (İngilizce için Birleşik Krallık; 2:1 bayrak ortadan kırpılır). Şeritler üst üste tam boy
-// çizilmez: yuvarlak köşede alttaki rengin kenarı sızar; her şerit bir öncekinin altına biraz uzanır (görünen şeritler eşit kalır).
-const FLAGS = {
-  tr: (
-    <svg viewBox="0 0 30 20">
-      <rect width="30" height="20" fill="#e30a17" />
-      <circle cx="10.625" cy="10" r="5" fill="#fff" />
-      <circle cx="11.875" cy="10" r="4" fill="#e30a17" />
-      <polygon fill="#fff" points="14.583,10 19.106,11.469 16.311,7.622 16.311,12.378 19.106,8.531" />
-    </svg>
-  ),
-  en: (
-    <svg viewBox="0 0 60 30" preserveAspectRatio="xMidYMid slice">
-      <clipPath id="bayrakEn">
-        <path d="M30,15 h30 v15 z v15 h-30 z h-30 v-15 z v-15 h30 z" />
-      </clipPath>
-      <rect width="60" height="30" fill="#012169" />
-      <path d="M0,0 L60,30 M60,0 L0,30" stroke="#fff" strokeWidth="6" />
-      <path d="M0,0 L60,30 M60,0 L0,30" clipPath="url(#bayrakEn)" stroke="#c8102e" strokeWidth="4" />
-      <path d="M30,0 v30 M0,15 h60" stroke="#fff" strokeWidth="10" />
-      <path d="M30,0 v30 M0,15 h60" stroke="#c8102e" strokeWidth="6" />
-    </svg>
-  ),
-  de: (
-    <svg viewBox="0 0 3 2">
-      <rect y="1.3" width="3" height="0.7" fill="#ffce00" />
-      <rect y="0.6" width="3" height="0.733" fill="#dd0000" />
-      <rect width="3" height="0.667" fill="#000" />
-    </svg>
-  ),
-  fr: (
-    <svg viewBox="0 0 3 2">
-      <rect x="1.95" width="1.05" height="2" fill="#ed2939" />
-      <rect x="0.95" width="1.05" height="2" fill="#fff" />
-      <rect width="1" height="2" fill="#002395" />
-    </svg>
-  ),
-  // İspanya: arma sadeleştirilmiş (taç, dört bölümlü kalkan, Granada, ortada mavi oval, iki sütun);
-  // ekseni resmî bayraktaki gibi göndere yakın, genişliğin 1/3'ünde
-  es: (
-    <svg viewBox="0 0 750 500">
-      <clipPath id="bayrakEs">
-        <path d="M-45,-55 H45 V30 A45,45 0 0 1 -45,30 Z" />
-      </clipPath>
-      <rect width="750" height="500" fill="#aa151b" />
-      <rect y="125" width="750" height="250" fill="#f1bf00" />
-      <g transform="translate(250 255)">
-        {[-79, 79].map((x) => (
-          <g key={x} transform={`translate(${x} 0)`}>
-            <rect x="-11" y="-55" width="22" height="105" fill="#e8e8e8" />
-            <rect x="-17" y="-64" width="34" height="10" fill="#c8b100" />
-            <rect x="-17" y="50" width="34" height="10" fill="#c8b100" />
-            <rect x="-14" y="-78" width="28" height="12" fill="#c8b100" />
-            <rect x="-19" y="-12" width="38" height="12" fill="#aa151b" />
-          </g>
-        ))}
-        <g clipPath="url(#bayrakEs)">
-          <rect x="-45" y="-55" width="45" height="45" fill="#aa151b" />
-          <rect x="-32" y="-44" width="19" height="22" fill="#f1bf00" />
-          <rect x="0" y="-55" width="45" height="45" fill="#fff" />
-          <circle cx="22" cy="-32" r="10" fill="#8a2a6b" />
-          <rect x="-45" y="-10" width="45" height="90" fill="#f1bf00" />
-          <path d="M-38,-10 v90 M-26,-10 v90 M-14,-10 v90" stroke="#aa151b" strokeWidth="6" />
-          <rect x="0" y="-10" width="45" height="90" fill="#aa151b" />
-          <path d="M9,-1 h27 v27 h-27 z M9,-1 l27,27 M36,-1 l-27,27" fill="none" stroke="#f1bf00" strokeWidth="4" />
-          <path d="M-14,44 h28 L0,75 z" fill="#fff" />
-          <circle cx="0" cy="54" r="6" fill="#c8102e" />
-        </g>
-        <path d="M-45,-55 H45 V30 A45,45 0 0 1 -45,30 Z" fill="none" stroke="#c8b100" strokeWidth="4" />
-        <ellipse cx="0" cy="-10" rx="12" ry="14" fill="#005bbf" stroke="#aa151b" strokeWidth="3" />
-        <path d="M-44,-58 H44 L48,-82 L30,-71 L15,-90 L0,-75 L-15,-90 L-30,-71 L-48,-82 Z" fill="#c8b100" />
-        <rect x="-44" y="-66" width="88" height="8" fill="#aa151b" />
-      </g>
-    </svg>
-  ),
-  ru: (
-    <svg viewBox="0 0 3 2">
-      <rect y="1.3" width="3" height="0.7" fill="#d52b1e" />
-      <rect y="0.6" width="3" height="0.733" fill="#0039a6" />
-      <rect width="3" height="0.667" fill="#fff" />
-    </svg>
-  ),
-}
-
 function LanguageCard() {
-  const lang = useLang()
   return (
     <section className="site-card account__card" aria-labelledby="ayarDil">
       <h3 id="ayarDil">
@@ -224,24 +140,7 @@ function LanguageCard() {
       <p id="ayarDilNot" className="site-muted settings__lead">
         {SETTINGS_COPY.languageHint}
       </p>
-      <div className="settings__langs" role="group" aria-label={SETTINGS_COPY.languageGroup}>
-        {LANGUAGES.map((l) => (
-          <button
-            key={l.id}
-            type="button"
-            className="settings__lang"
-            lang={l.id}
-            title={l.label}
-            aria-label={l.label}
-            aria-pressed={lang === l.id}
-            onClick={() => setLang(l.id)}
-          >
-            <span className="settings__flag" aria-hidden="true">
-              {FLAGS[l.id]}
-            </span>
-          </button>
-        ))}
-      </div>
+      <LanguageOptions className="settings__langs" itemClassName="settings__lang" flagClassName="settings__flag" label={SETTINGS_COPY.languageGroup} />
     </section>
   )
 }
@@ -296,6 +195,24 @@ function Row({ label, hint, stack = false, toggle = false, children }) {
 // Açık / Kapalı anahtarı: role="switch", adı satırın etiketi
 function Switch({ on, onChange, label, disabled = false }) {
   return <button type="button" role="switch" className="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)} />
+}
+
+// Test bildirimi: sekme açıkken de gösterilir (notify.testNotify). Tarayıcı desteklemiyorsa satır yok; izin
+// engelliyse düğme pasif, nasıl açılacağını üstteki Bildirimler satırının notu söyler.
+function NotifyTestRow({ denied }) {
+  const [result, setResult] = useState(null)
+  const send = async () => {
+    setResult({ busy: true })
+    setResult({ status: await testNotify(SETTINGS_COPY.notifyTestTitle, SETTINGS_COPY.notifyTestBody) })
+  }
+  const text = { sent: SETTINGS_COPY.notifyTestSent, failed: SETTINGS_COPY.notifyTestFailed, denied: SETTINGS_COPY.notifyDenied, unsupported: SETTINGS_COPY.notifyUnsupported }[result?.status]
+  return (
+    <Row label={SETTINGS_COPY.notifyTest} hint={<span role="status">{text ?? (denied ? SETTINGS_COPY.notifyTestDenied : SETTINGS_COPY.notifyTestHint)}</span>}>
+      <button type="button" className="site-btn" onClick={send} disabled={denied || result?.busy}>
+        {SETTINGS_COPY.notifyTestBtn}
+      </button>
+    </Row>
+  )
 }
 
 // dokunmatik cihazda klavye kısayolları kartı gösterilmez (menüden de düşer)
@@ -362,6 +279,7 @@ export default function SettingsPage({ start = null, user, onUserChange, onLogou
                   {/* engelliyken açılamaz; açıksa kapatılabilir */}
                   <Switch on={notify.on} onChange={notify.setOn} label={SETTINGS_COPY.notifyGroup} disabled={notifyBlocked && !notify.on} />
                 </Row>
+                {notify.permission !== 'unsupported' && <NotifyTestRow denied={notify.permission === 'denied'} />}
               </div>
             </section>
             <section className="site-card account__card" aria-labelledby="ayarHedef">
@@ -387,7 +305,7 @@ export default function SettingsPage({ start = null, user, onUserChange, onLogou
           </div>
           <div className="account__group" data-group="oda" data-label={SETTINGS_COPY.groups.oda}>
             <GroupHead id="oda" />
-            <section className="site-card account__card" aria-labelledby="ayarGorunum">
+            <section className="site-card account__card" aria-labelledby="ayarGorunum" data-keywords={t('koyu açık karanlık aydınlık mod')}>
               <h3 id="ayarGorunum">
                 <Icon name="sunMoon" size={20} />
                 {SETTINGS_COPY.look}
@@ -473,7 +391,7 @@ function SoundCard({ user }) {
   useEffect(() => stopAmbient, [])
   const pct = Math.round(room.volume * 100)
   return (
-    <section className="site-card account__card" aria-labelledby="ayarSes">
+    <section className="site-card account__card" aria-labelledby="ayarSes" data-keywords={t('müzik zil yağmur')}>
       <h3 id="ayarSes">
         <Icon name="volume" size={20} />
         {SETTINGS_COPY.sound}
@@ -513,8 +431,10 @@ function SoundCard({ user }) {
   )
 }
 
-// Klavye kısayolları: odadaki "?" listesinin aynısı (RoomStage.KEYS_COPY), burada her zaman açık.
+// Klavye kısayolları: odadaki "?" listesinin aynısı (RoomStage.KEYS_COPY), burada her zaman açık. Tek tuşlu
+// kısayollar (F, U, 1-3, ?, /) buradan kapatılır (WCAG 2.1.4); Boşluk ve Esc düğme / pencere davranışı, kalır.
 function KeysCard() {
+  const [singleKeys, setSingleKeys] = useSingleKeysPref()
   return (
     <section className="site-card account__card" aria-labelledby="ayarKisayol">
       <h3 id="ayarKisayol">
@@ -522,6 +442,11 @@ function KeysCard() {
         {SETTINGS_COPY.keys}
       </h3>
       <p className="site-muted settings__lead">{SETTINGS_COPY.keysHint}</p>
+      <div className="account__rows">
+        <Row label={SETTINGS_COPY.singleKeys} hint={SETTINGS_COPY.singleKeysHint} toggle>
+          <Switch on={singleKeys} onChange={setSingleKeys} label={SETTINGS_COPY.singleKeys} />
+        </Row>
+      </div>
       <dl className="keys-help__list settings__keys">
         {KEYS_COPY.list.map((row) => (
           <div key={row.what} className="keys-help__row">
@@ -584,11 +509,22 @@ function forgetBrowserData() {
 function DeleteAccountRow({ user, onDeleted }) {
   const [open, setOpen] = useState(() => takeGoogleOpen('delete'))
   const [password, setPassword] = useState('')
+  const [agree, setAgree] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const hasPassword = user.hasPassword !== false
+  // Vazgeç: yazılan şifre, onay ve hata silinir (yeniden açınca boş gelir)
+  const toggle = () => {
+    if (open) {
+      setPassword('')
+      setAgree(false)
+      setError('')
+    }
+    setOpen(!open)
+  }
   const submit = async (e) => {
     e.preventDefault()
+    if (!agree) return
     if (hasPassword && !password) {
       setError(SETTINGS_COPY.deletePasswordEmpty)
       document.getElementById('acc-delete-password')?.focus()
@@ -616,7 +552,7 @@ function DeleteAccountRow({ user, onDeleted }) {
   return (
     <>
       <Row label={SETTINGS_COPY.deleteTitle} hint={SETTINGS_COPY.deleteHint}>
-        <button type="button" className="site-btn" aria-expanded={open} aria-controls="hesapSilFormu" onClick={() => setOpen((o) => !o)} disabled={busy}>
+        <button type="button" className="site-btn" aria-expanded={open} aria-controls="hesapSilFormu" onClick={toggle} disabled={busy}>
           {open ? SETTINGS_COPY.deleteCancel : SETTINGS_COPY.deleteOpen}
         </button>
       </Row>
@@ -647,8 +583,13 @@ function DeleteAccountRow({ user, onDeleted }) {
                 {error && <Notice kind="error">{error}</Notice>}
               </>
             )}
+            {/* ek onay: şifre yazmak tek başına yetmez */}
+            <label className="auth-check">
+              <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+              <span>{SETTINGS_COPY.deleteAgree}</span>
+            </label>
             <div className="account__actions">
-              <button type="submit" className="site-btn site-btn--primary" disabled={busy || (!hasPassword && !hasGoogleReauth())}>
+              <button type="submit" className="site-btn site-btn--primary" disabled={busy || !agree || (hasPassword ? !password : !hasGoogleReauth())}>
                 {!busy && <Icon name="trash" size={18} />}
                 {busy ? SETTINGS_COPY.deleteBusy : SETTINGS_COPY.deleteYes}
               </button>
@@ -693,7 +634,7 @@ function PrivacyCard({ user, onDeleted }) {
     setHintsReset(true)
   }
   return (
-    <section className="site-card account__card" aria-labelledby="ayarGizlilik">
+    <section className="site-card account__card" aria-labelledby="ayarGizlilik" data-keywords={t('KVKK dışa aktar görünürlük')}>
       <h3 id="ayarGizlilik">
         <Icon name="shield" size={20} />
         {SETTINGS_COPY.privacy}

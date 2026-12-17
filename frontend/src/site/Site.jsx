@@ -69,6 +69,7 @@ import { LOBBY_RESYNC, LOBBY_TOPIC, POINTS_QUEUE, ROOMS_QUEUE, applyLobbyEvent, 
 import { createSiteRealtimeConnection } from '../realtime/siteConnection.js'
 import { LISTED_THEMES, THEMES } from '../rooms/themes'
 import LoadGuard from '../rooms/core/LoadGuard'
+import PageLoading from './PageLoading'
 import './theme.css'
 import './site.css'
 import './pages.css'
@@ -229,6 +230,9 @@ function resolvePage({ page: requestedId, param }, user) {
 // Uyuyan sunucunun (ücretsiz barındırma) açılması 1-2 dakika sürer: liste bu süre boyunca aralıkla istenir.
 const WAKE_RETRY_MS = 5000
 const WAKE_WAIT_MS = 180_000
+// Başarı ve bilgi bildirimleri bu kadar sonra kendiliğinden kapanır (hata ve uyarı kalır); puan bildirimi daha kısa
+const NOTICE_AUTO_MS = 6000
+const POINTS_NOTE_MS = 4000
 // Listede önbellekten oda varsa söylenir; yoksa Lobi iskelet kart gösterir.
 const WAKING_NOTE = tk('Sunucu uyanıyor, odalar birazdan güncellenecek. Bu 1-2 dakika sürebilir; listede son gördüğün odalar var.')
 const WAKING_NOTE_EMPTY = tk('Sunucu uyanıyor, odalar birazdan gelecek. Bu 1-2 dakika sürebilir.')
@@ -249,8 +253,9 @@ export default function Site() {
   const [waking, setWaking] = useState(false)
   // Sunucu hatası gibi kısa bildirimler (sayfanın üstünde, kapatılabilir).
   const [notice, setNotice] = useState(null)
-  // kısa bildirim: metin ve tür (Notice: info | warn | error | success); varsayılan hata
-  const say = (text, kind = 'error') => setNotice(text ? { text, kind } : null)
+  // kısa bildirim: metin ve tür (Notice: info | warn | error | success); varsayılan hata. id her bildirimde artar:
+  // aynı metin yeniden gelince şerit yeniden kurulur (duyurulur, kapanma süresi baştan başlar).
+  const say = (text, kind = 'error') => setNotice((n) => (text ? { text, kind, id: (n?.id ?? 0) + 1 } : null))
   // oturum bitti notu (SESSION_COPY): ayrı durum, kısa bildirimle yan yana okunur
   const [sessionEnded, setSessionEnded] = useState(false)
   const [joined, setJoined] = useState(() => (user ? loadJoined(user) : []))
@@ -532,6 +537,7 @@ export default function Site() {
       setUrlRoom(null)
       setReceipt(null)
       setFocusMode(false)
+      setNotice(null)
     }
     window.addEventListener('popstate', sync)
     return () => window.removeEventListener('popstate', sync)
@@ -621,6 +627,8 @@ export default function Site() {
     setUrlRoom(null)
     setReceipt(null)
     setFocusMode(false)
+    // eski sayfanın bildirimi yeni sayfaya taşınmaz; yeni sayfanın notu go'dan sonra say ile gelir
+    setNotice(null)
     window.scrollTo(0, 0)
   }
   // Commit bonuslu odanın GitHub reddi (GITHUB_NOT_LINKED / GITHUB_APP_NOT_INSTALLED) için uyarı penceresi:
@@ -848,6 +856,18 @@ export default function Site() {
     go(`oda/${room.id}`)
     return null
   }
+  // Sahip birini odadan çıkarır ya da yasaklar (oda ayarları ve odadakiler listesi). Hata metni ya da null döner.
+  const removeMemberNow = async (room, userId, ban) => {
+    try {
+      await (ban ? banMember : removeMember)(room.id, userId)
+      if (room.access === 'invite') {
+        setRooms((list) => list.map((r) => (r.id === room.id ? { ...r, memberCount: Math.max(1, (r.memberCount ?? 1) - 1) } : r)))
+      }
+      return null
+    } catch (e) {
+      return errorText(e, ban ? t('Kişi yasaklanamadı.') : t('Üye çıkarılamadı.'))
+    }
+  }
   // Oda sunucuda oluşturulur; başarısızsa hata metni oluşturma sayfasına döner, başarılıysa null. Oda
   // sınırında sınır penceresi açılır.
   const create = async (draft) => {
@@ -987,7 +1007,8 @@ export default function Site() {
   //   /user/queue/rooms  REMOVED_FROM_ROOM: atıldın / banlandın (removedFrom): içindeysen Lobi'ye dönülür, not görünür
   //                      INVITE_CODE_RENEWED: sahibin öbür sekmesinde yeni kod görünür
   //   /topic/lobby       oda açıldı / değişti / kapandı ve içerideki kişi sayısı değişimi
-  //   /user/queue/points POINTS_AWARDED: ekran okuyucuya kısa duyuru; profil puanını yeniden okur (listenPoints)
+  //   /user/queue/points POINTS_AWARDED: kısa, sakin bildirim (odak modunda yalnızca ekran okuyucuya); profil puanını
+  //                      yeniden okur (listenPoints)
   const live = useRef(null)
   const lobbyOpen = page === 'lobi'
   const lobbyOpenRef = useRef(lobbyOpen)
@@ -1018,11 +1039,15 @@ export default function Site() {
     pointsListeners.current.add(fn)
     return () => pointsListeners.current.delete(fn)
   }, [])
-  const [pointsNote, setPointsNote] = useState('')
+  // { text, id }: id her olayda artar, aynı metin üst üste gelse de yeniden duyurulur
+  const [pointsNote, setPointsNote] = useState(null)
   const onPointsEvent = useEffectEvent((event) => {
     const award = pointsAwarded(event)
     if (!award) return
-    if (award.points > 0) setPointsNote(t('+{{points}} puan kazandın. Toplam {{count}} puan.', { points: award.points, count: award.totalPoints }))
+    if (award.points > 0) {
+      const text = t('+{{points}} puan kazandın. Toplam {{count}} puan.', { points: award.points, count: award.totalPoints })
+      setPointsNote((n) => ({ text, id: (n?.id ?? 0) + 1 }))
+    }
     pointsListeners.current.forEach((fn) => fn(award))
   })
   // bağlantı yeniden kurulunca oda sayfası ortak sayacı, profil puanı REST'ten okur (listenResync)
@@ -1232,8 +1257,17 @@ export default function Site() {
         {announce}
       </p>
       <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-        {pointsNote}
+        <span key={pointsNote?.id}>{pointsNote?.text}</span>
       </p>
+      {/* puan bildirimi: odağı almaz, birkaç saniyede söner (üstüne gelince durur). Odak modunda görünmez ama süresi
+          işler (çıkınca eski bildirim belirmesin). Duyuruyu üstteki bölge yapar. */}
+      {pointsNote && (
+        <div className="points-toast" hidden={focusMode}>
+          <Notice key={pointsNote.id} kind="success" live={false} autoHide={POINTS_NOTE_MS} onClose={() => setPointsNote(null)}>
+            {pointsNote.text}
+          </Notice>
+        </div>
+      )}
 
       <main key={page} id={MAIN_ID} ref={mainRef} className={mainClass}>
         {sessionEnded && !user && (
@@ -1242,7 +1276,7 @@ export default function Site() {
           </Notice>
         )}
         {notice && !(showWaking && isWakingText(notice.text)) && (
-          <Notice className="notice--page" kind={isWakingText(notice.text) ? 'info' : notice.kind} busy={isWakingText(notice.text)} onClose={() => setNotice(null)}>
+          <Notice key={notice.id} className="notice--page" kind={isWakingText(notice.text) ? 'info' : notice.kind} busy={isWakingText(notice.text)} autoHide={NOTICE_AUTO_MS} onClose={() => setNotice(null)}>
             {notice.text}
           </Notice>
         )}
@@ -1259,13 +1293,13 @@ export default function Site() {
         {/* mail bağlantılarının sayfalarında yok: doğrulama ve şifre sıfırlama adresi zaten doğrular */}
         {unverified && !roomPage && page !== 'eposta-dogrula' && page !== 'sifre-sifirla' && <VerifyEmailNotice onAlready={syncUser} />}
         {page === 'anasayfa' && deletedNote && (
-          <Notice className="notice--page" kind="success" onClose={() => setDeletedNote(false)}>
+          <Notice className="notice--page" kind="success" autoHide={NOTICE_AUTO_MS} onClose={() => setDeletedNote(false)}>
             {DELETED_COPY.note}
           </Notice>
         )}
-        {/* tembel sayfalar: parça inene kadar boş; inmezse LoadGuard yenileme önerir */}
+        {/* tembel sayfalar: parça inene kadar kısa gecikmeli iskelet; inmezse LoadGuard yenileme önerir */}
         <LoadGuard>
-          <Suspense fallback={null}>
+          <Suspense fallback={<PageLoading />}>
             {page === 'anasayfa' && <LandingPage user={user} avatar={myAvatar} rooms={rooms} onGo={go} onEnter={enter} />}
             {page === 'giris' && <LoginPage onDone={signedIn} onGo={go} />}
             {page === 'kayit' && <RegisterPage onDone={signedIn} onGo={go} />}
@@ -1309,7 +1343,7 @@ export default function Site() {
                 }}
               />
             )}
-            {page === 'sayfam' && <HomePage user={user} avatar={myAvatar} timer={timer} goals={goals} rooms={rooms} joined={joined} onGo={go} onEnter={enter} />}
+            {page === 'sayfam' && <HomePage user={user} avatar={myAvatar} timer={timer} goals={goals} rooms={rooms} joined={joined} currentId={current?.id ?? null} streak={myServerStats ? { current: myServerStats.currentStreak ?? 0, longest: myServerStats.longestStreak ?? 0 } : null} onGo={go} onEnter={enter} />}
             {page === 'odam' && <SoloRoomPage user={user} avatar={myAvatar} timer={timer} stopwatch={stopwatch} timerMode={timerMode} onTimerModeChange={setTimerMode} goals={goals} onGoalsChange={setGoals} focusMode={focusMode} onFocusModeChange={setFocusMode} arriving={arriving} isDark={isDark} />}
             {page === 'oda' && (
               <MyRoomPage
@@ -1338,6 +1372,7 @@ export default function Site() {
                 }}
                 onBrowse={() => go('lobi')}
                 onDelete={() => setConfirm({ kind: 'delete', room: current })}
+                onAsk={(ask) => setConfirm({ ...ask, room: current })}
                 onRenewCode={() => setConfirm({ kind: 'renewCode', room: current })}
                 onSettings={() => setSettingsId(current.id)}
                 onGone={roomGone}
@@ -1382,17 +1417,7 @@ export default function Site() {
               return errorText(e, t('Ayarlar kaydedilemedi.'))
             }
           }}
-          onRemoveMember={async (m, { ban = false } = {}) => {
-            try {
-              await (ban ? banMember : removeMember)(settingsRoom.id, m.userId)
-              if (settingsRoom.access === 'invite') {
-                setRooms((list) => list.map((r) => (r.id === settingsRoom.id ? { ...r, memberCount: Math.max(1, (r.memberCount ?? 1) - 1) } : r)))
-              }
-              return null
-            } catch (e) {
-              return errorText(e, ban ? t('Kişi yasaklanamadı.') : t('Üye çıkarılamadı.'))
-            }
-          }}
+          onRemoveMember={(m, { ban = false } = {}) => removeMemberNow(settingsRoom, m.userId, ban)}
           loadBans={() => roomBans(settingsRoom.id)}
           onUnban={async (b) => {
             try {
@@ -1406,11 +1431,17 @@ export default function Site() {
         <RoomConfirmDialog
           ask={confirm}
           onClose={() => setConfirm(null)}
-          onConfirm={async ({ kind, room }) => {
+          onConfirm={async ({ kind, room, run, member }) => {
             if (kind === 'signout') {
               signOutNow()
               return null
             }
+            // odadan çıkış onayı: oda sayfası çıkışı kendisi yapar (çıkış fişi orada hesaplanır)
+            if (kind === 'exit') {
+              run()
+              return null
+            }
+            if (kind === 'kick' || kind === 'ban') return removeMemberNow(room, member.userId, kind === 'ban')
             // eski kod ve bağlantı hemen geçersiz olur; yeni kod listedeki odaya yazılır
             if (kind === 'renewCode') {
               try {
@@ -1440,7 +1471,7 @@ export default function Site() {
         {page === GITHUB_PAGE && <GithubLinkedPage onDone={githubLinked} onStatus={setGithub} onGo={go} />}
         {page === GITHUB_INSTALLED_PAGE && <GithubInstalledPage onDone={githubInstalled} onGo={go} />}
         <LoadGuard>
-          <Suspense fallback={null}>
+          <Suspense fallback={<PageLoading />}>
             {page === 'profil' && <ProfilePage key={route.param ?? ''} user={user} username={route.param} avatar={headerAvatar} timer={timer} goals={goals} github={github} onGo={go} onUserChange={changeUser} listenPoints={listenPoints} listenResync={listenResync} />}
             {page === 'olustur' && <CreateRoomPage initialTheme={createTheme} onCreate={create} onBack={() => go('lobi')} isDark={isDark} githubConfigured={githubAvailable(github)} />}
             {page === 'avatar' && <AvatarPage avatar={myAvatar} onChange={changeAvatar} cloud={avatarCloudState} onEnterRoom={() => go('odam')} />}

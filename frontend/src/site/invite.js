@@ -26,6 +26,15 @@ export function inviteCodeOf(param) {
   return CODE_SHAPE.test(code) ? code : null
 }
 
+/**
+ * Davet kutusuna yazılan ya da yapıştırılan metin: tam davet bağlantısıysa (…/davet/<kod>) içindeki kod, değilse metnin
+ * kendisi (yazılırken bozulmasın). Kodun biçimi inviteCodeOf'ta denetlenir.
+ */
+export function codeFromInput(text) {
+  const m = /\/davet\/([^/?#\s]+)/.exec(text)
+  return (m && inviteCodeOf(m[1])) ?? text
+}
+
 /** Davet bağlantısının yolu ve tam adresi (origin verilirse). */
 export const invitePath = (code) => `/davet/${encodeURIComponent(code)}`
 export const inviteLink = (code, origin) => new URL(invitePath(code), origin).href

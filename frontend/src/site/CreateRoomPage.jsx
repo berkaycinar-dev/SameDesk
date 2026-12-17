@@ -11,6 +11,7 @@ import { ACCESS, ACCESS_IDS, sceneLabel } from './access'
 import { CapacityStepper, CommitIcon, RaceIcon, SharedTimerIcon } from './RoomFormParts'
 import { GITHUB_COPY } from './github'
 import Notice from './Notice'
+import { ROOM_DESCRIPTION_MAX } from './RoomDialogs'
 import { t, tk } from '../i18n/index.js'
 
 // Kimler girebilir kartlarının simgeleri: kişiler / kilit (yazının rengini alır)
@@ -93,6 +94,7 @@ const FAILURE_TEXT = tk('Oda oluşturulamadı, beklenmeyen bir hata oldu. Seçim
 // githubConfigured false: sunucuda GitHub bağlama kapalı; commit bonusu seçilemez (sunucu da reddeder).
 export default function CreateRoomPage({ initialTheme = DEFAULT_THEME, onCreate, onBack, isDark = false, githubConfigured = true }) {
   const [name, setName] = useState('')
+  const [description, setDescription] = useState('')
   const [theme, setTheme] = useState(initialTheme)
   const [capacity, setCapacity] = useState(DEFAULT_CAPACITY)
   const [access, setAccess] = useState('public')
@@ -110,6 +112,9 @@ export default function CreateRoomPage({ initialTheme = DEFAULT_THEME, onCreate,
   const fallbackName = t('{{label}} odası', { label })
   const roomName = name.trim() || fallbackName
   const baseStatus = nameStatus(name, NAME_MAX, t('Boş bırakırsan adı “{{fallbackName}}” olur.', { fallbackName }))
+  // açıklama: oda ayarlarındaki alanla aynı sınır ve sayaç (NameHint)
+  const descStatus = nameStatus(description, ROOM_DESCRIPTION_MAX, t('İsteğe bağlı. Lobideki kartta ve odada görünür.'))
+  const descRef = useRef(null)
   const status = emojiDropped && baseStatus.tone !== 'over' ? { ...baseStatus, tone: 'warn', message: t(EMOJI_NOTE) } : baseStatus
   const nameRef = useRef(null)
   const plateRef = useRef(null)
@@ -146,8 +151,12 @@ export default function CreateRoomPage({ initialTheme = DEFAULT_THEME, onCreate,
       nameRef.current?.focus()
       return
     }
+    if (descStatus.tone === 'over') {
+      descRef.current?.focus()
+      return
+    }
     setBusy(true)
-    const message = await onCreate({ name: roomName, theme, capacity, access, race, commitBonus: race && commitBonus, sharedTimer })
+    const message = await onCreate({ name: roomName, description, theme, capacity, access, race, commitBonus: race && commitBonus, sharedTimer })
     setBusy(false)
     setFailure(message == null ? null : message || t(FAILURE_TEXT))
   }
@@ -223,6 +232,22 @@ export default function CreateRoomPage({ initialTheme = DEFAULT_THEME, onCreate,
             </span>
           </p>
           <div className="create-room__fields">
+            <div className="field">
+              <label className="field__label" htmlFor="room-description">
+                {t('Açıklama')}
+              </label>
+              <textarea
+                id="room-description"
+                ref={descRef}
+                className="room-settings__input room-settings__textarea"
+                rows={2}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                aria-invalid={descStatus.tone === 'over' || undefined}
+                aria-describedby="room-description-hint"
+              />
+              <NameHint id="room-description-hint" status={descStatus} max={ROOM_DESCRIPTION_MAX} />
+            </div>
             <fieldset className="field">
               <legend className="field__label" id="capacity-label">
                 {t('Kapasite')}

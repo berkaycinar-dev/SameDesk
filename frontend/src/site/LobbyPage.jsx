@@ -2,13 +2,15 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { sanitizeAvatar } from '../avatars/options'
 import { THEMES } from '../rooms/themes'
 import WorkingOnField from './WorkingOnField'
-import { activeMembers, codeMatches, DEFAULT_ROOM_FILTERS, fetchPublicRooms, fromApi, loadRoomFilters, PUBLIC_PAGE_SIZE, ROOM_QUERY_MAX, saveRoomFilters } from './roomStore'
+import { activeMembers, codeMatches, DEFAULT_ROOM_FILTERS, dropFavorites, fetchPublicRooms, fetchRoom, fromApi, isRoomFull, loadFavorites, loadRoomFilters, PUBLIC_PAGE_SIZE, ROOM_QUERY_MAX, saveRoomFilters, toggleFavorite } from './roomStore'
+import { codeFromInput } from './invite'
 import { errorText } from './api'
 import { lobbyPageEvent } from './liveRooms'
 import useShortcut from './useShortcut'
 import RoomShot from './RoomShot'
 import Dotted from './Dotted'
 import { GithubBadge } from './RoomDialogs'
+import useModal from './useModal'
 import { RaceBadge } from './RacePanel'
 import { SharedTimerBadge } from './RoomFormParts'
 import { GITHUB_COPY } from './github'
@@ -38,20 +40,16 @@ function sinceText(at) {
   return new Date(at).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long' })
 }
 
-// Davetli oda için davet kodu penceresi.
+// Davetli oda için davet kodu penceresi. Kapanınca odak pencereyi açan düğmeye döner (useModal).
 function CodeDialog({ room, onClose, onSuccess }) {
-  const ref = useRef(null)
+  const ref = useModal(!!room)
   const inputRef = useRef(null)
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
 
+  // pencere açıldıktan sonra (useModal'ın etkisi önce çalışır) odak kod kutusuna
   useEffect(() => {
-    const dialog = ref.current
-    if (room && !dialog.open) {
-      dialog.showModal()
-      inputRef.current?.focus()
-    }
-    if (!room && dialog.open) dialog.close()
+    if (room) inputRef.current?.focus()
   }, [room])
 
   const close = () => {
@@ -77,7 +75,10 @@ function CodeDialog({ room, onClose, onSuccess }) {
       ref={ref}
       className="code-dialog"
       aria-labelledby="codeDialogTitle"
-      onClose={close}
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
       onClick={(e) => {
         if (e.target === e.currentTarget) close()
       }}
@@ -102,7 +103,8 @@ function CodeDialog({ room, onClose, onSuccess }) {
               className="code-dialog__input"
               value={code}
               onChange={(e) => {
-                setCode(e.target.value)
+                // tam davet bağlantısı yapıştırılırsa kod ayıklanır
+                setCode(codeFromInput(e.target.value))
                 setError('')
               }}
               placeholder={t('Davet kodu')}
@@ -172,7 +174,7 @@ function CodeJoin({ rooms, onEnter, onEnterByCode }) {
         id="lobbyCode"
         value={code}
         onChange={(e) => {
-          setCode(e.target.value)
+          setCode(codeFromInput(e.target.value))
           setError('')
         }}
         placeholder={t('Davet kodu')}
@@ -378,6 +380,13 @@ const LOBBY_COPY = {
   get busy() { return t('Herkese açık odalar') },
   get key() { return t('Anahtarın var mı?') },
   get recent() { return t('Son girdiğin odalar') },
+  get favorites() { return t('Sabitlediğin odalar') },
+  pin: (name) => t('{{name}} odasını sabitle', { name }),
+  get pinTip() { return t('Sabitle') },
+  get unpinTip() { return t('Sabitlemeyi kaldır') },
+  // son girilen odada doluluk: içeride / kapasite
+  occupancy: (room) => t('{{inside}}/{{capacity}} içeride', { inside: countOf(room), capacity: room.capacity }),
+  get fullReason() { return t('Oda dolu; yer açılınca girebilirsin.') },
   get working() { return t('Sen bugün ne üzerinde çalışacaksın?') },
   get invite() { return t('Davetli') },
   // odaya giriş eyleminin görünen adı her yerde "Gir"; hangi odaya girildiği erişilebilir adda
@@ -503,9 +512,9 @@ function Person({ person }) {
 }
 
 // Oda kartı: solda odanın görüntüsü, sağda ad, doluluk ve içeridekiler; tek eylem.
-function RoomCard({ room, people, onOpen, onRemove }) {
+function RoomCard({ room, people, onOpen, onRemove, pinned, onPin }) {
   const locked = isLocked(room)
-  const full = countOf(room) >= room.capacity
+  const full = isRoomFull(room)
   const inside = people?.others ?? null
   const selfIn = Boolean(people?.self)
   return (
@@ -534,8 +543,22 @@ function RoomCard({ room, people, onOpen, onRemove }) {
               {full ? `${LOBBY_COPY.full} · ` : ''}
               {LOBBY_COPY.fill(room)}
             </span>
+            {/* açıklama en çok iki satır; taşan kısım üç nokta (tamamı title'da) */}
+            {room.description && (
+              <p className="lobby-room__desc" title={room.description}>
+                {room.description}
+              </p>
+            )}
           </div>
           <div className="lobby-room__actions">
+            {onPin && (
+              <button type="button" className="icon-btn lobby-room__pin" aria-pressed={pinned} aria-label={LOBBY_COPY.pin(room.name)} onClick={() => onPin(room.id)}>
+                <Icon name="star" size={18} />
+                <span className="icon-btn__tip" aria-hidden="true">
+                  {pinned ? LOBBY_COPY.unpinTip : LOBBY_COPY.pinTip}
+                </span>
+              </button>
+            )}
             {/* kodlu oda kod penceresini açar; diğerleri odanın adresine bağlantı (Ctrl/orta tık yeni sekme) */}
             {locked ? (
               <button type="button" className="site-btn site-btn--primary" onClick={() => onOpen(room)} aria-label={LOBBY_COPY.codeLabel(room.name)}>
@@ -720,7 +743,7 @@ function RoomFilters({ filters, onChange, query, onQuery, searchRef, onClear }) 
 // Oda bölümü: başlık, en fazla PAGE_SIZE kart (solda görsel, sağda bilgiler) ve bölümün kendi sayfa
 // düğmeleri. Sayfa değişince bölümün başı görünür alana gelir.
 // total verilirse rooms sunucunun verdiği sayfadır (sunucuda sayfalama), verilmezse sayfa burada kesilir.
-function RoomSection({ id, title, icon, badge, rooms, total, size = PAGE_SIZE, page, onPage, people, onOpen, onRemove, pagerLabel, tools, busy, children }) {
+function RoomSection({ id, title, icon, badge, rooms, total, size = PAGE_SIZE, page, onPage, people, onOpen, onRemove, favorites, onPin, pagerLabel, tools, busy, children }) {
   const ref = useRef(null)
   const count = total ?? rooms.length
   const pageCount = Math.max(1, Math.ceil(count / size))
@@ -743,7 +766,7 @@ function RoomSection({ id, title, icon, badge, rooms, total, size = PAGE_SIZE, p
       {tools}
       {rooms.length === 0
         ? children
-        : here.map((room) => <RoomCard key={room.id} room={room} people={people[room.id]} onOpen={onOpen} onRemove={onRemove} />)}
+        : here.map((room) => <RoomCard key={room.id} room={room} people={people[room.id]} onOpen={onOpen} onRemove={onRemove} pinned={favorites?.includes(room.id) ?? false} onPin={onPin} />)}
       {pageCount > 1 && <Pager page={current} count={pageCount} total={count} size={size} onGo={go} label={pagerLabel} />}
     </section>
   )
@@ -834,7 +857,30 @@ export default function LobbyPage({ rooms, joined, username, waking = false, cur
   // Sunucu açık odaları süzer; davetli odalar burada aynı aramayla süzülür.
   const inviteRooms = rooms.filter((r) => r.access === 'invite' && r.myRole && matches(r)).sort((a, b) => countOf(b) - countOf(a))
   const searching = Boolean(q)
-  const people = useActivePeople([...shown.rooms, ...inviteRooms], username)
+
+  // Sabitlenen odalar (tercihler belgesi, roomStore.loadFavorites). Elimizdeki listelerde olmayanlar (açık odaların
+  // başka sayfası) sunucudan tek tek okunur; silinen ya da erişilemeyen oda (ROOM_NOT_FOUND) listeden sessizce düşer,
+  // başka bir hatada o açılışta görünmez.
+  const [favorites, setFavorites] = useState(() => loadFavorites(username))
+  const [fetchedFavs, setFetchedFavs] = useState({})
+  const pin = (id) => setFavorites(toggleFavorite(username, id))
+  const known = new Map([...rooms, ...shown.rooms].map((r) => [r.id, r]))
+  const missingFavs = favorites.filter((id) => !known.has(id) && !(id in fetchedFavs)).join(',')
+  useEffect(() => {
+    if (!missingFavs) return undefined
+    let alive = true
+    Promise.all(missingFavs.split(',').map((id) => fetchRoom(id).then((r) => [id, r], (e) => [id, e?.code === 'ROOM_NOT_FOUND' ? 'gone' : null]))).then((pairs) => {
+      if (!alive) return
+      const gone = pairs.filter(([, r]) => r === 'gone').map(([id]) => id)
+      if (gone.length) setFavorites(dropFavorites(username, gone))
+      setFetchedFavs((f) => ({ ...f, ...Object.fromEntries(pairs) }))
+    })
+    return () => {
+      alive = false
+    }
+  }, [missingFavs, username])
+  const favoriteRooms = favorites.map((id) => known.get(id) ?? (typeof fetchedFavs[id] === 'object' ? fetchedFavs[id] : null)).filter(Boolean)
+  const people = useActivePeople([...favoriteRooms, ...shown.rooms, ...inviteRooms], username)
 
   const clearFilters = () => {
     setQuery('')
@@ -894,6 +940,22 @@ export default function LobbyPage({ rooms, joined, username, waking = false, cur
               </button>
             </nav>
           )}
+          {favoriteRooms.length > 0 && (
+            <RoomSection
+              id="sabitBaslik"
+              title={LOBBY_COPY.favorites}
+              icon={<Icon name="star" size={18} />}
+              rooms={favoriteRooms}
+              size={favoriteRooms.length}
+              page={0}
+              onPage={() => {}}
+              people={people}
+              onOpen={openRoom}
+              onRemove={onRemove}
+              favorites={favorites}
+              onPin={pin}
+            />
+          )}
           <RoomSection
             id="odalarBaslik"
             title={LOBBY_COPY.busy}
@@ -905,6 +967,8 @@ export default function LobbyPage({ rooms, joined, username, waking = false, cur
             people={people}
             onOpen={openRoom}
             onRemove={onRemove}
+            favorites={favorites}
+            onPin={pin}
             pagerLabel={LOBBY_COPY.pagerPublic}
             busy={loading}
             badge={loading && !fresh ? null : shown.total}
@@ -972,6 +1036,8 @@ export default function LobbyPage({ rooms, joined, username, waking = false, cur
               people={people}
               onOpen={openRoom}
               onRemove={onRemove}
+              favorites={favorites}
+              onPin={pin}
               pagerLabel={LOBBY_COPY.pagerInvite}
             />
           )}
@@ -1012,7 +1078,10 @@ export default function LobbyPage({ rooms, joined, username, waking = false, cur
               </h2>
               {/* her satır: odanın küçük görüntüsü, adı, teması ve ne zaman girildiği; Gir ve listeden kaldır */}
               <ul className="lobby-recent__list">
-                {history.map(({ room, at }) => (
+                {history.map(({ room, at }) => {
+                  // içinde olduğun oda seni de sayar: dolu görünse de geri dönülür
+                  const full = isRoomFull(room) && current?.id !== room.id
+                  return (
                   <li key={room.id} className="lobby-recent__item">
                     <span className="lobby-recent__thumb" aria-hidden="true">
                       <RoomShot theme={room.theme} className="lobby-recent__img" />
@@ -1023,17 +1092,29 @@ export default function LobbyPage({ rooms, joined, username, waking = false, cur
                         <Dotted text={room.name} />
                       </strong>
                       <span className="lobby-recent__meta">
-                        <ThemeLabel theme={room.theme} /> · {sinceText(at)}
+                        <ThemeLabel theme={room.theme} /> · {LOBBY_COPY.occupancy(room)} · {sinceText(at)}
                       </span>
+                      {full && (
+                        <span id={`recent-full-${room.id}`} className="lobby-recent__full">
+                          {LOBBY_COPY.fullReason}
+                        </span>
+                      )}
                     </span>
-                    <NavLink to={`oda/${room.id}`} onGo={() => onEnter(room)} className="site-btn site-btn--primary lobby-recent__go" aria-label={LOBBY_COPY.enter(room.name)}>
-                      {LOBBY_COPY.enterShort}
-                    </NavLink>
+                    {full ? (
+                      <button type="button" className="site-btn site-btn--primary lobby-recent__go" disabled aria-label={LOBBY_COPY.enter(room.name)} aria-describedby={`recent-full-${room.id}`}>
+                        {LOBBY_COPY.enterShort}
+                      </button>
+                    ) : (
+                      <NavLink to={`oda/${room.id}`} onGo={() => onEnter(room)} className="site-btn site-btn--primary lobby-recent__go" aria-label={LOBBY_COPY.enter(room.name)}>
+                        {LOBBY_COPY.enterShort}
+                      </NavLink>
+                    )}
                     <button type="button" className="lobby-recent__remove" aria-label={t('{{name}} odasını listeden kaldır', { name: room.name })} title={t('Listeden kaldır')} onClick={() => onForget(room.id)}>
                       ×
                     </button>
                   </li>
-                ))}
+                  )
+                })}
               </ul>
             </section>
           )}

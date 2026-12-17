@@ -11,36 +11,11 @@ import { PortraitShot } from './PersonCard'
 import { sanitizeAvatar } from '../avatars/options'
 import { CapacityStepper, CommitIcon, RaceIcon, SharedTimerIcon } from './RoomFormParts'
 import { t } from '../i18n/index.js'
+import useModal from './useModal'
 
 // Davet kodu penceresinin kabuğunu (code-dialog) kullanan pencereler: oda silme / ayrılma onayı, oda
 // sınırına gelince hangi odanın silineceğini ya da hangisinden ayrılınacağını seçtiren pencere ve commit
 // bonuslu oda için GitHub bağlama uyarısı.
-
-// Pencereyi açan düğme istek sürerken devre dışı kalır ve odak body'ye düşer; tarayıcı kapanışta odağı oraya
-// döndürür. Bunun yerine pencere dışında son odaklanan öğe (tetikleyici) tutulur ve kapanınca odak ona döner.
-let lastFocus = null
-document.addEventListener('focusin', (e) => {
-  if (!e.target.closest?.('dialog')) lastFocus = e.target
-})
-
-function useModal(open) {
-  const ref = useRef(null)
-  const back = useRef(null)
-  useEffect(() => {
-    const d = ref.current
-    if (open && !d.open) {
-      back.current = lastFocus
-      d.showModal()
-    }
-    if (!open && d.open) {
-      d.close()
-      const el = back.current
-      back.current = null
-      if (el?.isConnected && !el.disabled) el.focus()
-    }
-  }, [open])
-  return ref
-}
 
 const CONFIRM_COPY = {
   delete: {
@@ -61,6 +36,31 @@ const CONFIRM_COPY = {
     get yes() { return t('Kodu yenile') },
     icon: 'reset',
   },
+  // odadan çıkış: sayaç çalışırken ya da yarışlı odada (ask.reason: 'timer' | 'race' | 'raceDaily')
+  exit: {
+    get title() { return t('Odadan çıkılsın mı?') },
+    body: (ask) =>
+      ask.reason === 'raceDaily'
+        ? t('Bu odada günlük puan yarışı var; çıkınca bu odadaki puanın silinir.')
+        : ask.reason === 'race'
+          ? t('Bu odada puan yarışı var; dışarıdayken puan kazanmazsın.')
+          : t('Sayaç çalışıyor; çıkarsan odadakiler seni artık görmez.'),
+    get yes() { return t('Odadan çık') },
+    icon: 'logout',
+  },
+  // sahip odadaki birini çıkarır (geri dönebilir) ya da yasaklar (sahip kaldırana kadar giremez); ask.member: { name }
+  kick: {
+    get title() { return t('Odadan çıkarılsın mı?') },
+    body: (ask) => t('{{name}} odadan çıkar; isterse yeniden girebilir.', { name: ask.member.name }),
+    get yes() { return t('Odadan çıkar') },
+    icon: 'logout',
+  },
+  ban: {
+    get title() { return t('Yasaklansın mı?') },
+    body: (ask) => t('{{name}} odadan çıkar ve sen yasağı kaldırana kadar giremez. Yasaklıları oda ayarlarında görürsün.', { name: ask.member.name }),
+    get yes() { return t('Yasakla') },
+    icon: 'close',
+  },
   signout: {
     get title() { return t('Çıkış yapılsın mı?') },
     body: () => t('Sayaç çalışıyor; çıkış yaparsan bu seans yarıda kalır.'),
@@ -73,7 +73,7 @@ const CONFIRM_COPY = {
 
 /**
  * Oda silme / ayrılma, davet kodu yenileme ya da sayaç çalışırken çıkış onayı. ask: { kind: 'delete' | 'leave' | 'renewCode', room } |
- * { kind: 'signout' } | null. onConfirm: Promise döner; hata metniyle reddedilirse pencerede gösterilir.
+ * { kind: 'exit', room, reason } | { kind: 'kick' | 'ban', room, member: { userId, name } } | { kind: 'signout' } | null. onConfirm: Promise döner; hata metniyle reddedilirse pencerede gösterilir.
  * Odak "Vazgeç"te açılır: Enter'a basmak geri dönüşsüz eylemi yapmaz.
  */
 export function RoomConfirmDialog({ ask, onClose, onConfirm }) {
@@ -403,7 +403,7 @@ const SETTINGS_COPY = {
 }
 
 const ROOM_NAME_MAX = 60
-const ROOM_DESCRIPTION_MAX = 200
+export const ROOM_DESCRIPTION_MAX = 200
 
 // Üye satırı: portre (avatarı yoksa baş harf), görünen ad ve @kullanıcı adı; sahipte etiket.
 function MemberLine({ member }) {

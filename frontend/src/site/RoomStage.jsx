@@ -141,6 +141,27 @@ function useMainInView(panelRef, active) {
   return active && inView
 }
 
+// Odak modunda tam ekran tercihi: bu tarayıcıda, varsayılan kapalı (pencere içi).
+const FULL_KEY = 'samedesk.focusFullscreen'
+const readFull = () => {
+  try {
+    return localStorage.getItem(FULL_KEY) === 'on'
+  } catch {
+    return false
+  }
+}
+const writeFull = (on) => {
+  try {
+    localStorage.setItem(FULL_KEY, on ? 'on' : 'off')
+  } catch {
+    /* depolama kapalı: tercih bu sefer için */
+  }
+}
+const requestFull = () => {
+  const root = document.documentElement
+  if (!document.fullscreenElement && root.requestFullscreen) root.requestFullscreen().catch(() => {})
+}
+
 // live: ekran okuyucuya duyurulan kısa not (odaya giren / çıkan); odak modunda da duyurulur, görünmez.
 export default function RoomStage({ renderRoom, panel, focusPanel, focusMode, onFocusModeChange, timer, arrival, live }) {
   const roomRef = useRef(null)
@@ -166,13 +187,21 @@ export default function RoomStage({ renderRoom, panel, focusPanel, focusMode, on
     return () => clearTimeout(t)
   }, [leaving, onFocusModeChange])
 
-  // Tam ekran: tarayıcı izin verirse gerçek tam ekran, vermezse yalnızca sayfa içi tam boy.
+  // Odak modu pencere içinde açılır (sayfa içi tam boy). Tam ekran isteğe bağlı: paneldeki düğmeyle açılıp kapanır,
+  // seçim hatırlanır (FULL_KEY); açıksa bir sonraki odak modu doğrudan tam ekran açılır. Tam ekrandayken Esc'e
+  // basınca tarayıcı tam ekrandan çıkar (keydown sayfaya gelmez): bu da odak modunu kapatır. Düğmeyle tam ekrandan
+  // çıkmak odak modunu kapatmaz (quitting).
+  const [full, setFull] = useState(false)
+  const quitting = useRef(false)
   useEffect(() => {
     if (!focusMode) return undefined
-    const root = document.documentElement
-    if (!document.fullscreenElement && root.requestFullscreen) root.requestFullscreen().catch(() => {})
+    if (readFull()) requestFull()
     const onChange = () => {
-      if (!document.fullscreenElement) setLeaving(true)
+      const on = !!document.fullscreenElement
+      setFull(on)
+      if (on) return
+      if (quitting.current) quitting.current = false
+      else setLeaving(true)
     }
     const onKey = (e) => {
       if (e.key === 'Escape') setLeaving(true)
@@ -182,9 +211,22 @@ export default function RoomStage({ renderRoom, panel, focusPanel, focusMode, on
     return () => {
       document.removeEventListener('fullscreenchange', onChange)
       window.removeEventListener('keydown', onKey)
+      setFull(false)
+      quitting.current = false
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
     }
   }, [focusMode])
+  const toggleFull = () => {
+    writeFull(!full)
+    if (!full) {
+      requestFull()
+      return
+    }
+    quitting.current = true
+    document.exitFullscreen().catch(() => {
+      quitting.current = false
+    })
+  }
 
   return (
     <div className={`stage${focusMode ? ' stage--focus' : ''}`} data-leaving={leaving || undefined} style={color ? { '--stage-bg': color } : undefined}>
@@ -202,6 +244,12 @@ export default function RoomStage({ renderRoom, panel, focusPanel, focusMode, on
         {focusMode ? (
           <>
             {focusPanel}
+            {/* tam ekranı desteklemeyen tarayıcıda (iPhone Safari) düğme yok */}
+            {document.fullscreenEnabled && (
+              <button type="button" className="site-btn stage__exit" onClick={toggleFull}>
+                {full ? t('Tam ekrandan çık') : t('Tam ekran')}
+              </button>
+            )}
             <button type="button" className="site-btn stage__exit" onClick={() => setLeaving(true)}>
               {t('Odak modundan çık')}
             </button>
@@ -223,11 +271,11 @@ export default function RoomStage({ renderRoom, panel, focusPanel, focusMode, on
 // Odak modu düğmesinin metinleri: düğme adı ve kısa açıklama. Tam cümleler; çeviride birleştirilmez.
 const FOCUS_MODE_COPY = {
   get button() { return t('Odak modu') },
-  get note() { return t('Tam ekran: yalnızca oda ve sayaç kalır. Kısayol F; Esc ile çık.') },
+  get note() { return t('Yalnızca oda ve sayaç kalır; tam ekran isteğe bağlı. Kısayol F; Esc ile çık.') },
   // dokunmatik cihaz (fare ve klavye yok sayılır): tuş anılmaz
-  get noteTouch() { return t('Tam ekran: yalnızca oda ve sayaç kalır. Çıkmak için “Odak modundan çık” düğmesine dokun.') },
+  get noteTouch() { return t('Yalnızca oda ve sayaç kalır; tam ekran isteğe bağlı. Çıkmak için “Odak modundan çık” düğmesine dokun.') },
   // simge düğmenin ipucu: adı ve açıklaması (açıklama panelde yer kaplamaz)
-  get iconTitle() { return t('Odak modu. Tam ekran: yalnızca oda ve sayaç kalır. Kısayol F; Esc ile çık.') },
+  get iconTitle() { return t('Odak modu. Yalnızca oda ve sayaç kalır; tam ekran isteğe bağlı. Kısayol F; Esc ile çık.') },
 }
 const FOCUS_NOTE_ID = 'focusModeNote'
 

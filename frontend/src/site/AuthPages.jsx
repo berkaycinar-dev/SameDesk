@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { DISPLAY_NAME_MAX, EMAIL_RE, PASSWORD_RULES, USERNAME_COPY, forgotPassword, lastLoginId, login, passwordProblem, register, resendVerification, resetPassword, usernameAvailable, validateRegistration, verifyEmail } from './auth'
+import { RESEND_WAIT_S, describedBy, useCooldown, useUsernameTaken, waitLabel, waitOf } from './formKit'
 import { ERROR_TEXT, errorText } from './api'
 import NameHint from './NameHint'
 import { nameStatus } from './nameRules'
@@ -32,17 +33,23 @@ export function AuthShell({ rooms = ['cabin'], children }) {
   )
 }
 
+// Hata satırı role="alert": alan bırakılınca (blur) çıkan hata da duyurulur. Tek canlı bölge odur (aria-live
+// eklenmez); aynı hatayı ayrıca bir Notice'te yazma, iki kez okunur.
 export function Field({ id, label, error, hint, children }) {
   return (
     <div className="auth-field">
       <label htmlFor={id}>{label}</label>
       {children}
       {error ? (
-        <span id={`${id}-err`} className="form-error">
+        <span id={`${id}-err`} className="form-error" role="alert">
           {error}
         </span>
       ) : (
-        hint && <span className="site-muted auth-field__hint">{hint}</span>
+        hint && (
+          <span id={`${id}-hint`} className="site-muted auth-field__hint">
+            {hint}
+          </span>
+        )
       )}
     </div>
   )
@@ -58,6 +65,8 @@ function strengthOf(password) {
   return met === PASSWORD_RULES.length ? 4 : met === 4 ? 3 : met === 3 ? 2 : 1
 }
 
+// Güç çubuğunun altında koşul listesi (auth.PASSWORD_RULES, tek kaynak): sağlanan koşul tikli. Liste canlı bölge
+// değil (her tuşta okunmasın); özet satırı (strength__text) duyurulur.
 export function PasswordStrength({ value }) {
   const level = strengthOf(value)
   return (
@@ -70,30 +79,56 @@ export function PasswordStrength({ value }) {
       <span className="strength__text" aria-live="polite">
         {value ? t('Şifre gücü: {{v}}', { v: t(STRENGTH_WORDS[level]) }) : t('Harf, rakam ve sembol karışımı daha güçlüdür.')}
       </span>
+      <ul className="strength__rules" aria-label={t('Şifre koşulları')}>
+        {PASSWORD_RULES.map((r) => {
+          const met = r.test(value)
+          return (
+            <li key={r.id} data-met={met || undefined}>
+              {met ? <Icon name="check" size={14} /> : <span className="strength__dot" aria-hidden="true" />}
+              {r.label}
+              <span className="sr-only">{met ? t('(sağlandı)') : t('(eksik)')}</span>
+            </li>
+          )
+        })}
+      </ul>
     </span>
   )
 }
 
+// Caps Lock: tuşa basılınca okunur (getModifierState); alan bırakılınca not kalkar. Not boşken de sayfada
+// kalır (canlı bölge), yazı gelince duyurulur.
 export function PasswordInput({ id, value, onChange, onBlur, autoComplete, invalid, placeholder, describedBy }) {
   const [show, setShow] = useState(false)
+  const [caps, setCaps] = useState(false)
+  const readCaps = (e) => setCaps(e.getModifierState?.('CapsLock') ?? false)
   return (
-    <span className="pass iconed">
-      <Icon name="lock" />
-      <input
-        id={id}
-        type={show ? 'text' : 'password'}
-        value={value}
-        onChange={onChange}
-        onBlur={onBlur}
-        autoComplete={autoComplete}
-        placeholder={placeholder}
-        aria-invalid={invalid || undefined}
-        aria-describedby={describedBy ?? (invalid ? `${id}-err` : undefined)}
-      />
-      <button type="button" className="pass__toggle" onClick={() => setShow((v) => !v)} aria-label={show ? t('Şifreyi gizle') : t('Şifreyi göster')}>
-        <Icon name={show ? 'eyeOff' : 'eye'} size={20} />
-      </button>
-    </span>
+    <>
+      <span className="pass iconed">
+        <Icon name="lock" />
+        <input
+          id={id}
+          type={show ? 'text' : 'password'}
+          value={value}
+          onChange={onChange}
+          onKeyDown={readCaps}
+          onKeyUp={readCaps}
+          onBlur={(e) => {
+            setCaps(false)
+            onBlur?.(e)
+          }}
+          autoComplete={autoComplete}
+          placeholder={placeholder}
+          aria-invalid={invalid || undefined}
+          aria-describedby={describedBy ?? (invalid ? `${id}-err` : undefined)}
+        />
+        <button type="button" className="pass__toggle" onClick={() => setShow((v) => !v)} aria-label={show ? t('Şifreyi gizle') : t('Şifreyi göster')}>
+          <Icon name={show ? 'eyeOff' : 'eye'} size={20} />
+        </button>
+      </span>
+      <span className="pass__caps" aria-live="polite">
+        {caps ? t('Caps Lock açık.') : ''}
+      </span>
+    </>
   )
 }
 
@@ -226,9 +261,11 @@ export function ForgotPasswordPage({ onGo }) {
   const [error, setError] = useState('')
   const [sent, setSent] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [wait, setWait] = useCooldown()
 
   const submit = async (e) => {
     e.preventDefault()
+    if (wait) return
     const value = email.trim().toLowerCase()
     const problem = !value ? FORGOT_COPY.empty : !EMAIL_RE.test(value) ? FORGOT_COPY.invalid : ''
     if (problem) {
@@ -241,9 +278,11 @@ export function ForgotPasswordPage({ onGo }) {
     try {
       await forgotPassword(value)
       setSent(value)
+      setWait(RESEND_WAIT_S)
     } catch (err) {
       setError(errorText(err, FORGOT_COPY.failed))
       setSent(null)
+      setWait(waitOf(err))
     }
     setBusy(false)
   }
@@ -263,7 +302,11 @@ export function ForgotPasswordPage({ onGo }) {
             onChange={(e) => {
               setEmail(e.target.value)
               if (error) setError('')
-              if (sent) setSent(null)
+              // başka adres yazıldı: gönderim sonrası bekleme kalkar (429'un beklemesi kalır, sunucu yine reddeder)
+              if (sent) {
+                setSent(null)
+                setWait(0)
+              }
             }}
             autoComplete="email"
             type="email"
@@ -276,8 +319,8 @@ export function ForgotPasswordPage({ onGo }) {
         <Notice kind="info" hidden={!sent}>
           {sent && FORGOT_COPY.sent(sent)}
         </Notice>
-        <button type="submit" className="site-btn site-btn--primary site-btn--wide" disabled={busy}>
-          {busy ? FORGOT_COPY.sending : FORGOT_COPY.submit}
+        <button type="submit" className="site-btn site-btn--primary site-btn--wide" disabled={busy || wait > 0}>
+          {busy ? FORGOT_COPY.sending : waitLabel(FORGOT_COPY.submit, wait)}
         </button>
       </form>
       <p className="auth__switch">
@@ -304,9 +347,6 @@ const REG_COPY = {
   remaining: (n) => t('{{count}} alan boş kaldı.', { count: n }),
   get taken() { return t('Bu kullanıcı adı alınmış.') },
 }
-
-// Kullanıcı adı yazılırken sunucuya sormadan önce beklenen süre (her tuşta istek gitmesin; sunucu dakikada 30 izin verir).
-const USERNAME_CHECK_MS = 450
 
 export function RegisterPage({ onDone, onGo }) {
   const [form, setForm] = useState(EMPTY)
@@ -371,18 +411,9 @@ export function RegisterPage({ onDone, onGo }) {
   // kurallara uyan dolu kullanıcı adı yazmayı bırakınca (debounce) sunucuya sorulur: boşsa yeşil tik, alınmışsa hata.
   // Sorulamazsa (ağ, 429) tik çıkmaz; karar kayıttaki sunucu cevabına kalır.
   const ruleOk = !isEmpty('username') && !validateRegistration(form).username
-  const [taken, setTaken] = useState({})
-  useEffect(() => {
-    if (!ruleOk || form.username in taken) return undefined
-    const name = form.username
-    const timer = setTimeout(async () => {
-      const available = await usernameAvailable(name)
-      if (available !== null) setTaken((m) => ({ ...m, [name]: !available }))
-    }, USERNAME_CHECK_MS)
-    return () => clearTimeout(timer)
-  }, [ruleOk, form.username, taken])
-  const userTaken = ruleOk && taken[form.username] === true
-  const userOk = ruleOk && taken[form.username] === false && !errors.username
+  const taken = useUsernameTaken(form.username, ruleOk, usernameAvailable)
+  const userTaken = taken === true
+  const userOk = taken === false && !errors.username
   const userError = errors.username ?? (userTaken ? REG_COPY.taken : undefined)
 
   const check = (key) => () => {
@@ -418,12 +449,16 @@ export function RegisterPage({ onDone, onGo }) {
             {/* @ yalnızca görsel; değere eklenmez */}
             <span className="prefixed">
               <span aria-hidden="true">@</span>
-              {input('username', { autoComplete: 'username', placeholder: REG_COPY.userPlaceholder, maxLength: 20, spellCheck: false, 'aria-invalid': userError ? true : undefined, 'aria-describedby': userError ? 'reg-username-err' : undefined })}
+              {input('username', { autoComplete: 'username', placeholder: REG_COPY.userPlaceholder, maxLength: 20, spellCheck: false, 'aria-invalid': userError ? true : undefined, 'aria-describedby': describedBy('reg-username', userError, USERNAME_COPY.hint) })}
               {userOk && (
-                <span className="field-ok" role="img" aria-label={t('Kullanıcı adı uygun')}>
+                <span className="field-ok" aria-hidden="true">
                   <Icon name="check" />
                 </span>
               )}
+            </span>
+            {/* tik görsel; sonuç buradan duyurulur (alınmışsa hata satırı duyurur) */}
+            <span className="sr-only" role="status">
+              {userOk ? t('Kullanıcı adı uygun') : ''}
             </span>
           </Field>
         </div>
@@ -438,20 +473,7 @@ export function RegisterPage({ onDone, onGo }) {
           <PasswordStrength value={form.password} />
         </Field>
         <Field id="reg-password2" label={t('Şifre tekrar')} error={errors.password2}>
-          <span className="iconed">
-            <Icon name="lock" />
-            <input
-              id="reg-password2"
-              type="password"
-              value={form.password2}
-              onChange={set('password2')}
-              onBlur={check('password2')}
-              autoComplete="new-password"
-              placeholder={t('Şifreni tekrar yaz')}
-              aria-invalid={errors.password2 ? true : undefined}
-              aria-describedby={errors.password2 ? 'reg-password2-err' : undefined}
-            />
-          </span>
+          <PasswordInput id="reg-password2" value={form.password2} onChange={set('password2')} onBlur={check('password2')} autoComplete="new-password" placeholder={t('Şifreni tekrar yaz')} invalid={!!errors.password2} />
         </Field>
         <div className="auth-terms">
           <label>
@@ -580,42 +602,54 @@ const RESEND_COPY = {
   get note() { return t('E-posta adresini doğrula: oda kurmak ve GitHub bağlamak için gerekli. Bağlantıyı e-postana gönderdik.') },
 }
 
-// Doğrulama bağlantısını yeniden yollar. state: { busy } | { text, kind } | {}. onAlready: sunucu "zaten doğrulanmış"
-// derse (ör. başka sekmede doğrulandı) çağrılır.
+// Doğrulama bağlantısını yeniden yollar. state: { busy } | { text, kind, already } | {}. onAlready: sunucu "zaten
+// doğrulanmış" derse (ör. başka sekmede doğrulandı) çağrılır. wait: gönderimden ya da 429'dan sonra kalan saniye;
+// bitince düğme yeniden açılır.
 function useResend(onAlready) {
   const [state, setState] = useState({})
+  const [wait, setWait] = useCooldown()
   const send = async () => {
-    if (state.busy) return
+    if (state.busy || wait) return
     setState({ busy: true })
     try {
       await resendVerification()
       setState({ text: RESEND_COPY.sent, kind: 'success' })
+      setWait(RESEND_WAIT_S)
     } catch (e) {
       const already = e.code === 'EMAIL_ALREADY_VERIFIED'
       if (already) onAlready?.()
-      setState({ text: errorText(e, RESEND_COPY.failed), kind: already ? 'success' : 'error' })
+      setWait(waitOf(e))
+      setState({ text: errorText(e, RESEND_COPY.failed), kind: already ? 'success' : 'error', already })
     }
   }
-  return [state, send]
+  return [state, send, wait]
 }
 
-function ResendVerification() {
-  const [state, send] = useResend()
+/** wide: tam genişlik düğme (doğrulama sayfası); hesap kartında satır düğmesi. */
+export function ResendVerification({ wide = true, label = RESEND_COPY.send, onAlready }) {
+  const [state, send, wait] = useResend(onAlready)
   return (
     <>
       {state.text && <Notice kind={state.kind}>{state.text}</Notice>}
-      <button type="button" className="site-btn site-btn--wide" onClick={send} disabled={state.busy}>
-        {state.busy ? RESEND_COPY.sending : RESEND_COPY.send}
-      </button>
+      {!state.already && (
+        <button type="button" className={wide ? 'site-btn site-btn--wide' : 'site-btn'} onClick={send} disabled={state.busy || wait > 0}>
+          {state.busy ? RESEND_COPY.sending : waitLabel(label, wait)}
+        </button>
+      )}
     </>
   )
 }
 
 /** Doğrulanmamış hesapta sayfanın üstündeki bant: neden gerekli ve "yeniden gönder". Gönderince sonuç bantta yazar. */
 export function VerifyEmailNotice({ onAlready }) {
-  const [state, send] = useResend(onAlready)
+  const [state, send, wait] = useResend(onAlready)
   return (
-    <Notice className="notice--page" kind={state.kind ?? 'warn'} busy={state.busy} action={state.busy || state.kind === 'success' ? null : { label: RESEND_COPY.send, onClick: send }}>
+    <Notice
+      className="notice--page"
+      kind={state.kind ?? 'warn'}
+      busy={state.busy}
+      action={state.busy || state.already ? null : { label: waitLabel(RESEND_COPY.send, wait), onClick: send, disabled: wait > 0 }}
+    >
       {state.text ?? RESEND_COPY.note}
     </Notice>
   )

@@ -45,7 +45,6 @@ export default {
   '{{name}} zarda değişmez': '{{name}} no cambia al tirar el dado',
   '{{name}} zarda değişsin mi? Kilitle': '¿Mantener {{name}} al tirar el dado? Bloquear',
   'Saç ve yüz': 'Pelo y cara',
-  'yüz ve saç': 'cara y pelo',
   Yüz: 'Cara',
   Saç: 'Pelo',
   Kombin: 'Conjunto',

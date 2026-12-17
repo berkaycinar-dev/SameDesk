@@ -40,6 +40,18 @@ test('zar kilidi: kilitli yüz ve saç alanları kalır, kıyafet karışır', (
   assert.ok(clothesChanged > 150)
 })
 
+test('zar kilidi: kıyafet ve aksesuar kilitliyken o alanlar kalır, yüz karışır', () => {
+  const current = randomAvatar(seeded(11), 'x')
+  let faceChanged = 0
+  for (let i = 0; i < 200; i++) {
+    // küpe saç örtünce düşer (görünmez seçim); saç da kilitli olunca hepsi kalmalı
+    const next = lockedRoll(randomAvatar(seeded(2000 + i), 'x'), current, ['outfit', 'accessory', 'hair'])
+    for (const key of [...DICE_LOCKS.outfit, ...DICE_LOCKS.accessory]) assert.equal(next[key], current[key], `${key} (tohum ${i})`)
+    if (next.skin !== current.skin || next.eyes !== current.eyes) faceChanged++
+  }
+  assert.ok(faceChanged > 150)
+})
+
 test('kilitsiz zar: sonuç değişmeden gelir', () => {
   const rolled = randomAvatar(seeded(3), 'x')
   assert.deepEqual(lockedRoll(rolled, randomAvatar(seeded(4), 'x'), []), rolled)

@@ -40,13 +40,13 @@ const MEMBERS_STALE_AFTER = 2
 const PRESENCE = { IDLE: 'idle', FOCUS: 'focus', BREAK: 'break', AWAY: 'away' }
 
 /** Sunucuda şu an bu odada olanlar (kendin hariç), kendi koltuğun ve listeyi hemen tazeleme:
- * { mates, mySeat, reload, loaded, stale }. loaded: liste en az bir kez geldi; stale: son okumalar art arda
- * başarısız (gösterilen liste eski olabilir). mates: [{ id, name, avatar, seat, joinedAt, presence: { status, spot, slot,
+ * { mates, mySeat, reload, loaded, stale, offline }. loaded: liste en az bir kez geldi; stale: son okumalar art arda
+ * başarısız (gösterilen liste eski olabilir); offline: canlı kanal koptu, liste REST yedeğinden geliyor. mates: [{ id, name, avatar, seat, joinedAt, presence: { status, spot, slot,
  * since } }] ya da yüklenene kadar []. seat / mySeat: sunucunun verdiği koltuk numarası (herkeste aynı),
  * bilinmiyorsa null. joinedAt / since: ms (sunucunun startedAt / statusSince değeri), okunamazsa null. */
 function useLiveMates(roomId, meId, onGone, { subscribe, listenResync } = {}) {
   const [members, setMembers] = useState([])
-  const [health, setHealth] = useState({ loaded: false, stale: false })
+  const [health, setHealth] = useState({ loaded: false, stale: false, offline: false })
   const loadRef = useRef(() => {})
   const goneRef = useRef(onGone)
   useLayoutEffect(() => {
@@ -58,8 +58,9 @@ function useLiveMates(roomId, meId, onGone, { subscribe, listenResync } = {}) {
     let fails = 0
     // kanaldan son listenin geldiği an (ms); 0: hiç gelmedi
     let lastLive = 0
+    const openedAt = Date.now()
     // aynı değer tekrar çizdirmesin
-    const report = (next) => setHealth((h) => (h.loaded === next.loaded && h.stale === next.stale ? h : next))
+    const report = (next) => setHealth((h) => (Object.keys(next).every((k) => h[k] === next[k]) ? h : { ...h, ...next }))
     const apply = (list) => {
       fails = 0
       report({ loaded: true, stale: false })
@@ -100,6 +101,7 @@ function useLiveMates(roomId, meId, onGone, { subscribe, listenResync } = {}) {
       const list = presenceMembers(event)
       if (stopped || !list) return
       lastLive = Date.now()
+      report({ offline: false })
       apply(list)
     })
     // oda silindi (ROOM_DELETED): kişi listesi kanaldan geldiği için REST'in ROOM_NOT_FOUND'unu beklemeden çıkılır
@@ -109,7 +111,13 @@ function useLiveMates(roomId, meId, onGone, { subscribe, listenResync } = {}) {
     const offResync = listenResync?.(load)
     loadRef.current = loadIfQuiet
     load()
-    const id = setInterval(loadIfQuiet, MEMBERS_POLL_MS)
+    // canlı kanal sustu (açılıştan ya da son listeden beri PRESENCE_FRESH_MS): liste REST yedeğinden gelir, odada
+    // "Yeniden bağlanılıyor" notu çıkar; kanaldan liste gelince kalkar. Kanal hiç kurulmadıysa (oturum yok) not yok.
+    const tick = () => {
+      if (offLive) report({ offline: needsRestMembers(Math.max(lastLive, openedAt), Date.now()) })
+      loadIfQuiet()
+    }
+    const id = setInterval(tick, MEMBERS_POLL_MS)
     return () => {
       stopped = true
       clearInterval(id)
@@ -276,6 +284,13 @@ const PEOPLE_COPY = {
   get myProfile() { return t('Profilimi yeni sekmede aç') },
   // liste sunucudan art arda okunamadı: gösterilen kişiler eski olabilir
   get stale() { return t('Odadakiler şu an güncellenemiyor.') },
+  // canlı kanal koptu (liste yedekten geliyor): sakin not ve Yeniden dene
+  get reconnecting() { return t('Yeniden bağlanılıyor…') },
+  get retry() { return t('Yeniden dene') },
+  // sahibin kişi satırındaki menüsü
+  manage: (name) => t('{{name}} için seçenekler', { name }),
+  get kick() { return t('Odadan çıkar') },
+  get ban() { return t('Yasakla') },
   // liste henüz hiç gelmedi: boş koltuk yerine yükleniyor satırları
   get loading() { return t('Odadakiler yükleniyor') },
   // giren / çıkan duyurusu (ekran okuyucu); her kişi ayrı cümle
@@ -503,28 +518,7 @@ function SpotPicker({ spots, value, onPick, note }) {
 // ayırıcıyla Odayı sil (sahibi). StatusMenu gibi: dışarı tıklayınca ya da Esc ile kapanır, Esc odağı
 // düğmeye verir. Silme onay penceresini açmadan önce odak düğmeye döner (pencere kapanınca oraya döner).
 function RoomMenu({ onCopyLink, copied, onSettings, onDelete }) {
-  const [open, setOpen] = useState(false)
-  const wrapRef = useRef(null)
-  const btnRef = useRef(null)
-  const popId = useId()
-  useEffect(() => {
-    if (!open) return undefined
-    const onDown = (e) => {
-      if (!wrapRef.current?.contains(e.target)) setOpen(false)
-    }
-    const onKey = (e) => {
-      if (e.key !== 'Escape') return
-      e.stopPropagation()
-      setOpen(false)
-      btnRef.current?.focus()
-    }
-    document.addEventListener('pointerdown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('pointerdown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
+  const { open, setOpen, wrapRef, btnRef, popId } = useMenu()
   return (
     <span className="room-menu" ref={wrapRef}>
       <button
@@ -537,11 +531,7 @@ function RoomMenu({ onCopyLink, copied, onSettings, onDelete }) {
         title={t(ROOM_MENU)}
         onClick={() => setOpen((v) => !v)}
       >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <circle cx="5" cy="12" r="2" />
-          <circle cx="12" cy="12" r="2" />
-          <circle cx="19" cy="12" r="2" />
-        </svg>
+        <DotsIcon />
       </button>
       <div id={popId} className="room-menu__pop" role="group" aria-label={t(ROOM_MENU)} hidden={!open}>
         {onCopyLink && (
@@ -581,6 +571,69 @@ function RoomMenu({ onCopyLink, copied, onSettings, onDelete }) {
       </div>
     </span>
   )
+}
+
+const DotsIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <circle cx="5" cy="12" r="2" />
+    <circle cx="12" cy="12" r="2" />
+    <circle cx="19" cy="12" r="2" />
+  </svg>
+)
+
+// Sahibin odadakiler listesindeki kişi menüsü: Odadan çıkar ve Yasakla. İkisi de onay penceresi açar
+// (RoomConfirmDialog); açmadan önce odak ⋯ düğmesine döner, pencere kapanınca oraya döner (useModal).
+function PersonMenu({ name, onKick, onBan }) {
+  const { open, setOpen, wrapRef, btnRef, popId } = useMenu()
+  const pick = (fn) => () => {
+    setOpen(false)
+    btnRef.current?.focus()
+    fn()
+  }
+  return (
+    <span className="room-menu people__menu" ref={wrapRef}>
+      <button ref={btnRef} type="button" className="icon-btn people__menu-btn" aria-label={PEOPLE_COPY.manage(name)} aria-expanded={open} aria-controls={popId} onClick={() => setOpen((v) => !v)}>
+        <DotsIcon />
+      </button>
+      <div id={popId} className="room-menu__pop" role="group" aria-label={PEOPLE_COPY.manage(name)} hidden={!open}>
+        <button type="button" className="room-menu__item" onClick={pick(onKick)}>
+          <Icon name="logout" size={16} />
+          {PEOPLE_COPY.kick}
+        </button>
+        <button type="button" className="room-menu__item room-menu__item--danger" onClick={pick(onBan)}>
+          <Icon name="close" size={16} />
+          {PEOPLE_COPY.ban}
+        </button>
+      </div>
+    </span>
+  )
+}
+
+// ⋯ menülerinin ortak davranışı: dışarı tıklayınca ya da Esc ile kapanır, Esc odağı düğmeye verir.
+function useMenu() {
+  const [open, setOpen] = useState(false)
+  const wrapRef = useRef(null)
+  const btnRef = useRef(null)
+  const popId = useId()
+  useEffect(() => {
+    if (!open) return undefined
+    const onDown = (e) => {
+      if (!wrapRef.current?.contains(e.target)) setOpen(false)
+    }
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      setOpen(false)
+      btnRef.current?.focus()
+    }
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+  return { open, setOpen, wrapRef, btnRef, popId }
 }
 
 // Durum çipi: şu anki durum (sayaçtan ya da Uzakta) ve küçük bir açılır kutu. Kutuda Uzaktayım ve
@@ -656,7 +709,7 @@ function StatusMenu({ status, away, onAway, spotName, aside, children }) {
   )
 }
 
-function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, onTimerModeChange, timerReadOnly = false, onLeave, onDelete, onRenewCode, onSettings, onGone, focusMode, onFocusModeChange, arriving, githubDevMode = false, visit = 0, subscribeLive, listenResync }) {
+function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, onTimerModeChange, timerReadOnly = false, onLeave, onAsk, onDelete, onRenewCode, onSettings, onGone, focusMode, onFocusModeChange, arriving, githubDevMode = false, visit = 0, subscribeLive, listenResync }) {
   const [spot, setSpot] = useState(null)
   const [spots, setSpots] = useState([])
   const [names, setNames] = useState(false)
@@ -685,7 +738,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
   const [away, setAway] = useState(false)
   // U: Uzaktayım / döndüm (durum değişimi çipin role=status'u ile duyurulur)
   useShortcut('u', () => setAway((v) => !v))
-  const { mates, mySeat, reload: reloadMates, loaded, stale } = useLiveMates(room.id, meId, onGone, { subscribe: subscribeLive, listenResync })
+  const { mates, mySeat, reload: reloadMates, loaded, stale, offline } = useLiveMates(room.id, meId, onGone, { subscribe: subscribeLive, listenResync })
   // Giren / çıkan: önceki ve yeni liste farkı ekran okuyucuya duyurulur; görsel olarak yalnızca Kişiler
   // sekmesindeki sayı bir kez büyüyüp oturur (odağı bölmez). İlk liste duyurulmaz.
   const [seenMates, setSeenMates] = useState(null)
@@ -717,6 +770,12 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
   // (seçildiyse oraya) yürür, aksi hâlde masada. Kronometrede mola yok. Uzakta elle seçilir, sayaçtan önce gelir.
   const focus = focusStateOf(timerMode, timer, stopwatch)
   const derived = away ? 'away' : focus.phase === 'break' ? 'break' : 'focus'
+  // Odadan çık: sayaç çalışırken ya da yarışlı odada önce onay (RoomDialogs); öbür durumlarda doğrudan çıkılır.
+  const askLeave = () => {
+    const reason = room.race ? (room.access === 'public' ? 'raceDaily' : 'race') : focus.running ? 'timer' : null
+    if (reason && onAsk) onAsk({ kind: 'exit', reason, run: leave })
+    else leave()
+  }
   // sayaç dururken sekme uzun süre gizliyse Uzakta; dönünce önceki duruma (Ayarlar'dan kapatılabilir)
   useAutoAway({ running: focus.running, away, setAway })
   useEffect(() => {
@@ -868,6 +927,12 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
   }
   const copyCode = () => copyText(room.code)
   const copyInvite = () => copyText(inviteLink(room.code, window.location.origin), 'invite')
+  // paylaşım menüsü olan cihazda (çoğu telefon) davet bağlantısı onunla paylaşılır; vazgeçmek hata değildir
+  const canShare = typeof navigator.share === 'function'
+  const shareInvite = () =>
+    navigator.share({ title: room.name, url: inviteLink(room.code, window.location.origin) }).catch((e) => {
+      if (e?.name !== 'AbortError') copyInvite()
+    })
   const copyLink = () => copyText(new URL(roomUrl(room.id), window.location.origin).href)
 
   // Mola yeri seçmek molayı başlatmaz: molada o yere yürünür, değilse sıradaki molada.
@@ -882,6 +947,16 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
   const pickTab = (next) => {
     setTab(next)
     if (next !== 'people') setCard((c) => (c?.from === 'list' ? null : c))
+  }
+  // sekme listesinde oklar, Home ve End sekmeyi seçer ve odağı ona taşır (roving tabIndex: yalnız seçili sekme Tab'la gelir)
+  const onTabKey = (e) => {
+    const order = ['timer', 'people', ...(room.race ? ['race'] : [])]
+    const i = order.indexOf(tab)
+    const next = { ArrowRight: order[(i + 1) % order.length], ArrowLeft: order[(i - 1 + order.length) % order.length], Home: order[0], End: order.at(-1) }[e.key]
+    if (!next) return
+    e.preventDefault()
+    pickTab(next)
+    document.getElementById(`${tabsId}-${next}`)?.focus()
   }
   const { race, failed: raceFailed } = useRace(room.id, !!room.race, raceTick)
   const myRace = race?.entries?.find((e) => e.me) ?? null
@@ -898,6 +973,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
 
   // Panel tek sütunda: oda (levha, bilgi, ⋯ menüsü), sen (durum çipi ve üzerinde çalıştığın), masanın üç
   // sekmesi (Sayaç, Kişiler, yarış varsa Yarış) ve en altta odak modu, kısayollar ve Odadan çık.
+  const isOwner = room.myRole === 'OWNER'
   const canCopyLink = room.access === 'public'
   const canDelete = room.myRole === 'OWNER' && !!onDelete
   const canEdit = room.myRole === 'OWNER' && !!onSettings
@@ -918,6 +994,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
               <RoomMenu onCopyLink={canCopyLink ? copyLink : null} copied={copy === 'ok'} onSettings={canEdit ? onSettings : null} onDelete={canDelete ? onDelete : null} />
             )}
           </div>
+          {room.description && <p className="desk__desc">{room.description}</p>}
           {room.code && (
             <p className="invite-code">
               {t('Davet kodu')}{' '}
@@ -932,12 +1009,21 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
                   {copy === 'ok' ? t('Kopyalandı') : t('Kopyala')}
                 </span>
               </button>
-              <button type="button" className="icon-btn" onClick={copyInvite} aria-label={t('Davet bağlantısını kopyala')} data-done={copy === 'invite' || undefined}>
-                <Icon name={copy === 'invite' ? 'check' : 'link'} size={16} />
-                <span className="icon-btn__tip" aria-hidden="true">
-                  {copy === 'invite' ? t('Kopyalandı') : t('Bağlantıyı kopyala')}
-                </span>
-              </button>
+              {canShare ? (
+                <button type="button" className="icon-btn" onClick={shareInvite} aria-label={t('Davet bağlantısını paylaş')} data-done={copy === 'invite' || undefined}>
+                  <Icon name={copy === 'invite' ? 'check' : 'link'} size={16} />
+                  <span className="icon-btn__tip" aria-hidden="true">
+                    {copy === 'invite' ? t('Kopyalandı') : t('Paylaş')}
+                  </span>
+                </button>
+              ) : (
+                <button type="button" className="icon-btn" onClick={copyInvite} aria-label={t('Davet bağlantısını kopyala')} data-done={copy === 'invite' || undefined}>
+                  <Icon name={copy === 'invite' ? 'check' : 'link'} size={16} />
+                  <span className="icon-btn__tip" aria-hidden="true">
+                    {copy === 'invite' ? t('Kopyalandı') : t('Bağlantıyı kopyala')}
+                  </span>
+                </button>
+              )}
               {canRenew && (
                 <button type="button" className="icon-btn" onClick={onRenewCode} aria-label={t('Davet kodunu yenile')}>
                   <Icon name="reset" size={16} />
@@ -971,9 +1057,10 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
         >
           <SpotPicker spots={spots} value={spotValue} onPick={pickSpot} note={myStatus !== 'break' && spot ? STATUS_COPY.nextBreak : null} />
         </StatusMenu>
-        {/* kişi listesi okunamıyor: her sekmede görünür (oda sessizce boş sanılmasın) */}
-        <Notice kind="warn" hidden={!stale}>
-          {stale && PEOPLE_COPY.stale}
+        {/* kişi listesi okunamıyor: her sekmede görünür (oda sessizce boş sanılmasın). Canlı kanal koptuysa
+            (liste yedekten geliyor) sakin bir not; kanal dönünce kendiliğinden kalkar. */}
+        <Notice kind={stale ? 'warn' : 'info'} hidden={!stale && !offline} action={stale || offline ? { label: PEOPLE_COPY.retry, onClick: reloadMates } : null}>
+          {stale ? PEOPLE_COPY.stale : offline ? PEOPLE_COPY.reconnecting : null}
         </Notice>
         {/* odak modunun açıklaması: yalnızca ekran okuyucuya (görünür kopyası düğmenin title'ında) */}
         <FocusModeNote />
@@ -981,13 +1068,14 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
             Puan yarışı. Sekmeler ortada; yarışın kuralları sağdaki (i) düğmesinin kutusunda. */}
         <div className="desk-tabs">
           <div className="desk-tabs__head">
-            <div className="desk-tabs__list" role="tablist" aria-label={PEOPLE_COPY.tabs}>
+            <div className="desk-tabs__list" role="tablist" aria-label={PEOPLE_COPY.tabs} onKeyDown={onTabKey}>
               <button
                 type="button"
                 role="tab"
                 id={`${tabsId}-timer`}
                 className="desk-tabs__tab"
                 aria-selected={tab === 'timer'}
+                tabIndex={tab === 'timer' ? 0 : -1}
                 aria-controls={`${tabsId}-panel-timer`}
                 title={PEOPLE_COPY.timer}
                 onClick={() => pickTab('timer')}
@@ -1004,6 +1092,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
                 id={`${tabsId}-people`}
                 className="desk-tabs__tab"
                 aria-selected={tab === 'people'}
+                tabIndex={tab === 'people' ? 0 : -1}
                 aria-controls={`${tabsId}-panel-people`}
                 title={PEOPLE_COPY.title}
                 onClick={() => pickTab('people')}
@@ -1023,6 +1112,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
                   id={`${tabsId}-race`}
                   className="desk-tabs__tab"
                   aria-selected={tab === 'race'}
+                  tabIndex={tab === 'race' ? 0 : -1}
                   aria-controls={`${tabsId}-panel-race`}
                   title={RACE_COPY.title}
                   onClick={() => pickTab('race')}
@@ -1115,6 +1205,14 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
                 >
                   <Icon name="external" size={16} />
                 </a>
+                {/* yalnız oda sahibine: odadakini çıkarma ve yasaklama (ayarlardaki üye listesi aynen durur) */}
+                {isOwner && !p.me && onAsk && (
+                  <PersonMenu
+                    name={p.name}
+                    onKick={() => onAsk({ kind: 'kick', member: { userId: p.id.replace(/^user-/, ''), name: p.name } })}
+                    onBan={() => onAsk({ kind: 'ban', member: { userId: p.id.replace(/^user-/, ''), name: p.name } })}
+                  />
+                )}
               </li>
             ))}
             {Array.from({ length: emptySeats }, (_, i) => (
@@ -1132,7 +1230,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
             <FocusModeButton onClick={() => onFocusModeChange(true)} />
             <ShortcutHelp away />
           </span>
-          <button type="button" className="site-btn desk__leave" onClick={leave}>
+          <button type="button" className="site-btn desk__leave" onClick={askLeave}>
             {t(LEAVE)}
           </button>
         </div>

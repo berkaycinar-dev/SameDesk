@@ -46,7 +46,6 @@ export default {
   '{{name}} zarda değişmez': '{{name}} ne change pas quand tu lances le dé',
   '{{name}} zarda değişsin mi? Kilitle': 'Garder {{name}} au lancer du dé ? Verrouiller',
   'Saç ve yüz': 'Cheveux et visage',
-  'yüz ve saç': 'visage et cheveux',
   Yüz: 'Visage',
   Saç: 'Cheveux',
   Kombin: 'Tenue',

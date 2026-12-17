@@ -4,6 +4,7 @@
 import { THEMES } from '../rooms/themes'
 import { api } from './api'
 import { normalizeCode, previewFromApi } from './invite'
+import { favoritesKey } from './prefsSync'
 import { roomThemeOf } from './roomSettings'
 
 const JOINED_PREFIX = 'samedesk.joined.'
@@ -116,11 +117,13 @@ export function saveRoomFilters(username, filters) {
 }
 
 /** Odayı sunucuda oluşturur (oluşturan otomatik üye olur). Dönüş: sitenin oda biçimi. */
-export async function createRoom({ name, theme, capacity, access, race = false, commitBonus = false, sharedTimer = false }) {
+export async function createRoom({ name, description = '', theme, capacity, access, race = false, commitBonus = false, sharedTimer = false }) {
   const r = await api('/api/v1/rooms', {
     method: 'POST',
     body: {
       name,
+      // boş açıklama gönderilmez
+      ...(description.trim() ? { description: description.trim() } : {}),
       theme,
       visibility: access === 'invite' ? 'PRIVATE' : 'PUBLIC',
       maxMembers: Math.max(MIN_MEMBERS, Math.min(MAX_MEMBERS, capacity)),
@@ -290,6 +293,33 @@ export function forgetJoin(user, roomId) {
   write(JOINED_PREFIX + user.username, next)
   return next
 }
+
+// Lobide sabitlenen (favori) odalar: [oda id], en yenisi başta. localStorage önbellek; tercihler belgesiyle
+// (prefsSync.js, "favorites") sunucuya gider, girişte sunucudaki kazanır.
+const MAX_FAVORITES = 20
+
+export function loadFavorites(username) {
+  const list = read(favoritesKey(username), [])
+  return Array.isArray(list) ? list.filter((id) => typeof id === 'string') : []
+}
+
+/** Odayı sabitler ya da sabitlemeyi kaldırır. Yeni listeyi döner. */
+export function toggleFavorite(username, roomId) {
+  const list = loadFavorites(username)
+  const next = list.includes(roomId) ? list.filter((id) => id !== roomId) : [roomId, ...list].slice(0, MAX_FAVORITES)
+  write(favoritesKey(username), next)
+  return next
+}
+
+/** Silinen ya da erişilemeyen odaları listeden düşürür. Yeni listeyi döner. */
+export function dropFavorites(username, roomIds) {
+  const next = loadFavorites(username).filter((id) => !roomIds.includes(id))
+  write(favoritesKey(username), next)
+  return next
+}
+
+/** Oda dolu mu: içeride olanlar (insideCount) kapasiteye ulaştı. */
+export const isRoomFull = (room) => (Number.isFinite(room.insideCount) ? room.insideCount : 0) >= room.capacity
 
 /** Davet kodu kontrolü: büyük/küçük harf, Türkçe harf ve baştaki/sondaki boşluk önemsenmez. */
 export const codeMatches = (room, code) => !!room.code && normalizeCode(room.code) === normalizeCode(code)

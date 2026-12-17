@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import Icon from './AvatarIcons'
+import { matches, normalize } from './formKit'
 import { t, useLang } from '../i18n/index.js'
 
 // Ayarlar yan menüsü: solda yapışkan bölüm listesi (grup adı + bölümler), sağda tek akışta kartlar.
@@ -11,6 +12,9 @@ import { t, useLang } from '../i18n/index.js'
 // Üstten bu kadar piksel "okunan" alan sayılmaz (dar ekranda yapışkan menü şeridi).
 const TOP_OFFSET = 80
 const NARROW = '(max-width: 799px)'
+
+// Arama kutusu bölümleri süzer (formKit.matches): bölümün aranan metni başlık, satır adları, düğme adları
+// (aria-label) ve section'daki data-keywords (eş anlamlılar). Geniş ekranda gövdedeki kartlar da süzülür.
 
 function readGroups(root) {
   return [...root.querySelectorAll('[data-group]')].map((g) => ({
@@ -24,7 +28,10 @@ function readGroups(root) {
         .slice(0, 2)
         .map((b) => b.textContent.trim() || b.getAttribute('aria-label'))
         .join(' · ')
-      return { id, label: h?.textContent ?? id, icon: h?.querySelector('svg')?.outerHTML ?? '', value }
+      const words = [...s.querySelectorAll('.account__row-label, dd')].map((el) => el.textContent)
+      const named = [...s.querySelectorAll('[aria-label]')].map((el) => el.getAttribute('aria-label'))
+      const text = normalize([h?.textContent, s.dataset.keywords, ...words, ...named].filter(Boolean).join(' '))
+      return { id, label: h?.textContent ?? id, icon: h?.querySelector('svg')?.outerHTML ?? '', value, text }
     }),
   }))
 }
@@ -47,6 +54,19 @@ export default function SettingsNav({ start = null, children }) {
   const narrow = useSyncExternalStore(watchNarrow, isNarrow)
   // dar ekranda açık bölüm (null: liste)
   const [open, setOpen] = useState(null)
+  const [query, setQuery] = useState('')
+  const searching = query.trim() !== ''
+  const shown = groups.map((g) => ({ ...g, sections: g.sections.filter((s) => !searching || matches(s.text, query)) })).filter((g) => g.sections.length)
+  const noHits = searching && shown.length === 0
+
+  // gövdede de yalnızca eşleşen kartlar (geniş ekran); grup başlığı eşleşen kartı yoksa düşer (CSS :has)
+  useEffect(() => {
+    const hit = new Set(shown.flatMap((g) => g.sections.map((s) => s.id)))
+    body.current.querySelectorAll('section[aria-labelledby]').forEach((s) => {
+      if (!searching || hit.has(s.getAttribute('aria-labelledby'))) delete s.dataset.miss
+      else s.dataset.miss = ''
+    })
+  })
 
   useEffect(() => {
     const list = readGroups(body.current)
@@ -127,7 +147,25 @@ export default function SettingsNav({ start = null, children }) {
   return (
     <div className="settings-nav" data-narrow={narrow || undefined} data-open={(narrow && open) || undefined}>
       <nav className="settings-nav__menu" ref={menu} aria-label={t('Ayar bölümleri')} hidden={narrow && !!open}>
-        {groups.map((g) => (
+        <div className="lobby-search settings-nav__search" role="search">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M20 20l-4-4" />
+          </svg>
+          <label className="sr-only" htmlFor="settingsSearch">
+            {t('Ayarlarda ara')}
+          </label>
+          <input id="settingsSearch" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Ayarlarda ara')} autoComplete="off" />
+        </div>
+        <p className="settings-nav__empty" role="status">
+          {noHits ? t('Aramana uyan ayar yok.') : ''}
+        </p>
+        {noHits && (
+          <button type="button" className="link-btn settings-nav__clear" onClick={() => setQuery('')}>
+            {t('Aramayı temizle')}
+          </button>
+        )}
+        {shown.map((g) => (
           <div key={g.id} className="settings-nav__group">
             <p className="settings-nav__group-label">{g.label}</p>
             {g.sections.map((s) => (

@@ -142,12 +142,8 @@ export default {
   'Odak bloku bitti. {{break}} dakikalık mola başladı.':
     'Bloque de concentración terminado. Ha empezado un descanso de {{break}} minutos.',
   'Odak modu': 'Modo concentración',
-  'Odak modu. Tam ekran: yalnızca oda ve sayaç kalır. Kısayol F; Esc ile çık.':
-    'Modo concentración. Pantalla completa: solo quedan la sala y el temporizador. Atajo F; Esc para salir.',
   'Odak modundan çık': 'Salir del modo concentración',
   'Odak sayacı': 'Temporizador de concentración',
-  'Odak süren, haftalık grafiğin ve hedeflerin bu tarayıcıda saklanır. Başka bir cihazdan girersen orada sıfırdan başlar.':
-    'Tu tiempo de concentración, el gráfico semanal y tus metas se guardan en este navegador. Si inicias sesión en otro dispositivo, allí empieza de cero.',
   'Odak takvimi': 'Calendario de concentración',
   'Odak ya da mola bitince kısa zil. Seçince bir kez çalar.':
     'Un breve timbre cuando termina la concentración o un descanso. Suena una vez al elegirlo.',
@@ -260,10 +256,6 @@ export default {
   'Sayfama git': 'Ir a mi página',
   'Sayfam’a dön': 'Volver a Mi página',
   'Sayıldı: +{{points}} puan.': 'Contado: +{{points}} puntos.',
-  'Sağ üstteki adına gel, menüden Avatarım’ı seç. Yaptığın değişiklik odalarda da görünür.':
-    'Pasa el ratón por tu nombre arriba a la derecha y elige Mi avatar en el menú. Tus cambios también se ven en las salas.',
-  'Sağ üstteki adına gelip menüden Görünüm’ü seç ya da Ayarlar’daki Tema satırını kullan.':
-    'Pasa el ratón por tu nombre arriba a la derecha y elige Apariencia en el menú, o usa la fila Tema en Ajustes.',
   'Seans bitti.': 'Sesión terminada.',
   'Sekme arka plandayken otomatik Uzakta': 'Ausente automático con la pestaña en segundo plano',
   'Sembol (!, ?, * gibi)': 'Símbolo (como !, ?, *)',
