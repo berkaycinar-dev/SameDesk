@@ -42,17 +42,17 @@ const ACTIVITIES = [
 ]
 // Ortak renkleri kullanan takılı öğeler (avatars/model.js ile aynı kural). Boşsa o renk alanı gizlenir.
 const ACC_PHONES = ['gaming', 'cat', 'retro', 'neck']
-const ACC_NECK = { get scarf() { return t('atkı') }, bowtie: 'papyon', tie: 'kravat' }
+const ACC_NECK = { get scarf() { return t('atkı') }, get bowtie() { return t('papyon') }, get tie() { return t('kravat') } }
 const accessoryColorUsers = (a) =>
   [ACC_PHONES.includes(a.headphones) && t('kulaklık'), a.glasses === 'neon' && t('neon gözlük'), ACC_NECK[a.neck], a.wrist === 'watch' && t('saat kayışı'), a.footwear === 'lightup' && t('ayakkabı ışığı')].filter(Boolean)
 const metalUsersOf = (a) =>
   [
     a.hat === 'crown' && t('taç'),
-    a.glasses === 'monocle' && 'monokl',
+    a.glasses === 'monocle' && t('monokl'),
     a.earrings !== 'none' && !EAR_COVERING.includes(a.hairStyle) && !OVER_HEAD.includes(a.headphones) && t('küpe'),
-    a.neck === 'necklace' && 'kolye',
+    a.neck === 'necklace' && t('kolye'),
     a.wrist === 'watch' && t('saat kasası'),
-    a.wrist === 'bracelet' && 'bileklik',
+    a.wrist === 'bracelet' && t('bileklik'),
   ].filter(Boolean)
 // Menü satırı notları (yeni olanlar): odada küçük görünen seçenek, ana renkle aynı ikinci renk
 const NOTE_COPY = {
@@ -72,8 +72,6 @@ const HISTORY_LIMIT = 50
 // Zar: önizleme bu aralıklarla (ms, giderek yavaşlar) rastgele görünümlerden geçer; sonuncusu kalır.
 const ROLL_STEPS = [55, 60, 70, 85, 105, 135, 170]
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-// Kombin 1'e, 2'ye, 3'e
-const SUFFIX = ["'e", "'ye", "'e"]
 const sameLook = (a, b) => JSON.stringify({ ...a, name: '' }) === JSON.stringify({ ...b, name: '' })
 
 // Seçenek görselleri: scripts/render-avatar-thumbs.mjs ile avatar modelinden bir kez üretilir
@@ -92,25 +90,22 @@ function OptionThumb({ src }) {
   )
 }
 
-// Kombin 1'in, 2'nin, 3'ün
-const OF = ["'in", "'nin", "'ün"]
-// Kombin 1'i, 2'yi, 3'ü
-const ACC = ["'i", "'yi", "'ü"]
+// Kombin metinleri "Eylem: Kombin N" kalıbında: sayıya ek gelmez, her dilde aynı yapı.
 // Bildirim süreleri (ms): üstüne yazınca ya da boşaltınca "Geri al" 5 sn durur; fare ya da odak üstündeyken süre işlemez.
 const NOTICE_MS = { saved: 2000, same: 2000, worn: 2000, overwrote: 5000, cleared: 5000, restored: 2000, error: 6000 }
 const UNDOABLE = ['overwrote', 'cleared']
 const noticeText = ({ kind, slot }) =>
   ({
-    saved: t('Kombin {{v}}{{v2}} kaydedildi', { v: slot + 1, v2: SUFFIX[slot] }),
+    saved: t('Kaydedildi: Kombin {{v}}', { v: slot + 1 }),
     same: t('Kombin {{v}} zaten bu görünüm', { v: slot + 1 }),
     worn: t('Kombin {{v}} giyildi', { v: slot + 1 }),
-    overwrote: t('Kombin {{v}}{{v2}} üstüne yazıldı', { v: slot + 1, v2: OF[slot] }),
+    overwrote: t('Üstüne yazıldı: Kombin {{v}}', { v: slot + 1 }),
     cleared: t('Kombin {{v}} boşaltıldı', { v: slot + 1 }),
     restored: t('Kombin {{v}} eski hâline döndü', { v: slot + 1 }),
     error: t('Kaydedilemedi: tarayıcı depolaması dolu ya da kapalı. Kombin yalnızca bu oturumda duracak.'),
   })[kind]
 const WARDROBE_COPY = {
-  clear: (i) => t('Kombin {{v}}{{v2}} boşalt', { v: i + 1, v2: ACC[i] }),
+  clear: (i) => t('Boşalt: Kombin {{v}}', { v: i + 1 }),
   get clearTitle() { return t('Bu yuvayı boşalt (5 sn geri alınabilir)') },
 }
 
@@ -236,7 +231,7 @@ function Wardrobe({ avatar, onLoad, locked }) {
                 className="wardrobe__save"
                 data-done={justSaved === i || undefined}
                 onClick={() => save(i)}
-                aria-label={p ? t('Kombin {{v}}{{v2}} üstüne yaz', { v: i + 1, v2: OF[i] }) : t('Kombin {{v}}{{v2}} kaydet', { v: i + 1, v2: SUFFIX[i] })}
+                aria-label={p ? t('Üstüne yaz: Kombin {{v}}', { v: i + 1 }) : t('Kaydet: Kombin {{v}}', { v: i + 1 })}
                 title={p ? t('Şu anki görünümü bunun üstüne yaz (5 sn geri alınabilir)') : t('Şu anki görünümü buraya kaydet')}
               >
                 <Icon name={justSaved === i ? 'check' : 'save'} size={18} />

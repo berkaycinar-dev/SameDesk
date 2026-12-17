@@ -4679,6 +4679,12 @@ p.account__saved {
   position: relative;
 }
 
+.quick-join__reason {
+  display: block;
+  max-width: 260px;
+  margin-top: 6px;
+}
+
 .quick-join__status:empty {
   display: none;
 }
@@ -8277,7 +8283,8 @@ p.room-settings__empty {
 
 /* dolu oda: Gir pasif, nedeni adın altında */
 .lobby-recent__full,
-.home__room-full {
+.home__room-full,
+.quick-join__reason {
   color: var(--muted);
   font-size: var(--text-meta);
 }

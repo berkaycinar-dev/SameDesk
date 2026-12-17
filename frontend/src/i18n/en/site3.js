@@ -320,4 +320,12 @@ export default {
   'Tek tuşlu kısayollar': 'Single-key shortcuts',
   'Kapalıyken F, U, 1-3, ? ve / tuşları bir şey yapmaz (sesle komut ya da yanlışlıkla basma için). Boşluk, Esc ve Ctrl’li kısayollar çalışır.': 'When off, F, U, 1-3, ? and / do nothing (for voice control or accidental presses). Space, Esc and Ctrl shortcuts keep working.',
   'Koyu mod': 'Dark mode',
+  'Sunucu zamanında yanıt vermedi. Biraz sonra tekrar dene.': 'The server didn\'t answer in time. Try again in a moment.',
+  'İnternet bağlantısı yok. Bağlantı gelince tekrar dene.': 'No internet connection. Try again once you are back online.',
+  'İnternet bağlantısı yok. Bağlantı gelince odalar kendiliğinden güncellenir.': 'No internet connection. Rooms will update on their own once you are back online.',
+  'Girilebilecek oda yok: açık odalar dolu ya da zaten içindesin.': 'No room to join: open rooms are full or you\'re already inside.',
+  'İndirme başladı; dosya tarayıcının indirilenler klasöründe.': 'Download started; the file is in your browser\'s downloads.',
+  '{{mode}}: {{state}}, {{clock}}. {{room}} odasına dön': '{{mode}}: {{state}}, {{clock}}. Back to {{room}}',
+  '{{label}} sesi duraklatıldı. Başlatmak için dokun': '{{label}} sound is paused. Tap to start',
+  'Başlatmak için dokun': 'Tap to start',
 }

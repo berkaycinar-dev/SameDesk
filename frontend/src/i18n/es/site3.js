@@ -367,4 +367,12 @@ export default {
   'Tek tuşlu kısayollar': 'Atajos de una tecla',
   'Kapalıyken F, U, 1-3, ? ve / tuşları bir şey yapmaz (sesle komut ya da yanlışlıkla basma için). Boşluk, Esc ve Ctrl’li kısayollar çalışır.': 'Desactivados, F, U, 1-3, ? y / no hacen nada (para control por voz o pulsaciones accidentales). Espacio, Esc y los atajos con Ctrl siguen funcionando.',
   'Koyu mod': 'Modo oscuro',
+  'Sunucu zamanında yanıt vermedi. Biraz sonra tekrar dene.': 'El servidor no respondió a tiempo. Inténtalo de nuevo en un momento.',
+  'İnternet bağlantısı yok. Bağlantı gelince tekrar dene.': 'No hay conexión a internet. Inténtalo de nuevo cuando vuelva la conexión.',
+  'İnternet bağlantısı yok. Bağlantı gelince odalar kendiliğinden güncellenir.': 'No hay conexión a internet. Las salas se actualizarán solas cuando vuelva la conexión.',
+  'Girilebilecek oda yok: açık odalar dolu ya da zaten içindesin.': 'No hay sala disponible: las salas abiertas están llenas o ya estás dentro.',
+  'İndirme başladı; dosya tarayıcının indirilenler klasöründe.': 'Descarga iniciada; el archivo está en las descargas de tu navegador.',
+  '{{mode}}: {{state}}, {{clock}}. {{room}} odasına dön': '{{mode}}: {{state}}, {{clock}}. Volver a {{room}}',
+  '{{label}} sesi duraklatıldı. Başlatmak için dokun': 'El sonido {{label}} está en pausa. Toca para empezar',
+  'Başlatmak için dokun': 'Toca para empezar',
 }

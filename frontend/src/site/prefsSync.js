@@ -35,7 +35,10 @@ const JSON_KEYS = { presets: 'samedesk.avatar.presets' }
 // kullanıcı başına tutulanlar (aynı tarayıcıda başka hesap karışmasın): odam ve lobide sabitlenen odalar ([oda id])
 const PER_USER = { myRoom: 'samedesk.myroom.', favorites: 'samedesk.favoriteRooms.' }
 export const PREF_NAMES = [...Object.keys(SIMPLE), ...Object.keys(JSON_KEYS), ...Object.keys(PER_USER)]
-export const DIRTY_KEY = 'samedesk.prefsDirty'
+// Gönderilmemiş adlar da kullanıcı başına: ortak tarayıcıda bir hesabın bekleyen değişikliği başka hesabın belgesine gitmez.
+export const dirtyKey = (username) => `samedesk.prefsDirty.${username}`
+// Eski, kullanıcıya bağlı olmayan anahtar: kimin olduğu bilinemez, başka hesaba aktarılmaz; yalnızca silinir.
+export const LEGACY_DIRTY_KEY = 'samedesk.prefsDirty'
 
 /** Sabitlenen odaların localStorage anahtarı (roomStore.js okur, yazar). */
 export const favoritesKey = (username) => PER_USER.favorites + username
@@ -89,18 +92,23 @@ export function writeLocal(storage, user, doc, only = PREF_NAMES) {
   return changed
 }
 
-function readDirty(storage) {
+function readDirty(storage, user) {
   try {
-    const list = JSON.parse(storage.getItem(DIRTY_KEY) ?? '[]')
+    storage.removeItem(LEGACY_DIRTY_KEY)
+  } catch {
+    /* depolama kapalı */
+  }
+  try {
+    const list = JSON.parse(storage.getItem(dirtyKey(user.username)) ?? '[]')
     return new Set(Array.isArray(list) ? list.filter((n) => PREF_NAMES.includes(n)) : [])
   } catch {
     return new Set()
   }
 }
-function writeDirty(storage, set) {
+function writeDirty(storage, user, set) {
   try {
-    if (set.size) storage.setItem(DIRTY_KEY, JSON.stringify([...set]))
-    else storage.removeItem(DIRTY_KEY)
+    if (set.size) storage.setItem(dirtyKey(user.username), JSON.stringify([...set]))
+    else storage.removeItem(dirtyKey(user.username))
   } catch {
     /* depolama kapalı */
   }
@@ -111,7 +119,7 @@ function writeDirty(storage, set) {
  * (test). Dönen nesne: start() (girişte bir kez), markDirty(name), flush(), stop().
  */
 export function createPrefsSync({ storage, user, getPrefs, putPrefs, delay = 1000, retryDelay = 15000, setTimer = setTimeout, clearTimer = clearTimeout }) {
-  const dirty = readDirty(storage)
+  const dirty = readDirty(storage, user)
   let timer = null
   let stopped = false
   let flushing = null
@@ -141,7 +149,7 @@ export function createPrefsSync({ storage, user, getPrefs, putPrefs, delay = 100
         const saved = await putPrefs(doc)
         version = saved?.updatedAt ?? null
         for (const name of names) dirty.delete(name)
-        writeDirty(storage, dirty)
+        writeDirty(storage, user, dirty)
       } catch {
         schedule(retryDelay) // ağ ya da sunucu uyuyor: adlar dirty kalır, sonra yeniden denenir
       } finally {
@@ -154,7 +162,7 @@ export function createPrefsSync({ storage, user, getPrefs, putPrefs, delay = 100
   function markDirty(name) {
     if (!PREF_NAMES.includes(name)) return
     dirty.add(name)
-    writeDirty(storage, dirty)
+    writeDirty(storage, user, dirty)
     schedule(delay)
   }
 
@@ -169,7 +177,7 @@ export function createPrefsSync({ storage, user, getPrefs, putPrefs, delay = 100
       // sunucuda boş: yereldekiler bir kez yüklenir
       const names = Object.keys(local)
       for (const n of names) dirty.add(n)
-      writeDirty(storage, dirty)
+      writeDirty(storage, user, dirty)
       if (names.length) await flush()
       return { changed: [], uploaded: names.length > 0 }
     }
@@ -178,7 +186,7 @@ export function createPrefsSync({ storage, user, getPrefs, putPrefs, delay = 100
     // sunucuda olmayan ama yerelde olan ad (sonradan eklenen tercih) yüklenir
     for (const n of Object.keys(local)) if (!(n in doc)) dirty.add(n)
     if (dirty.size) {
-      writeDirty(storage, dirty)
+      writeDirty(storage, user, dirty)
       schedule(delay)
     }
     return { changed, uploaded: false }

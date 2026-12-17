@@ -3,7 +3,7 @@ import RoomShot from './RoomShot'
 import { PortraitShot } from './PersonCard'
 import NavLink from './NavLink'
 import { LanguagePicker } from './LanguagePicker'
-import { t } from '../i18n/index.js'
+import { t, upper } from '../i18n/index.js'
 
 // Sitenin çerçevesi: marka, üst menü, açık/koyu mod düğmesi ve alt bilgi.
 
@@ -228,7 +228,7 @@ const initials = (name) =>
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
-    .map((w) => w[0].toLocaleUpperCase('tr'))
+    .map((w) => upper(w[0]))
     .join('')
 
 // Header yüksekliği --header-h değişkenine yazılır; oda sahnesi kalan alanı bununla hesaplar.
@@ -298,7 +298,11 @@ const NavIcon = ({ id, size = 18 }) => (
 
 const TIMER_COPY = {
   state: (tm) => (tm.running ? (tm.phase === 'break' ? t('Molada') : t('Odakta')) : tm.fresh ? t('Sayaç hazır') : t('Duraklatıldı')),
-  open: (tm, state) => t('{{mode}}: {{state}}, {{clock}}. Odam\'ı aç', { mode: tm.mode, state, clock: tm.clock }),
+  // hedef ortak odaysa (timer.room) o odaya dönülür, değilse Odam açılır
+  open: (tm, state) =>
+    tm.room
+      ? t('{{mode}}: {{state}}, {{clock}}. {{room}} odasına dön', { mode: tm.mode, state, clock: tm.clock, room: tm.room })
+      : t('{{mode}}: {{state}}, {{clock}}. Odam\'ı aç', { mode: tm.mode, state, clock: tm.clock }),
   get pause() { return t('Sayacı duraklat') },
   get start() { return t('Sayacı başlat') },
 }

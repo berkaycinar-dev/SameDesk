@@ -231,7 +231,7 @@ export function LoginPage({ onDone, onGo }) {
         </button>
       </form>
       <GoogleAuthButton onLegal={setLegal} />
-      <LegalDialog kind={legal} onClose={() => setLegal(null)} onAccept={() => {}} />
+      <LegalDialog kind={legal} onClose={() => setLegal(null)} />
       <p className="auth__switch">
         {t('SameDesk’te yeni misin?')}{' '}
         <NavLink to="kayit" onGo={onGo} className="link-btn link-btn--strong">

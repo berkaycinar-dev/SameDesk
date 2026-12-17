@@ -255,6 +255,8 @@ const QUICK_COPY = {
   get other() { return t('Başka oda') },
   get cancel() { return t('Vazgeç') },
   announce: (name) => t('Seni bu odaya götürüyoruz: {{name}}. Vazgeçmek için Esc.', { name }),
+  get noRooms() { return t('Şu an açık oda yok.') },
+  get noFree() { return t('Girilebilecek oda yok: açık odalar dolu ya da zaten içindesin.') },
 }
 const RECEIPT_COPY = {
   get title() { return t('Odadan çıktın') },
@@ -278,7 +280,8 @@ const QUICK_MS = 1600
 // Hızlı katılım: rastgele seçilen oda girmeden önce söylenir; süre dolunca girilir. Başka oda seçilebilir
 // ya da vazgeçilebilir (Esc de vazgeçer). Şerit kalan süreyi gösterir; "hareketi azalt"ta şerit durur,
 // süre aynı kalır.
-function QuickJoin({ rooms, onEnter }) {
+// rooms: girilebilecek odalar (dolu ve zaten içinde olunan oda ayıklanmış); boşsa düğme pasif, nedeni altında.
+function QuickJoin({ rooms, reason, onEnter }) {
   const [room, setRoom] = useState(null)
   const timer = useRef(0)
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -295,10 +298,15 @@ function QuickJoin({ rooms, onEnter }) {
   }
   return (
     <div className="quick-join" onKeyDown={(e) => e.key === 'Escape' && room && cancel()}>
-      <button type="button" className="site-btn site-btn--lg" onClick={room ? enterNow : pick} disabled={!rooms.length} aria-label={room ? QUICK_COPY.nowLabel(room.name) : undefined}>
+      <button type="button" className="site-btn site-btn--lg" onClick={room ? enterNow : pick} disabled={!rooms.length} aria-label={room ? QUICK_COPY.nowLabel(room.name) : undefined} aria-describedby={!rooms.length ? 'quickJoinReason' : undefined}>
         <BoltIcon />
         {room ? QUICK_COPY.now : QUICK_COPY.idle}
       </button>
+      {!rooms.length && (
+        <span id="quickJoinReason" className="quick-join__reason">
+          {reason}
+        </span>
+      )}
       <span className="sr-only" role="status">
         {room ? QUICK_COPY.announce(room.name) : ''}
       </span>
@@ -889,6 +897,8 @@ export default function LobbyPage({ rooms, joined, username, waking = false, cur
     searchRef.current?.focus()
   }
   const openRoom = (room) => (isLocked(room) ? setAsking(room) : onEnter(room))
+  // hızlı gir dolu odaya ya da zaten içinde olduğun odaya götürmez
+  const quickRooms = open.filter((r) => !isRoomFull(r) && r.id !== current?.id)
 
   return (
     <>
@@ -916,7 +926,7 @@ export default function LobbyPage({ rooms, joined, username, waking = false, cur
           <h1 id="lobiBaslik">{LOBBY_COPY.title}</h1>
         </div>
         <div className="lobby-head__actions">
-          <QuickJoin rooms={open} onEnter={onEnter} />
+          <QuickJoin rooms={quickRooms} reason={open.length ? QUICK_COPY.noFree : QUICK_COPY.noRooms} onEnter={onEnter} />
           <button type="button" className="site-btn site-btn--lg" onClick={onCreate}>
             <PlusIcon />
             {t('Oda oluştur')}

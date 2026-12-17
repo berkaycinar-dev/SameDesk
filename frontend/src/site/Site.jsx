@@ -1,5 +1,5 @@
-import { Suspense, lazy, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { SIGNED_OUT_EVENT, api, errorText, isWakingText, readSession, serverWaking, wakeServer } from './api'
+import { Suspense, lazy, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { SIGNED_OUT_EVENT, api, errorText, isOffline, isOfflineText, isWakingText, readSession, serverWaking, wakeServer } from './api'
 import { mergeFocusHistory } from './profileStats'
 import { currentUser, logout, refreshUser } from './auth'
 import SettingsPage from './SettingsPage'
@@ -236,6 +236,18 @@ const POINTS_NOTE_MS = 4000
 // Listede önbellekten oda varsa söylenir; yoksa Lobi iskelet kart gösterir.
 const WAKING_NOTE = tk('Sunucu uyanıyor, odalar birazdan güncellenecek. Bu 1-2 dakika sürebilir; listede son gördüğün odalar var.')
 const WAKING_NOTE_EMPTY = tk('Sunucu uyanıyor, odalar birazdan gelecek. Bu 1-2 dakika sürebilir.')
+const OFFLINE_NOTE = tk('İnternet bağlantısı yok. Bağlantı gelince odalar kendiliğinden güncellenir.')
+
+// Tarayıcının çevrimiçi durumu (online / offline olayları). Çevrimdışıyken uyanma yoklaması durur, şerit bunu söyler.
+const subscribeOnline = (fn) => {
+  window.addEventListener('online', fn)
+  window.addEventListener('offline', fn)
+  return () => {
+    window.removeEventListener('online', fn)
+    window.removeEventListener('offline', fn)
+  }
+}
+const useOnline = () => useSyncExternalStore(subscribeOnline, () => !isOffline())
 
 export default function Site() {
   // dil değişince bütün site yeni dille yeniden çizilir (yazılar çizim anında çevrilir)
@@ -251,6 +263,7 @@ export default function Site() {
   const roomsSynced = useRef(false)
   // Sunucu uyanırken liste tekrar tekrar istenir; bu sürede Lobi'de not görünür.
   const [waking, setWaking] = useState(false)
+  const online = useOnline()
   // Sunucu hatası gibi kısa bildirimler (sayfanın üstünde, kapatılabilir).
   const [notice, setNotice] = useState(null)
   // kısa bildirim: metin ve tür (Notice: info | warn | error | success); varsayılan hata. id her bildirimde artar:
@@ -380,13 +393,17 @@ export default function Site() {
 
   const userId = user?.id
   // Site açılır açılmaz uyuyan sunucu uyandırılır; kullanıcı Lobi'ye gelene kadar büyük ihtimalle uyanmış olur.
-  useEffect(() => wakeServer(), [])
+  // Bağlantı geri gelince de (çevrimdışıyken uyandırma isteği gidemez).
+  useEffect(() => {
+    if (online) wakeServer()
+  }, [online])
 
   // Oda listesi sunucudan: girişte, açılışta ve Lobi / Sayfam / Ana sayfaya her gelişte tazelenir.
   // Sunucu uyuyorsa (ulaşılamadı, 502/503/504) uyanana kadar aralıkla tekrar denenir.
   const listsRooms = Boolean(user) && (page === 'lobi' || page === 'sayfam' || page === 'oda' || page === 'anasayfa')
   useEffect(() => {
-    if (!listsRooms || !userId) return undefined
+    // çevrimdışı: yoklama durur, son liste görünür; bağlantı gelince etki yeniden başlar
+    if (!listsRooms || !userId || !online) return undefined
     let stale = false
     let retry
     const started = Date.now()
@@ -401,6 +418,8 @@ export default function Site() {
         .catch((e) => {
           // oturum bu isteğin yenilemesinde bittiyse liste hatası söylenmez: neden zaten oturum notunda
           if (stale || !readSession()) return
+          // bağlantı bu istek sürerken koptu: şerit söyler, online olayı yeniden yükler
+          if (e.code === 'OFFLINE') return setWaking(false)
           if (serverWaking(e) && Date.now() - started < WAKE_WAIT_MS) {
             setWaking(true)
             retry = setTimeout(load, WAKE_RETRY_MS)
@@ -414,7 +433,7 @@ export default function Site() {
       stale = true
       clearTimeout(retry)
     }
-  }, [listsRooms, page, userId])
+  }, [listsRooms, page, userId, online])
 
   // Sunucudan gelen liste ve sonraki değişiklikler bu tarayıcıya yazılır (sunucu uyurken gösterilir).
   useEffect(() => {
@@ -500,7 +519,7 @@ export default function Site() {
   const inRoomId = user && current ? current.id : null
   // Odada değilken kişisel sayaçla geçen odak sunucuya yazılır (Y10): profil geçmişine, seriye ve hedefe girer.
   useSoloFocusReport({ active: Boolean(user) && !inRoomId && focusingNow(timer, stopwatch), mode: timerMode })
-  const showWaking = waking && (page === 'lobi' || page === 'sayfam')
+  const showWaking = online && waking && (page === 'lobi' || page === 'sayfam')
   const shownRoom = current && (!current.commitBonus || admittedId === current.id) ? current : null
   // Adres başka bir odayı gösteriyorsa (girilene kadar) içinde olduğun oda gösterilmez. /oda (kimliksiz)
   // içinde olduğun odayı açar.
@@ -952,6 +971,8 @@ export default function Site() {
     } catch (e) {
       // oturum bitti: giriş sayfası açılır, adres girişten sonrası için saklanır
       if (!alive() || !readSession()) return
+      // çevrimdışı: adres bekler, bağlantı gelince etki yeniden açar
+      if (e.code === 'OFFLINE') return
       if (serverWaking(e) && again()) {
         say(errorText(e))
         return
@@ -964,7 +985,7 @@ export default function Site() {
   // Oda listeye eklenince (giriş sürerken) etki yeniden başlamasın diye tek koşul: açılacak oda var mı.
   const urlRoomPending = Boolean(urlRoomId) && urlRoom?.id !== urlRoomId && (urlRoomId !== currentId || !rooms.some((r) => r.id === urlRoomId))
   useEffect(() => {
-    if (!userId || !urlRoomPending) return undefined
+    if (!userId || !urlRoomPending || !online) return undefined
     let stale = false
     let retry
     const started = Date.now()
@@ -979,7 +1000,7 @@ export default function Site() {
       stale = true
       clearTimeout(retry)
     }
-  }, [userId, urlRoomId, urlRoomPending])
+  }, [userId, urlRoomId, urlRoomPending, online])
   // Oda silme (sahip) ya da davetli odadan ayrılma (üye): listeden ve geçmişten çıkar. Hata metni ya da null.
   const forgetRoom = (roomId) => {
     setRooms((list) => list.filter((r) => r.id !== roomId))
@@ -1238,6 +1259,8 @@ export default function Site() {
       progress: pomodoro && !timer.fresh && timer.total > 0 ? 1 - timer.remaining / timer.total : null,
       toggle: st.toggle,
       to: timerTo,
+      // ortak oda hedefse adı (erişilebilir ad "… odasına dön" der)
+      room: timerHome.room?.name ?? null,
       theme: timerHome.room ? timerHome.room.theme : loadMyRoom(user).theme,
       ghost: Boolean(roomPage),
     }
@@ -1275,7 +1298,12 @@ export default function Site() {
             {SESSION_COPY.ended}
           </Notice>
         )}
-        {notice && !(showWaking && isWakingText(notice.text)) && (
+        {!online && (
+          <Notice className="notice--page" kind="warn">
+            {t(OFFLINE_NOTE)}
+          </Notice>
+        )}
+        {notice && !(showWaking && isWakingText(notice.text)) && !(!online && isOfflineText(notice.text)) && (
           <Notice key={notice.id} className="notice--page" kind={isWakingText(notice.text) ? 'info' : notice.kind} busy={isWakingText(notice.text)} autoHide={NOTICE_AUTO_MS} onClose={() => setNotice(null)}>
             {notice.text}
           </Notice>

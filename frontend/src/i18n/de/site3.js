@@ -343,4 +343,12 @@ export default {
   'Tek tuşlu kısayollar': 'Tastenkürzel mit einer Taste',
   'Kapalıyken F, U, 1-3, ? ve / tuşları bir şey yapmaz (sesle komut ya da yanlışlıkla basma için). Boşluk, Esc ve Ctrl’li kısayollar çalışır.': 'Wenn aus, bewirken F, U, 1-3, ? und / nichts (für Sprachsteuerung oder versehentliches Drücken). Leertaste, Esc und Strg-Kürzel funktionieren weiter.',
   'Koyu mod': 'Dunkler Modus',
+  'Sunucu zamanında yanıt vermedi. Biraz sonra tekrar dene.': 'Der Server hat nicht rechtzeitig geantwortet. Versuch es gleich noch einmal.',
+  'İnternet bağlantısı yok. Bağlantı gelince tekrar dene.': 'Keine Internetverbindung. Versuch es erneut, sobald du wieder online bist.',
+  'İnternet bağlantısı yok. Bağlantı gelince odalar kendiliğinden güncellenir.': 'Keine Internetverbindung. Die Räume aktualisieren sich von selbst, sobald du wieder online bist.',
+  'Girilebilecek oda yok: açık odalar dolu ya da zaten içindesin.': 'Kein Raum frei: Die offenen Räume sind voll oder du bist schon drin.',
+  'İndirme başladı; dosya tarayıcının indirilenler klasöründe.': 'Download gestartet; die Datei liegt in den Downloads deines Browsers.',
+  '{{mode}}: {{state}}, {{clock}}. {{room}} odasına dön': '{{mode}}: {{state}}, {{clock}}. Zurück zu {{room}}',
+  '{{label}} sesi duraklatıldı. Başlatmak için dokun': '{{label}} ist pausiert. Zum Starten tippen',
+  'Başlatmak için dokun': 'Zum Starten tippen',
 }
