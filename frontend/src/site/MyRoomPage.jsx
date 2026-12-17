@@ -41,7 +41,7 @@ const PRESENCE = { IDLE: 'idle', FOCUS: 'focus', BREAK: 'break', AWAY: 'away' }
 
 /** Sunucuda şu an bu odada olanlar (kendin hariç), kendi koltuğun ve listeyi hemen tazeleme:
  * { mates, mySeat, reload, loaded, stale, offline }. loaded: liste en az bir kez geldi; stale: son okumalar art arda
- * başarısız (gösterilen liste eski olabilir); offline: canlı kanal koptu, liste REST yedeğinden geliyor. mates: [{ id, name, avatar, seat, joinedAt, presence: { status, spot, slot,
+ * başarısız (gösterilen liste eski olabilir); offline: canlı kanal koptu, liste REST yedeğinden geliyor. mates: [{ id, name, username, avatar, seat, joinedAt, presence: { status, spot, slot,
  * since } }] ya da yüklenene kadar []. seat / mySeat: sunucunun verdiği koltuk numarası (herkeste aynı),
  * bilinmiyorsa null. joinedAt / since: ms (sunucunun startedAt / statusSince değeri), okunamazsa null. */
 function useLiveMates(roomId, meId, onGone, { subscribe, listenResync } = {}) {
@@ -135,6 +135,7 @@ function useLiveMates(roomId, meId, onGone, { subscribe, listenResync } = {}) {
         .map((m) => ({
           id: m.userId,
           name: m.displayName || m.username,
+          username: m.username,
           workingOn: m.workingOn ?? null,
           avatar: m.avatar ?? null,
           seat: Number.isInteger(m.seat) ? m.seat : null,
@@ -824,6 +825,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
       occupants.map((o) => ({
         id: o.id,
         name: o.me ? t('Sen') : o.name,
+        username: o.username ?? null,
         me: !!o.me,
         avatar: o.avatar,
         // gerçek kişilerin durumu sunucudan (Masada: shown 'idle')
@@ -1197,7 +1199,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
                 </button>
                 <a
                   className="icon-btn people__profile"
-                  href={p.me ? '/profil' : `/profil/${encodeURIComponent(p.name)}`}
+                  href={p.me ? '/profil' : `/profil/${encodeURIComponent(p.username || p.name)}`}
                   target="_blank"
                   rel="noopener"
                   aria-label={p.me ? PEOPLE_COPY.myProfile : PEOPLE_COPY.profile(p.name)}

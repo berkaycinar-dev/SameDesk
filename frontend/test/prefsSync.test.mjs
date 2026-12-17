@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { DIRTY_KEY, createPrefsSync, readLocal, writeLocal } from '../src/site/prefsSync.js'
+import { LEGACY_DIRTY_KEY, createPrefsSync, dirtyKey, readLocal, writeLocal } from '../src/site/prefsSync.js'
 
 const user = { username: 'ada_l' }
 const memory = (init = {}) => {
@@ -48,7 +48,7 @@ test('first login with an empty server uploads what the browser had, once', asyn
   assert.equal(res.uploaded, true)
   assert.deepEqual(server.puts.length, 1)
   assert.deepEqual(server.doc, { v: 1, lang: 'de', mode: 'dark', myRoom: { theme: 'library' } })
-  assert.equal(st.getItem(DIRTY_KEY), null)
+  assert.equal(st.getItem(dirtyKey('ada_l')), null)
 })
 
 test('an empty server and an empty browser upload nothing', async () => {
@@ -139,7 +139,7 @@ test('a failed PUT keeps the names pending and retries; pending names survive a 
   assert.equal(st.getItem('samedesk.lang'), 'de')
   await tm2.advance(1000)
   assert.equal(server.doc.lang, 'de')
-  assert.equal(st.getItem(DIRTY_KEY), null)
+  assert.equal(st.getItem(dirtyKey('ada_l')), null)
 })
 
 test('writeLocal ignores wrong types and unchanged values', () => {
@@ -175,4 +175,28 @@ test('pinned lobby rooms travel per user; the server wins on sign-in', async () 
   assert.equal(st.getItem('samedesk.favoriteRooms.ada_l'), '["r9"]')
   // başka hesabın listesine dokunulmaz
   assert.equal(st.getItem('samedesk.favoriteRooms.baska'), '["x"]')
+})
+
+test('pending names are kept per user: one account\'s unsent change never reaches another account', async () => {
+  // ada_l bir değişikliği gönderemeden çıktı; aynı tarayıcıda bob giriyor
+  const st = memory({ 'samedesk.lang': 'de', [dirtyKey('ada_l')]: '["lang"]' })
+  const server = fakeServer({ v: 1, lang: 'fr' }, 't0')
+  const bob = createPrefsSync({ storage: st, user: { username: 'bob' }, getPrefs: server.getPrefs, putPrefs: server.putPrefs, setTimer: () => null, clearTimer: () => {} })
+  const res = await bob.start()
+  // bob'un sunucusu kazanır, ada_l'nin bekleyeni gönderilmez ve ada_l için durur
+  assert.deepEqual(res.changed, ['lang'])
+  assert.equal(server.puts.length, 0)
+  assert.equal(st.getItem('samedesk.lang'), 'fr')
+  assert.equal(st.getItem(dirtyKey('ada_l')), '["lang"]')
+  assert.equal(st.getItem(dirtyKey('bob')), null)
+})
+
+test('the old shared pending key is removed, not handed to whoever signs in next', async () => {
+  const st = memory({ 'samedesk.lang': 'de', [LEGACY_DIRTY_KEY]: '["lang"]' })
+  const server = fakeServer({ v: 1, lang: 'fr' }, 't0')
+  const { sync } = make(st, server)
+  await sync.start()
+  assert.equal(st.getItem(LEGACY_DIRTY_KEY), null)
+  assert.equal(server.puts.length, 0)
+  assert.equal(st.getItem('samedesk.lang'), 'fr')
 })

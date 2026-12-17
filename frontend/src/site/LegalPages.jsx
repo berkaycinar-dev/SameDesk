@@ -67,7 +67,7 @@ export function LegalPage({ kind, onGo }) {
 }
 
 // Kayıt formunun üstünde açılan pencere: form kapanmaz, yazılanlar kaybolmaz. Esc ya da Kapat ile
-// kapanır; "Okudum, kabul ediyorum" onay kutusunu da işaretler.
+// kapanır; onAccept verilirse "Okudum, kabul ediyorum" onay kutusunu da işaretler.
 export function LegalDialog({ kind, onClose, onAccept }) {
   const ref = useRef(null)
 
@@ -99,16 +99,19 @@ export function LegalDialog({ kind, onClose, onAccept }) {
             <button type="button" className="site-btn" onClick={onClose}>
               {t('Kapat')}
             </button>
-            <button
-              type="button"
-              className="site-btn site-btn--primary"
-              onClick={() => {
-                onAccept()
-                onClose()
-              }}
-            >
-              {t('Okudum, kabul ediyorum')}
-            </button>
+            {/* onay yalnızca kayıtta: girişte kabul edilecek bir kutu yok, orada yalnızca Kapat */}
+            {onAccept && (
+              <button
+                type="button"
+                className="site-btn site-btn--primary"
+                onClick={() => {
+                  onAccept()
+                  onClose()
+                }}
+              >
+                {t('Okudum, kabul ediyorum')}
+              </button>
+            )}
           </div>
         </div>
       )}

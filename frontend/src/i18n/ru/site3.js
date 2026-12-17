@@ -387,4 +387,12 @@ export default {
   'Tek tuşlu kısayollar': 'Сочетания из одной клавиши',
   'Kapalıyken F, U, 1-3, ? ve / tuşları bir şey yapmaz (sesle komut ya da yanlışlıkla basma için). Boşluk, Esc ve Ctrl’li kısayollar çalışır.': 'Когда выключено, F, U, 1–3, ? и / ничего не делают (для голосового управления или случайных нажатий). Пробел, Esc и сочетания с Ctrl работают.',
   'Koyu mod': 'Тёмная тема',
+  'Sunucu zamanında yanıt vermedi. Biraz sonra tekrar dene.': 'Сервер не ответил вовремя. Попробуй ещё раз чуть позже.',
+  'İnternet bağlantısı yok. Bağlantı gelince tekrar dene.': 'Нет подключения к интернету. Попробуй снова, когда связь восстановится.',
+  'İnternet bağlantısı yok. Bağlantı gelince odalar kendiliğinden güncellenir.': 'Нет подключения к интернету. Комнаты обновятся сами, когда связь восстановится.',
+  'Girilebilecek oda yok: açık odalar dolu ya da zaten içindesin.': 'Некуда войти: открытые комнаты заполнены или ты уже внутри.',
+  'İndirme başladı; dosya tarayıcının indirilenler klasöründe.': 'Загрузка началась; файл в папке загрузок браузера.',
+  '{{mode}}: {{state}}, {{clock}}. {{room}} odasına dön': '{{mode}}: {{state}}, {{clock}}. Вернуться в {{room}}',
+  '{{label}} sesi duraklatıldı. Başlatmak için dokun': 'Звук «{{label}}» на паузе. Нажми, чтобы запустить',
+  'Başlatmak için dokun': 'Нажми, чтобы запустить',
 }

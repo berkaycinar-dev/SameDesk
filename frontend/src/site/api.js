@@ -9,7 +9,8 @@ const SESSION_KEY = 'samedesk.api-session'
 // Oturum düşünce (yenileme başarısız) Site bunu dinleyip girişe döner.
 export const SIGNED_OUT_EVENT = 'samedesk:signed-out'
 
-/** Sunucu hatası: status 0 = sunucuya ulaşılamadı. code: sözleşmedeki makine kodu (ROOM_FULL...).
+/** Sunucu hatası: status 0 = sunucuya ulaşılamadı (code NETWORK; OFFLINE: cihaz çevrimdışı; TIMEOUT: yanıt
+ * REQUEST_TIMEOUT_MS içinde gelmedi). code: sözleşmedeki makine kodu (ROOM_FULL...).
  * roomId: bazı hatalarda ilgili oda (SESSION_MOVED: şu an içinde olduğun oda), yoksa null.
  * banned: REMOVED_FROM_ROOM'da sahip banladıysa true (yalnız attıysa false).
  * retryAfter: 429'da Retry-After başlığındaki saniye; okunamazsa null. */
@@ -95,11 +96,25 @@ function parseJson(text) {
 const GATEWAY_STATUSES = [502, 503, 504]
 const SERVER_WAKING_TEXT = tk('Sunucu uyanıyor; bu 1-2 dakika sürebilir. Birazdan tekrar dene.')
 const NETWORK_TEXT = tk('Sunucuya ulaşılamadı. İnternetini kontrol et; sunucu uyuyorsa uyanması 1-2 dakika sürebilir.')
+const TIMEOUT_TEXT = tk('Sunucu zamanında yanıt vermedi. Biraz sonra tekrar dene.')
+const OFFLINE_TEXT = tk('İnternet bağlantısı yok. Bağlantı gelince tekrar dene.')
 // Site, uyanma şeridi görünürken bu metinlerle açılmış uyarıyı gizler (aynı şeyi iki kez söylemesin).
-export const isWakingText = (text) => [NETWORK_TEXT, SERVER_WAKING_TEXT].some((k) => text === t(k) || text === k)
+export const isWakingText = (text) => [NETWORK_TEXT, SERVER_WAKING_TEXT, TIMEOUT_TEXT].some((k) => text === t(k) || text === k)
+/** Çevrimdışı hatasının metni: Site, çevrimdışı şeridi görünürken bu metinli uyarıyı gizler. */
+export const isOfflineText = (text) => text === t(OFFLINE_TEXT) || text === OFFLINE_TEXT
+
+/** Tarayıcı çevrimdışı diyor mu (navigator.onLine yoksa çevrimiçi sayılır). */
+export const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false
+
+// Bir isteğin (yanıt gövdesi dahil) en uzun süresi: asılı kalan istek kaydetme düğmelerini süresiz kilitlemesin.
+// Uyuyan sunucu 1-2 dk sürebilir; zaman aşımı da "uyanıyor" sayılır ve yoklama sürer.
+export const REQUEST_TIMEOUT_MS = 30_000
 
 async function send(path, { method = 'GET', body, token, withHeaders = false } = {}) {
   let res
+  let text
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS)
   try {
     res = await fetch(API_URL + path, {
       method,
@@ -109,12 +124,18 @@ async function send(path, { method = 'GET', body, token, withHeaders = false } =
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: ctrl.signal,
     })
+    text = await res.text()
   } catch {
+    if (ctrl.signal.aborted) throw new ApiError(0, 'TIMEOUT', t(TIMEOUT_TEXT))
+    if (isOffline()) throw new ApiError(0, 'OFFLINE', t(OFFLINE_TEXT))
     throw new ApiError(0, 'NETWORK', t(NETWORK_TEXT))
+  } finally {
+    clearTimeout(timer)
   }
   if (res.status === 204) return null
-  const data = parseJson(await res.text())
+  const data = parseJson(text)
   if (!res.ok) {
     // Kodsuz 502/503/504 barındırma servisinden gelir: sunucu uyuyor ya da uyanıyor (bkz. serverWaking). Kodlu 503
     // (ör. MAIL_DISABLED) backend'in kendi cevabıdır.
@@ -190,8 +211,9 @@ export async function api(path, { method = 'GET', body, auth = true, withHeaders
   }
 }
 
-/** Sunucu uyuyor ya da uyanıyor olabilir: ulaşılamadı veya barındırma servisi geçici hata verdi. */
-export const serverWaking = (e) => e instanceof ApiError && (e.status === 0 || (GATEWAY_STATUSES.includes(e.status) && e.code === `HTTP_${e.status}`))
+/** Sunucu uyuyor ya da uyanıyor olabilir: ulaşılamadı veya barındırma servisi geçici hata verdi. Çevrimdışı cihaz
+ * sayılmaz (sorun sunucuda değil; Site yoklamayı bağlantı gelene kadar durdurur). */
+export const serverWaking = (e) => e instanceof ApiError && ((e.status === 0 && e.code !== 'OFFLINE') || (GATEWAY_STATUSES.includes(e.status) && e.code === `HTTP_${e.status}`))
 
 /**
  * Uyuyan sunucuyu erkenden uyandırır (uyanma 1-2 dakika sürer); site açılınca bir kez çağrılır.
@@ -209,6 +231,7 @@ export function wakeServer() {
 // arayüze çıkmaz. Sayfalar kendi bağlamındaki kodları ayrıca eşler (Site.jsx, auth.js, LobbyPage.jsx); bu tablo
 // onların tanımadığı kodlar için.
 export const ERROR_TEXT = {
+  get OFFLINE() { return t(OFFLINE_TEXT) },
   get RATE_LIMITED() { return t('Çok fazla deneme yaptın. Biraz bekleyip tekrar dene.') },
   get VALIDATION_ERROR() { return t('Bazı bilgiler geçersiz. Kontrol edip tekrar dene.') },
   get UNAUTHENTICATED() { return t('Oturumun sona erdi; yeniden giriş yap.') },

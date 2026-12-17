@@ -84,6 +84,8 @@ export default function useRoomPeople({ capacity, seed = 1, me = null, forced = 
     const real = list.map((p, i) => ({
       id: `user-${p.id}`,
       name: p.name,
+      // profil bağlantısı için; name görünen ad olabilir
+      username: p.username ?? null,
       avatar: p.avatar ? sanitizeAvatar({ ...p.avatar, name: p.name }) : randomAvatar(seededRandom(roomSeed(p.id)), p.name),
       seat: seatsOf[i] ?? free(),
       rnd: seededRandom(roomSeed(p.id) * 31),
@@ -161,6 +163,7 @@ export default function useRoomPeople({ capacity, seed = 1, me = null, forced = 
         list.push({
           id: b.id,
           name: b.name,
+          username: b.username,
           avatar: b.avatar,
           seat: b.seat,
           status: forced ?? (idle ? 'focus' : p.status),

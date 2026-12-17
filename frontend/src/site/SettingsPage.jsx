@@ -85,6 +85,7 @@ const SETTINGS_COPY = {
   get downloadBtn() { return t('İndir') },
   get downloadBusy() { return t('Hazırlanıyor…') },
   get downloadFailed() { return t('Verilerin indirilemedi. Tekrar dene.') },
+  get downloadStarted() { return t('İndirme başladı; dosya tarayıcının indirilenler klasöründe.') },
   get deleteTitle() { return t('Hesabı sil') },
   get deleteHint() { return t('Hesabın ve kurduğun odalar kalıcı olarak silinir. Bu geri alınamaz.') },
   get deleteOpen() { return t('Hesabı sil') },
@@ -471,6 +472,9 @@ const HINTS_KEY = 'samedesk.seen-hints' // useFirstVisit ile aynı anahtar
 // tarafında yalnızca kullanıcının kendi içeriği; oturum, jeton ve dönüş adresleri bilerek dışarıda.
 const EXPORT_PREFIXES = ['samedesk.focus-', 'samedesk.avatar', 'samedesk.myroom.', 'samedesk.goals.', 'samedesk.profile']
 
+// indirme onayının ekranda kaldığı süre
+const DOWNLOAD_NOTE_MS = 6000
+
 async function downloadData(user) {
   const server = await exportAccount()
   const data = {}
@@ -489,7 +493,8 @@ async function downloadData(user) {
   a.href = URL.createObjectURL(blob)
   a.download = `samedesk-verilerim-${exportedAt.slice(0, 10)}.json`
   a.click()
-  URL.revokeObjectURL(a.href)
+  // hemen bırakılırsa Safari/Firefox indirmeyi kesebilir; PortraitStudio'daki gibi sonra bırakılır
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
 }
 
 // Bu tarayıcıdaki kişisel kayıtlar (indirilenlerle aynı önekler): hesap silinince ortak bilgisayarda kalmasın.
@@ -613,7 +618,7 @@ function PrivacyCard({ user, onDeleted }) {
     setDownload({ busy: true })
     try {
       await downloadData(user)
-      setDownload({})
+      setDownload({ done: Date.now() })
     } catch (e) {
       setDownload({ error: errorText(e, SETTINGS_COPY.downloadFailed) })
     }
@@ -660,6 +665,11 @@ function PrivacyCard({ user, onDeleted }) {
             {download.busy ? SETTINGS_COPY.downloadBusy : SETTINGS_COPY.downloadBtn}
           </button>
         </Row>
+        {download.done && (
+          <Notice key={download.done} kind="success" autoHide={DOWNLOAD_NOTE_MS} onClose={() => setDownload({})}>
+            {SETTINGS_COPY.downloadStarted}
+          </Notice>
+        )}
         <DeleteAccountRow user={user} onDeleted={onDeleted} />
       </div>
     </section>

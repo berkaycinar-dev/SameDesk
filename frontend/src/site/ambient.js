@@ -19,11 +19,24 @@ let current = null
 let live = []
 const buffers = {}
 
+// Ses bağlamının durumu dışarı verilir: tarayıcı sesi askıya alınca (ilk etkileşimden önce, arka planda, iOS'ta
+// "interrupted") arayüz "Çalıyor" yerine "Başlatmak için dokun" der. useAmbientSuspended dinler.
+const stateSubs = new Set()
+const subscribeState = (fn) => {
+  stateSubs.add(fn)
+  return () => stateSubs.delete(fn)
+}
+const suspended = () => Boolean(ctx) && ctx.state !== 'running'
+export const useAmbientSuspended = () => useSyncExternalStore(subscribeState, suspended, () => false)
+/** Askıdaki sesi sürdürür; bir dokunma ya da tıklamanın içinden çağrılmalı (tarayıcı kuralı). */
+export const resumeAmbient = () => ctx?.resume().catch(() => {})
+
 function audio() {
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext
     if (!AC) return null
     ctx = new AC()
+    ctx.addEventListener('statechange', () => stateSubs.forEach((fn) => fn()))
     master = ctx.createGain()
     master.gain.value = 0.5
     master.connect(ctx.destination)

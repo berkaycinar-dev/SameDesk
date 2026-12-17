@@ -4,7 +4,7 @@ import useRoomPeople from '../avatars/useRoomPeople'
 import { LISTED_THEMES, THEMES } from '../rooms/themes'
 import { sceneLabel } from './access'
 import { loadMyRoom, saveMyRoom } from './myRoom'
-import { SOUNDS, playAmbient, setAmbientVolume, stopAmbient } from './ambient'
+import { SOUNDS, playAmbient, resumeAmbient, setAmbientVolume, stopAmbient, useAmbientSuspended } from './ambient'
 import RoomStage, { FocusModeButton, FocusModeNote, ShortcutHelp } from './RoomStage'
 import { TimerArea, TimerModePicker } from './TimerModePicker'
 import { focusStateOf, stageTimerOf } from './timerMode'
@@ -167,6 +167,8 @@ export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode
 
   const update = (patch) => setSettings((s) => ({ ...s, ...patch }))
   const playing = SOUNDS.find((s) => s.id === settings.sound)
+  // tarayıcı sesi askıya aldıysa "Çalıyor" yanlış olur: dokununca sürer
+  const audioSuspended = useAmbientSuspended()
 
   // Yardım satırları (Atla, odak modu, sahne ipucu) yalnızca ilk ziyarette görünür.
   const hints = useFirstVisit('odam')
@@ -272,9 +274,15 @@ export default function SoloRoomPage({ user, avatar, timer, stopwatch, timerMode
               <span className="volume__value">{Math.round(settings.volume * 100)}</span>
             </div>
             <div className="volume__foot">
-              <span className="site-muted" role="status">
-                {playing ? t('Çalıyor: {{label}}', { label: playing.label }) : t('Ortam sesi kapalı')}
-              </span>
+              {playing && audioSuspended ? (
+                <button type="button" className="site-btn site-btn--small" onClick={resumeAmbient} aria-label={t('{{label}} sesi duraklatıldı. Başlatmak için dokun', { label: playing.label })}>
+                  {t('Başlatmak için dokun')}
+                </button>
+              ) : (
+                <span className="site-muted" role="status">
+                  {playing ? t('Çalıyor: {{label}}', { label: playing.label }) : t('Ortam sesi kapalı')}
+                </span>
+              )}
               <button type="button" className="site-btn site-btn--small" disabled={!playing} onClick={() => update({ sound: null })}>
                 {t('Kapat')}
               </button>
