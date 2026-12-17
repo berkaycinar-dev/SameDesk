@@ -46,7 +46,6 @@ export default {
   '{{name}} zarda değişmez': '{{name}} stays the same when you roll',
   '{{name}} zarda değişsin mi? Kilitle': 'Keep {{name}} when you roll? Lock it',
   'Saç ve yüz': 'Hair and face',
-  'yüz ve saç': 'face and hair',
   Yüz: 'Face',
   Saç: 'Hair',
   // kombinler

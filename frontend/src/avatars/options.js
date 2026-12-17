@@ -396,6 +396,24 @@ export function sanitizeAvatar(input) {
   return resolveConflicts(out)
 }
 
+// Avatar kodu (atölyede "Kodu kopyala" / "Kod yapıştır"): görünüş ve portre JSON olarak; ad yazılmaz (hesabın adı).
+export const avatarCode = (avatar) => JSON.stringify({ ...avatar, name: undefined })
+
+/** Koddan avatar: sanitizeAvatar'dan geçer (adsız). JSON değilse ya da hiçbir avatar alanı yoksa null. */
+export function readAvatarCode(text) {
+  const raw = String(text ?? '').trim()
+  // yapıştırılan dev metin ayrıştırılmaz; gerçek kod ~800 karakter
+  if (!raw || raw.length > 8000) return null
+  let v
+  try {
+    v = JSON.parse(raw)
+  } catch {
+    return null
+  }
+  if (!v || typeof v !== 'object' || Array.isArray(v) || !LOOK_KEYS.some((k) => k in v)) return null
+  return sanitizeAvatar({ ...v, name: undefined })
+}
+
 /**
  * Birbirini dışlayan seçimler: kadın bedende sakal ve bıyık yok; kafa üstü kulaklık yalnızca
  * HEADPHONE_HATS ile; boyundaki kulaklık atkıyla olmaz; kahkül traşlı / saçsız modellerde yok; tek
@@ -500,13 +518,15 @@ export function randomAvatar(rnd, name) {
 // saç ya da kafa üstü kulaklık kulağı örtüyorsa küpe yok (rnd çağrısından sonra: dizi kaymaz)
 const dropCovered = (a) => (hiddenChoices(a).includes('earrings') ? { ...a, earrings: 'none' } : a)
 
-// Zar kilitleri (atölye, Q7): kilitli grubun alanları şu anki görünümden kalır, gerisi (kıyafet, aksesuar) karışır.
+// Zar kilitleri (atölye, Q7): kilitli grubun alanları şu anki görünümden kalır, gerisi karışır.
 export const DICE_LOCKS = {
   face: ['body', 'skin', 'eyes', 'brows', 'browColor', 'beard', 'mustache'],
   hair: ['hairStyle', 'hairColor', 'hairColor2', 'bangs'],
+  outfit: ['top', 'topColor', 'topPattern', 'topPatternColor', 'bottom', 'bottomColor', 'bottomPattern', 'bottomPatternColor', 'outfit', 'footwear', 'shoes'],
+  accessory: ['hat', 'hatColor', 'glasses', 'neck', 'wrist', 'earrings', 'headphones', 'accessoryColor', 'metal'],
 }
 
-/** Zarın sonucu (rolled) üstüne kilitli grupların (locks: 'face' | 'hair' listesi) şu anki değerleri. */
+/** Zarın sonucu (rolled) üstüne kilitli grupların (locks: DICE_LOCKS anahtarları) şu anki değerleri. */
 export function lockedRoll(rolled, current, locks) {
   const kept = {}
   for (const group of locks) for (const key of DICE_LOCKS[group] ?? []) kept[key] = current[key]

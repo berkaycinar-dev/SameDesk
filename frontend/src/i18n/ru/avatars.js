@@ -46,7 +46,6 @@ export default {
   '{{name}} zarda değişmez': '{{name}}: не меняется при броске кубика',
   '{{name}} zarda değişsin mi? Kilitle': 'Оставить «{{name}}» при броске кубика? Закрепить',
   'Saç ve yüz': 'Волосы и лицо',
-  'yüz ve saç': 'лицо и волосы',
   Yüz: 'Лицо',
   Saç: 'Волосы',
   Kombin: 'Образ',

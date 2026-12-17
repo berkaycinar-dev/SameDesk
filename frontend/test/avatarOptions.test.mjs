@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { resolveConflicts, sanitizeAvatar } from '../src/avatars/options.js'
+import { avatarCode, readAvatarCode, resolveConflicts, sanitizeAvatar } from '../src/avatars/options.js'
 
 test('old saved avatars get plain clothes', () => {
   const a = sanitizeAvatar({ top: 'tshirt', topColor: 'red', bottom: 'pants' })
@@ -49,4 +49,16 @@ test('portrait: old records keep the default portrait, bad parts fall back one b
   const parts = [P.PORTRAIT_POSES, P.PORTRAIT_FACES, P.PORTRAIT_BACKGROUNDS, P.PORTRAIT_FRAMES].map(longest)
   assert.ok([...parts, 'xxx', longest(P.PORTRAIT_ITEMS), 'xx'].join('.').length <= 40)
   assert.ok(P.PORTRAIT_COLORS.length <= 36)
+})
+
+test('avatar code round-trips without the name; broken codes are rejected', () => {
+  const a = sanitizeAvatar({ name: 'Ayşe', body: 'female', hairStyle: 'bun', topPattern: 'dots', hat: 'beanie' })
+  const code = avatarCode(a)
+  assert.ok(!code.includes('Ayşe'))
+  const back = readAvatarCode(code)
+  assert.deepEqual({ ...back, name: a.name }, a)
+  for (const bad of ['', 'abc', '[]', 'null', '42', '{"foo":1}', '{bozuk', 'x'.repeat(9000)]) assert.equal(readAvatarCode(bad), null, bad)
+  // bilinen alan varsa gerisi varsayılana düşer, geçersiz değer düzelir
+  assert.equal(readAvatarCode('{"hat":"crown","skin":"mavi"}').hat, 'crown')
+  assert.equal(readAvatarCode('{"hat":"crown","skin":"mavi"}').skin, sanitizeAvatar({}).skin)
 })

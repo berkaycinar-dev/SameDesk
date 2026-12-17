@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import Icon from './AvatarIcons'
 import './Notice.css'
 import { t } from '../i18n/index.js'
@@ -17,13 +18,38 @@ const KIND_ICONS = {
   error: <path d="M8.6 2.5h6.8l4.8 4.8v6.8l-4.8 4.8H8.6l-4.8-4.8V7.3zM12 7.5v5M12 16h.01" />,
 }
 
+// Kendiliğinden kapanma (autoHide ms): yalnızca onClose'lu, hata olmayan ve süren iş göstermeyen bildirimde. Fare
+// üstündeyken ya da odak içindeyken süre durur, çıkınca baştan başlar.
+function useAutoHide(ms, onClose) {
+  const [hold, setHold] = useState(false)
+  // Site her saniye yeniden çizilir (sayaç); yeni onClose süreyi baştan başlatmasın
+  const close = useRef(onClose)
+  useEffect(() => {
+    close.current = onClose
+  })
+  useEffect(() => {
+    if (!ms || hold) return undefined
+    const id = setTimeout(() => close.current?.(), ms)
+    return () => clearTimeout(id)
+  }, [ms, hold])
+  if (!ms) return {}
+  return {
+    onMouseEnter: () => setHold(true),
+    onMouseLeave: () => setHold(false),
+    onFocus: () => setHold(true),
+    onBlur: (e) => !e.currentTarget.contains(e.relatedTarget) && setHold(false),
+  }
+}
+
 /**
  * kind: info | warn | error | success. action: { label, onClick, disabled } (küçük ikincil düğme). onClose: kapatma
- * düğmesi. hidden: canlı bölge sayfada kalsın diye boşken gizli (metin gelince duyurulur).
+ * düğmesi. hidden: canlı bölge sayfada kalsın diye boşken gizli (metin gelince duyurulur). autoHide: ms sonra onClose
+ * (hata ve busy'de yok sayılır). live={false}: canlı bölge değil (duyuruyu başka bir bölge yapıyorsa).
  */
-export default function Notice({ kind = 'info', busy = false, action = null, onClose = null, closeLabel = NOTICE_COPY.close, hidden, id, className = '', children }) {
+export default function Notice({ kind = 'info', busy = false, action = null, onClose = null, closeLabel = NOTICE_COPY.close, autoHide = 0, live = true, hidden, id, className = '', children }) {
+  const hold = useAutoHide(onClose && kind !== 'error' && !busy ? autoHide : 0, onClose)
   return (
-    <div id={id} className={className ? `notice ${className}` : 'notice'} data-kind={kind} role={kind === 'error' ? 'alert' : 'status'} hidden={hidden}>
+    <div id={id} className={className ? `notice ${className}` : 'notice'} data-kind={kind} role={live ? (kind === 'error' ? 'alert' : 'status') : undefined} hidden={hidden} {...hold}>
       {busy ? (
         <span className="notice__pulse" aria-hidden="true" />
       ) : (

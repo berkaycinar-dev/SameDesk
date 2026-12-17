@@ -7,8 +7,10 @@ import {
   HEADPHONE_HATS,
   OVER_HEAD,
   TINY_IN_ROOM,
+  avatarCode,
   lockedRoll,
   randomAvatar,
+  readAvatarCode,
   resolveConflicts,
   sameSecondColors,
   sanitizeAvatar,
@@ -22,6 +24,7 @@ import PortraitStudio from './PortraitStudio'
 import { PRESETS_KEY, loadPresets, savePresetSlot } from './avatarStore'
 import useImageState from './useImageState'
 import Notice from './Notice'
+import useModal from './useModal'
 import { dateLocale, lower, t } from '../i18n/index.js'
 
 // icon: AvatarIcons adı; poz ve çalışma türü önizlemenin üstündeki HUD'da simge düğmesiyle seçilir (ad ipucu balonunda)
@@ -253,7 +256,7 @@ function Wardrobe({ avatar, onLoad, locked }) {
 
 // Telefonda (≤900 px) poz ve kombinler alt sayfada: önizleme üstte görünür kalır, her seçim anında
 // sahnede görülür. Yerel <dialog>: odak hapsi, Esc ve dışarı dokununca kapanma tarayıcıdan gelir.
-function PoseSheet({ open, onClose, mode, setMode, activity, setActivity, children }) {
+function PoseSheet({ open, onClose, mode, setMode, activity, setActivity, locks, children }) {
   const ref = useRef(null)
   useEffect(() => {
     const d = ref.current
@@ -287,6 +290,11 @@ function PoseSheet({ open, onClose, mode, setMode, activity, setActivity, childr
             {a.label}
           </button>
         ))}
+      </div>
+      {/* zar kilitleri: telefonda önizlemenin HUD'ına sığmaz, burada */}
+      <h3 className="wardrobe__title sheet__locks-title">{LOCK_COPY.title}</h3>
+      <div className="segmented segmented--fill" role="group" aria-label={LOCK_COPY.title} style={{ '--count': LOCK_GROUPS.length }}>
+        {locks}
       </div>
       {children}
       </div>
@@ -348,20 +356,23 @@ const ACTION_COPY = {
   get dice() { return t('Rastgele görünüm') },
   diceLocked: (what) => t('Rastgele görünüm; {{what}} kilitli kaldı', { what }),
   get reset() { return t('Varsayılan görünüm') },
+  get portraitReset() { return t('Portre varsayılana döndü') },
 }
 // Zar kilitleri (Q7): kilitli grup zarda değişmez. Oturum boyunca kalır (sessionStorage), sayfa yenilense de.
 const LOCK_KEY = 'samedesk.diceLocks'
 const LOCK_COPY = {
   get face() { return t('Yüz') },
   get hair() { return t('Saç') },
+  get outfit() { return t('Kıyafet') },
+  get accessory() { return t('Aksesuar') },
+  get title() { return t('Zar kilitleri') },
   // durumu aria-pressed söyler
   label: (name) => t('{{name}} kilidi', { name }),
   tip: (name, on) => (on ? t('{{name}} zarda değişmez', { name }) : t('{{name}} zarda değişsin mi? Kilitle', { name })),
   on: (name) => t('{{name}} kilitlendi; zar yalnız gerisini karıştırır', { name }),
   off: (name) => t('{{name}} kilidi açıldı', { name }),
-  get both() { return t('yüz ve saç') },
 }
-const LOCK_GROUPS = ['face', 'hair']
+const LOCK_GROUPS = ['face', 'hair', 'outfit', 'accessory']
 function readLocks() {
   try {
     const v = JSON.parse(sessionStorage.getItem(LOCK_KEY) ?? '[]')
@@ -370,7 +381,8 @@ function readLocks() {
     return []
   }
 }
-const lockedWhat = (locks) => (locks.length === 2 ? LOCK_COPY.both : lower(LOCK_COPY[locks[0]]))
+// "yüz, kıyafet ve aksesuar": kilit sırası menüdeki gibi
+const lockedWhat = (locks) => listOf(LOCK_GROUPS.filter((g) => locks.includes(g)).map((g) => lower(LOCK_COPY[g])))
 
 const whatChanged = (a, b) => {
   const labels = changedLabels(a, b)
@@ -461,6 +473,93 @@ function CloudSave({ cloud }) {
   )
 }
 
+// Avatar kodu: görünüşü JSON olarak panoya kopyalama ve yapıştırma (options.js avatarCode / readAvatarCode).
+const CODE_COPY = {
+  get copy() { return t('Kodu kopyala') },
+  get paste() { return t('Kod yapıştır') },
+  get copied() { return t('Avatar kodu panoya kopyalandı') },
+  get copyFailed() { return t('Kopyalanamadı: tarayıcı panoya erişime izin vermedi.') },
+  get title() { return t('Avatar kodu yapıştır') },
+  get hint() { return t('Kopyaladığın avatar kodunu buraya yapıştır. Adın değişmez; Geri al ile eski görünüme dönersin.') },
+  get label() { return t('Avatar kodu') },
+  get apply() { return t('Uygula') },
+  get cancel() { return t('Vazgeç') },
+  get bad() { return t('Bu bir avatar kodu değil. Kodu “Kodu kopyala” ile alıp eksiksiz yapıştır.') },
+  get applied() { return t('Avatar kodu uygulandı') },
+}
+// Not (kopyalandı, uygulandı, hata) bu kadar görünür kalır
+const CODE_NOTE_MS = 4000
+
+// Kod yapıştırma penceresi: bozuk kodda pencere açık kalır, hata alanın altında.
+function CodeDialog({ open, onClose, onApply }) {
+  const ref = useModal(open)
+  const [text, setText] = useState('')
+  const [error, setError] = useState('')
+  const close = () => {
+    setText('')
+    setError('')
+    onClose()
+  }
+  const apply = (e) => {
+    e.preventDefault()
+    const next = readAvatarCode(text)
+    if (!next) {
+      setError(CODE_COPY.bad)
+      return
+    }
+    onApply(next)
+    close()
+  }
+  return (
+    <dialog
+      ref={ref}
+      className="code-dialog"
+      aria-labelledby="avatarCodeTitle"
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
+      onClick={(e) => e.target === e.currentTarget && close()}
+    >
+      {open && (
+        <form className="code-dialog__panel" onSubmit={apply} noValidate>
+          <h2 id="avatarCodeTitle">{CODE_COPY.title}</h2>
+          <p id="avatarCodeHint" className="site-muted">
+            {CODE_COPY.hint}
+          </p>
+          <textarea
+            className="room-settings__input room-settings__textarea"
+            rows={4}
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value)
+              setError('')
+            }}
+            aria-label={CODE_COPY.label}
+            aria-invalid={!!error || undefined}
+            aria-describedby={error ? 'avatarCodeErr' : 'avatarCodeHint'}
+            spellCheck={false}
+            autoFocus
+          />
+          {error && (
+            <p id="avatarCodeErr" className="form-error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="code-dialog__foot">
+            <button type="button" className="site-btn" onClick={close}>
+              {CODE_COPY.cancel}
+            </button>
+            <button type="submit" className="site-btn site-btn--primary" disabled={!text.trim()}>
+              {CODE_COPY.apply}
+            </button>
+          </div>
+        </form>
+      )}
+    </dialog>
+  )
+}
+
 // Avatarım: avatar atölyesi. Solda canlı 3D önizleme (poz ve çalışma türü seçilir; kamera seçilen
 // bölgeye yaklaşır), geri al / ileri al ve kombin slotları; sağda karakter menüsü (CharacterMenu). Her
 // değişiklik bu tarayıcıda hemen saklanır; giriş yapılmışsa Kaydet ile sunucuya gider (cloud) ve
@@ -491,6 +590,17 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
     }
     say(on ? LOCK_COPY.on(LOCK_COPY[group]) : LOCK_COPY.off(LOCK_COPY[group]))
   }
+  // kilit düğmeleri: masaüstünde önizlemenin HUD'ında, telefonda Poz sayfasında
+  const lockButtons = (className) =>
+    LOCK_GROUPS.map((g) => {
+      const on = locks.includes(g)
+      return (
+        <button key={g} type="button" className={className} aria-pressed={on} aria-label={LOCK_COPY.label(LOCK_COPY[g])} title={LOCK_COPY.tip(LOCK_COPY[g], on)} onClick={() => toggleLock(g)}>
+          <Icon name="lock" size={16} />
+          {LOCK_COPY[g]}
+        </button>
+      )
+    })
   const rollTimers = useRef([])
   useEffect(() => () => rollTimers.current.forEach(clearTimeout), [])
   const previewRef = useRef(null)
@@ -505,6 +615,22 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
   const [history, setHistory] = useState({ past: [], future: [] })
 
   const [saveMessage, announceSave, saveStamp] = useSaveAnnouncer()
+  // avatar kodu: yapıştırma penceresi ve görünür kısa not ({ text, error })
+  const [codeOpen, setCodeOpen] = useState(false)
+  const [codeNote, setCodeNote] = useState(null)
+  useEffect(() => {
+    if (!codeNote) return undefined
+    const id = setTimeout(() => setCodeNote(null), CODE_NOTE_MS)
+    return () => clearTimeout(id)
+  }, [codeNote])
+  const copyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(avatarCode(avatar))
+      setCodeNote({ text: CODE_COPY.copied })
+    } catch {
+      setCodeNote({ text: CODE_COPY.copyFailed, error: true })
+    }
+  }
   // işlem duyurusu: id her işlemde artar, aynı cümle yeniden okunur
   const [said, setSaid] = useState(null)
   const say = (text) => setSaid((s) => ({ id: (s?.id ?? 0) + 1, text }))
@@ -685,15 +811,6 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
                     {t('Poz')}
                   </button>
                 )}
-                {LOCK_GROUPS.map((g) => {
-                  const on = locks.includes(g)
-                  return (
-                    <button key={g} type="button" className="hud__text hud__opt hud__lock" aria-pressed={on} aria-label={LOCK_COPY.label(LOCK_COPY[g])} title={LOCK_COPY.tip(LOCK_COPY[g], on)} onClick={() => toggleLock(g)}>
-                      <Icon name="lock" size={16} />
-                      {LOCK_COPY[g]}
-                    </button>
-                  )
-                })}
                 <button type="button" className="hud__icon hud__dice" onClick={rollDice} data-rolling={roll ? '' : undefined} aria-label={t('Rastgele avatar')}>
                   <Icon name="dice" />
                   <span className="hud__label" aria-hidden="true">
@@ -701,6 +818,11 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
                   </span>
                 </button>
               </div>
+              {!compact && (
+                <div className="hud" role="group" aria-label={LOCK_COPY.title}>
+                  {lockButtons('hud__text hud__opt hud__lock')}
+                </div>
+              )}
               {hairFocus && hasHeadwear && (
                 <div className="hud">
                   <button
@@ -728,7 +850,7 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
             </div>
           </div>
           {compact ? (
-            <PoseSheet open={sheetOpen} onClose={() => setSheetOpen(false)} mode={mode} setMode={setMode} activity={activity} setActivity={setActivity}>
+            <PoseSheet open={sheetOpen} onClose={() => setSheetOpen(false)} mode={mode} setMode={setMode} activity={activity} setActivity={setActivity} locks={lockButtons()}>
               <Wardrobe avatar={avatar} onLoad={(next) => commit(next)} locked={!!roll} />
             </PoseSheet>
           ) : (
@@ -756,7 +878,18 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
               metal: metalUsers.length ? listOf(metalUsers) : null,
             }}
             kit={{ OptionThumb, thumbOf }}
-            slots={{ portrait: <PortraitStudio avatar={avatar} /> }}
+            slots={{
+              portrait: (
+                <PortraitStudio
+                  avatar={avatar}
+                  onReset={() => {
+                    // yalnızca portre ayarları; geri alınabilir
+                    set('portrait')(DEFAULT_PORTRAIT)
+                    say(ACTION_COPY.portraitReset)
+                  }}
+                />
+              ),
+            }}
             onRow={({ zone: z, hair: h }) => {
               setZone(z)
               if (h !== menuHair) setHatShown(false)
@@ -776,7 +909,28 @@ export default function AvatarPage({ avatar, onChange, onEnterRoom, cloud = null
             >
               {t('Varsayılana dön')}
             </button>
+            <button type="button" className="quiet-link" onClick={copyCode}>
+              <Icon name="copy" size={16} />
+              {CODE_COPY.copy}
+            </button>
+            <button type="button" className="quiet-link" onClick={() => setCodeOpen(true)} aria-haspopup="dialog">
+              <Icon name="pencil" size={16} />
+              {CODE_COPY.paste}
+            </button>
+            {/* kısa not; canlı bölge sabit kalır ki ekran okuyucu her notu okusun */}
+            <span className="avatar-page__code-note" role="status" data-error={codeNote?.error || undefined}>
+              {codeNote?.text}
+            </span>
           </div>
+          <CodeDialog
+            open={codeOpen}
+            onClose={() => setCodeOpen(false)}
+            onApply={(next) => {
+              // geçmişe tek adım: Geri al eski görünüme döner
+              commit({ ...next, name: avatar.name })
+              setCodeNote({ text: CODE_COPY.applied })
+            }}
+          />
         </div>
       </div>
     </div>

@@ -145,8 +145,6 @@ export default {
   'Odak bloku bitti. {{break}} dakikalık mola başladı.':
     'Fokusblock fertig. Eine Pause von {{break}} Minuten hat begonnen.',
   'Odak modu': 'Fokusmodus',
-  'Odak modu. Tam ekran: yalnızca oda ve sayaç kalır. Kısayol F; Esc ile çık.':
-    'Fokusmodus. Vollbild: Nur Raum und Timer bleiben. Kürzel F; Esc zum Beenden.',
   'Odak modundan çık': 'Fokusmodus beenden',
   'Odak sayacı': 'Fokus-Timer',
   'Odak takvimi': 'Fokuskalender',

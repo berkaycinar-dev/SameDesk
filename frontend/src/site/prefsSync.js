@@ -1,8 +1,8 @@
 import { api } from './api.js'
 
 // Tercihlerin sunucuyla senkronu (W20): GET/PUT /api/v1/users/me/preferences. localStorage önbellek olarak kalır;
-// ayarları okuyan modüller (dil, mod, kalite, zil, bildirim, uzakta, sayaç türü, oda hareketi, gün zamanı, odam,
-// kombinler, lobide sabitlenen odalar) olduğu gibi çalışır.
+// ayarları okuyan modüller (dil, mod, kalite, zil, bildirim, uzakta, sayaç türü, oda hareketi, gün zamanı, tek tuşlu
+// kısayollar, odak modunda tam ekran, odam, kombinler, lobide sabitlenen odalar) olduğu gibi çalışır.
 //
 // - Girişte sunucu kazanır: sunucuda tercih varsa yerele yazılır (değişen olduysa sayfa bir kez yenilenir ki
 //   modüller yeni değerleri okusun). Sunucuda hiç tercih yoksa yereldekiler bir kez yüklenir.
@@ -27,6 +27,9 @@ const SIMPLE = {
   timerMode: 'samedesk.timer-mode',
   roomMotion: 'samedesk.roomMotion',
   timeOfDay: 'samedesk.timeOfDay',
+  // tek tuşlu kısayollar (useShortcut) ve odak modunda tam ekran (RoomStage)
+  singleKeys: 'samedesk.singleKeys',
+  focusFullscreen: 'samedesk.focusFullscreen',
 }
 const JSON_KEYS = { presets: 'samedesk.avatar.presets' }
 // kullanıcı başına tutulanlar (aynı tarayıcıda başka hesap karışmasın): odam ve lobide sabitlenen odalar ([oda id])

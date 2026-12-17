@@ -133,7 +133,6 @@ export default {
   'Odak bloku bitti. {{break}} dakika mola.': 'Focus block done. {{break}}-minute break.',
   'Odak bloku bitti. {{break}} dakikalık mola başladı.': 'Focus block done. A {{break}}-minute break has started.',
   'Odak modu': 'Focus mode',
-  'Odak modu. Tam ekran: yalnızca oda ve sayaç kalır. Kısayol F; Esc ile çık.': 'Focus mode. Full screen: only the room and timer remain. Shortcut F; Esc to exit.',
   'Odak modundan çık': 'Exit focus mode',
   'Odak sayacı': 'Focus timer',
   'Odak takvimi': 'Focus calendar',

@@ -142,8 +142,6 @@ export default {
   'Odak bloku bitti. {{break}} dakikalık mola başladı.':
     'Bloque de concentración terminado. Ha empezado un descanso de {{break}} minutos.',
   'Odak modu': 'Modo concentración',
-  'Odak modu. Tam ekran: yalnızca oda ve sayaç kalır. Kısayol F; Esc ile çık.':
-    'Modo concentración. Pantalla completa: solo quedan la sala y el temporizador. Atajo F; Esc para salir.',
   'Odak modundan çık': 'Salir del modo concentración',
   'Odak sayacı': 'Temporizador de concentración',
   'Odak takvimi': 'Calendario de concentración',

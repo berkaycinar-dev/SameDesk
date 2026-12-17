@@ -1840,9 +1840,33 @@ html:has(dialog:modal) {
 }
 
 .avatar-page__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 20px;
   margin-top: 4px;
   padding-top: 10px;
   border-top: 1px solid var(--line);
+}
+
+.avatar-page__actions .quiet-link {
+  gap: 6px;
+}
+
+/* kopyalandı / uygulandı notu: kendi satırında; boşken yer kaplamaz (canlı bölge sayfada kalır) */
+.avatar-page__code-note {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: var(--text-label);
+}
+
+.avatar-page__code-note[data-error] {
+  color: var(--danger);
+}
+
+/* telefonda Poz sayfasındaki zar kilitleri */
+.site .sheet__locks-title {
+  margin: 18px 0 8px;
 }
 
 /* sessiz metin bağlantısı: ikincil, geri alınabilir eylem */
@@ -4222,5 +4246,100 @@ html:has(dialog:modal) {
 
   .site-header--app .site-nav--dock :is(button, a) {
     flex: none;
+  }
+}
+
+/* alt bilgideki dil seçici (LanguagePicker.jsx): bayrak ve dilin adı; liste yukarı açılır, öğeleri hesap
+   menüsününkiler (user-menu__item) */
+.lang-picker {
+  position: relative;
+}
+
+.lang-picker__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--header-border);
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--header-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.lang-picker__btn:hover {
+  background: var(--header-active);
+}
+
+.lang-picker__flag {
+  display: block;
+  flex: none;
+  width: 21px;
+  height: 14px;
+  overflow: hidden;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+
+.lang-picker__flag svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.lang-picker__pop {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 40;
+  width: 220px;
+  padding: 8px;
+  border-radius: var(--radius-control-lg);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line-strong), 0 18px 36px -18px rgba(30, 20, 10, 0.6);
+  animation: motion-rise var(--dur-state) var(--ease-out);
+}
+
+.lang-picker__pop[hidden] {
+  display: none;
+}
+
+.lang-picker__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lang-picker__item {
+  width: 100%;
+}
+
+/* seçili dil: segment seçimi gibi (terracotta değil) */
+.lang-picker__item[aria-pressed='true'] {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+/* telefon: alt bilgi tek satır yasal bağlantılar; dil seçici üstte kendi satırında ortada */
+@media (max-width: 640px) {
+  .site-footer .site-footer__inner {
+    flex-wrap: wrap;
+    row-gap: 4px;
+    padding-top: 8px;
+  }
+
+  .site-footer .lang-picker {
+    display: flex;
+    flex-basis: 100%;
+    justify-content: center;
+    order: -1;
+  }
+
+  /* ortada; transform motion-rise'a kalır */
+  .lang-picker__pop {
+    right: auto;
+    left: calc(50% - 110px);
   }
 }

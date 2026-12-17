@@ -7939,12 +7939,14 @@ ul.create-room__race-note li::before {
   transition: transform var(--dur-fast) var(--ease-standard);
 }
 
-.switch[aria-checked='true'] {
+.switch[aria-checked='true'],
+[aria-checked='true'] > .switch {
   border-color: var(--success);
   background: var(--success);
 }
 
-.switch[aria-checked='true']::after {
+.switch[aria-checked='true']::after,
+[aria-checked='true'] > .switch::after {
   transform: translateX(22px);
 }
 
@@ -8455,4 +8457,30 @@ p.room-settings__empty {
 /* iki satıra inen açıklamada tuş uzamasın */
 .site .help__item .keys-help__row dt {
   align-items: flex-start;
+}
+
+/* tembel sayfa inerken (PageLoading.jsx): sayfa başlığının yerinde üç soluk çubuk */
+.page-loading {
+  display: grid;
+  gap: 14px;
+  width: min(100% - 2 * var(--page-gutter), var(--page-max));
+  min-height: 40vh;
+  margin: 0 auto;
+  align-content: start;
+}
+
+/* hesap menüsündeki koyu mod anahtarı (SiteChrome UserMenu): yalnızca telefonda, header'daki mod düğmesi orada gizli */
+.user-menu__mode {
+  display: none;
+}
+
+.user-menu__mode .switch {
+  margin-left: auto;
+  pointer-events: none;
+}
+
+@media (max-width: 560px) {
+  .user-menu__mode {
+    display: flex;
+  }
 }

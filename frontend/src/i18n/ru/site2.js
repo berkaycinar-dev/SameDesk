@@ -137,8 +137,6 @@ export default {
   'Odak bloku bitti. {{break}} dakika mola.': 'Блок фокуса завершён. Перерыв {{break}} мин.',
   'Odak bloku bitti. {{break}} dakikalık mola başladı.': 'Блок фокуса завершён. Начался перерыв на {{break}} мин.',
   'Odak modu': 'Режим фокуса',
-  'Odak modu. Tam ekran: yalnızca oda ve sayaç kalır. Kısayol F; Esc ile çık.':
-    'Режим фокуса. Полный экран: остаются только комната и таймер. Клавиша F; Esc для выхода.',
   'Odak modundan çık': 'Выйти из режима фокуса',
   'Odak sayacı': 'Таймер фокуса',
   'Odak takvimi': 'Календарь фокуса',

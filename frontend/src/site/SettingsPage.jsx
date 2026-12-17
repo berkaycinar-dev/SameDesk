@@ -19,10 +19,12 @@ import { useAutoAwayPref } from './autoAway'
 import { AUTO_AWAY_MS } from './roomPresence'
 import { loadMyRoom, saveMyRoom } from './myRoom'
 import { KEYS_COPY } from './shortcuts'
+import { useSingleKeysPref } from './useShortcut'
 import { ModeChoice } from './SiteChrome'
 import { PRESETS, formatMinutes } from './usePomodoro'
 import { weekOf } from './weekStats'
-import { setLang, t, useLang } from '../i18n/index.js'
+import { t } from '../i18n/index.js'
+import { LanguageOptions } from './LanguagePicker'
 
 // Ayarlar: header'daki hesap menüsünden ve Profil sayfasından açılır; /hesap adresi Hesap grubunda açar. Üç grup,
 // sık kullanılan önce: Odak (sayaç, hedefler, kısayollar), Oda (görünüm ve dil, oda sahnesi, ses),
@@ -67,6 +69,8 @@ const SETTINGS_COPY = {
   get keysList() { return t('Odada bu listeyi aç') },
   keysShared: (what) => t('{{what}} (ortak oda)', { what }),
   get keysHint() { return t('Odadayken çalışır; yazı yazarken kapalıdır.') },
+  get singleKeys() { return t('Tek tuşlu kısayollar') },
+  get singleKeysHint() { return t('Kapalıyken F, U, 1-3, ? ve / tuşları bir şey yapmaz (sesle komut ya da yanlışlıkla basma için). Boşluk, Esc ve Ctrl’li kısayollar çalışır.') },
   get privacy() { return t('Gizlilik ve veri') },
   get visibility() { return t('Profilimi kimler görebilir') },
   get visibilityGroup() { return t('Profil görünürlüğü') },
@@ -126,103 +130,7 @@ const SETTINGS_COPY = {
   progress: (label, pct) => t('{{label}}: hedefin yüzde {{pct}}’i tamam', { label, pct }),
 }
 
-// Dil seçimi bayrakla (ad yalnızca ekran okuyucuda ve ipucunda; her dil kendi adıyla). Bayraklar SVG: Windows
-// bayrak emojisini harf çifti olarak çizer. Sıra i18n/index.js LANGS ile aynı.
-const LANGUAGES = [
-  { id: 'tr', label: 'Türkçe' },
-  { id: 'en', label: 'English' },
-  { id: 'de', label: 'Deutsch' },
-  { id: 'fr', label: 'Français' },
-  { id: 'es', label: 'Español' },
-  { id: 'ru', label: 'Русский' },
-]
-
-// 3:2 bayraklar (İngilizce için Birleşik Krallık; 2:1 bayrak ortadan kırpılır). Şeritler üst üste tam boy
-// çizilmez: yuvarlak köşede alttaki rengin kenarı sızar; her şerit bir öncekinin altına biraz uzanır (görünen şeritler eşit kalır).
-const FLAGS = {
-  tr: (
-    <svg viewBox="0 0 30 20">
-      <rect width="30" height="20" fill="#e30a17" />
-      <circle cx="10.625" cy="10" r="5" fill="#fff" />
-      <circle cx="11.875" cy="10" r="4" fill="#e30a17" />
-      <polygon fill="#fff" points="14.583,10 19.106,11.469 16.311,7.622 16.311,12.378 19.106,8.531" />
-    </svg>
-  ),
-  en: (
-    <svg viewBox="0 0 60 30" preserveAspectRatio="xMidYMid slice">
-      <clipPath id="bayrakEn">
-        <path d="M30,15 h30 v15 z v15 h-30 z h-30 v-15 z v-15 h30 z" />
-      </clipPath>
-      <rect width="60" height="30" fill="#012169" />
-      <path d="M0,0 L60,30 M60,0 L0,30" stroke="#fff" strokeWidth="6" />
-      <path d="M0,0 L60,30 M60,0 L0,30" clipPath="url(#bayrakEn)" stroke="#c8102e" strokeWidth="4" />
-      <path d="M30,0 v30 M0,15 h60" stroke="#fff" strokeWidth="10" />
-      <path d="M30,0 v30 M0,15 h60" stroke="#c8102e" strokeWidth="6" />
-    </svg>
-  ),
-  de: (
-    <svg viewBox="0 0 3 2">
-      <rect y="1.3" width="3" height="0.7" fill="#ffce00" />
-      <rect y="0.6" width="3" height="0.733" fill="#dd0000" />
-      <rect width="3" height="0.667" fill="#000" />
-    </svg>
-  ),
-  fr: (
-    <svg viewBox="0 0 3 2">
-      <rect x="1.95" width="1.05" height="2" fill="#ed2939" />
-      <rect x="0.95" width="1.05" height="2" fill="#fff" />
-      <rect width="1" height="2" fill="#002395" />
-    </svg>
-  ),
-  // İspanya: arma sadeleştirilmiş (taç, dört bölümlü kalkan, Granada, ortada mavi oval, iki sütun);
-  // ekseni resmî bayraktaki gibi göndere yakın, genişliğin 1/3'ünde
-  es: (
-    <svg viewBox="0 0 750 500">
-      <clipPath id="bayrakEs">
-        <path d="M-45,-55 H45 V30 A45,45 0 0 1 -45,30 Z" />
-      </clipPath>
-      <rect width="750" height="500" fill="#aa151b" />
-      <rect y="125" width="750" height="250" fill="#f1bf00" />
-      <g transform="translate(250 255)">
-        {[-79, 79].map((x) => (
-          <g key={x} transform={`translate(${x} 0)`}>
-            <rect x="-11" y="-55" width="22" height="105" fill="#e8e8e8" />
-            <rect x="-17" y="-64" width="34" height="10" fill="#c8b100" />
-            <rect x="-17" y="50" width="34" height="10" fill="#c8b100" />
-            <rect x="-14" y="-78" width="28" height="12" fill="#c8b100" />
-            <rect x="-19" y="-12" width="38" height="12" fill="#aa151b" />
-          </g>
-        ))}
-        <g clipPath="url(#bayrakEs)">
-          <rect x="-45" y="-55" width="45" height="45" fill="#aa151b" />
-          <rect x="-32" y="-44" width="19" height="22" fill="#f1bf00" />
-          <rect x="0" y="-55" width="45" height="45" fill="#fff" />
-          <circle cx="22" cy="-32" r="10" fill="#8a2a6b" />
-          <rect x="-45" y="-10" width="45" height="90" fill="#f1bf00" />
-          <path d="M-38,-10 v90 M-26,-10 v90 M-14,-10 v90" stroke="#aa151b" strokeWidth="6" />
-          <rect x="0" y="-10" width="45" height="90" fill="#aa151b" />
-          <path d="M9,-1 h27 v27 h-27 z M9,-1 l27,27 M36,-1 l-27,27" fill="none" stroke="#f1bf00" strokeWidth="4" />
-          <path d="M-14,44 h28 L0,75 z" fill="#fff" />
-          <circle cx="0" cy="54" r="6" fill="#c8102e" />
-        </g>
-        <path d="M-45,-55 H45 V30 A45,45 0 0 1 -45,30 Z" fill="none" stroke="#c8b100" strokeWidth="4" />
-        <ellipse cx="0" cy="-10" rx="12" ry="14" fill="#005bbf" stroke="#aa151b" strokeWidth="3" />
-        <path d="M-44,-58 H44 L48,-82 L30,-71 L15,-90 L0,-75 L-15,-90 L-30,-71 L-48,-82 Z" fill="#c8b100" />
-        <rect x="-44" y="-66" width="88" height="8" fill="#aa151b" />
-      </g>
-    </svg>
-  ),
-  ru: (
-    <svg viewBox="0 0 3 2">
-      <rect y="1.3" width="3" height="0.7" fill="#d52b1e" />
-      <rect y="0.6" width="3" height="0.733" fill="#0039a6" />
-      <rect width="3" height="0.667" fill="#fff" />
-    </svg>
-  ),
-}
-
 function LanguageCard() {
-  const lang = useLang()
   return (
     <section className="site-card account__card" aria-labelledby="ayarDil">
       <h3 id="ayarDil">
@@ -232,24 +140,7 @@ function LanguageCard() {
       <p id="ayarDilNot" className="site-muted settings__lead">
         {SETTINGS_COPY.languageHint}
       </p>
-      <div className="settings__langs" role="group" aria-label={SETTINGS_COPY.languageGroup}>
-        {LANGUAGES.map((l) => (
-          <button
-            key={l.id}
-            type="button"
-            className="settings__lang"
-            lang={l.id}
-            title={l.label}
-            aria-label={l.label}
-            aria-pressed={lang === l.id}
-            onClick={() => setLang(l.id)}
-          >
-            <span className="settings__flag" aria-hidden="true">
-              {FLAGS[l.id]}
-            </span>
-          </button>
-        ))}
-      </div>
+      <LanguageOptions className="settings__langs" itemClassName="settings__lang" flagClassName="settings__flag" label={SETTINGS_COPY.languageGroup} />
     </section>
   )
 }
@@ -540,8 +431,10 @@ function SoundCard({ user }) {
   )
 }
 
-// Klavye kısayolları: odadaki "?" listesinin aynısı (RoomStage.KEYS_COPY), burada her zaman açık.
+// Klavye kısayolları: odadaki "?" listesinin aynısı (RoomStage.KEYS_COPY), burada her zaman açık. Tek tuşlu
+// kısayollar (F, U, 1-3, ?, /) buradan kapatılır (WCAG 2.1.4); Boşluk ve Esc düğme / pencere davranışı, kalır.
 function KeysCard() {
+  const [singleKeys, setSingleKeys] = useSingleKeysPref()
   return (
     <section className="site-card account__card" aria-labelledby="ayarKisayol">
       <h3 id="ayarKisayol">
@@ -549,6 +442,11 @@ function KeysCard() {
         {SETTINGS_COPY.keys}
       </h3>
       <p className="site-muted settings__lead">{SETTINGS_COPY.keysHint}</p>
+      <div className="account__rows">
+        <Row label={SETTINGS_COPY.singleKeys} hint={SETTINGS_COPY.singleKeysHint} toggle>
+          <Switch on={singleKeys} onChange={setSingleKeys} label={SETTINGS_COPY.singleKeys} />
+        </Row>
+      </div>
       <dl className="keys-help__list settings__keys">
         {KEYS_COPY.list.map((row) => (
           <div key={row.what} className="keys-help__row">

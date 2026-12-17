@@ -136,3 +136,19 @@
 .site-landing-main > .notice--page {
   margin: 16px auto;
 }
+
+/* puan bildirimi (Site.jsx): header'ın altında ortada, sayfanın üstünde yüzer; odağı almaz. Gölge yerine kart
+   kenarı: sahnenin üstünde de okunur kalsın diye zemin tam opak. */
+.points-toast {
+  position: fixed;
+  z-index: 30;
+  top: calc(var(--header-h, 64px) + 12px);
+  left: 50%;
+  max-width: calc(100vw - 32px);
+  transform: translateX(-50%);
+}
+
+.points-toast .notice {
+  background: var(--surface);
+  box-shadow: var(--card-edge);
+}
