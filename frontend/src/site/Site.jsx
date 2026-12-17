@@ -15,7 +15,7 @@ import LobbyPage from './LobbyPage'
 import { LegalPage } from './LegalPages'
 import NotFoundPage from './NotFoundPage'
 import Notice from './Notice'
-import { parsePath, roomIdOf, urlOf } from './links'
+import { canonicalProfileParam, isOwnProfile, parsePath, profilePage, roomIdOf, urlOf } from './links'
 import {
   HEARTBEAT_MS,
   MAX_MEMBERS,
@@ -572,15 +572,20 @@ export default function Site() {
   }, [currentId])
 
   // Düzeltilen sayfa adres çubuğuna da yazılır (geçmişe yeni kayıt eklemeden). Oda adresi küçük harfe iner;
-  // kimliksiz /oda içinde olduğun odanın adresini alır. Oturumsuz açılan uygulama adresi girişten sonrası
+  // kimliksiz /oda içinde olduğun odanın adresini alır. Kendi profilin (/profil, /Servet) /profil/<kullanıcı adın> olur. Oturumsuz açılan uygulama adresi girişten sonrası
   // için saklanır.
   useEffect(() => {
     if (page === NOT_FOUND) return
     const asked = parsePath(urlPage()).page
     if (page === 'giris' && APP_PAGES.has(MOVED[asked] ?? asked)) keepReturn(urlPage())
-    const want = (page === 'profil' || page === 'davet') && route.param ? `${page}/${route.param}` : page !== 'oda' ? page : roomParam ? `oda/${urlRoomId ?? roomParam}` : currentId ? `oda/${currentId}` : page
+    const profileName = page === 'profil' ? canonicalProfileParam(route.param, user?.username) : null
+    if (profileName) {
+      if (!atUrl(`profil/${profileName}`)) window.history.replaceState(null, '', urlOf(profilePage(profileName)))
+      return
+    }
+    const want = page === 'davet' && route.param ? `${page}/${route.param}` : page !== 'oda' ? page : roomParam ? `oda/${urlRoomId ?? roomParam}` : currentId ? `oda/${currentId}` : page
     if (!atUrl(want)) window.history.replaceState(null, '', urlOf(want))
-  }, [page, roomParam, urlRoomId, currentId, route.param])
+  }, [page, roomParam, urlRoomId, currentId, route.param, user?.username])
 
   // Sekme başlığı sayfanın adı (pageTitle.js); ortak odada odanın adı, oda listesi sonradan gelirse yenilenir.
   // Canlı bölge aynı adı yalnızca bir gezinmeden sonra söyler (yenilemede değil).
@@ -604,6 +609,8 @@ export default function Site() {
   // id sayfa ya da parametreli yol (oda/<id>).
   // görünen ad değişti (Profil düzenleyici, Ayarlar)
   const changeUser = (u) => {
+    // kullanıcı adı değişti: açık kendi profilin yeni adla açılır (eski ad artık başkası sayılır, sunucu 404 verir)
+    if (page === 'profil' && user && u?.username && u.username !== user.username && isOwnProfile(route.param, user.username)) setRequested(profilePage(u.username))
     setUser(u)
     setJoined(loadJoined(u))
   }
@@ -1273,7 +1280,7 @@ export default function Site() {
           {SKIP_COPY.label}
         </a>
       )}
-      {!focusMode && <SiteHeader user={user} avatar={headerAvatar} pages={PAGES} page={page} navPage={NAV_OF[page] ?? page} onGo={go} onLogout={signOut} modePref={modePref} onModeChange={setModePref} wide={Boolean(roomPage)} timer={headerTimer} onTimerOpen={openTimer} />}
+      {!focusMode && <SiteHeader user={user} avatar={headerAvatar} pages={PAGES} page={page} ownProfile={page === 'profil' && isOwnProfile(route.param, user?.username)} navPage={NAV_OF[page] ?? page} onGo={go} onLogout={signOut} modePref={modePref} onModeChange={setModePref} wide={Boolean(roomPage)} timer={headerTimer} onTimerOpen={openTimer} />}
 
       {/* Sayfa adı gezinmeden sonra burada duyurulur. */}
       <p className="sr-only" role="status" aria-live="polite">

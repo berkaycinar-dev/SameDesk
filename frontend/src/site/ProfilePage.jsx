@@ -7,6 +7,7 @@ import NameHint from './NameHint'
 import { displayNameProblem, nameStatus } from './nameRules'
 import Icon from './AvatarIcons'
 import NavLink from './NavLink'
+import { isOwnProfile } from './links'
 import Notice from './Notice'
 import { PortraitShot } from './PersonCard'
 import { roomMotionReduced, subscribeRoomMotion } from '../rooms/core/quality'
@@ -218,7 +219,7 @@ function useOtherProfile(username) {
 }
 
 export default function ProfilePage({ user, username, avatar, timer, goals, github, onGo, onUserChange, listenPoints, listenResync }) {
-  const mine = !username || username.toLowerCase() === user.username.toLowerCase()
+  const mine = isOwnProfile(username, user.username)
   const myProfile = useMyProfile(user.id)
   const profile = profileView(myProfile)
   const other = useOtherProfile(mine ? null : username)

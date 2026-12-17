@@ -27,3 +27,15 @@ export const roomIdOf = (param) => (param && UUID.test(param) ? param.toLowerCas
 
 /** Ortak odanın adresi. */
 export const roomUrl = (id) => urlOf(`oda/${id}`)
+
+/** Profil sayfasının kimliği (go / NavLink için): profil/<kullanıcı adı>. Adreste her zaman kullanıcı adı, görünen ad değil. */
+export const profilePage = (username) => `profil/${encodeURIComponent(username)}`
+
+/** Profilin adresi: /profil/<kullanıcı adı>. */
+export const profilePath = (username) => urlOf(profilePage(username))
+
+/** /profil ya da /profil/<ad> kendi profilin mi: parametresiz ya da büyük/küçük harf farkıyla kendi adın. */
+export const isOwnProfile = (param, username) => !param || (Boolean(username) && param.toLowerCase() === username.toLowerCase())
+
+/** Profil adresindeki ad kanonik hâlinde: kendi profilinse sunucudaki ad, değilse yazıldığı gibi. */
+export const canonicalProfileParam = (param, username) => (isOwnProfile(param, username) ? username : param)

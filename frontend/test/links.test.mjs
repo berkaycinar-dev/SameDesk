@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isPlainClick, parsePath, roomIdOf, roomUrl, urlOf } from '../src/site/links.js'
+import { canonicalProfileParam, isOwnProfile, isPlainClick, parsePath, profilePage, profilePath, roomIdOf, roomUrl, urlOf } from '../src/site/links.js'
 
 const click = (o = {}) => ({ button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, defaultPrevented: false, ...o })
 
@@ -39,4 +39,23 @@ test('adres çözümleme: oda kimliği, sonda eğik çizgi, büyük harf, davet 
   assert.deepEqual(parsePath('/'), { page: '', param: null })
   assert.equal(parsePath('/oda/a/b').param, null)
   assert.equal(roomUrl(id), `/oda/${id}`)
+})
+
+test('profil adresi kullanıcı adından üretilir ve kodlanır', () => {
+  assert.equal(profilePage('servet'), 'profil/servet')
+  assert.equal(profilePath('servet'), '/profil/servet')
+  assert.equal(profilePath('a b/ç'), '/profil/a%20b%2F%C3%A7')
+})
+
+test('kendi profili: parametresiz ya da büyük/küçük harf farkıyla kendi adı', () => {
+  assert.equal(isOwnProfile(null, 'servet'), true)
+  assert.equal(isOwnProfile('Servet', 'servet'), true)
+  assert.equal(isOwnProfile('ayse', 'servet'), false)
+  assert.equal(isOwnProfile('ayse', undefined), false)
+})
+
+test('kanonik profil adı: kendi profilinde sunucudaki ad, başkasınınkinde yazılan', () => {
+  assert.equal(canonicalProfileParam(null, 'servet'), 'servet')
+  assert.equal(canonicalProfileParam('SERVET', 'servet'), 'servet')
+  assert.equal(canonicalProfileParam('Ayse', 'servet'), 'Ayse')
 })
