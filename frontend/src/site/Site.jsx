@@ -848,6 +848,18 @@ export default function Site() {
     go(`oda/${room.id}`)
     return null
   }
+  // Sahip birini odadan çıkarır ya da yasaklar (oda ayarları ve odadakiler listesi). Hata metni ya da null döner.
+  const removeMemberNow = async (room, userId, ban) => {
+    try {
+      await (ban ? banMember : removeMember)(room.id, userId)
+      if (room.access === 'invite') {
+        setRooms((list) => list.map((r) => (r.id === room.id ? { ...r, memberCount: Math.max(1, (r.memberCount ?? 1) - 1) } : r)))
+      }
+      return null
+    } catch (e) {
+      return errorText(e, ban ? t('Kişi yasaklanamadı.') : t('Üye çıkarılamadı.'))
+    }
+  }
   // Oda sunucuda oluşturulur; başarısızsa hata metni oluşturma sayfasına döner, başarılıysa null. Oda
   // sınırında sınır penceresi açılır.
   const create = async (draft) => {
@@ -1309,7 +1321,7 @@ export default function Site() {
                 }}
               />
             )}
-            {page === 'sayfam' && <HomePage user={user} avatar={myAvatar} timer={timer} goals={goals} rooms={rooms} joined={joined} onGo={go} onEnter={enter} />}
+            {page === 'sayfam' && <HomePage user={user} avatar={myAvatar} timer={timer} goals={goals} rooms={rooms} joined={joined} currentId={current?.id ?? null} streak={myServerStats ? { current: myServerStats.currentStreak ?? 0, longest: myServerStats.longestStreak ?? 0 } : null} onGo={go} onEnter={enter} />}
             {page === 'odam' && <SoloRoomPage user={user} avatar={myAvatar} timer={timer} stopwatch={stopwatch} timerMode={timerMode} onTimerModeChange={setTimerMode} goals={goals} onGoalsChange={setGoals} focusMode={focusMode} onFocusModeChange={setFocusMode} arriving={arriving} isDark={isDark} />}
             {page === 'oda' && (
               <MyRoomPage
@@ -1338,6 +1350,7 @@ export default function Site() {
                 }}
                 onBrowse={() => go('lobi')}
                 onDelete={() => setConfirm({ kind: 'delete', room: current })}
+                onAsk={(ask) => setConfirm({ ...ask, room: current })}
                 onRenewCode={() => setConfirm({ kind: 'renewCode', room: current })}
                 onSettings={() => setSettingsId(current.id)}
                 onGone={roomGone}
@@ -1382,17 +1395,7 @@ export default function Site() {
               return errorText(e, t('Ayarlar kaydedilemedi.'))
             }
           }}
-          onRemoveMember={async (m, { ban = false } = {}) => {
-            try {
-              await (ban ? banMember : removeMember)(settingsRoom.id, m.userId)
-              if (settingsRoom.access === 'invite') {
-                setRooms((list) => list.map((r) => (r.id === settingsRoom.id ? { ...r, memberCount: Math.max(1, (r.memberCount ?? 1) - 1) } : r)))
-              }
-              return null
-            } catch (e) {
-              return errorText(e, ban ? t('Kişi yasaklanamadı.') : t('Üye çıkarılamadı.'))
-            }
-          }}
+          onRemoveMember={(m, { ban = false } = {}) => removeMemberNow(settingsRoom, m.userId, ban)}
           loadBans={() => roomBans(settingsRoom.id)}
           onUnban={async (b) => {
             try {
@@ -1406,11 +1409,17 @@ export default function Site() {
         <RoomConfirmDialog
           ask={confirm}
           onClose={() => setConfirm(null)}
-          onConfirm={async ({ kind, room }) => {
+          onConfirm={async ({ kind, room, run, member }) => {
             if (kind === 'signout') {
               signOutNow()
               return null
             }
+            // odadan çıkış onayı: oda sayfası çıkışı kendisi yapar (çıkış fişi orada hesaplanır)
+            if (kind === 'exit') {
+              run()
+              return null
+            }
+            if (kind === 'kick' || kind === 'ban') return removeMemberNow(room, member.userId, kind === 'ban')
             // eski kod ve bağlantı hemen geçersiz olur; yeni kod listedeki odaya yazılır
             if (kind === 'renewCode') {
               try {

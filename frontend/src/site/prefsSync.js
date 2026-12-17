@@ -2,7 +2,7 @@ import { api } from './api.js'
 
 // Tercihlerin sunucuyla senkronu (W20): GET/PUT /api/v1/users/me/preferences. localStorage önbellek olarak kalır;
 // ayarları okuyan modüller (dil, mod, kalite, zil, bildirim, uzakta, sayaç türü, oda hareketi, gün zamanı, odam,
-// kombinler) olduğu gibi çalışır.
+// kombinler, lobide sabitlenen odalar) olduğu gibi çalışır.
 //
 // - Girişte sunucu kazanır: sunucuda tercih varsa yerele yazılır (değişen olduysa sayfa bir kez yenilenir ki
 //   modüller yeni değerleri okusun). Sunucuda hiç tercih yoksa yereldekiler bir kez yüklenir.
@@ -29,11 +29,16 @@ const SIMPLE = {
   timeOfDay: 'samedesk.timeOfDay',
 }
 const JSON_KEYS = { presets: 'samedesk.avatar.presets' }
-export const PREF_NAMES = [...Object.keys(SIMPLE), ...Object.keys(JSON_KEYS), 'myRoom']
+// kullanıcı başına tutulanlar (aynı tarayıcıda başka hesap karışmasın): odam ve lobide sabitlenen odalar ([oda id])
+const PER_USER = { myRoom: 'samedesk.myroom.', favorites: 'samedesk.favoriteRooms.' }
+export const PREF_NAMES = [...Object.keys(SIMPLE), ...Object.keys(JSON_KEYS), ...Object.keys(PER_USER)]
 export const DIRTY_KEY = 'samedesk.prefsDirty'
 
-const keyOf = (name, user) => (name === 'myRoom' ? `samedesk.myroom.${user.username}` : (SIMPLE[name] ?? JSON_KEYS[name]))
-const isJson = (name) => name === 'myRoom' || name in JSON_KEYS
+/** Sabitlenen odaların localStorage anahtarı (roomStore.js okur, yazar). */
+export const favoritesKey = (username) => PER_USER.favorites + username
+
+const keyOf = (name, user) => (name in PER_USER ? PER_USER[name] + user.username : (SIMPLE[name] ?? JSON_KEYS[name]))
+const isJson = (name) => name in PER_USER || name in JSON_KEYS
 
 /** Yereldeki tercihler: { ad: değer }, yalnız dolu olanlar. JSON olanlar çözülür, bozuk kayıt atlanır. */
 export function readLocal(storage, user) {

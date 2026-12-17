@@ -11,6 +11,7 @@ import Dotted from './Dotted'
 import { membersLabel } from './access'
 import Icon from './AvatarIcons'
 import NavLink from './NavLink'
+import { isRoomFull } from './roomStore'
 import { dateLocale, percent, t, upper } from '../i18n/index.js'
 
 const COPY = {
@@ -30,6 +31,11 @@ const COPY = {
   get noFocus() { return t('çalışma yok') },
   get emptyWeek() { return t('İlk blokla lamba yanar') },
   get enter() { return t('Odama gir') },
+  // seri (sunucunun istatistiği): Profil'deki yazılarla aynı
+  get streak() { return t('Seri') },
+  streakValue: (n) => t('{{count}} gün', { count: n }),
+  streakLongest: (n) => t('En uzunu {{count}} gün', { count: n }),
+  get streakStart() { return t('Bugün bir pomodoro seriyi başlatır') },
 }
 
 // Odalar kartı. Sayı ve ad ayrı değişken; çeviride sıra değişebilir.
@@ -39,6 +45,8 @@ const ROOMS_COPY = {
   get open() { return t('Lobide açık odalar') },
   get lobby() { return t('Lobiye git') },
   capacity: (n) => t('{{n}} kişilik', { n }),
+  occupancy: (room) => t('{{inside}}/{{capacity}} içeride', { inside: room.insideCount ?? 0, capacity: room.capacity }),
+  get fullReason() { return t('Oda dolu; yer açılınca girebilirsin.') },
   get enter() { return t('Gir') },
   enterLabel: (name) => t('{{name}} odasına gir', { name }),
 }
@@ -113,7 +121,8 @@ function GoalRing({ minutes, goal }) {
 // Sayfam: giriş yapınca açılan ilk sayfa. Solda avatar, selamlama ve tek birincil eylem "Odama gir" (yanında sayacın
 // o anki durumu); altında günün sözü. Sağda bugünkü ve bu haftaki odak süresi ile gün gün haftalık grafik. En altta
 // son girilen odalar (ilk gelene lobideki açık odalar), her biri kendi "Gir" düğmesiyle.
-export default function HomePage({ user, avatar, timer, goals = GOAL_DEFAULTS, rooms, joined = [], onGo, onEnter }) {
+// streak: { current, longest } sunucunun istatistiğinden (gelene kadar null: gösterge çizilmez). currentId: içinde olduğun oda.
+export default function HomePage({ user, avatar, timer, goals = GOAL_DEFAULTS, rooms, joined = [], currentId = null, streak = null, onGo, onEnter }) {
   const myTheme = loadMyRoom(user).theme
   const roomLabel = THEMES[myTheme]?.label ?? t('Kütüphane')
   const firstName = user.displayName.split(' ')[0]
@@ -187,6 +196,15 @@ export default function HomePage({ user, avatar, timer, goals = GOAL_DEFAULTS, r
                 <>
                   <span className="stat__value stat__value--zero">{COPY.todayZero}</span>
                 </>
+              )}
+              {/* seri: Bugün kartının altında tek satır; seri yokken sakin bir davet */}
+              {streak && (
+                <span className="home__streak">
+                  <Icon name="flag" size={14} />
+                  <span className={streak.current > 0 ? undefined : 'site-muted'}>
+                    {streak.current > 0 ? <Dotted parts={[`${COPY.streak} ${COPY.streakValue(streak.current)}`, ...(streak.longest > streak.current ? [COPY.streakLongest(streak.longest)] : [])]} keep /> : COPY.streakStart}
+                  </span>
+                </span>
               )}
             </div>
           </section>
@@ -287,7 +305,10 @@ export default function HomePage({ user, avatar, timer, goals = GOAL_DEFAULTS, r
         )}
         {listed.length > 0 && (
           <ul className="home__room-grid" data-single={listed.length === 1 || undefined}>
-            {listed.map((room) => (
+            {listed.map((room) => {
+              // içinde olduğun oda seni de sayar: dolu görünse de geri dönülür
+              const full = isRoomFull(room) && room.id !== currentId
+              return (
               <li key={room.id} className="home__room-card">
                 <span className="home__room-shot">
                   <RoomShot theme={room.theme} className="home__room-img" />
@@ -297,17 +318,30 @@ export default function HomePage({ user, avatar, timer, goals = GOAL_DEFAULTS, r
                   <span className="home__room-text">
                     <strong title={room.name}>{room.name}</strong>
                     <span>
-                      <Dotted parts={[ROOMS_COPY.capacity(room.capacity), membersLabel(room)].filter(Boolean)} keep />
+                      <Dotted parts={[ROOMS_COPY.occupancy(room), room.access === 'invite' ? membersLabel(room) : null].filter(Boolean)} keep />
                     </span>
+                    {full && (
+                      <span id={`home-full-${room.id}`} className="home__room-full">
+                        {ROOMS_COPY.fullReason}
+                      </span>
+                    )}
                   </span>
                   {/* ikincil: sayfanın tek dolgulu eylemi "Odama gir" (One Ember) */}
-                  <button type="button" className="site-btn home__room-enter" onClick={() => onEnter(room)} aria-label={ROOMS_COPY.enterLabel(room.name)}>
+                  <button
+                    type="button"
+                    className="site-btn home__room-enter"
+                    onClick={() => onEnter(room)}
+                    disabled={full}
+                    aria-label={ROOMS_COPY.enterLabel(room.name)}
+                    aria-describedby={full ? `home-full-${room.id}` : undefined}
+                  >
                     {ROOMS_COPY.enter}
                     <Arrow />
                   </button>
                 </span>
               </li>
-            ))}
+              )
+            })}
           </ul>
         )}
       </section>

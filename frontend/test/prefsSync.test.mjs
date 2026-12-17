@@ -164,3 +164,15 @@ test('savePresetSlot merges one slot over the stored list so another tab\'s comb
     delete globalThis.window
   }
 })
+
+test('pinned lobby rooms travel per user; the server wins on sign-in', async () => {
+  const st = memory({ 'samedesk.favoriteRooms.ada_l': '["r1","r2"]', 'samedesk.favoriteRooms.baska': '["x"]' })
+  assert.deepEqual(readLocal(st, user).favorites, ['r1', 'r2'])
+  const server = fakeServer({ v: 1, favorites: ['r9'] }, 't0')
+  const sync = createPrefsSync({ storage: st, user, getPrefs: server.getPrefs, putPrefs: server.putPrefs })
+  const { changed } = await sync.start()
+  assert.deepEqual(changed, ['favorites'])
+  assert.equal(st.getItem('samedesk.favoriteRooms.ada_l'), '["r9"]')
+  // başka hesabın listesine dokunulmaz
+  assert.equal(st.getItem('samedesk.favoriteRooms.baska'), '["x"]')
+})

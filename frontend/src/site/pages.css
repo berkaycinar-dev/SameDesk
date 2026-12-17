@@ -8234,3 +8234,100 @@ p.room-settings__empty {
     padding: 12px 20px 16px;
   }
 }
+
+/* ---------- 1. tur: oda açıklaması, sabitlenen odalar, doluluk, seri, kişi menüsü ---------- */
+
+/* oda açıklaması: odada levhanın altında, lobi kartında en çok iki satır (taşan kısım üç nokta) */
+.desk .desk__desc {
+  color: var(--text-2);
+  font-size: var(--text-label);
+  overflow-wrap: anywhere;
+}
+
+.site .lobby-room__desc {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: var(--text-label);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* sabitle: 44 px hedef; sabitliyken yıldız dolar (seçim: terakota, One Ember'in seçim istisnası) */
+.lobby-room__pin.icon-btn {
+  width: 44px;
+  height: 44px;
+  color: var(--muted);
+}
+
+.lobby-room__pin[aria-pressed='true'] {
+  color: var(--primary);
+}
+
+.lobby-room__pin[aria-pressed='true'] svg path {
+  fill: currentColor;
+}
+
+/* dolu oda: Gir pasif, nedeni adın altında */
+.lobby-recent__full,
+.home__room-full {
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+
+.home__room-enter:disabled svg,
+.home__room-card:hover .home__room-enter:disabled svg {
+  transform: none;
+}
+
+/* Sayfam: Bugün kartında seri satırı */
+.home__streak {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 4px;
+  color: var(--text-2);
+  font-size: var(--text-label);
+}
+
+.home__streak > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--muted);
+}
+
+/* sahibin kişi menüsü: satırın sağında hep görünür (yalnız hover'a bağlı değil) */
+.people__menu {
+  flex: none;
+}
+
+.people__menu-btn.icon-btn {
+  width: 32px;
+  height: 32px;
+}
+
+@media (pointer: coarse) {
+  .people__menu-btn.icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* menü açıkken liste paneli kutuyu kırpmasın */
+.desk-tabs__panel--list:has(.people__menu-btn[aria-expanded='true']) {
+  overflow: visible;
+}
+
+/* son girilen odalarda doluluk da yazılır: dar yan sütunda kesilmesin, alt satıra geçsin */
+.lobby-recent__meta {
+  white-space: normal;
+}
+
+/* kişi menüsü kutusu: dar liste sütununda kartın kenarından taşmasın diye yazısı kadar */
+.people__menu .room-menu__pop {
+  min-width: 0;
+  width: max-content;
+}
