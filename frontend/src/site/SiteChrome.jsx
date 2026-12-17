@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import RoomShot from './RoomShot'
 import { PortraitShot } from './PersonCard'
 import NavLink from './NavLink'
+import { profilePage } from './links'
 import { LanguagePicker } from './LanguagePicker'
 import { t, upper } from '../i18n/index.js'
 
@@ -108,7 +109,8 @@ const ICON_LOGOUT = 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12
 // tıklama kapatır. İçinde: ad ve kullanıcı adı, Profilim (hesap ayarları), Ayarlar,
 // Yardım / Geri bildirim ve Çıkış yap. Avatarım menüde yok (sekmelerde var). Telefonda header'daki mod düğmesi
 // gizli; orada menüde "Koyu mod" anahtarı var (site.css .user-menu__mode).
-function UserMenu({ user, avatar, page, onGo, onLogout, modePref, onModeChange }) {
+// ownProfile: profil sayfasında kendi profilin açık (başkasınınkinde Profilim seçili görünmez).
+function UserMenu({ user, avatar, page, ownProfile = false, onGo, onLogout, modePref, onModeChange }) {
   const [open, setOpen] = useState(false)
   const wrapRef = useRef(null)
   const btnRef = useRef(null)
@@ -165,7 +167,7 @@ function UserMenu({ user, avatar, page, onGo, onLogout, modePref, onModeChange }
         aria-label={USER_COPY.label(user.displayName)}
         aria-expanded={open}
         aria-controls={popId}
-        aria-current={page === 'profil' ? 'page' : undefined}
+        aria-current={page === 'profil' && ownProfile ? 'page' : undefined}
         onClick={() => setOpen((v) => !v)}
       >
         <ChipFace user={user} avatar={avatar} />
@@ -182,7 +184,7 @@ function UserMenu({ user, avatar, page, onGo, onLogout, modePref, onModeChange }
             <span>@{user.username}</span>
           </span>
         </div>
-        <NavLink to="profil" onGo={go} className="user-menu__item" aria-current={page === 'profil' ? 'page' : undefined}>
+        <NavLink to={profilePage(user.username)} onGo={go} className="user-menu__item" aria-current={page === 'profil' && ownProfile ? 'page' : undefined}>
           <MenuIcon d={ICON_PROFILE} />
           {USER_COPY.profile}
         </NavLink>
@@ -355,7 +357,7 @@ function HeaderTimer({ timer, onOpen }) {
 // Header: masaüstünde logo solda, sekmeler ortada yüzen bir kapsülde (simgeli), sağda mini sayaç, mod
 // düğmesi ve hesap. Telefonda (≤640) sekmeler ekranın altındaki sekme çubuğuna iner; üstte logo, sayfanın
 // adı, mini sayaç ve hesap kalır. İki menüden ekranda yalnızca biri görünür (öbürü display: none).
-export function SiteHeader({ user, avatar = null, pages, page, navPage = page, onGo, onLogout, modePref, onModeChange, wide = false, timer = null, onTimerOpen }) {
+export function SiteHeader({ user, avatar = null, pages, page, ownProfile = false, navPage = page, onGo, onLogout, modePref, onModeChange, wide = false, timer = null, onTimerOpen }) {
   const ref = useHeaderHeight()
   const current = pages.find((p) => p.id === navPage)
   const back = pages.find((p) => p.id === BACK_TO[page]) ?? null
@@ -412,7 +414,7 @@ export function SiteHeader({ user, avatar = null, pages, page, navPage = page, o
             <ModeToggle pref={modePref} onChange={onModeChange} />
           </span>
           {user ? (
-            <UserMenu user={user} avatar={avatar} page={page} onGo={onGo} onLogout={onLogout} modePref={modePref} onModeChange={onModeChange} />
+            <UserMenu user={user} avatar={avatar} page={page} ownProfile={ownProfile} onGo={onGo} onLogout={onLogout} modePref={modePref} onModeChange={onModeChange} />
           ) : (
             <>
               <NavLink to="giris" onGo={onGo} className="header-link" aria-current={page === 'giris' || page === 'sifremi-unuttum' ? 'page' : undefined}>

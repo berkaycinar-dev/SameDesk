@@ -24,7 +24,7 @@ import { matesDiff, needsRestMembers, presenceMembers, roomDeleted } from './roo
 import { useAutoAway } from './autoAway'
 import useShortcut from './useShortcut'
 import Notice from './Notice'
-import { roomUrl } from './links'
+import { profilePath, roomUrl } from './links'
 import { inviteLink } from './invite'
 import { t, tk } from '../i18n/index.js'
 
@@ -1199,7 +1199,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
                 </button>
                 <a
                   className="icon-btn people__profile"
-                  href={p.me ? '/profil' : `/profil/${encodeURIComponent(p.username || p.name)}`}
+                  href={profilePath(p.me ? username : p.username || p.name)}
                   target="_blank"
                   rel="noopener"
                   aria-label={p.me ? PEOPLE_COPY.myProfile : PEOPLE_COPY.profile(p.name)}
