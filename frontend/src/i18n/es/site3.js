@@ -14,7 +14,6 @@ export default {
   'Ses düzeyi': 'Volumen',
   Sessiz: 'Silencio',
   'Seçilen mola noktası:': 'Sitio de descanso elegido:',
-  'Seçtiğin dil bu tarayıcıda saklanır.': 'Tu idioma se guarda en este navegador.',
   Sil: 'Borrar',
   'Site dili': 'Idioma del sitio',
   'Siteden çıktığında sayaç duraklatıldı. Devam etmek için Başlat.':

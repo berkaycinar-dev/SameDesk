@@ -18,7 +18,7 @@ const KIND_ICONS = {
 }
 
 /**
- * kind: info | warn | error | success. action: { label, onClick } (küçük ikincil düğme). onClose: kapatma
+ * kind: info | warn | error | success. action: { label, onClick, disabled } (küçük ikincil düğme). onClose: kapatma
  * düğmesi. hidden: canlı bölge sayfada kalsın diye boşken gizli (metin gelince duyurulur).
  */
 export default function Notice({ kind = 'info', busy = false, action = null, onClose = null, closeLabel = NOTICE_COPY.close, hidden, id, className = '', children }) {
@@ -34,7 +34,7 @@ export default function Notice({ kind = 'info', busy = false, action = null, onC
       <span className="notice__body">
         <span className="notice__text">{children}</span>
         {action && (
-          <button type="button" className="site-btn site-btn--small notice__action" onClick={action.onClick}>
+          <button type="button" className="site-btn site-btn--small notice__action" onClick={action.onClick} disabled={action.disabled}>
             {action.label}
           </button>
         )}

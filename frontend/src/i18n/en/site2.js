@@ -136,8 +136,6 @@ export default {
   'Odak modu. Tam ekran: yalnızca oda ve sayaç kalır. Kısayol F; Esc ile çık.': 'Focus mode. Full screen: only the room and timer remain. Shortcut F; Esc to exit.',
   'Odak modundan çık': 'Exit focus mode',
   'Odak sayacı': 'Focus timer',
-  'Odak süren, haftalık grafiğin ve hedeflerin bu tarayıcıda saklanır. Başka bir cihazdan girersen orada sıfırdan başlar.':
-    'Your focus time, weekly chart and goals are stored in this browser. If you sign in on another device, it starts from zero there.',
   'Odak takvimi': 'Focus calendar',
   'Odak ya da mola bitince kısa zil. Seçince bir kez çalar.': 'A short chime when focus or a break ends. Plays once when you pick it.',
   'Odak ya da mola bitince çalan zil': 'Chime when focus or a break ends',
@@ -241,10 +239,6 @@ export default {
   'Sayfama git': 'Go to my page',
   'Sayfam’a dön': 'Back to My page',
   'Sayıldı: +{{points}} puan.': 'Counted: +{{points}} points.',
-  'Sağ üstteki adına gel, menüden Avatarım’ı seç. Yaptığın değişiklik odalarda da görünür.':
-    'Hover over your name at the top right and pick My avatar from the menu. Your changes also show in rooms.',
-  'Sağ üstteki adına gelip menüden Görünüm’ü seç ya da Ayarlar’daki Tema satırını kullan.':
-    'Hover over your name at the top right and pick Appearance from the menu, or use the Theme row in Settings.',
   'Seans bitti.': 'Session over.',
   'Sekme arka plandayken otomatik Uzakta': 'Auto Away while the tab is in the background',
   'Sembol (!, ?, * gibi)': 'Symbol (like !, ?, *)',

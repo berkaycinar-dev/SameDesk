@@ -6953,7 +6953,8 @@ button.people__row.people__row--me {
    açık ton yalnızca yazı ve kenarda. */
 .room-confirm .room-confirm__yes:not(:disabled),
 .room-limit .room-limit__yes:not(:disabled),
-.room-settings .room-limit__yes:not(:disabled) {
+.room-settings .room-limit__yes:not(:disabled),
+.account__card .room-limit__yes:not(:disabled) {
   background: var(--danger);
   box-shadow: none;
   color: var(--on-primary);
@@ -6961,7 +6962,8 @@ button.people__row.people__row--me {
 
 :root[data-mode='dark'] .room-confirm .room-confirm__yes:not(:disabled),
 :root[data-mode='dark'] .room-limit .room-limit__yes:not(:disabled),
-:root[data-mode='dark'] .room-settings .room-limit__yes:not(:disabled) {
+:root[data-mode='dark'] .room-settings .room-limit__yes:not(:disabled),
+:root[data-mode='dark'] .account__card .room-limit__yes:not(:disabled) {
   background: var(--danger-soft);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 55%, transparent);
   color: var(--danger);
@@ -7735,7 +7737,7 @@ ul.create-room__race-note li::before {
 /* menü öğesi: simge + ad; seçili öğe bir blok yükselir (Raised Selection), terakota yok.
    Dikey menüde uzun adlar (ör. Almanca, Rusça) sütuna sığmazsa alt satıra geçer; kart alanının
    altına taşmaz. Dar ekrandaki yatay sırada tek satır kalır. */
-.settings-nav__menu button {
+.settings-nav__group button {
   display: flex;
   flex: none;
   align-items: center;
@@ -7757,12 +7759,12 @@ ul.create-room__race-note li::before {
   transition: background-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
 }
 
-.settings-nav__menu button:hover {
+.settings-nav__group button:hover {
   background: var(--surface-2);
   color: var(--text);
 }
 
-.settings-nav__menu button[aria-current='true'] {
+.settings-nav__group button[aria-current='true'] {
   border-color: var(--line-strong);
   background: var(--surface);
   box-shadow: var(--voxel-face);
@@ -7781,7 +7783,7 @@ ul.create-room__race-note li::before {
   height: 18px;
 }
 
-.settings-nav__menu button[aria-current='true'] .settings-nav__icon {
+.settings-nav__group button[aria-current='true'] .settings-nav__icon {
   color: var(--text);
 }
 
@@ -8330,4 +8332,127 @@ p.room-settings__empty {
 .people__menu .room-menu__pop {
   min-width: 0;
   width: max-content;
+}
+
+/* ---------- Hesap, giriş ve ayarlar (2. tur) ---------- */
+
+/* şifre koşulları: güç çubuğunun altında, sağlanan koşul tikli (PasswordStrength) */
+.strength__rules {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: var(--text-label);
+}
+
+.strength__rules li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.strength__rules li[data-met] {
+  color: var(--text-2);
+}
+
+.strength__rules .icon {
+  flex: none;
+  color: var(--success);
+}
+
+.strength__dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--line-strong);
+}
+
+/* Caps Lock notu: boşken akıştan çıkar ama canlı bölge olarak sayfada kalır (.form-remaining gibi) */
+.pass__caps {
+  color: var(--text-2);
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+
+.pass__caps:empty {
+  position: absolute;
+}
+
+/* hesap satırındaki iki aşamalı onay: dar ekranda kendi içinde sarılır, satırdan taşmaz */
+.account__row .room-limit__ask,
+.account__actions .room-limit__ask {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 560px) {
+  .account__row .room-limit__ask {
+    justify-content: flex-start;
+  }
+}
+
+/* satır altındaki tek düğme (doğrulama bağlantısını yeniden gönder) tam genişliğe yayılmaz */
+.account__row-notes > .site-btn {
+  justify-self: start;
+}
+
+/* Ayarlar araması: menünün başında; sonuç yoksa not ve "Aramayı temizle" */
+.settings-nav__empty {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--text-label);
+}
+
+.settings-nav__empty:empty {
+  position: absolute;
+}
+
+.settings-nav__clear {
+  align-self: flex-start;
+  min-height: 44px;
+}
+
+.settings-nav .account__card[data-miss],
+.settings-nav .account__group:not(:has(.account__card:not([data-miss]))) {
+  display: none;
+}
+
+/* Yardım: SSS araması, sonuç yoksa not; kısayol sorusunda tuş listesi */
+.help__search {
+  margin-bottom: 12px;
+}
+
+.help__empty {
+  margin: 0;
+  padding: 12px 0;
+  color: var(--text-2);
+  font-size: var(--text-label);
+}
+
+.help__empty:empty {
+  position: absolute;
+  padding: 0;
+}
+
+.site .help__item .keys-help__list {
+  margin: 0 0 16px;
+}
+
+/* menü kaydırılabilir (overflow): odak halkası kenarda kırpılmasın */
+.settings-nav__search {
+  width: auto;
+  margin: 4px 4px 0;
+}
+
+.settings-nav__empty:not(:empty) + .settings-nav__clear {
+  margin-top: -12px;
+}
+
+/* iki satıra inen açıklamada tuş uzamasın */
+.site .help__item .keys-help__row dt {
+  align-items: flex-start;
 }

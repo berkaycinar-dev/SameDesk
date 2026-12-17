@@ -81,6 +81,14 @@
   margin-left: auto;
 }
 
+/* dokunmatikte basılan alan en az 44 px */
+@media (pointer: coarse) {
+  .notice__action {
+    min-height: 44px;
+    margin-block: -10px;
+  }
+}
+
 .notice__close {
   margin: -4px -8px -4px 0;
 }

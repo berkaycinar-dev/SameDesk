@@ -10,7 +10,6 @@ export default {
   'Ses düzeyi': 'Volume',
   Sessiz: 'Silent',
   'Seçilen mola noktası:': 'Selected break spot:',
-  'Seçtiğin dil bu tarayıcıda saklanır.': 'Your language choice is stored in this browser.',
   Sil: 'Delete',
   'Site dili': 'Site language',
   'Siteden çıktığında sayaç duraklatıldı. Devam etmek için Başlat.': 'The timer was paused when you left the site. Press Start to continue.',

@@ -14,7 +14,6 @@ export default {
   'Ses düzeyi': 'Lautstärke',
   Sessiz: 'Stumm',
   'Seçilen mola noktası:': 'Gewählter Pausenplatz:',
-  'Seçtiğin dil bu tarayıcıda saklanır.': 'Deine Sprachwahl wird in diesem Browser gespeichert.',
   Sil: 'Löschen',
   'Site dili': 'Sprache der Website',
   'Siteden çıktığında sayaç duraklatıldı. Devam etmek için Başlat.':

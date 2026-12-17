@@ -14,7 +14,6 @@ export default {
   'Ses düzeyi': 'Volume',
   Sessiz: 'Muet',
   'Seçilen mola noktası:': 'Coin pause choisi :',
-  'Seçtiğin dil bu tarayıcıda saklanır.': 'Ton choix de langue est stocké dans ce navigateur.',
   Sil: 'Supprimer',
   'Site dili': 'Langue du site',
   'Siteden çıktığında sayaç duraklatıldı. Devam etmek için Başlat.':

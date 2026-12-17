@@ -147,8 +147,6 @@ export default {
     'Mode concentration. Plein écran : il ne reste que la salle et le minuteur. Raccourci F ; Échap pour sortir.',
   'Odak modundan çık': 'Quitter le mode concentration',
   'Odak sayacı': 'Minuteur de concentration',
-  'Odak süren, haftalık grafiğin ve hedeflerin bu tarayıcıda saklanır. Başka bir cihazdan girersen orada sıfırdan başlar.':
-    'Ton temps de concentration, ton graphique hebdomadaire et tes objectifs sont stockés dans ce navigateur. Si tu te connectes sur un autre appareil, tout repart de zéro là-bas.',
   'Odak takvimi': 'Calendrier de concentration',
   'Odak ya da mola bitince kısa zil. Seçince bir kez çalar.':
     'Un court carillon à la fin de la concentration ou d’une pause. Joué une fois quand tu le choisis.',
@@ -260,10 +258,6 @@ export default {
   'Sayfama git': 'Aller à ma page',
   'Sayfam’a dön': 'Retour à Ma page',
   'Sayıldı: +{{points}} puan.': 'Compté : +{{points}} points.',
-  'Sağ üstteki adına gel, menüden Avatarım’ı seç. Yaptığın değişiklik odalarda da görünür.':
-    'Survole ton nom en haut à droite et choisis Mon avatar dans le menu. Tes modifications apparaissent aussi dans les salles.',
-  'Sağ üstteki adına gelip menüden Görünüm’ü seç ya da Ayarlar’daki Tema satırını kullan.':
-    'Survole ton nom en haut à droite et choisis Apparence dans le menu, ou utilise la ligne Thème des Réglages.',
   'Seans bitti.': 'Session terminée.',
   'Sekme arka plandayken otomatik Uzakta': 'Absent automatique quand l’onglet est en arrière-plan',
   'Sembol (!, ?, * gibi)': 'Symbole (comme !, ?, *)',

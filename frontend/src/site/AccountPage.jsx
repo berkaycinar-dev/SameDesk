@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Icon from './AvatarIcons'
-import { DISPLAY_NAME_MAX, EMAIL_RE, USERNAME_COPY, applyServerUser, changePassword, changeUsername, currentUser, fetchSessions, logoutEverywhere, passwordProblem, requestEmailChange, revokeOtherSessions, revokeSession, updateProfile } from './auth'
+import { DISPLAY_NAME_MAX, EMAIL_RE, USERNAME_COPY, applyServerUser, changePassword, changeUsername, currentUser, fetchSessions, refreshUser, usernameAvailable, logoutEverywhere, passwordProblem, requestEmailChange, revokeOtherSessions, revokeSession, updateProfile } from './auth'
 import NameHint from './NameHint'
 import { displayNameProblem, nameStatus, usernameProblem } from './nameRules'
-import { Field, PasswordInput, PasswordStrength } from './AuthPages'
+import { Field, PasswordInput, PasswordStrength, ResendVerification } from './AuthPages'
+import { describedBy, useUsernameTaken } from './formKit'
 import { ERROR_TEXT, errorText } from './api'
 import { GITHUB_COPY, githubAvailable, githubErrorText, githubInstallMissing, githubLateOnly, startGithubInstall, startGithubLink, unlinkGithub } from './github'
 import Notice from './Notice'
@@ -26,6 +27,48 @@ const GITHUB_CARD_COPY = {
   get manage() { return t('Repoları düzenle') },
   get devNote() { return t('Geliştirme modu: gerçek GitHub yerine deneme hesabı bağlanır.') },
   get unlinked() { return t('GitHub bağlantısı kaldırıldı.') },
+}
+
+const CONFIRM_COPY = {
+  get sure() { return t('Emin misin?') },
+  get cancel() { return t('Vazgeç') },
+}
+
+// Geri alınamayan satır eylemi (cihazı çıkarmak, bağlantı kaldırmak) iki aşamalı: RoomDialogs.RoomLimitDialog deseni.
+// İlk basış yerinde "Emin misin? <eylem> / Vazgeç" açar; odak Vazgeç'e gider, Esc ya da Vazgeç geri kapatır.
+function ConfirmButton({ label, ariaLabel, onConfirm, disabled = false }) {
+  const [armed, setArmed] = useState(false)
+  const first = useRef(null)
+  const disarm = () => {
+    setArmed(false)
+    requestAnimationFrame(() => first.current?.focus())
+  }
+  if (!armed) {
+    return (
+      <button ref={first} type="button" className="site-btn" aria-label={ariaLabel} onClick={() => setArmed(true)} disabled={disabled}>
+        {label}
+      </button>
+    )
+  }
+  return (
+    <span className="room-limit__ask" role="group" aria-label={`${ariaLabel ?? label}: ${CONFIRM_COPY.sure}`} onKeyDown={(e) => e.key === 'Escape' && disarm()}>
+      <span className="room-limit__sure">{CONFIRM_COPY.sure}</span>
+      <button
+        type="button"
+        className="site-btn room-limit__yes"
+        disabled={disabled}
+        onClick={() => {
+          disarm()
+          onConfirm()
+        }}
+      >
+        {label}
+      </button>
+      <button type="button" className="site-btn" onClick={disarm} disabled={disabled} autoFocus>
+        {CONFIRM_COPY.cancel}
+      </button>
+    </span>
+  )
 }
 
 // GitHub düğmeleri ikincil (One Ember): sayfanın dolgulu tek eylemi değişiklik olan formun Kaydet'i (pasifken nötr).
@@ -82,9 +125,7 @@ function GithubRows({ github, onChange }) {
           <span className="site-muted">{github == null ? GITHUB_CARD_COPY.unknown : github.linked ? GITHUB_CARD_COPY.on(github.login) : GITHUB_CARD_COPY.off}</span>
         </div>
         {github?.linked ? (
-          <button type="button" className="site-btn" onClick={unlink} disabled={busy}>
-            {GITHUB_CARD_COPY.unlink}
-          </button>
+          <ConfirmButton label={GITHUB_CARD_COPY.unlink} onConfirm={unlink} disabled={busy} />
         ) : (
           <button type="button" className="site-btn" onClick={link} disabled={busy || !githubAvailable(github)}>
             {GITHUB_CARD_COPY.link}
@@ -128,6 +169,7 @@ const SESSION_COPY = {
   get here() { return t('Bu cihaz') },
   lastUsed: (date) => t('Son kullanım: {{date}}', { date }),
   get revoke() { return t('Çıkar') },
+  revokeLabel: (device) => t('Çıkar: {{device}}', { device }),
   get revokeOthers() { return t('Diğer cihazlardan çık') },
   get logoutAll() { return t('Her yerden çık') },
   get loading() { return t('Cihazlar yükleniyor…') },
@@ -216,9 +258,12 @@ function DeviceRows({ onLogout }) {
             <span className="site-muted">{SESSION_COPY.lastUsed(formatWhen(s.lastUsedAt))}</span>
           </div>
           {!s.current && (
-            <button type="button" className="site-btn" onClick={() => run(() => revokeSession(s.id), SESSION_COPY.revoked)} disabled={busy}>
-              {SESSION_COPY.revoke}
-            </button>
+            <ConfirmButton
+              label={SESSION_COPY.revoke}
+              ariaLabel={SESSION_COPY.revokeLabel(s.device)}
+              onConfirm={() => run(() => revokeSession(s.id), SESSION_COPY.revoked)}
+              disabled={busy}
+            />
           )}
         </div>
       ))}
@@ -233,11 +278,7 @@ function DeviceRows({ onLogout }) {
         <Saved text={saved} />
         {list && (
           <div className="account__actions">
-            {others.length > 0 && (
-              <button type="button" className="site-btn" onClick={() => run(revokeOtherSessions, SESSION_COPY.othersRevoked)} disabled={busy}>
-                {SESSION_COPY.revokeOthers}
-              </button>
-            )}
+            {others.length > 0 && <ConfirmButton label={SESSION_COPY.revokeOthers} onConfirm={() => run(revokeOtherSessions, SESSION_COPY.othersRevoked)} disabled={busy} />}
             <button type="button" className="site-btn" onClick={everywhere} disabled={busy}>
               {SESSION_COPY.logoutAll}
             </button>
@@ -257,6 +298,7 @@ const ACCOUNT_COPY = {
   get passwordClose() { return t('Vazgeç') },
   get emailOpen() { return t('E-postayı değiştir') },
   get unverified() { return t('Doğrulanmadı') },
+  get resend() { return t('Doğrulama bağlantısını yeniden gönder') },
   get noPasswordHint() { return t('Hesabın Google ile açıldı; şifre yok. İstersen bir şifre belirle.') },
   get passwordSet() { return t('Şifre belirle') },
 }
@@ -326,9 +368,7 @@ function GoogleRows({ user, onUserChange }) {
           <span className="site-muted account__row-value--wrap">{user.googleLinked ? GOOGLE_CARD_COPY.on(user.googleEmail ?? user.email) : GOOGLE_CARD_COPY.off}</span>
         </div>
         {user.googleLinked ? (
-          <button type="button" className="site-btn" onClick={unlink} disabled={busy || !user.hasPassword}>
-            {GOOGLE_CARD_COPY.unlink}
-          </button>
+          <ConfirmButton label={GOOGLE_CARD_COPY.unlink} onConfirm={unlink} disabled={busy || !user.hasPassword} />
         ) : (
           <button type="button" className="site-btn" aria-expanded={open} aria-controls="googleFormu" onClick={() => setOpen((o) => !o)} disabled={busy || !enabled}>
             {open ? GOOGLE_CARD_COPY.cancel : GOOGLE_CARD_COPY.link}
@@ -344,6 +384,7 @@ function GoogleRows({ user, onUserChange }) {
                 <Field id="acc-google-password" label={LOGIN_COPY.current} hint={GOOGLE_CARD_COPY.linkPassword}>
                   <PasswordInput
                     id="acc-google-password"
+                    describedBy="acc-google-password-hint"
                     value={password}
                     onChange={(e) => {
                       setPassword(e.target.value)
@@ -381,7 +422,7 @@ export function AccountCard({ user, github, onGithubChange, onLogout, onUserChan
   const [passwordOpen, setPasswordOpen] = useState(() => takeGoogleOpen('password'))
   const [emailOpen, setEmailOpen] = useState(() => takeGoogleOpen('email'))
   return (
-    <section className="site-card account__card" aria-labelledby="girisBaslik">
+    <section className="site-card account__card" aria-labelledby="girisBaslik" data-keywords={t('parola oturum çıkış bağla')}>
       <h3 id="girisBaslik">
         <Icon name="door" size={20} />
         {ACCOUNT_COPY.title}
@@ -402,6 +443,11 @@ export function AccountCard({ user, github, onGithubChange, onLogout, onUserChan
             {emailOpen ? ACCOUNT_COPY.passwordClose : ACCOUNT_COPY.emailOpen}
           </button>
         </div>
+        {user.emailVerified === false && (
+          <div className="account__row-notes">
+            <ResendVerification wide={false} label={ACCOUNT_COPY.resend} onAlready={() => refreshUser().then((u) => u && onUserChange?.(u)).catch(() => {})} />
+          </div>
+        )}
         {emailOpen && (
           <div className="account__row-notes" id="epostaFormu">
             <EmailForm user={user} />
@@ -481,6 +527,10 @@ export function ProfileCard({ user, onUserChange }) {
   const f = useForm({ displayName: user.displayName, username: user.username })
   const nameChanged = f.form.username !== user.username
   const changed = f.form.displayName.trim() !== user.displayName || nameChanged
+  // yeni kullanıcı adı kurallara uyuyorsa yazması bitince sunucuya sorulur (kayıt formuyla aynı)
+  const taken = useUsernameTaken(f.form.username, nameChanged && !usernameProblem(f.form.username), usernameAvailable)
+  const userError = f.errors.username ?? (taken === true ? ERROR_TEXT.USERNAME_TAKEN : undefined)
+  const userOk = taken === false && !f.errors.username
 
   const submit = async (e) => {
     e.preventDefault()
@@ -529,11 +579,29 @@ export function ProfileCard({ user, onUserChange }) {
           <input {...inputProps('acc-displayName', f.errors, 'displayName')} aria-describedby={f.errors.displayName ? 'acc-displayName-err' : 'acc-displayName-hint'} value={f.form.displayName} onChange={f.set('displayName')} autoComplete="name" />
           {!f.errors.displayName && <NameHint id="acc-displayName-hint" status={nameStatus(f.form.displayName, DISPLAY_NAME_MAX)} max={DISPLAY_NAME_MAX} />}
         </Field>
-        <Field id="acc-username" label={PROFILE_COPY.username} error={f.errors.username} hint={USERNAME_COPY.hint}>
+        <Field id="acc-username" label={PROFILE_COPY.username} error={userError} hint={USERNAME_COPY.hint}>
           {/* @ yalnızca görsel; değere eklenmez */}
           <span className="prefixed">
             <span aria-hidden="true">@</span>
-            <input {...inputProps('acc-username', f.errors, 'username')} value={f.form.username} onChange={f.set('username', (v) => v.toLowerCase())} autoComplete="username" maxLength={20} spellCheck={false} />
+            <input
+              id="acc-username"
+              aria-invalid={userError ? true : undefined}
+              aria-describedby={describedBy('acc-username', userError, USERNAME_COPY.hint)}
+              value={f.form.username}
+              onChange={f.set('username', (v) => v.toLowerCase())}
+              autoComplete="username"
+              maxLength={20}
+              spellCheck={false}
+            />
+            {userOk && (
+              <span className="field-ok" aria-hidden="true">
+                <Icon name="check" />
+              </span>
+            )}
+          </span>
+          {/* tik görsel; sonuç buradan duyurulur (alınmışsa hata satırı duyurur) */}
+          <span className="sr-only" role="status">
+            {userOk ? t('Kullanıcı adı uygun') : ''}
           </span>
         </Field>
         {f.errors.form && (

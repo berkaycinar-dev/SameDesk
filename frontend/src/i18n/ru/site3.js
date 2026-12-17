@@ -12,7 +12,6 @@ export default {
   'Ses düzeyi': 'Громкость',
   Sessiz: 'Без звука',
   'Seçilen mola noktası:': 'Выбранное место для перерыва:',
-  'Seçtiğin dil bu tarayıcıda saklanır.': 'Выбор языка хранится в этом браузере.',
   Sil: 'Удалить',
   'Site dili': 'Язык сайта',
   'Siteden çıktığında sayaç duraklatıldı. Devam etmek için Başlat.':

@@ -14,7 +14,7 @@ import Notice from './Notice'
 import SettingsNav from './SettingsNav'
 import { GoalDialog } from './GoalPanel'
 import { goalPercent, refreshGoals } from './goals'
-import useNotifyPref from './notify'
+import useNotifyPref, { testNotify } from './notify'
 import { useAutoAwayPref } from './autoAway'
 import { AUTO_AWAY_MS } from './roomPresence'
 import { loadMyRoom, saveMyRoom } from './myRoom'
@@ -27,8 +27,7 @@ import { setLang, t, useLang } from '../i18n/index.js'
 // Ayarlar: header'daki hesap menüsünden ve Profil sayfasından açılır; /hesap adresi Hesap grubunda açar. Üç grup,
 // sık kullanılan önce: Odak (sayaç, hedefler, kısayollar), Oda (görünüm ve dil, oda sahnesi, ses),
 // Hesap (profil; giriş ve bağlantılar: e-posta, şifre, GitHub, oturum; gizlilik ve veri).
-// Dil: Türkçe ve English hazır (seçim bu tarayıcıda saklanır, site hemen yeni dile geçer); diğerleri pasif
-// (aria-disabled: odaklanır, notu okunur).
+// Dil: seçim bu tarayıcıda saklanır, girişliyse hesaba da eşitlenir (prefsSync.js); site hemen yeni dile geçer.
 const SETTINGS_COPY = {
   get title() { return t('Ayarlar') },
   groups: { get hesap() { return t('Hesap') }, get odak() { return t('Odak') }, get oda() { return t('Oda') } },
@@ -40,7 +39,7 @@ const SETTINGS_COPY = {
   get look() { return t('Görünüm') },
   get language() { return t('Dil') },
   get languageGroup() { return t('Site dili') },
-  get languageHint() { return t('Seçtiğin dil bu tarayıcıda saklanır.') },
+  get languageHint() { return t('Seçtiğin dil hesabına kaydedilir; başka cihazdan girince de bu dil açılır.') },
   get theme() { return t('Tema') },
   get quality() { return t('Oda görüntüsü') },
   get qualityGroup() { return t('Oda görüntü kalitesi') },
@@ -89,6 +88,7 @@ const SETTINGS_COPY = {
   get deleteWarn() { return t('Kurduğun odalar silinir, bütün cihazlardan çıkış yapılır. Geçmiş oda kayıtlarında adın yerine anonim bir ad görünür. İstersen önce verilerini indir.') },
   get deletePassword() { return t('Onaylamak için şifreni yaz') },
   get deletePasswordEmpty() { return t('Şifreni yaz.') },
+  get deleteAgree() { return t('Hesabımın ve kurduğum odaların kalıcı olarak silineceğini anlıyorum.') },
   get deleteWrong() { return t('Şifre yanlış.') },
   get deleteYes() { return t('Hesabımı kalıcı olarak sil') },
   get deleteBusy() { return t('Siliniyor…') },
@@ -108,6 +108,14 @@ const SETTINGS_COPY = {
   get notifyHint() { return t('Başka sekmedeyken odak ya da mola bitince haber verir.') },
   get notifyDenied() { return t('Tarayıcı bildirim iznini engelledi. Açmak için adres çubuğundaki site ayarlarından izin ver.') },
   get notifyUnsupported() { return t('Bu tarayıcı bildirim göstermiyor.') },
+  get notifyTest() { return t('Test bildirimi') },
+  get notifyTestBtn() { return t('Test bildirimi gönder') },
+  get notifyTestHint() { return t('Bildirimin bu cihazda nasıl göründüğünü dene.') },
+  get notifyTestDenied() { return t('Önce tarayıcıda bildirim iznini aç; sonra burada deneyebilirsin.') },
+  notifyTestTitle: 'SameDesk',
+  get notifyTestBody() { return t('Test bildirimi: odak ya da mola bitince böyle haber vereceğiz.') },
+  get notifyTestSent() { return t('Bildirim gönderildi. Görmediysen cihazının bildirim ayarlarına ve Rahatsız Etme moduna bak.') },
+  get notifyTestFailed() { return t('Bu tarayıcı sayfadan bildirim açamıyor (ör. Android’de Chrome). Aşama bitince zil yine çalar.') },
   get autoAway() { return t('Otomatik Uzakta') },
   get autoAwayGroup() { return t('Sekme arka plandayken otomatik Uzakta') },
   autoAwayHint: (min) => t('Ortak odada sayaç dururken sekme {{min}} dakika arka planda kalırsa odadakiler seni Uzakta görür. Dönünce eski durumuna geçersin.', { min }),
@@ -298,6 +306,24 @@ function Switch({ on, onChange, label, disabled = false }) {
   return <button type="button" role="switch" className="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)} />
 }
 
+// Test bildirimi: sekme açıkken de gösterilir (notify.testNotify). Tarayıcı desteklemiyorsa satır yok; izin
+// engelliyse düğme pasif, nasıl açılacağını üstteki Bildirimler satırının notu söyler.
+function NotifyTestRow({ denied }) {
+  const [result, setResult] = useState(null)
+  const send = async () => {
+    setResult({ busy: true })
+    setResult({ status: await testNotify(SETTINGS_COPY.notifyTestTitle, SETTINGS_COPY.notifyTestBody) })
+  }
+  const text = { sent: SETTINGS_COPY.notifyTestSent, failed: SETTINGS_COPY.notifyTestFailed, denied: SETTINGS_COPY.notifyDenied, unsupported: SETTINGS_COPY.notifyUnsupported }[result?.status]
+  return (
+    <Row label={SETTINGS_COPY.notifyTest} hint={<span role="status">{text ?? (denied ? SETTINGS_COPY.notifyTestDenied : SETTINGS_COPY.notifyTestHint)}</span>}>
+      <button type="button" className="site-btn" onClick={send} disabled={denied || result?.busy}>
+        {SETTINGS_COPY.notifyTestBtn}
+      </button>
+    </Row>
+  )
+}
+
 // dokunmatik cihazda klavye kısayolları kartı gösterilmez (menüden de düşer)
 const touchOnly = () => window.matchMedia?.('(hover: none) and (pointer: coarse)').matches ?? false
 
@@ -362,6 +388,7 @@ export default function SettingsPage({ start = null, user, onUserChange, onLogou
                   {/* engelliyken açılamaz; açıksa kapatılabilir */}
                   <Switch on={notify.on} onChange={notify.setOn} label={SETTINGS_COPY.notifyGroup} disabled={notifyBlocked && !notify.on} />
                 </Row>
+                {notify.permission !== 'unsupported' && <NotifyTestRow denied={notify.permission === 'denied'} />}
               </div>
             </section>
             <section className="site-card account__card" aria-labelledby="ayarHedef">
@@ -387,7 +414,7 @@ export default function SettingsPage({ start = null, user, onUserChange, onLogou
           </div>
           <div className="account__group" data-group="oda" data-label={SETTINGS_COPY.groups.oda}>
             <GroupHead id="oda" />
-            <section className="site-card account__card" aria-labelledby="ayarGorunum">
+            <section className="site-card account__card" aria-labelledby="ayarGorunum" data-keywords={t('koyu açık karanlık aydınlık mod')}>
               <h3 id="ayarGorunum">
                 <Icon name="sunMoon" size={20} />
                 {SETTINGS_COPY.look}
@@ -473,7 +500,7 @@ function SoundCard({ user }) {
   useEffect(() => stopAmbient, [])
   const pct = Math.round(room.volume * 100)
   return (
-    <section className="site-card account__card" aria-labelledby="ayarSes">
+    <section className="site-card account__card" aria-labelledby="ayarSes" data-keywords={t('müzik zil yağmur')}>
       <h3 id="ayarSes">
         <Icon name="volume" size={20} />
         {SETTINGS_COPY.sound}
@@ -584,11 +611,22 @@ function forgetBrowserData() {
 function DeleteAccountRow({ user, onDeleted }) {
   const [open, setOpen] = useState(() => takeGoogleOpen('delete'))
   const [password, setPassword] = useState('')
+  const [agree, setAgree] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const hasPassword = user.hasPassword !== false
+  // Vazgeç: yazılan şifre, onay ve hata silinir (yeniden açınca boş gelir)
+  const toggle = () => {
+    if (open) {
+      setPassword('')
+      setAgree(false)
+      setError('')
+    }
+    setOpen(!open)
+  }
   const submit = async (e) => {
     e.preventDefault()
+    if (!agree) return
     if (hasPassword && !password) {
       setError(SETTINGS_COPY.deletePasswordEmpty)
       document.getElementById('acc-delete-password')?.focus()
@@ -616,7 +654,7 @@ function DeleteAccountRow({ user, onDeleted }) {
   return (
     <>
       <Row label={SETTINGS_COPY.deleteTitle} hint={SETTINGS_COPY.deleteHint}>
-        <button type="button" className="site-btn" aria-expanded={open} aria-controls="hesapSilFormu" onClick={() => setOpen((o) => !o)} disabled={busy}>
+        <button type="button" className="site-btn" aria-expanded={open} aria-controls="hesapSilFormu" onClick={toggle} disabled={busy}>
           {open ? SETTINGS_COPY.deleteCancel : SETTINGS_COPY.deleteOpen}
         </button>
       </Row>
@@ -647,8 +685,13 @@ function DeleteAccountRow({ user, onDeleted }) {
                 {error && <Notice kind="error">{error}</Notice>}
               </>
             )}
+            {/* ek onay: şifre yazmak tek başına yetmez */}
+            <label className="auth-check">
+              <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+              <span>{SETTINGS_COPY.deleteAgree}</span>
+            </label>
             <div className="account__actions">
-              <button type="submit" className="site-btn site-btn--primary" disabled={busy || (!hasPassword && !hasGoogleReauth())}>
+              <button type="submit" className="site-btn site-btn--primary" disabled={busy || !agree || (hasPassword ? !password : !hasGoogleReauth())}>
                 {!busy && <Icon name="trash" size={18} />}
                 {busy ? SETTINGS_COPY.deleteBusy : SETTINGS_COPY.deleteYes}
               </button>
@@ -693,7 +736,7 @@ function PrivacyCard({ user, onDeleted }) {
     setHintsReset(true)
   }
   return (
-    <section className="site-card account__card" aria-labelledby="ayarGizlilik">
+    <section className="site-card account__card" aria-labelledby="ayarGizlilik" data-keywords={t('KVKK dışa aktar görünürlük')}>
       <h3 id="ayarGizlilik">
         <Icon name="shield" size={20} />
         {SETTINGS_COPY.privacy}
