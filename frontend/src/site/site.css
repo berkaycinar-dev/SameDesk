@@ -2185,7 +2185,8 @@ html:has(dialog:modal) {
     height: max(var(--pv-h), 240px);
   }
 
-  /* menüde kaydırırken önizlemedeki barlar saydamlaşır ve dokunmayı geçirir; kaydırma durunca döner */
+  /* menüde kaydırırken ya da seçim yaparken önizlemedeki barlar tamamen kaybolur ve dokunmayı geçirir
+     (avatar açıkta kalır); kaydırma durunca döner */
   .avatar-page__preview .hud-stack,
   .avatar-page__preview .hud--bottom {
     transition: opacity var(--dur-state) var(--ease-out);
@@ -2193,7 +2194,7 @@ html:has(dialog:modal) {
 
   .avatar-page__preview[data-scrolling] .hud-stack,
   .avatar-page__preview[data-scrolling] .hud--bottom {
-    opacity: 0.15;
+    opacity: 0;
     pointer-events: none;
     transition-duration: var(--dur-fast);
   }
