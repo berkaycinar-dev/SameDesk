@@ -16,6 +16,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -70,6 +71,12 @@ class StompRoomAccess implements ChannelInterceptor {
      * room reports MEMBER_LEFT or ROOM_DELETED ({@link #forgetRoom}).
      */
     private final ConcurrentMap<RoomKey, Instant> allowed = new ConcurrentHashMap<>();
+    /**
+     * Raised by every {@link #forgetRoom}. A delivery that asked the database while a room was being forgotten
+     * must not put its (possibly old) "yes" back afterwards for another {@link #accessTtl}: a removed person would
+     * keep getting the room's events for that long (rapor 2, 1.10).
+     */
+    private final AtomicLong forgets = new AtomicLong();
     private final Duration accessTtl;
     /**
      * Frames (CONNECT, SUBSCRIBE, UNSUBSCRIBE, ...; heartbeats do not count) one person may send in a minute, over
@@ -257,19 +264,30 @@ class StompRoomAccess implements ChannelInterceptor {
         if (until != null && until.isAfter(now)) {
             return true;
         }
+        long seen = forgets.get();
         if (!rooms.canAccess(identity.userId(), roomId)) {
             allowed.remove(key);
             return false;
         }
+        if (forgets.get() != seen) {
+            // A room was forgotten while we asked: the answer may predate it. Ask once more, remember nothing.
+            return rooms.canAccess(identity.userId(), roomId);
+        }
         if (allowed.size() > MAX_CACHED) {
             allowed.values().removeIf(t -> !t.isAfter(now));
         }
-        allowed.put(key, now.plus(accessTtl));
+        Instant remembered = now.plus(accessTtl);
+        allowed.put(key, remembered);
+        if (forgets.get() != seen) {
+            // Forgotten between the check above and the put: take the put back (forgetRoom may have run before it).
+            allowed.remove(key, remembered);
+        }
         return true;
     }
 
-    /** The room's membership changed (someone left, the room was deleted): ask the database again. */
+    /** The room's membership changed (someone left or was removed, the room was deleted): ask the database again. */
     void forgetRoom(UUID roomId) {
+        forgets.incrementAndGet();
         allowed.keySet().removeIf(k -> k.roomId().equals(roomId));
     }
 

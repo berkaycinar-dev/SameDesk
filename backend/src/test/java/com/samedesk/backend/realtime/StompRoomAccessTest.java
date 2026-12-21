@@ -97,6 +97,27 @@ class StompRoomAccessTest {
     }
 
     @Test
+    void aYesReadWhileTheRoomIsForgottenIsNotRememberedAfterIt() {
+        // rapor 2, 1.10: the owner removes someone while a delivery to them is asking the database
+        StompRoomAccess cached = new StompRoomAccess(jwtDecoder, rooms, versions, authSessions, clock,
+                java.time.Duration.ofSeconds(10));
+        connectAndSubscribe(cached);
+        cached.forgetRoom(ROOM_ID); // start from an empty cache
+        Message<?> event = roomEvent();
+        java.util.concurrent.atomic.AtomicBoolean removed = new java.util.concurrent.atomic.AtomicBoolean();
+        when(rooms.canAccess(USER_ID, ROOM_ID)).thenAnswer(inv -> {
+            if (removed.compareAndSet(false, true)) {
+                cached.forgetRoom(ROOM_ID); // MEMBER_REMOVED arrives mid-check; this read predates it
+                return true;
+            }
+            return false; // committed: no longer a member
+        });
+
+        assertThat(cached.authorizeDelivery(event)).as("asked again").isNull();
+        assertThat(cached.authorizeDelivery(event)).as("nothing remembered").isNull();
+    }
+
+    @Test
     void roomAccessIsAskedAgainAfterTheWindow() {
         StompRoomAccess cached = new StompRoomAccess(jwtDecoder, rooms, versions, authSessions, clock,
                 java.time.Duration.ofSeconds(10));
