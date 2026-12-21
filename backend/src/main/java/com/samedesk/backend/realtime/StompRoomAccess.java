@@ -3,6 +3,8 @@ package com.samedesk.backend.realtime;
 import com.samedesk.backend.auth.AuthSessionService;
 import com.samedesk.backend.auth.JwtConfig;
 import com.samedesk.backend.auth.TokenVersions;
+import com.samedesk.backend.common.ratelimit.FixedWindowRateLimiter;
+import com.samedesk.backend.common.ratelimit.RateLimiter;
 import com.samedesk.backend.room.RoomAccessChecker;
 import java.security.Principal;
 import java.time.Clock;
@@ -69,22 +71,38 @@ class StompRoomAccess implements ChannelInterceptor {
      */
     private final ConcurrentMap<RoomKey, Instant> allowed = new ConcurrentHashMap<>();
     private final Duration accessTtl;
+    /**
+     * Frames (CONNECT, SUBSCRIBE, UNSUBSCRIBE, ...; heartbeats do not count) one person may send in a minute, over
+     * all their connections (rapor 2, 1.9). The site sends a handful per connection and room change; a client
+     * flooding the inbound channel gets ERROR RATE_LIMITED and is disconnected. 0 = no limit.
+     */
+    private final int framesPerMinute;
+    private final RateLimiter frameLimiter;
 
     /** Without the short-lived cache: every check asks the database. */
     StompRoomAccess(JwtDecoder jwtDecoder, RoomAccessChecker rooms, TokenVersions versions,
                     AuthSessionService authSessions, Clock clock) {
-        this(jwtDecoder, rooms, versions, authSessions, clock, Duration.ZERO);
+        this(jwtDecoder, rooms, versions, authSessions, clock, Duration.ZERO, 0);
     }
 
     @Autowired
     StompRoomAccess(JwtDecoder jwtDecoder, RoomAccessChecker rooms, TokenVersions versions,
                     AuthSessionService authSessions, Clock clock,
-                    @Value("${app.websocket.access-cache-seconds:10}") long accessCacheSeconds) {
-        this(jwtDecoder, rooms, versions, authSessions, clock, Duration.ofSeconds(Math.max(0, accessCacheSeconds)));
+                    @Value("${app.websocket.access-cache-seconds:10}") long accessCacheSeconds,
+                    @Value("${app.websocket.frames-per-minute:120}") int framesPerMinute) {
+        this(jwtDecoder, rooms, versions, authSessions, clock, Duration.ofSeconds(Math.max(0, accessCacheSeconds)),
+                framesPerMinute);
     }
 
     StompRoomAccess(JwtDecoder jwtDecoder, RoomAccessChecker rooms, TokenVersions versions,
                     AuthSessionService authSessions, Clock clock, Duration accessTtl) {
+        this(jwtDecoder, rooms, versions, authSessions, clock, accessTtl, 0);
+    }
+
+    StompRoomAccess(JwtDecoder jwtDecoder, RoomAccessChecker rooms, TokenVersions versions,
+                    AuthSessionService authSessions, Clock clock, Duration accessTtl, int framesPerMinute) {
+        this.framesPerMinute = framesPerMinute;
+        this.frameLimiter = new FixedWindowRateLimiter(clock, 60);
         this.accessTtl = accessTtl;
         this.jwtDecoder = jwtDecoder;
         this.rooms = rooms;
@@ -101,10 +119,11 @@ class StompRoomAccess implements ChannelInterceptor {
         }
 
         switch (frame.getCommand()) {
-            case CONNECT, STOMP -> connect(frame);
+            case CONNECT, STOMP -> countFrame(connect(frame));
             case DISCONNECT -> { }
             case SUBSCRIBE -> {
                 SessionIdentity identity = requireIdentity(frame.getSessionId());
+                countFrame(identity);
                 if (UserQueue.bySubscription(frame.getDestination()) == null
                         && !LOBBY_DESTINATION.equals(frame.getDestination())
                         && !mayReceiveRoom(identity, frame.getDestination())) {
@@ -113,18 +132,25 @@ class StompRoomAccess implements ChannelInterceptor {
                 countSubscription(frame);
             }
             case UNSUBSCRIBE -> {
-                requireIdentity(frame.getSessionId());
+                countFrame(requireIdentity(frame.getSessionId()));
                 Set<String> open = subscriptions.get(frame.getSessionId());
                 if (open != null && frame.getSubscriptionId() != null) {
                     open.remove(frame.getSubscriptionId());
                 }
             }
             default -> {
-                requireIdentity(frame.getSessionId());
+                countFrame(requireIdentity(frame.getSessionId()));
                 throw new AccessDeniedException("FORBIDDEN");
             }
         }
         return message;
+    }
+
+    /** One more frame of this person; over {@link #framesPerMinute} the connection gets ERROR RATE_LIMITED. */
+    private void countFrame(SessionIdentity identity) {
+        if (framesPerMinute > 0 && frameLimiter.tryAcquire(identity.getName(), framesPerMinute) > 0) {
+            throw new StompRateLimitedException();
+        }
     }
 
     private void countSubscription(StompHeaderAccessor frame) {
@@ -138,7 +164,7 @@ class StompRoomAccess implements ChannelInterceptor {
         }
     }
 
-    private void connect(StompHeaderAccessor frame) {
+    private SessionIdentity connect(StompHeaderAccessor frame) {
         List<String> authorization = frame.removeNativeHeader(HttpHeaders.AUTHORIZATION);
         if (authorization == null || authorization.size() != 1
                 || !authorization.getFirst().startsWith("Bearer ") || authorization.getFirst().length() == 7) {
@@ -170,6 +196,7 @@ class StompRoomAccess implements ChannelInterceptor {
             throw new AccessDeniedException("FORBIDDEN");
         }
         frame.setUser(identity);
+        return identity;
     }
 
     private SessionIdentity requireIdentity(String sessionId) {

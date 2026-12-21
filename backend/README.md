@@ -95,7 +95,7 @@ tek bir yol parçasının yerini tutar. Ayrıca **giriş yapmış kullanıcı ba
 DELETE) dakikada 120 ile sınırlıdır, bütün uçlar toplam (`RATE_LIMIT_USER_WRITES`, `0` = kapalı); okumaları
 (GET, HEAD) ayrı sayılır, dakikada 300 (`RATE_LIMIT_USER_READS`).
 Heartbeat dakikada yaklaşık 4 istektir, normal kullanım bunun çok altında kalır. Kapsam dışı: WebSocket/STOMP
-mesajları (kendi sınırları var: aşağıda "WebSocket"). IP başına sınırlı okumalar: herkese açık
+mesajları (kendi sınırları var: "Testler" altındaki STOMP paragrafı). IP başına sınırlı okumalar: herkese açık
 `GET users/username-availability` (30), `GET users/me/export` (5), `GET leaderboard` (60) ve `GET rooms/{id}/race` (60),
 `app.rate-limit.read-limits`.
 E-posta bağlantısı gönderen istekler ayrıca adres başına saatte 3 ile sınırlıdır (`app.account.mails-per-email-per-hour`).
@@ -281,7 +281,7 @@ Uygulamanın canlı olması ve veritabanıyla istek karşılamaya hazır olması
 
 50 kişilik gerçek zamanlı bağlantı testi, bellek/CPU sınırları olan geçici Docker ortamını tek komutla kurar ve kaynak kullanım raporu üretir: [CAPACITY_TEST.md](CAPACITY_TEST.md).
 
-STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan eder (`app.websocket.heartbeat-ms`). İstemci de heartbeat desteğini ilan etmelidir; `0,0` kullanan istemcilerde bu kontrol devreye girmez. Bu, REST oda oturumunun heartbeat'inden ayrıdır ve kullanıcının çalışma/puan durumunu değiştirmez. Her giden mesajda alıcının odaya erişimi için veritabanına gidilmez: olumlu sonuç `app.websocket.access-cache-seconds` (10 sn) hatırlanır, üyelik değişince (`MEMBER_LEFT`, `ROOM_DELETED`) oda için silinir (R35). Bir bağlantı en çok 50 abonelik, bir kişi en çok 20 açık bağlantı tutabilir (`StompRoomAccess`); fazlası `FORBIDDEN` alır. Bağlantı ayrıntıları ve frontend yeniden bağlantı adımları: [STOMP sözleşmesi](../contracts/stomp-messages.md#bağlantı-sağlığı-ve-yeniden-bağlantı).
+STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan eder (`app.websocket.heartbeat-ms`). İstemci de heartbeat desteğini ilan etmelidir; `0,0` kullanan istemcilerde bu kontrol devreye girmez. Bu, REST oda oturumunun heartbeat'inden ayrıdır ve kullanıcının çalışma/puan durumunu değiştirmez. Her giden mesajda alıcının odaya erişimi için veritabanına gidilmez: olumlu sonuç `app.websocket.access-cache-seconds` (10 sn) hatırlanır, üyelik değişince (`MEMBER_LEFT`, `ROOM_DELETED`) oda için silinir (R35). Bir bağlantı en çok 50 abonelik, bir kişi en çok 20 açık bağlantı tutabilir (`StompRoomAccess`); fazlası `FORBIDDEN` alır. Bir kişi bütün bağlantılarından dakikada en çok 120 çerçeve gönderebilir (heartbeat sayılmaz; `app.websocket.frames-per-minute`, `WEBSOCKET_FRAMES_PER_MINUTE`), fazlası `ERROR RATE_LIMITED` alır ve bağlantı kapanır. Gelen mesaj en çok 16 KB; gelen ve giden kanalların kuyrukları sınırlı (1000 / 10000; Spring'in varsayılanı sınırsız), yavaş istemci 512 KB birikince ya da bir gönderim 10 sn sürünce düşer (`StompConfig`, `app.websocket.*`). Bağlantı ayrıntıları ve frontend yeniden bağlantı adımları: [STOMP sözleşmesi](../contracts/stomp-messages.md#bağlantı-sağlığı-ve-yeniden-bağlantı).
 
 | Test | Ne kontrol eder | Gerekenler |
 |---|---|---|

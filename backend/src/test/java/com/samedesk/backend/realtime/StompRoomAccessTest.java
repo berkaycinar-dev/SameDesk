@@ -109,6 +109,34 @@ class StompRoomAccessTest {
         assertThat(cached.authorizeDelivery(event)).isNull();
     }
 
+    @Test
+    void framesOverThePersonsMinuteLimitAreRefusedOverAllConnections() {
+        // rapor 2, 1.9: 3 frames a minute; CONNECT and SUBSCRIBE count, heartbeats do not
+        StompRoomAccess limited = new StompRoomAccess(jwtDecoder, rooms, versions, authSessions, clock,
+                java.time.Duration.ZERO, 3);
+        connectAndSubscribe(limited); // 2 frames
+        StompHeaderAccessor heartbeat = StompHeaderAccessor.createForHeartbeat();
+        heartbeat.setSessionId(SESSION_ID);
+        for (int i = 0; i < 10; i++) {
+            limited.preSend(MessageBuilder.createMessage(new byte[0], heartbeat.getMessageHeaders()), null);
+        }
+        StompHeaderAccessor second = StompHeaderAccessor.create(StompCommand.CONNECT);
+        second.setSessionId("second-tab");
+        second.setNativeHeader("Authorization", "Bearer test-token");
+        second.setLeaveMutable(true);
+        limited.preSend(MessageBuilder.createMessage(new byte[0], second.getMessageHeaders()), null); // 3rd
+
+        StompHeaderAccessor flood = StompHeaderAccessor.create(StompCommand.SUBSCRIBE);
+        flood.setSessionId("second-tab");
+        flood.setSubscriptionId("s2");
+        flood.setDestination(StompRoomAccess.LOBBY_DESTINATION);
+        assertThatThrownBy(() -> limited.preSend(MessageBuilder.createMessage(new byte[0], flood.getMessageHeaders()), null))
+                .isInstanceOf(StompRateLimitedException.class);
+
+        when(clock.instant()).thenReturn(NOW.plusSeconds(60));
+        assertThat(limited.preSend(MessageBuilder.createMessage(new byte[0], flood.getMessageHeaders()), null)).isNotNull();
+    }
+
     private void connectAndSubscribe(StompRoomAccess target) {
         StompHeaderAccessor connect = StompHeaderAccessor.create(StompCommand.CONNECT);
         connect.setSessionId(SESSION_ID);

@@ -78,6 +78,19 @@ app:
     # message asks per receiver). MEMBER_LEFT and ROOM_DELETED clear it at once; a membership removed another way
     # (account deletion) is noticed after at most this long. 0 = ask every time.
     access-cache-seconds: 10
+    # Bounds against floods (rapor 2, 1.9). Frames one person may send per minute over all connections (heartbeats
+    # do not count; the site sends a few per connection and room change), 0 = no limit. Over it: ERROR RATE_LIMITED
+    # and the connection closes.
+    frames-per-minute: ${WEBSOCKET_FRAMES_PER_MINUTE:120}
+    # Largest inbound STOMP message (the client only sends CONNECT and SUBSCRIBE).
+    max-frame-bytes: 16384
+    # Waiting room of the inbound and outbound channels (Spring's default is unbounded). A full inbound queue
+    # refuses the frame and closes its connection; a full outbound queue drops the broadcast (logged).
+    inbound-queue: 1000
+    outbound-queue: 10000
+    # A slow client is disconnected when this much waits for it or one send takes longer.
+    send-buffer-bytes: 524288
+    send-time-ms: 10000
   cors:
     # Vite dev server. Add more origins comma-separated, e.g. via CORS_ORIGINS env var.
     allowed-origins: ${CORS_ORIGINS:http://localhost:5173}
