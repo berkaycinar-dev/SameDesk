@@ -1418,7 +1418,7 @@ paths:
       tags: [users]
       operationId: replaceMyGoals
       summary: Set the signed-in user's focus goals
-      description: Both goals, in minutes. Daily 30-960, weekly 60-6720. The daily goal also drives the "goals" badge.
+      description: Both goals, in minutes. Daily 30-960, weekly 60-6720. The daily goal also drives the "goals" badge: a raised goal counts for today at once, a lowered one from tomorrow (past days keep their own goal).
       security:
         - bearerAuth: []
       requestBody:
@@ -3367,7 +3367,7 @@ components:
           format: int64
           description: |
             Current count: streak = longest run of days, hours = all-time focus hours, pomodoro = credited pomodoros,
-            goals = days at or over the daily goal, github = 1 when linked.
+            goals = days at or over the daily goal in force that day (the highest one set that day), github = 1 when linked.
         steps:
           type: array
           description: Threshold of each tier (bronze, silver, gold, diamond); github has one.
