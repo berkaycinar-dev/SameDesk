@@ -7,10 +7,12 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.messaging.simp.user.SimpSubscription;
 import org.springframework.messaging.simp.user.SimpUserRegistry;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -18,7 +20,7 @@ import org.springframework.stereotype.Component;
 /**
  * The lobby's periodic part: how many people are inside each public room. Only rooms whose count changed since
  * the last tick are sent (ROOM_COUNTS); a tick with no change sends nothing. Nothing is queried while nobody
- * listens, and the next listener's first tick sends every room that has people (their baseline is empty).
+ * listens, and the first tick after any new subscription sends every room that has people (the baseline is reset).
  * Room opened, changed and closed events are sent by the room service (RoomEventPublisher.publishLobby).
  */
 @Component
@@ -33,6 +35,8 @@ class LobbyPublisher {
     private final Clock clock;
     /** Last sent count per room; a room missing here has 0 people. Only the scheduler thread touches it. */
     private Map<UUID, Long> sent = new HashMap<>();
+    /** Lobby subscriptions seen on the last tick. Only the scheduler thread touches it. */
+    private Set<SimpSubscription> listeners = Set.of();
 
     LobbyPublisher(SimpUserRegistry users, RoomSessionRepository sessions, SimpMessagingTemplate messaging,
                    Clock clock) {
@@ -44,10 +48,19 @@ class LobbyPublisher {
 
     @Scheduled(fixedDelayString = "${app.lobby.publish-interval-ms:5000}")
     void publishChanges() {
-        if (users.findSubscriptions(s -> StompRoomAccess.LOBBY_DESTINATION.equals(s.getDestination())).isEmpty()) {
+        Set<SimpSubscription> current = users.findSubscriptions(
+                s -> StompRoomAccess.LOBBY_DESTINATION.equals(s.getDestination()));
+        if (current.isEmpty()) {
             sent = new HashMap<>();
+            listeners = Set.of();
             return;
         }
+        // Someone subscribed since the last tick: forget the baseline so the first tick resends every room that
+        // has people (a listener joining a quiet lobby would otherwise never get the initial counts).
+        if (!listeners.containsAll(current)) {
+            sent = new HashMap<>();
+        }
+        listeners = Set.copyOf(current);
         try {
             Map<UUID, Long> now = new HashMap<>();
             for (RoomMemberRepository.RoomCount c : sessions.countInsidePublicRooms()) {
