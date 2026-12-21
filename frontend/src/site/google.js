@@ -108,7 +108,7 @@ export async function finishGoogleReauth(code, state) {
 }
 
 /** Google bağlantısını kaldırır (yalnız şifreli hesapta); güncel kullanıcı döner. */
-export const unlinkGoogle = () => api('/api/v1/users/me/google', { method: 'DELETE' })
+export const unlinkGoogle = (currentPassword) => api('/api/v1/users/me/google', { method: 'DELETE', body: { currentPassword } })
 
 /** Geçerli yeniden doğrulama token'ı var mı (silmeden bakar). */
 export function hasGoogleReauth() {

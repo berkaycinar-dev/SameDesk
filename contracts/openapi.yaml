@@ -945,8 +945,15 @@ paths:
       tags: [users]
       operationId: unlinkGoogle
       summary: Remove the linked Google account
+      description: Needs the account's current password, like linking.
       security:
         - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoogleUnlinkRequest"
       responses:
         "200":
           description: Removed
@@ -958,8 +965,8 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "409":
           description: |
-            `code` is GOOGLE_NOT_LINKED, or PASSWORD_REQUIRED (the account has no password; without Google it could
-            not sign in, so a password is set first).
+            `code` is GOOGLE_NOT_LINKED, PASSWORD_REQUIRED (the account has no password; without Google it could
+            not sign in, so a password is set first) or WRONG_PASSWORD.
           content:
             application/problem+json:
               schema:
@@ -3245,6 +3252,14 @@ components:
           type: string
           maxLength: 256
 
+    GoogleUnlinkRequest:
+      type: object
+      required: [currentPassword]
+      properties:
+        currentPassword:
+          type: string
+          format: password
+          maxLength: 128
     GoogleUserStartRequest:
       type: object
       required: [purpose]

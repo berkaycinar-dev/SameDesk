@@ -201,8 +201,12 @@ public class GoogleSignInService {
         return new GoogleReauthResponse(token, ttl.toSeconds());
     }
 
-    /** Removes the link. 409 PASSWORD_REQUIRED when the account has no password (it could not sign in any more). */
-    public UserResponse unlink(UUID userId) {
+    /**
+     * Removes the link. 409 PASSWORD_REQUIRED when the account has no password (it could not sign in any more), 409
+     * WRONG_PASSWORD / 429 like login when the current password is not given right: a stolen access token alone must
+     * not be able to take away the owner's second way in (rapor 2, 1.3).
+     */
+    public UserResponse unlink(UUID userId, String currentPassword) {
         return tx.execute(s -> {
             User user = load(userId);
             if (!user.isGoogleLinked()) {
@@ -212,6 +216,7 @@ public class GoogleSignInService {
                 throw GoogleErrors.conflict(GoogleErrors.PASSWORD_REQUIRED,
                         "Set a password first; without it the account could not sign in.");
             }
+            passwords.requirePassword(user, currentPassword);
             user.unlinkGoogle();
             log.info("google unlinked user={}", user.getId());
             return UserResponse.from(user);

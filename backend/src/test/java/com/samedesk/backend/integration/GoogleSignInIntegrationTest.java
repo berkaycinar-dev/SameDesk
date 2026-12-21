@@ -254,8 +254,17 @@ class GoogleSignInIntegrationTest extends PostgresIntegrationTest {
                 callback(eveCode, eveStart.get("state")));
         assertThat(taken.getContentAsString()).contains("GOOGLE_ACCOUNT_IN_USE");
 
-        // with a password the link can be removed; then Google opens no door to this account
-        MockHttpServletResponse unlinked = api.send(delete("/api/v1/users/me/google"), ada.accessToken(), null);
+        // removing the link needs the password too: an access token alone cannot take the second way in away
+        MockHttpServletResponse bare = api.send(delete("/api/v1/users/me/google"), ada.accessToken(), null);
+        assertThat(bare.getStatus()).isEqualTo(409);
+        assertThat(bare.getContentAsString()).contains("WRONG_PASSWORD");
+        assertThat(api.send(delete("/api/v1/users/me/google"), ada.accessToken(), "{\"currentPassword\":\"nope\"}")
+                .getContentAsString()).contains("WRONG_PASSWORD");
+        assertThat(googleLogin(api, sub, googleEmail).getStatus()).as("still linked").isEqualTo(200);
+
+        // with the password the link goes; then Google opens no door to this account
+        MockHttpServletResponse unlinked = api.send(delete("/api/v1/users/me/google"), ada.accessToken(),
+                "{\"currentPassword\":\"" + AccountApi.PASSWORD + "\"}");
         assertThat(unlinked.getStatus()).isEqualTo(200);
         assertThat(unlinked.getContentAsString()).contains("\"googleLinked\":false");
     }

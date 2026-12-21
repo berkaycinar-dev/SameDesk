@@ -6,6 +6,7 @@ export default {
   '{{email}} olarak bağlı.': 'Conectada como {{email}}.',
   'Google’ı bağla': 'Conectar Google',
   'Bağlamak için mevcut şifreni yaz.': 'Escribe tu contraseña actual para conectar.',
+  'Bağlantıyı kaldırmak için mevcut şifreni yaz.': 'Escribe tu contraseña actual para desconectar.',
   'Google’a git': 'Ir a Google',
   'Google’a yönlendiriliyor…': 'Te llevamos a Google…',
   'Google bağlantısı kaldırıldı.': 'Google se desconectó.',
