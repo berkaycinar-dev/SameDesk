@@ -168,6 +168,18 @@ class TokenServiceTest {
     }
 
     @Test
+    void sessionEndedWhileRefreshingIsRefusedWithoutSigningEveryoneOut() {
+        UUID userId = UUID.randomUUID();
+        RefreshToken unused = stored(userId, NOW.plusSeconds(60), null, null);
+        RefreshToken revokedMeanwhile = stored(userId, NOW.plusSeconds(60), null, NOW);
+        when(repo.findByTokenHash(any())).thenReturn(Optional.of(unused), Optional.of(revokedMeanwhile));
+        when(repo.markUsed(any(), any())).thenReturn(0);
+
+        assertThatThrownBy(() -> service.consumeRefreshToken("raw")).isInstanceOf(UnauthorizedException.class);
+        verify(repo, never()).revokeAllForUser(any(), any());
+    }
+
+    @Test
     void lostRaceAlsoCountsAsReuse() {
         UUID userId = UUID.randomUUID();
         RefreshToken token = stored(userId, NOW.plusSeconds(60), null, null);

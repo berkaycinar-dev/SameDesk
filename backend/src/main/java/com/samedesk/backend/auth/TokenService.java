@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -131,7 +132,14 @@ public class TokenService {
         }
         if (usedAt == null) {
             // Lost a race: the winner's commit is visible now (the update above reads the latest row).
-            usedAt = refreshTokens.findByTokenHash(hash(raw)).map(RefreshToken::getUsedAt).orElse(null);
+            Optional<RefreshToken> reread = refreshTokens.findByTokenHash(hash(raw));
+            if (reread.isEmpty() || reread.get().getRevokedAt() != null) {
+                // The session was ended (logout, "sign out" of a device) between our read and our update: the token
+                // is dead, but nobody reused it. Refuse it without signing every other device out (report 2, 3.4).
+                log.info("refresh token revoked while it was being refreshed user={}", token.getUserId());
+                throw invalid();
+            }
+            usedAt = reread.get().getUsedAt();
         }
         if (usedAt != null && !usedAt.plusSeconds(props.refreshReuseGraceSeconds()).isBefore(now)) {
             log.info("refresh token reused within the grace window user={}", token.getUserId());
