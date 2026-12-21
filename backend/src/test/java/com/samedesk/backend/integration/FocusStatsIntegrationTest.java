@@ -5,9 +5,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
+import com.samedesk.backend.stats.FocusDays;
 import java.sql.Date;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -30,6 +33,8 @@ class FocusStatsIntegrationTest extends PostgresIntegrationTest {
     MockMvc mvc;
     @Autowired
     JdbcTemplate jdbc;
+    @Autowired
+    FocusDays focusDays;
 
     private static JsonNode body(MockHttpServletResponse res) throws Exception {
         return JSON.readTree(res.getContentAsString());
@@ -116,6 +121,43 @@ class FocusStatsIntegrationTest extends PostgresIntegrationTest {
             assertThat(api.send(put(GOALS), ada.accessToken(), bad).getStatus()).as(bad).isEqualTo(400);
         }
         assertThat(body(api.send(get(GOALS), ada.accessToken(), null)).path("dailyMinutes").asInt()).isEqualTo(60);
+    }
+
+    @Test
+    void loweringTheGoalDoesNotTurnPastDaysIntoGoalDays() throws Exception {
+        AccountApi api = new AccountApi(mvc);
+        AccountApi.Account ada = api.register();
+        UUID id = UUID.fromString(ada.id());
+        // Five past days of 45 minutes under the default goal (180): none met it.
+        for (int i = 1; i <= 5; i++) {
+            focusDays.add(id, dayStart(TODAY.minusDays(i)), dayStart(TODAY.minusDays(i)).plusSeconds(45 * 60));
+        }
+        assertThat(badge(body(api.send(get("/api/v1/users/me/profile"), ada.accessToken(), null)), "goals")
+                .path("have").asLong()).isZero();
+
+        // The goal goes down to 30 minutes: the past days keep their own goal, so the badge does not jump to tier 0.
+        assertThat(api.send(put(GOALS), ada.accessToken(), "{\"dailyMinutes\":30,\"weeklyMinutes\":600}").getStatus())
+                .isEqualTo(200);
+        JsonNode goals = badge(body(api.send(get("/api/v1/users/me/profile"), ada.accessToken(), null)), "goals");
+        assertThat(goals.path("have").asLong()).isZero();
+        assertThat(goals.path("tier").asInt()).isEqualTo(-1);
+        assertThat(jdbc.queryForObject("select count(*) from user_badges where user_id = ?::uuid and badge = 'goals'",
+                Long.class, ada.id())).isZero();
+
+        // A day that starts under the lower goal counts against it.
+        focusDays.add(id, dayStart(TODAY), dayStart(TODAY).plusSeconds(31 * 60));
+        assertThat(badge(body(api.send(get("/api/v1/users/me/profile"), ada.accessToken(), null)), "goals")
+                .path("have").asLong()).isEqualTo(1);
+
+        // Raising the goal applies to today at once; lowering it again does not undo that.
+        api.send(put(GOALS), ada.accessToken(), "{\"dailyMinutes\":120,\"weeklyMinutes\":600}");
+        api.send(put(GOALS), ada.accessToken(), "{\"dailyMinutes\":30,\"weeklyMinutes\":600}");
+        assertThat(jdbc.queryForObject("select goal_minutes from focus_days where user_id = ?::uuid and day = ?",
+                Integer.class, ada.id(), Date.valueOf(TODAY))).isEqualTo(120);
+    }
+
+    private static Instant dayStart(LocalDate day) {
+        return day.atStartOfDay(ZoneId.of("Europe/Istanbul")).toInstant().plusSeconds(3600);
     }
 
     @Test

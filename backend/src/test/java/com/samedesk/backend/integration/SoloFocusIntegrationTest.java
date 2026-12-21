@@ -1,6 +1,7 @@
 package com.samedesk.backend.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
@@ -89,6 +90,32 @@ class SoloFocusIntegrationTest extends PostgresIntegrationTest {
 
         assertThat(res.getStatus()).isEqualTo(409);
         assertThat(res.getContentAsString()).contains("IN_ROOM");
+    }
+
+    @Test
+    void timeAlreadyCountedByARoomVisitIsNotCountedAgainAfterLeaving() throws Exception {
+        String name = name();
+        String me = register(name);
+        String roomId = field(send(post("/api/v1/rooms"), me, "{\"name\":\"Oda\"}"), "id");
+        assertThat(send(post("/api/v1/rooms/" + roomId + "/sessions"), me, null).getStatus()).isEqualTo(200);
+        assertThat(send(delete("/api/v1/rooms/" + roomId + "/sessions/current"), me, null).getStatus()).isEqualTo(204);
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        // The visit ran from 10 to 5 minutes ago (moved back so the numbers are exact).
+        jdbc.update("""
+                update room_sessions set started_at = ?, last_seen_at = ?, ended_at = ?
+                where user_id = (select id from users where username = ?)""",
+                java.sql.Timestamp.from(now.minusSeconds(600)), java.sql.Timestamp.from(now.minusSeconds(300)),
+                java.sql.Timestamp.from(now.minusSeconds(300)), name);
+
+        // A stretch that ends inside the visit adds nothing.
+        assertThat(send(post("/api/v1/focus/solo"), me, stretch(now.minusSeconds(900), now.minusSeconds(400), null))
+                .getContentAsString()).contains("\"countedSeconds\":0");
+        // One that claims the last 10 minutes counts only the 4 after the visit.
+        MockHttpServletResponse res = send(post("/api/v1/focus/solo"), me,
+                stretch(now.minusSeconds(600), now.minusSeconds(60), null));
+
+        assertThat(res.getStatus()).isEqualTo(200);
+        assertThat(res.getContentAsString()).contains("\"countedSeconds\":240");
     }
 
     private static String stretch(Instant from, Instant to, String mode) {

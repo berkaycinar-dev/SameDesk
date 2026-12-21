@@ -43,12 +43,16 @@ public class FocusDays {
             Instant end = dayEnd.isBefore(to) ? dayEnd : to;
             long seconds = Duration.between(start, end).toSeconds();
             if (seconds > 0) {
+                // goal_minutes (V36): the goal in force when the day got its first focus; only raised later.
                 jdbc.update("""
-                        insert into focus_days (user_id, day, focus_seconds, updated_at) values (?, ?, ?, ?)
+                        insert into focus_days (user_id, day, focus_seconds, updated_at, goal_minutes)
+                        values (?, ?, ?, ?, coalesce((select daily_minutes from user_goals where user_id = ?), ?))
                         on conflict (user_id, day) do update set
                             focus_seconds = least(86400, focus_days.focus_seconds + excluded.focus_seconds),
-                            updated_at = excluded.updated_at""",
-                        userId, Date.valueOf(day), (int) Math.min(86400, seconds), now);
+                            updated_at = excluded.updated_at,
+                            goal_minutes = greatest(focus_days.goal_minutes, excluded.goal_minutes)""",
+                        userId, Date.valueOf(day), (int) Math.min(86400, seconds), now, userId,
+                        GoalService.DAILY_DEFAULT);
             }
             start = end;
         }

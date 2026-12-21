@@ -114,6 +114,27 @@ class LeaderboardIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void deletedAccountsNeitherShowNorPushOthersDown() throws Exception {
+        AccountApi.Account gone = api.register();
+        AccountApi.Account live = api.register();
+        UUID goneId = UUID.fromString(gone.id());
+        // Above everything else in the shared database, so it would be first if it were counted.
+        totals.add(goneId, 990_000_000, 60, today(), Instant.now());
+        totals.add(UUID.fromString(live.id()), 980_000_000, 60, today(), Instant.now());
+        jdbc.update("update users set deleted_at = now() where id = ?", goneId);
+
+        for (String period : List.of("day", "all")) {
+            JsonNode res = read(api.send(get("/api/v1/leaderboard?period=" + period + "&size=5"), live.accessToken(),
+                    null));
+            assertThat(res.get("items").get(0).get("userId").asText()).as(period).isEqualTo(live.id());
+            res.get("items").forEach(item -> assertThat(item.get("userId").asText()).as(period).isNotEqualTo(gone.id()));
+            assertThat(res.get("mine").get("rank").asLong()).as(period).isEqualTo(1);
+        }
+        assertThat(totals.find(PointPeriod.DAY, today(), goneId)).isEmpty();
+        assertThat(totals.find(null, null, goneId)).isEmpty();
+    }
+
+    @Test
     void aPageIsReadFromTheRankIndexWithoutSorting() {
         // One connection: the planner setting must apply to the explain. Sequential scans are switched off because
         // a tiny test table would otherwise be read whole, which says nothing about a big one.

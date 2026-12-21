@@ -36,12 +36,6 @@ public class GoalService {
         this.clock = clock;
     }
 
-    /** The saved daily goal in minutes, or the default. */
-    public int dailyMinutes(UUID userId) {
-        return jdbc.query("select daily_minutes from user_goals where user_id = ?", (rs, n) -> rs.getInt(1), userId)
-                .stream().findFirst().orElse(DAILY_DEFAULT);
-    }
-
     @Transactional(readOnly = true)
     public GoalsResponse get(UUID userId) {
         record Row(int daily, int weekly, Instant updatedAt) { }
@@ -63,6 +57,10 @@ public class GoalService {
         } catch (DataIntegrityViolationException e) {
             throw new UnauthorizedException("UNAUTHENTICATED", "Account no longer exists.");
         }
+        // A raised goal applies to today's badge count at once; a lowered one only from tomorrow (V36, report 2 2.2).
+        LocalDate today = now.atZone(focusDays.zone()).toLocalDate();
+        jdbc.update("update focus_days set goal_minutes = greatest(goal_minutes, ?) where user_id = ? and day = ?",
+                request.dailyMinutes(), userId, Date.valueOf(today));
         return withProgress(userId, request.dailyMinutes(), request.weeklyMinutes(), now);
     }
 

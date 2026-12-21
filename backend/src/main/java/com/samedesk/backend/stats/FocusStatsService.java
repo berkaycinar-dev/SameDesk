@@ -41,13 +41,11 @@ public class FocusStatsService {
 
     private final JdbcTemplate jdbc;
     private final FocusDays focusDays;
-    private final GoalService goals;
     private final Clock clock;
 
-    public FocusStatsService(JdbcTemplate jdbc, FocusDays focusDays, GoalService goals, Clock clock) {
+    public FocusStatsService(JdbcTemplate jdbc, FocusDays focusDays, Clock clock) {
         this.jdbc = jdbc;
         this.focusDays = focusDays;
-        this.goals = goals;
         this.clock = clock;
     }
 
@@ -120,9 +118,10 @@ public class FocusStatsService {
     @Transactional
     public List<BadgeResponse> badges(UUID userId) {
         List<LocalDate> activeDays = activeDays(userId);
-        int dailyGoal = goals.dailyMinutes(userId);
-        Long goalDays = jdbc.queryForObject("select count(*) from focus_days where user_id = ? and focus_seconds >= ?",
-                Long.class, userId, dailyGoal * 60);
+        // Each day against the goal of that day (V36), so lowering the goal does not turn past days into goal days.
+        Long goalDays = jdbc.queryForObject(
+                "select count(*) from focus_days where user_id = ? and focus_seconds >= goal_minutes * 60",
+                Long.class, userId);
         Boolean github = jdbc.queryForObject("select exists (select 1 from github_links where user_id = ?)",
                 Boolean.class, userId);
         Map<String, Long> have = Map.of(

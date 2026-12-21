@@ -77,6 +77,12 @@ public class PointTotalsRepository {
     }
 
     // ---------- leaderboard: period null = all time ----------
+    // A deleted account (users.deleted_at) never shows or counts: its totals are erased with it, and these filters
+    // also cover a row written by a block that settled while the deletion ran (R2-2.6).
+
+    private static final String LIVE_USER =
+            " exists (select 1 from users u where u.id = t.user_id and u.deleted_at is null)";
+
 
     /** Best first, ties by user id. One index range of point_totals_rank_idx / point_period_totals_rank_idx. */
     public List<Row> page(PointPeriod period, LocalDate start, int offset, int limit) {
@@ -84,6 +90,7 @@ public class PointTotalsRepository {
             return jdbc.query("""
                     select t.user_id, u.username, u.avatar, t.points, t.blocks, t.focus_seconds
                     from point_totals t join users u on u.id = t.user_id
+                    where u.deleted_at is null
                     order by t.points desc, t.user_id
                     limit ? offset ?
                     """, PointTotalsRepository::row, limit, offset);
@@ -91,29 +98,29 @@ public class PointTotalsRepository {
         return jdbc.query("""
                 select t.user_id, u.username, u.avatar, t.points, t.blocks, t.focus_seconds
                 from point_period_totals t join users u on u.id = t.user_id
-                where t.period = ? and t.period_start = ?
+                where t.period = ? and t.period_start = ? and u.deleted_at is null
                 order by t.points desc, t.user_id
                 limit ? offset ?
                 """, PointTotalsRepository::row, period.name(), Date.valueOf(start), limit, offset);
     }
 
-    /** People with any points in the period. */
+    /** People with any points in the period (deleted accounts left out, as in {@link #page}). */
     public long count(PointPeriod period, LocalDate start) {
         Long n = period == null
-                ? jdbc.queryForObject("select count(*) from point_totals", Long.class)
-                : jdbc.queryForObject("select count(*) from point_period_totals where period = ? and period_start = ?",
-                        Long.class, period.name(), Date.valueOf(start));
+                ? jdbc.queryForObject("select count(*) from point_totals t where" + LIVE_USER, Long.class)
+                : jdbc.queryForObject("select count(*) from point_period_totals t where t.period = ? and t.period_start = ?"
+                        + " and" + LIVE_USER, Long.class, period.name(), Date.valueOf(start));
         return n == null ? 0 : n;
     }
 
     /** How many people have more than {@code points} in the period; rank = this + 1 (equal points share a rank). */
     public long countAbove(PointPeriod period, LocalDate start, long points) {
         Long n = period == null
-                ? jdbc.queryForObject("select count(*) from point_totals where points > ?", Long.class, points)
-                : jdbc.queryForObject("""
-                        select count(*) from point_period_totals
-                        where period = ? and period_start = ? and points > ?
-                        """, Long.class, period.name(), Date.valueOf(start), points);
+                ? jdbc.queryForObject("select count(*) from point_totals t where t.points > ? and" + LIVE_USER,
+                        Long.class, points)
+                : jdbc.queryForObject("select count(*) from point_period_totals t"
+                        + " where t.period = ? and t.period_start = ? and t.points > ? and" + LIVE_USER,
+                        Long.class, period.name(), Date.valueOf(start), points);
         return n == null ? 0 : n;
     }
 
@@ -123,12 +130,12 @@ public class PointTotalsRepository {
                 ? jdbc.query("""
                         select t.user_id, u.username, u.avatar, t.points, t.blocks, t.focus_seconds
                         from point_totals t join users u on u.id = t.user_id
-                        where t.user_id = ?
+                        where t.user_id = ? and u.deleted_at is null
                         """, PointTotalsRepository::row, userId)
                 : jdbc.query("""
                         select t.user_id, u.username, u.avatar, t.points, t.blocks, t.focus_seconds
                         from point_period_totals t join users u on u.id = t.user_id
-                        where t.period = ? and t.period_start = ? and t.user_id = ?
+                        where t.period = ? and t.period_start = ? and t.user_id = ? and u.deleted_at is null
                         """, PointTotalsRepository::row, period.name(), Date.valueOf(start), userId);
         return rows.stream().findFirst();
     }

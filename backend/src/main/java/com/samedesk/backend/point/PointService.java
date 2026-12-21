@@ -47,11 +47,16 @@ public class PointService {
      * Credits one finished focus block. Called by the timer inside its own transaction, so the block
      * and its points are saved together or not at all. Safe to call twice for the same block.
      *
+     * <p>The block is identified by its number on the user's timer ({@code completedFocusBlocks} after it ran out),
+     * not by its end time: a retry that saw the end a millisecond apart would otherwise write a second event.
+     *
+     * @param blockNumber the timer's 1-based count of finished focus blocks, this one included
      * @return the new point event, or empty when the user was not eligible, the block was already
      *         credited, or it is worth nothing
      */
     @Transactional
-    public Optional<PointEvent> awardFocusBlock(UUID userId, String preset, int focusSeconds, Instant endedAt) {
+    public Optional<PointEvent> awardFocusBlock(UUID userId, String preset, int focusSeconds, Instant endedAt,
+                                                long blockNumber) {
         if (!eligibility.isEligible(userId, endedAt.minusSeconds(focusSeconds), endedAt)) {
             return Optional.empty();
         }
@@ -59,7 +64,7 @@ public class PointService {
         if (award.total() <= 0) {
             return Optional.empty();
         }
-        String sourceKey = "timer:" + endedAt.toEpochMilli();
+        String sourceKey = focusBlockKey(blockNumber);
         if (events.existsByUserIdAndKindAndSourceKey(userId, PointKind.FOCUS_BLOCK, sourceKey)) {
             return Optional.empty();
         }
@@ -70,6 +75,11 @@ public class PointService {
         totals.add(userId, award.total(), focusSeconds, dayOf(endedAt), now);
         announce(saved, now);
         return Optional.of(saved);
+    }
+
+    /** point_events.source_key of a timer focus block. Older rows keep the former "timer:" + end-millis key. */
+    static String focusBlockKey(long blockNumber) {
+        return "timer:block:" + blockNumber;
     }
 
     /** Two primary-key reads of the running totals (V23), not a sum over every event (R37). */
