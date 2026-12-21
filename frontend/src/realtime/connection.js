@@ -33,6 +33,7 @@ export function createRealtimeConnection({
   let forceRefresh = false
   let connectedAt = 0
   let sessionExpiresAt = 0
+  let holdUntil = 0 // RATE_LIMITED sonrası bu ana kadar yeniden bağlanılmaz (wake dahil).
   let state = 'idle'
 
   const report = (code) => { try { onError({ code }) } catch { /* consumer owns error presentation */ } }
@@ -69,7 +70,7 @@ export function createRealtimeConnection({
   function retry(immediate = false) {
     if (!wanted || retryTimer !== null) return
     const ceiling = Math.min(30_000, 1000 * 2 ** Math.min(failures++, 5))
-    const delay = immediate ? 0 : Math.round(ceiling * (0.8 + random() * 0.2))
+    const delay = Math.max(immediate ? 0 : Math.round(ceiling * (0.8 + random() * 0.2)), holdUntil - clock.now())
     setState('reconnecting')
     if (!wanted) return
     retryTimer = clock.setTimeout(() => { retryTimer = null; void connect() }, delay)
@@ -150,6 +151,11 @@ export function createRealtimeConnection({
           if (code === 'UNAUTHENTICATED' && authFailures++ === 0) {
             forceRefresh = true
             reconnect()
+          } else if (code === 'RATE_LIMITED') {
+            // Sunucu kişi başı dakikada 120 çerçeve sayar; sözleşme en az bir dakika beklemeyi ister.
+            report(code)
+            holdUntil = clock.now() + Math.round(60_000 * (1 + random() * 0.25))
+            reconnect()
           } else {
             const known = ['FORBIDDEN', 'UNAUTHENTICATED'].includes(code)
             report(known ? code : 'PROTOCOL_ERROR')
@@ -185,7 +191,7 @@ export function createRealtimeConnection({
       if (!wanted || attempting) return
       if (state === 'connected' && sessionExpiresAt - clock.now() <= 15_000) reconnect(true)
       else if (state === 'connected') resync(generation, 'visible')
-      else {
+      else if (clock.now() >= holdUntil) {
         clock.clearTimeout(retryTimer)
         retryTimer = null
         void connect()

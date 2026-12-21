@@ -35,6 +35,7 @@ live.start()
 - Tek bir yeniden deneme döngüsü vardır. Ağ hatalarında yaklaşık 1, 2, 4, 8, 16 ve en fazla 30 saniyelik bekleme uygulanır; küçük rastgele gecikme farkı eklenir.
 - Her denemede güncel kimlik bilgisi alınır. REST ve STOMP mevcut tek token yenileme isteğini paylaşır. JWT süresi yaklaşınca yenilenmiş token ile yeniden bağlantı kurulur.
 - STOMP `UNAUTHENTICATED` için bir kez zorunlu token yenilemesi denenir. Tekrar reddedilirse veya oda yetkisi `FORBIDDEN` dönerse döngü durur. Ekran kullanıcıya uygun sonraki adımı sunar.
+- STOMP `RATE_LIMITED` (kişi başı dakikada 120 çerçeve aşıldı) döngüyü durdurmaz: en az 60 saniye (en çok 75) beklenir, bu sürede `wake` de bağlanmaz.
 - Her başarılı bağlantıda abonelikler yeniden kurulur ve `onResync` çağrılır. Presence yeni tam listeyi bekler; sayaç REST'ten okunur. Mesaj tekrarı veya kalıcı teslim garantisi yoktur.
 - Sekme görünür olduğunda ve ağ geri geldiğinde bağlantı uyandırılır. Çıkış veya başka hesaba geçiş bağlantıyı durdurur. Sekme görünürlüğünden puan/çalışma kuralı üretilmez.
 - `state`: `idle`, `connecting`, `connected`, `reconnecting`, `stopped`, `unauthenticated`, `forbidden`, `error`. Callback'ler ve hata kodları token/ham STOMP çerçevesi içermez.

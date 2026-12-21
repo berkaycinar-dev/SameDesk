@@ -161,6 +161,20 @@ test('STOMP auth failure forces one refresh, but forbidden and repeated rejectio
   assert.equal(other.timers.size, 0)
 })
 
+test('STOMP RATE_LIMITED waits at least a minute, wake included, then reconnects', async () => {
+  const f = fixture()
+  f.connection.start(); await flush(); f.clients[0].config.onConnect()
+  f.clients[0].config.onStompError({ headers: { message: 'RATE_LIMITED' } })
+  await flush()
+  assert.deepEqual(f.errors, ['RATE_LIMITED'])
+  assert.equal(f.connection.state, 'reconnecting')
+  f.connection.wake(); await f.tick(74_999)
+  assert.equal(f.clients.length, 1)
+  await f.tick(1)
+  assert.equal(f.clients.length, 2)
+  await f.connection.stop()
+})
+
 test('renews before JWT expiry and wake does not create a second retry loop', async () => {
   const f = fixture()
   f.connection.start(); await flush(); f.clients[0].config.onConnect()
