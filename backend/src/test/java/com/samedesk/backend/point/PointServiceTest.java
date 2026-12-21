@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -55,7 +56,7 @@ class PointServiceTest {
         when(totals.inPeriod(ME, PointPeriod.DAY, java.time.LocalDate.of(2026, 11, 10)))
                 .thenReturn(new PointTotalsRepository.Totals(120, 2, 6000));
 
-        service.awardFocusBlock(ME, "50-10", 3000, ENDED);
+        service.awardFocusBlock(ME, "50-10", 3000, ENDED, 1);
 
         ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
         verify(userEvents).publish(eq(com.samedesk.backend.realtime.UserQueue.POINTS), eq(ME), eq("POINTS_AWARDED"),
@@ -73,7 +74,7 @@ class PointServiceTest {
     void nothingIsAnnouncedWithoutPoints() {
         when(eligibility.isEligible(eq(ME), any(), eq(ENDED))).thenReturn(false);
 
-        service.awardFocusBlock(ME, "25-5", 1500, ENDED);
+        service.awardFocusBlock(ME, "25-5", 1500, ENDED, 1);
 
         verify(userEvents, never()).publish(any(), any(), any(), any());
     }
@@ -83,7 +84,7 @@ class PointServiceTest {
         when(eligibility.isEligible(eq(ME), any(), eq(ENDED))).thenReturn(true);
         when(events.save(any(PointEvent.class))).thenAnswer(i -> i.getArgument(0));
 
-        Optional<PointEvent> saved = service.awardFocusBlock(ME, "50-10", 3000, ENDED);
+        Optional<PointEvent> saved = service.awardFocusBlock(ME, "50-10", 3000, ENDED, 1);
 
         assertThat(saved).isPresent();
         PointEvent e = saved.get();
@@ -96,7 +97,7 @@ class PointServiceTest {
         assertThat(e.getPreset()).isEqualTo("50-10");
         assertThat(e.getEarnedAt()).isEqualTo(ENDED);
         assertThat(e.getCreatedAt()).isEqualTo(NOW);
-        assertThat(e.getSourceKey()).isEqualTo("timer:" + ENDED.toEpochMilli());
+        assertThat(e.getSourceKey()).isEqualTo("timer:block:1");
         // 12:00 UTC = 15:00 in Istanbul: the block counts for 10 November there
         verify(totals).add(ME, 60, 3000, java.time.LocalDate.of(2026, 11, 10), NOW);
     }
@@ -107,7 +108,7 @@ class PointServiceTest {
         when(eligibility.isEligible(eq(ME), any(), eq(lateEnd))).thenReturn(true);
         when(events.save(any(PointEvent.class))).thenAnswer(i -> i.getArgument(0));
 
-        service.awardFocusBlock(ME, "25-5", 1500, lateEnd);
+        service.awardFocusBlock(ME, "25-5", 1500, lateEnd, 1);
 
         verify(totals).add(ME, 25, 1500, java.time.LocalDate.of(2026, 11, 11), NOW);
     }
@@ -116,7 +117,7 @@ class PointServiceTest {
     void userOutsideAnyRoomEarnsNothing() {
         when(eligibility.isEligible(eq(ME), any(), eq(ENDED))).thenReturn(false);
 
-        assertThat(service.awardFocusBlock(ME, "25-5", 1500, ENDED)).isEmpty();
+        assertThat(service.awardFocusBlock(ME, "25-5", 1500, ENDED, 1)).isEmpty();
 
         verify(events, never()).save(any());
         verify(totals, never()).add(any(), org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyInt(),
@@ -127,7 +128,7 @@ class PointServiceTest {
     void eligibilityIsAskedAboutTheBlockItselfNotNow() {
         when(eligibility.isEligible(ME, ENDED.minusSeconds(1500), ENDED)).thenReturn(false);
 
-        service.awardFocusBlock(ME, "25-5", 1500, ENDED);
+        service.awardFocusBlock(ME, "25-5", 1500, ENDED, 1);
 
         verify(eligibility).isEligible(ME, ENDED.minusSeconds(1500), ENDED); // started focus length before it ended
     }
@@ -135,12 +136,26 @@ class PointServiceTest {
     @Test
     void sameBlockIsCreditedOnlyOnce() {
         when(eligibility.isEligible(eq(ME), any(), eq(ENDED))).thenReturn(true);
-        when(events.existsByUserIdAndKindAndSourceKey(ME, PointKind.FOCUS_BLOCK, "timer:" + ENDED.toEpochMilli()))
+        when(events.existsByUserIdAndKindAndSourceKey(ME, PointKind.FOCUS_BLOCK, "timer:block:1"))
                 .thenReturn(true);
 
-        assertThat(service.awardFocusBlock(ME, "25-5", 1500, ENDED)).isEmpty();
+        assertThat(service.awardFocusBlock(ME, "25-5", 1500, ENDED, 1)).isEmpty();
 
         verify(events, never()).save(any());
+    }
+
+    @Test
+    void retryThatSeesTheSameBlockEndAMillisecondApartIsStillTheSameBlock() {
+        Instant drifted = ENDED.plusMillis(1);
+        when(eligibility.isEligible(eq(ME), any(), any())).thenReturn(true);
+        when(events.save(any(PointEvent.class))).thenAnswer(i -> i.getArgument(0));
+        when(events.existsByUserIdAndKindAndSourceKey(ME, PointKind.FOCUS_BLOCK, "timer:block:7"))
+                .thenReturn(false, true);
+
+        assertThat(service.awardFocusBlock(ME, "25-5", 1500, ENDED, 7)).isPresent();
+        assertThat(service.awardFocusBlock(ME, "25-5", 1500, drifted, 7)).isEmpty();
+
+        verify(events, times(1)).save(any());
     }
 
     @Test
@@ -150,7 +165,7 @@ class PointServiceTest {
                 userEvents, Clock.fixed(NOW, ZoneOffset.UTC));
         when(eligibility.isEligible(eq(ME), any(), eq(ENDED))).thenReturn(true);
 
-        assertThat(free.awardFocusBlock(ME, "25-5", 1500, ENDED)).isEmpty();
+        assertThat(free.awardFocusBlock(ME, "25-5", 1500, ENDED, 1)).isEmpty();
 
         verify(events, never()).save(any());
     }

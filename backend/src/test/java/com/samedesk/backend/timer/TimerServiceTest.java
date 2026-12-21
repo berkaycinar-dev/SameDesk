@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -203,7 +204,7 @@ class TimerServiceTest {
 
         service.get(ME);
 
-        verify(points).awardFocusBlock(ME, "25-5", 1500, NOW.minusSeconds(100));
+        verify(points).awardFocusBlock(ME, "25-5", 1500, NOW.minusSeconds(100), 1L);
     }
 
     @Test
@@ -214,8 +215,8 @@ class TimerServiceTest {
 
         service.get(ME);
 
-        verify(points, times(1)).awardFocusBlock(any(), any(), anyInt(), any());
-        verify(points).awardFocusBlock(ME, "25-5", 1500, NOW.minusSeconds(350));
+        verify(points, times(1)).awardFocusBlock(any(), any(), anyInt(), any(), anyLong());
+        verify(points).awardFocusBlock(ME, "25-5", 1500, NOW.minusSeconds(350), 1L);
     }
 
     @Test
@@ -226,7 +227,7 @@ class TimerServiceTest {
 
         service.get(ME);
 
-        verify(points, never()).awardFocusBlock(any(), any(), anyInt(), any());
+        verify(points, never()).awardFocusBlock(any(), any(), anyInt(), any(), anyLong());
     }
 
     @Test
@@ -238,7 +239,7 @@ class TimerServiceTest {
         // START made it version 1; settling the finished block makes it version 2, which is what the client reads
         service.execute(ME, new TimerCommandRequest(UUID.randomUUID(), 2L, TimerCommandType.SET_PRESET, "90-15"));
 
-        verify(points).awardFocusBlock(ME, "25-5", 1500, NOW.minusSeconds(100));
+        verify(points).awardFocusBlock(ME, "25-5", 1500, NOW.minusSeconds(100), 1L);
         ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
         verify(events).publish(eq(ME), eq("TIMER_FINISHED"), payload.capture());
         assertThat(((TimerEvent) payload.getValue()).preset()).isEqualTo("25-5");
@@ -253,7 +254,7 @@ class TimerServiceTest {
         assertThatThrownBy(() -> service.execute(ME, request(TimerCommandType.PAUSE, 99)))
                 .isInstanceOf(BusinessRuleException.class);
 
-        verify(points, never()).awardFocusBlock(any(), any(), anyInt(), any());
+        verify(points, never()).awardFocusBlock(any(), any(), anyInt(), any(), anyLong());
     }
 
     @Test
@@ -267,7 +268,7 @@ class TimerServiceTest {
 
         service.execute(ME, new TimerCommandRequest(commandId, 0L, TimerCommandType.START, null));
 
-        verify(points, never()).awardFocusBlock(any(), any(), anyInt(), any());
+        verify(points, never()).awardFocusBlock(any(), any(), anyInt(), any(), anyLong());
     }
 
     // ---------- clean-up ----------

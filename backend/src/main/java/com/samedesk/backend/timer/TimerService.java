@@ -97,7 +97,9 @@ public class TimerService {
         int focusSeconds = TimerPreset.of(state.getPreset()).focusSeconds();
         for (TimerClock.Finished f : finished) {
             if (f.phase() == TimerPhase.FOCUS) {
-                points.awardFocusBlock(state.getUserId(), state.getPreset(), focusSeconds, f.endedAt());
+                // settle() finishes at most one focus block per call, so the counter already includes this one.
+                points.awardFocusBlock(state.getUserId(), state.getPreset(), focusSeconds, f.endedAt(),
+                        state.getCompletedFocusBlocks());
             }
         }
     }
