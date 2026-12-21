@@ -151,6 +151,8 @@ class CommitCreditServiceTest {
         when(sessions.findByUserIdAndEndedAtIsNull(ME)).thenReturn(List.of(endedSession, focusSession));
         when(rooms.findById(ended.getId())).thenReturn(Optional.of(ended));
         when(rooms.findById(focusingRoom.getId())).thenReturn(Optional.of(focusingRoom));
+        lockedVisitOpen(ended);
+        lockedVisitOpen(focusingRoom);
         when(race.creditCommit(any(), any(), anyInt(), any())).thenReturn(TODAY);
 
         assertThat(service.credit(ME, SHA, "me/repo").roomId()).isEqualTo(focusingRoom.getId());
@@ -240,10 +242,48 @@ class CommitCreditServiceTest {
     }
 
     @Test
+    void aLatePushWhoseVisitEndsWhileItIsCheckedDoesNotWriteTheClearedPointsBack() {
+        Room room = room(true);
+        span(room, PUSHED.minusSeconds(600), PUSHED.plusSeconds(600));
+        // read without a lock the visit is still open, but the exit that clears the points commits first
+        when(sessions.existsByRoomIdAndUserIdAndEndedAtIsNullAndStartedAtLessThanEqual(room.getId(), ME, PUSHED))
+                .thenReturn(true);
+        when(sessions.findOpenVisitStartedByForUpdate(room.getId(), ME, PUSHED)).thenReturn(List.of());
+
+        assertThat(service.creditLate(ME, SHA, "org/repo", PUSHED).outcome()).isEqualTo(Outcome.NOT_IN_COMMIT_ROOM);
+        verify(race, never()).creditCommit(any(), any(), anyInt(), any());
+        verify(credits, never()).save(any());
+    }
+
+    @Test
+    void aWebhookCommitWhoseVisitEndsWhileItIsCheckedDoesNotCount() {
+        Room room = room(true);
+        inside(room, focusing());
+        when(sessions.findOpenVisitStartedByForUpdate(room.getId(), ME, NOW)).thenReturn(List.of());
+
+        assertThat(service.credit(ME, SHA, "me/repo").outcome()).isEqualTo(Outcome.NOT_IN_COMMIT_ROOM);
+        verify(race, never()).creditCommit(any(), any(), anyInt(), any());
+    }
+
+    @Test
+    void anInviteRoomMemberRemovedWhileTheLatePushIsCheckedDoesNotGetIt() {
+        Room room = new Room("Ekip", null, RoomVisibility.PRIVATE, "CODE1234", 8, UUID.randomUUID(), NOW, true, true);
+        ReflectionTestUtils.setField(room, "id", UUID.randomUUID());
+        span(room, PUSHED.minusSeconds(600), PUSHED.plusSeconds(600));
+        when(rooms.findByIdForUpdate(room.getId())).thenReturn(Optional.of(room));
+        // a member when decided, gone once the room lock (held by leave/remove) is ours
+        when(members.existsByRoomIdAndUserId(room.getId(), ME)).thenReturn(true, false);
+
+        assertThat(service.creditLate(ME, SHA, "org/repo", PUSHED).outcome()).isEqualTo(Outcome.NOT_IN_COMMIT_ROOM);
+        verify(race, never()).creditCommit(any(), any(), anyInt(), any());
+    }
+
+    @Test
     void anInviteRoomCountsTheLatePushWhileStillAMember() {
         Room room = new Room("Ekip", null, RoomVisibility.PRIVATE, "CODE1234", 8, UUID.randomUUID(), NOW, true, true);
         ReflectionTestUtils.setField(room, "id", UUID.randomUUID());
         span(room, PUSHED.minusSeconds(600), PUSHED.plusSeconds(600));
+        when(rooms.findByIdForUpdate(room.getId())).thenReturn(Optional.of(room));
         when(members.existsByRoomIdAndUserId(room.getId(), ME)).thenReturn(true);
         when(race.creditCommit(any(), any(), anyInt(), any())).thenReturn(TODAY);
 
@@ -321,12 +361,20 @@ class CommitCreditServiceTest {
     private void stillInside(Room room) {
         when(sessions.existsByRoomIdAndUserIdAndEndedAtIsNullAndStartedAtLessThanEqual(eq(room.getId()), eq(ME), any()))
                 .thenReturn(true);
+        lockedVisitOpen(room);
+    }
+
+    /** The re-check under the session lock, just before the points are written, still finds the visit. */
+    private void lockedVisitOpen(Room room) {
+        when(sessions.findOpenVisitStartedByForUpdate(eq(room.getId()), eq(ME), any()))
+                .thenReturn(List.of(new RoomSession(room.getId(), ME, NOW.minusSeconds(7200))));
     }
 
     private void inside(Room room, RoomSession session) {
         ReflectionTestUtils.setField(session, "roomId", room.getId());
         when(sessions.findByUserIdAndEndedAtIsNull(ME)).thenReturn(List.of(session));
         when(rooms.findById(room.getId())).thenReturn(Optional.of(room));
+        lockedVisitOpen(room);
     }
 
     private static RoomSession focusing() {

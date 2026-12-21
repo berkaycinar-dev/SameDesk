@@ -142,6 +142,10 @@ public class CommitCreditService {
         }
 
         Room room = decision.room();
+        if (!stillRacingLocked(room, userId, pushedAt)) {
+            // The visit ended (or the membership went) while this was decided: its points were just cleared.
+            return Result.of(Outcome.NOT_IN_COMMIT_ROOM);
+        }
         LocalDate period = race.creditCommit(room, userId, rules.points(), pushedAt);
         credits.save(new CommitCredit(sha, userId, room.getId(), period, rules.points(), clip(repository), pushedAt));
         log.info("commit credited user={} room={} points={} late={}", userId, room.getId(), rules.points(), late);
@@ -241,6 +245,20 @@ public class CommitCreditService {
                     pushedAt);
         }
         return members.existsByRoomIdAndUserId(room.getId(), userId);
+    }
+
+    /**
+     * {@link #stillRacing} again, under the lock the leaving side takes (the open session for an exit or kick in a
+     * public room, the room row for leaving or being removed from an invite room). Without it, an exit committing
+     * between the check and the write would have its cleared points written back by a commit (report 2, 2.4a).
+     * Both paths check: the webhook decides from sessions read without a lock too.
+     */
+    private boolean stillRacingLocked(Room room, UUID userId, Instant pushedAt) {
+        if (room.getVisibility() == RoomVisibility.PUBLIC) {
+            return !sessions.findOpenVisitStartedByForUpdate(room.getId(), userId, pushedAt).isEmpty();
+        }
+        return rooms.findByIdForUpdate(room.getId()).isPresent()
+                && members.existsByRoomIdAndUserId(room.getId(), userId);
     }
 
     private Instant notAfterNow(Instant at) {

@@ -44,6 +44,16 @@ public interface RoomSessionRepository extends JpaRepository<RoomSession, UUID> 
     /** Is the visit that was open at that moment still open (late commit credit in public rooms)? */
     boolean existsByRoomIdAndUserIdAndEndedAtIsNullAndStartedAtLessThanEqual(UUID roomId, UUID userId, Instant at);
 
+    /**
+     * Same, row locked until the transaction ends (commit credit, just before writing the points): an exit that
+     * is clearing the person's public-room points finishes first, and the visit then no longer counts.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from RoomSession s where s.roomId = :roomId and s.userId = :userId and s.endedAt is null"
+            + " and s.startedAt <= :at")
+    List<RoomSession> findOpenVisitStartedByForUpdate(@Param("roomId") UUID roomId, @Param("userId") UUID userId,
+                                                      @Param("at") Instant at);
+
     /** The user's most recent finished visit to the room (its seat is offered again on the next enter). */
     Optional<RoomSession> findFirstByRoomIdAndUserIdAndEndedAtIsNotNullOrderByStartedAtDesc(UUID roomId, UUID userId);
 
