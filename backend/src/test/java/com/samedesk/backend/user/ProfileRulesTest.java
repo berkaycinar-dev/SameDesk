@@ -24,6 +24,19 @@ class ProfileRulesTest {
     }
 
     @Test
+    void displayNameStaysInsideTheColumnEvenWhenFewCharactersLookLong() {
+        // 40 visible characters, but 40 x 7 = 280 code points: more than varchar(160) takes.
+        String family = "\uD83D\uDC69\u200D\uD83D\uDC69\u200D\uD83D\uDC67\u200D\uD83D\uDC66";
+        assertThat(ProfileRules.visibleLength(family.repeat(40))).isEqualTo(40);
+        assertThatThrownBy(() -> ProfileRules.displayName(family.repeat(40)))
+                .isInstanceOfSatisfying(BusinessRuleException.class, e -> {
+                    assertThat(e.getCode()).isEqualTo("INVALID_PROFILE");
+                    assertThat(e.getDetails()).containsEntry("field", "displayName");
+                });
+        assertThat(ProfileRules.displayName(family.repeat(20))).isNotNull();
+    }
+
+    @Test
     void bioKeepsLineBreaksButNotControlCharacters() {
         assertThat(ProfileRules.bio("  bir\r\n\n\n\niki  ")).isEqualTo("bir\n\niki");
         assertThatThrownBy(() -> ProfileRules.bio("a\u0000b")).isInstanceOf(BusinessRuleException.class);

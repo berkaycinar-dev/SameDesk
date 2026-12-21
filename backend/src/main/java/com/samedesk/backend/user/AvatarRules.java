@@ -16,6 +16,8 @@ final class AvatarRules {
     static final String INVALID = "INVALID_AVATAR";
     static final int MAX_FIELDS = 64;
     static final int MAX_VALUE_LENGTH = 40;
+    /** users.avatar is checked at 4096 characters (V8); the stored JSON must fit. */
+    static final int MAX_JSON_LENGTH = 4096;
     private static final Pattern KEY = Pattern.compile("[A-Za-z][A-Za-z0-9]{0,31}");
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -40,7 +42,11 @@ final class AvatarRules {
             }
             clean.put(e.getKey(), value);
         }
-        return JSON.writeValueAsString(clean);
+        String json = JSON.writeValueAsString(clean);
+        if (json.length() > MAX_JSON_LENGTH) {
+            throw invalid("Avatar is too large (at most " + MAX_JSON_LENGTH + " characters in total).");
+        }
+        return json;
     }
 
     private static BusinessRuleException invalid(String message) {

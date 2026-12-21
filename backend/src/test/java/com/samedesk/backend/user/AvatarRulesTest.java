@@ -48,6 +48,15 @@ class AvatarRulesTest {
     }
 
     @Test
+    void refusesAvatarWhoseJsonWouldNotFitTheColumn() {
+        Map<String, Object> big = new HashMap<>();
+        for (int i = 0; i < AvatarRules.MAX_FIELDS; i++) {
+            big.put(String.format("field%02d%s", i, "k".repeat(20)), "v".repeat(AvatarRules.MAX_VALUE_LENGTH));
+        }
+        assertInvalid(big);
+    }
+
+    @Test
     void refusesOddFieldNames() {
         assertInvalid(Map.of("", "x"));
         assertInvalid(Map.of("1hat", "x"));
