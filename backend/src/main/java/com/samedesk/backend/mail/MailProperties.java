@@ -1,5 +1,6 @@
 package com.samedesk.backend.mail;
 
+import com.samedesk.backend.common.config.Secrets;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
@@ -26,6 +27,13 @@ public record MailProperties(
     public static final String RESEND = "resend";
     public static final String LOG = "log";
     public static final String NONE = "none";
+
+    /** The API key is never printed (see {@link Secrets}). */
+    @Override
+    public String toString() {
+        return "MailProperties[provider=" + provider + ", resendApiKey=" + Secrets.redact(resendApiKey) + ", from="
+                + from + ", appUrl=" + appUrl + ", resendUrl=" + resendUrl + "]";
+    }
 
     /** "ada@example.com" -> "a***@example.com", for logs. */
     static String mask(String email) {

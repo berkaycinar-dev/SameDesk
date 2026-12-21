@@ -1,5 +1,6 @@
 package com.samedesk.backend.google;
 
+import com.samedesk.backend.common.config.Secrets;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
@@ -32,5 +33,14 @@ public record GoogleProperties(
     /** True when Google sign-in can run: client id, secret and the return page are set. */
     public boolean configured() {
         return !clientId.isBlank() && !clientSecret.isBlank() && !redirectUri.isBlank();
+    }
+
+    /** The client secret is never printed (see {@link Secrets}). */
+    @Override
+    public String toString() {
+        return "GoogleProperties[clientId=" + clientId + ", clientSecret=" + Secrets.redact(clientSecret)
+                + ", redirectUri=" + redirectUri + ", authorizationUri=" + authorizationUri + ", tokenUri=" + tokenUri
+                + ", jwkSetUri=" + jwkSetUri + ", requestTtlMinutes=" + requestTtlMinutes + ", reauthTtlMinutes="
+                + reauthTtlMinutes + "]";
     }
 }
