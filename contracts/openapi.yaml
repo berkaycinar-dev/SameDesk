@@ -857,8 +857,9 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "409":
           description: |
-            `code` is WRONG_PASSWORD, REAUTH_REQUIRED (account without a password, no valid `reauthToken`),
-            EMAIL_UNCHANGED (already the account's address) or EMAIL_TAKEN (another account has it).
+            `code` is WRONG_PASSWORD, REAUTH_REQUIRED (account without a password, no valid `reauthToken`)
+            or EMAIL_UNCHANGED (already the account's address). An address another account already has gets the
+            same 202 (its owner is mailed instead, no link), so the answer does not tell which addresses exist.
           content:
             application/problem+json:
               schema:

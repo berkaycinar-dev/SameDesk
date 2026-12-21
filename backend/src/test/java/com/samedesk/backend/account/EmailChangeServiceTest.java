@@ -68,10 +68,31 @@ class EmailChangeServiceTest {
         assertThatThrownBy(() -> service.request(ada.getId(), "ADA@example.com", "pw"))
                 .extracting("code").isEqualTo(EmailChangeService.EMAIL_UNCHANGED);
 
-        when(users.existsByEmail("taken@example.com")).thenReturn(true);
-        assertThatThrownBy(() -> service.request(ada.getId(), "taken@example.com", "pw"))
-                .extracting("code").isEqualTo(EmailChangeService.EMAIL_TAKEN);
         verify(links, never()).issue(any(), any(), any(), any());
+    }
+
+    @Test
+    void requestToARegisteredAddressLooksTheSameButOnlyWarnsItsOwner() {
+        when(users.existsByEmail("taken@example.com")).thenReturn(true);
+
+        service.request(ada.getId(), "taken@example.com", "pw"); // no 409 EMAIL_TAKEN: it would list addresses
+
+        verify(links, never()).issue(any(), any(), any(), any());
+        ArgumentCaptor<MailMessage> mails = ArgumentCaptor.forClass(MailMessage.class);
+        verify(mailer, times(2)).sendAfterCommit(mails.capture());
+        assertThat(mails.getAllValues()).extracting(MailMessage::to)
+                .containsExactly("taken@example.com", "ada@example.com");
+        assertThat(mails.getAllValues().getFirst().text()).doesNotContain("#token=").contains("zaten bir hesap var");
+    }
+
+    @Test
+    void registeredAndFreeAddressesMeetTheSameMailLimit() {
+        when(users.existsByEmail("taken@example.com")).thenReturn(true);
+        for (int i = 0; i < 3; i++) {
+            service.request(ada.getId(), "taken@example.com", "pw");
+        }
+        assertThatThrownBy(() -> service.request(ada.getId(), "taken@example.com", "pw"))
+                .isInstanceOf(com.samedesk.backend.common.error.RateLimitedException.class);
     }
 
     @Test
