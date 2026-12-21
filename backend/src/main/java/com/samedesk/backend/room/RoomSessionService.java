@@ -259,6 +259,20 @@ public class RoomSessionService {
         return true;
     }
 
+    /**
+     * Counts the focus a still-open session has not had counted yet (since its last heartbeat) into the daily
+     * summary and the race, up to now. For callers that end the session themselves (leaving a private room, deleting
+     * a room, account deletion) and would otherwise lose it (report 2, 3.1). A stale session is closed as TIMEOUT at
+     * its last heartbeat instead and counted only up to there. The caller ends the session afterwards.
+     */
+    @Transactional
+    public void countFocusUntil(RoomSession session, Instant now) {
+        if (timedOut(session, now)) {
+            return;
+        }
+        recordFocus(session.getRoomId(), session.getUserId(), session.takeFocus(now, maxFocus));
+    }
+
     /** 409 BANNED_FROM_ROOM when the owner banned this person from the room (V34). */
     static void requireNotBanned(RoomBanRepository bans, UUID roomId, UUID userId) {
         if (bans.existsByRoomIdAndUserId(roomId, userId)) {

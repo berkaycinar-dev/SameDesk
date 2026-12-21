@@ -73,6 +73,7 @@ public class RoomService {
     private final GithubProperties github;
     private final GithubInstallationService githubInstallations;
     private final EmailVerificationGate verifiedEmail;
+    private final RoomSessionService roomSessions;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
@@ -80,7 +81,7 @@ public class RoomService {
                        RoomBanRepository bans, UserRepository users, RoomEventPublisher events, UserEventPublisher userEvents,
                        RaceService race, GithubLinkRepository githubLinks, GithubProperties github,
                        GithubInstallationService githubInstallations, EmailVerificationGate verifiedEmail,
-                       Clock clock) {
+                       RoomSessionService roomSessions, Clock clock) {
         this.rooms = rooms;
         this.members = members;
         this.sessions = sessions;
@@ -93,6 +94,7 @@ public class RoomService {
         this.github = github;
         this.githubInstallations = githubInstallations;
         this.verifiedEmail = verifiedEmail;
+        this.roomSessions = roomSessions;
         this.clock = clock;
     }
 
@@ -398,8 +400,11 @@ public class RoomService {
 
         User user = users.findById(userId)
                 .orElseThrow(() -> new UnauthorizedException("UNAUTHENTICATED", "Account no longer exists."));
-        sessions.findByRoomIdAndUserIdAndEndedAtIsNull(roomId, userId)
-                .ifPresent(s -> s.end(SessionEndReason.LEFT_ROOM, clock.instant()));
+        Instant left = clock.instant();
+        sessions.findByRoomIdAndUserIdAndEndedAtIsNull(roomId, userId).ifPresent(s -> {
+            roomSessions.countFocusUntil(s, left); // the focus since the last heartbeat still counts
+            s.end(SessionEndReason.LEFT_ROOM, left);
+        });
         members.delete(member);
         race.left(roomId, userId);
 
@@ -419,7 +424,10 @@ public class RoomService {
         Room room = rooms.findByIdForUpdate(roomId).orElseThrow(RoomService::notFound);
         requireOwner(members, room, userId, "Only the owner can delete the room.");
         Instant now = clock.instant();
-        sessions.findByRoomIdAndEndedAtIsNull(roomId).forEach(s -> s.end(SessionEndReason.LEFT_ROOM, now));
+        sessions.findByRoomIdAndEndedAtIsNull(roomId).forEach(s -> {
+            roomSessions.countFocusUntil(s, now); // everyone's focus since their last heartbeat still counts
+            s.end(SessionEndReason.LEFT_ROOM, now);
+        });
         members.deleteByRoomId(roomId);
         room.markDeleted(now);
         RoomDeletedEvent event = new RoomDeletedEvent(roomId);

@@ -46,11 +46,13 @@ class RoomInviteCodeServiceTest {
     private final UserRepository users = mock(UserRepository.class);
     private final RoomEventPublisher events = mock(RoomEventPublisher.class);
     private final UserEventPublisher userEvents = mock(UserEventPublisher.class);
+    private final RoomSessionService roomSessions = mock(RoomSessionService.class);
     private final RoomService service = new RoomService(rooms, members, sessions, mock(RoomBanRepository.class), users, events, userEvents,
             mock(RaceService.class), mock(GithubLinkRepository.class),
             new GithubProperties("", "", "", "", "", "", "http://localhost:5173/github-baglandi", true,
                     new GithubProperties.Commit(5, 5, 100, 10, 3), "", new GithubProperties.Events(true, 60000, 6)),
-            mock(GithubInstallationService.class), mock(EmailVerificationGate.class), Clock.fixed(NOW, ZoneOffset.UTC));
+            mock(GithubInstallationService.class), mock(EmailVerificationGate.class),
+            roomSessions, Clock.fixed(NOW, ZoneOffset.UTC));
 
     // ---------- renew ----------
 

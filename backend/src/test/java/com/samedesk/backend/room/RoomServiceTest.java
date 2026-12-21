@@ -52,6 +52,7 @@ class RoomServiceTest {
     private final GithubInstallationService githubInstallations = mock(GithubInstallationService.class);
     private final com.samedesk.backend.account.EmailVerificationGate verifiedEmail =
             mock(com.samedesk.backend.account.EmailVerificationGate.class);
+    private final RoomSessionService roomSessions = mock(RoomSessionService.class);
     private final RoomService service = service(true);
 
     /** linking: GitHub linking set up on the server (here through dev mode) or not. */
@@ -59,7 +60,7 @@ class RoomServiceTest {
         GithubProperties github = new GithubProperties("", "", "", "", "", "", "http://localhost:5173/github-baglandi",
                 linking, new GithubProperties.Commit(5, 5, 100, 10, 3), "", new GithubProperties.Events(true, 60000, 6));
         return new RoomService(rooms, members, sessions, bans, users, events, userEvents, race, githubLinks, github,
-                githubInstallations, verifiedEmail, Clock.fixed(NOW, ZoneOffset.UTC));
+                githubInstallations, verifiedEmail, roomSessions, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -386,6 +387,7 @@ class RoomServiceTest {
         service.leave(ME, room.getId());
 
         verify(members).delete(member);
+        verify(roomSessions).countFocusUntil(open, NOW);
         assertThat(open.isOpen()).isFalse();
         assertThat(open.getEndReason()).isEqualTo(SessionEndReason.LEFT_ROOM);
         assertThat(open.getEndedAt()).isEqualTo(NOW);
@@ -458,6 +460,7 @@ class RoomServiceTest {
         when(sessions.findByRoomIdAndEndedAtIsNull(room.getId())).thenReturn(List.of(inside));
 
         service.delete(OTHER, room.getId());
+        verify(roomSessions).countFocusUntil(inside, NOW);
 
         // Soft delete: the row stays, so visits and scores that point at it are kept.
         verify(rooms, never()).delete(any(Room.class));
