@@ -84,7 +84,7 @@ class AuthRateLimitFilterTest {
     void listedReadsAreLimitedPerIpAndCountNoUserWrites() throws Exception {
         String check = "/api/v1/users/username-availability";
         RateLimitProperties props = new RateLimitProperties(true, 60, "", 1, Map.of(LOGIN, 2), 0, 900, 1,
-                Map.of(check, 2), 0);
+                Map.of(check, 2), 0, 0);
         AuthRateLimitFilter filter = new AuthRateLimitFilter(props, new FixedWindowRateLimiter(clock, 60));
         signIn("reader");
         try {
@@ -104,9 +104,34 @@ class AuthRateLimitFilterTest {
     }
 
     @Test
+    void readsOfASignedInUserHaveTheirOwnWiderLimit() throws Exception {
+        // rapor 2, 1.8: /leaderboard, /rooms/{id}/race and the other reads were not limited at all
+        RateLimitProperties props = new RateLimitProperties(true, 60, "", 1, Map.of(LOGIN, 2), 0, 900, 1,
+                Map.of(), 0, 3);
+        AuthRateLimitFilter filter = new AuthRateLimitFilter(props, new FixedWindowRateLimiter(clock, 60));
+        signIn("reader");
+        try {
+            for (String path : new String[] {"/api/v1/leaderboard", "/api/v1/rooms/r1/race", "/api/v1/users/me"}) {
+                assertThat(run(filter, get(path, "1.1.1." + path.length())).getStatus()).as(path).isEqualTo(200);
+            }
+            MockHttpServletResponse fourth = run(filter, get("/api/v1/leaderboard", "9.9.9.9"));
+            assertThat(fourth.getStatus()).as("another IP does not help").isEqualTo(429);
+            assertThat(fourth.getHeader("Retry-After")).isNotBlank();
+            // reads and writes are counted apart
+            assertThat(run(filter, post("/api/v1/rooms", "1.1.1.1")).getStatus()).isEqualTo(200);
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
+        // signed out, reads are not counted per user
+        for (int i = 0; i < 5; i++) {
+            assertThat(run(filter, get("/api/v1/ping", "1.1.1.1")).getStatus()).isEqualTo(200);
+        }
+    }
+
+    @Test
     void wildcardReadsShareOneCounterSoChangingTheCodeDoesNotReset() throws Exception {
         RateLimitProperties props = new RateLimitProperties(true, 60, "", 1, Map.of(LOGIN, 2), 0, 900, 0,
-                Map.of("/api/v1/rooms/invite/*", 2), 0);
+                Map.of("/api/v1/rooms/invite/*", 2), 0, 0);
         AuthRateLimitFilter filter = new AuthRateLimitFilter(props, new FixedWindowRateLimiter(clock, 60));
 
         assertThat(run(filter, get("/api/v1/rooms/invite/AAAAAAAA", "1.1.1.1")).getStatus()).isEqualTo(200);

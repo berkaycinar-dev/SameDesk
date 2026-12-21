@@ -30,6 +30,8 @@ import org.springframework.boot.context.properties.bind.ConstructorBinding;
  *                                   wrong passwords on purpose locks only their own address out, not the
  *                                   owner; guessing from many addresses still stops here. 0 or less = ten
  *                                   times {@code loginPerEmail}
+ * @param userReads                  allowed reads (GET, HEAD) per signed-in user per {@code windowSeconds}, all
+ *                                   endpoints together, whatever the IP; 0 or less = no per-user read limit
  */
 @ConfigurationProperties(prefix = "app.rate-limit")
 public record RateLimitProperties(
@@ -42,7 +44,8 @@ public record RateLimitProperties(
         long loginPerEmailWindowSeconds,
         int userWrites,
         Map<String, Integer> readLimits,
-        int loginPerEmailAllIps) {
+        int loginPerEmailAllIps,
+        int userReads) {
 
     @ConstructorBinding
     public RateLimitProperties {
@@ -67,6 +70,6 @@ public record RateLimitProperties(
                                Map<String, Integer> limits, int loginPerEmail, long loginPerEmailWindowSeconds,
                                int userWrites) {
         this(enabled, windowSeconds, clientIpHeader, trustedProxies, limits, loginPerEmail, loginPerEmailWindowSeconds,
-                userWrites, Map.of(), 0);
+                userWrites, Map.of(), 0, 0);
     }
 }
