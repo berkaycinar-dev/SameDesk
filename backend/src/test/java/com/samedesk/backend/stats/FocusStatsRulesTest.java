@@ -30,8 +30,8 @@ class FocusStatsRulesTest {
                 "Europe/Istanbul");
         // 20:50Z - 21:10Z = 23:50 - 00:10 in Istanbul (UTC+3)
         days.add(ME, Instant.parse("2026-12-10T20:50:00Z"), Instant.parse("2026-12-10T21:10:00Z"));
-        verify(jdbc).update(anyString(), eq(ME), eq(Date.valueOf(D)), eq(600), any());
-        verify(jdbc).update(anyString(), eq(ME), eq(Date.valueOf(D.plusDays(1))), eq(600), any());
+        verify(jdbc).update(anyString(), eq(ME), eq(Date.valueOf(D)), eq(600), any(), eq(ME), eq(180));
+        verify(jdbc).update(anyString(), eq(ME), eq(Date.valueOf(D.plusDays(1))), eq(600), any(), eq(ME), eq(180));
 
         JdbcTemplate idle = mock(JdbcTemplate.class);
         new FocusDays(idle, Clock.systemUTC(), "Europe/Istanbul").add(ME, Instant.EPOCH, Instant.EPOCH);

@@ -1418,7 +1418,7 @@ paths:
       tags: [users]
       operationId: replaceMyGoals
       summary: Set the signed-in user's focus goals
-      description: Both goals, in minutes. Daily 30-960, weekly 60-6720. The daily goal also drives the "goals" badge: a raised goal counts for today at once, a lowered one from tomorrow (past days keep their own goal).
+      description: 'Both goals, in minutes. Daily 30-960, weekly 60-6720. The daily goal also drives the "goals" badge: a raised goal counts for today at once, a lowered one from tomorrow (past days keep their own goal).'
       security:
         - bearerAuth: []
       requestBody:
