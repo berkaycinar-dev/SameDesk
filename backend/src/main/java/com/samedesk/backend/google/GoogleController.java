@@ -61,10 +61,11 @@ public class GoogleController {
         return google.reauth(me(jwt), request.code(), request.state());
     }
 
-    /** Signed in: removes the Google link (only with a password set). */
+    /** Signed in: removes the Google link (only with a password set, which must be given). */
     @DeleteMapping("/users/me/google")
-    public UserResponse unlink(@AuthenticationPrincipal Jwt jwt) {
-        return google.unlink(me(jwt));
+    public UserResponse unlink(@AuthenticationPrincipal Jwt jwt,
+                               @Valid @RequestBody(required = false) GoogleUnlinkRequest request) {
+        return google.unlink(me(jwt), request == null ? null : request.currentPassword());
     }
 
     private static UUID me(Jwt jwt) {

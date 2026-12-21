@@ -1,5 +1,6 @@
 package com.samedesk.backend.auth;
 
+import com.samedesk.backend.common.config.Secrets;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
@@ -19,4 +20,12 @@ public record JwtProperties(
         long refreshTtlDays,
         @DefaultValue("") String previousSecret,
         @DefaultValue("10") long refreshReuseGraceSeconds) {
+
+    /** The secrets are never printed (see {@link Secrets}). */
+    @Override
+    public String toString() {
+        return "JwtProperties[secret=" + Secrets.redact(secret) + ", issuer=" + issuer + ", accessTtlSeconds="
+                + accessTtlSeconds + ", refreshTtlDays=" + refreshTtlDays + ", previousSecret="
+                + Secrets.redact(previousSecret) + ", refreshReuseGraceSeconds=" + refreshReuseGraceSeconds + "]";
+    }
 }

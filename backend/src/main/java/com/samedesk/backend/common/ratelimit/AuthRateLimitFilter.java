@@ -8,8 +8,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.Enumeration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -31,9 +29,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *   <li>Per client IP, for the few GET paths in {@code app.rate-limit.read-limits}: the public username check, so
  *       it cannot be used to list taken names quickly, and the invite link preview, so codes cannot be guessed. HEAD
  *       counts too: Spring answers it with the GET handler.</li>
- *   <li>Per signed-in user, for every writing request (POST, PUT, PATCH, DELETE) anywhere: one account or bot
- *       cannot flood the database. Reads are not counted. Needs the security chain to have run first, which
- *       is why this filter is registered last.</li>
+ *   <li>Per signed-in user, for every writing request (POST, PUT, PATCH, DELETE) anywhere, and separately for
+ *       every read (GET, HEAD; {@code user-reads}, wider): one account or bot cannot flood the database, also
+ *       not through the heavier reads (leaderboard, room race; rapor 2, 1.8). Needs the security chain to have
+ *       run first, which is why this filter is registered last.</li>
  * </ul>
  * Paths are compared decoded ({@link RequestPaths}), so another spelling of a path meets the same limit.
  * Login has a third, per-email limit in {@link LoginAttemptLimiter}.
@@ -66,7 +65,12 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         return !props.enabled()
-                || (READ_METHODS.contains(request.getMethod()) && !isLimitedRead(request));
+                || (READ_METHODS.contains(request.getMethod()) && !isLimitedRead(request) && !isUserRead(request));
+    }
+
+    /** A GET or HEAD a signed-in user's read limit may count (the user is known only in doFilterInternal). */
+    private boolean isUserRead(HttpServletRequest request) {
+        return props.userReads() > 0 && ("GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod()));
     }
 
     /** A GET (or HEAD) of a path in {@code app.rate-limit.read-limits} (the path itself or its wildcard pattern). */
@@ -98,6 +102,11 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             String user = signedInUser();
             if (user != null) {
                 retryAfter = limiter.tryAcquire("user|" + user, props.userWrites());
+            }
+        } else if (retryAfter == 0 && isUserRead(request)) {
+            String user = signedInUser();
+            if (user != null) {
+                retryAfter = limiter.tryAcquire("user-read|" + user, props.userReads());
             }
         }
         if (retryAfter == 0) {
@@ -136,29 +145,8 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
         return auth instanceof JwtAuthenticationToken jwt && auth.isAuthenticated() ? jwt.getToken().getSubject() : null;
     }
 
-    /**
-     * The caller's IP. With no header configured: the TCP peer. Behind a proxy: the address
-     * {@code trustedProxies} places from the right of the configured header (Render: the second from the right).
-     * Proxies append to X-Forwarded-For, so everything to the left of that came from the client and
-     * may be fake; it is never read. A header with fewer entries than trusted proxies did not pass
-     * through them, so the TCP peer is used.
-     */
+    /** The caller's IP ({@link ClientIp}). */
     String clientIp(HttpServletRequest request) {
-        String header = props.clientIpHeader();
-        if (header == null || header.isBlank()) {
-            return request.getRemoteAddr();
-        }
-        // Several header lines count as one comma-separated list, in order.
-        List<String> hops = new ArrayList<>();
-        for (Enumeration<String> values = request.getHeaders(header); values != null && values.hasMoreElements(); ) {
-            for (String part : values.nextElement().split(",")) {
-                hops.add(part.trim());
-            }
-        }
-        int index = hops.size() - props.trustedProxies();
-        if (index < 0 || hops.get(index).isEmpty()) {
-            return request.getRemoteAddr();
-        }
-        return hops.get(index);
+        return ClientIp.of(request, props);
     }
 }

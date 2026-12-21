@@ -69,6 +69,16 @@ public class AccountMails {
                         + "Bu isteği sen yapmadıysan bu e-postayı yok say; hiçbir şey değişmez." + SIGNATURE);
     }
 
+    /** To an address another account asked to move to, while it already has an account (no link: nothing changes). */
+    MailMessage emailChangeAttemptOnExistingAccount(String to) {
+        return new MailMessage(to, "SameDesk: bu adresle zaten hesabın var",
+                "Merhaba,\n\n"
+                        + "Bir SameDesk hesabının e-posta adresini bu adresle değiştirme isteği geldi, ama bu adresle "
+                        + "zaten bir hesap var; değişiklik yapılmadı.\n"
+                        + "Sen denediysen önce diğer hesabın adresini değiştir ya da o hesapla giriş yap. Sen "
+                        + "denemediysen bu e-postayı yok say; hesabında hiçbir şey değişmedi." + SIGNATURE);
+    }
+
     MailMessage emailChangeRequested(String to, String username, String newEmail) {
         return new MailMessage(to, "SameDesk e-posta değişikliği istendi",
                 "Merhaba " + username + ",\n\n"

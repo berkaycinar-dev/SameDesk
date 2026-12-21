@@ -101,6 +101,36 @@ class ProfileIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void hiddenBlocksAreLeftOutOfTheResponseNotOnlyOnTheSite() throws Exception {
+        AccountApi api = new AccountApi(mvc);
+        AccountApi.Account ada = api.register();
+        AccountApi.Account bob = api.register();
+        String adaUrl = "/api/v1/users/" + ada.username();
+        jdbc.update("insert into focus_days (user_id, day, focus_seconds, updated_at) values (?::uuid, current_date, ?, now())",
+                ada.id(), 3600);
+
+        JsonNode open = body(api.send(get(adaUrl), bob.accessToken(), null));
+        assertThat(open.path("badges").size()).isPositive();
+        assertThat(open.path("stats").path("allTimeFocusSeconds").asLong()).isEqualTo(3600);
+
+        // Stats hidden, calendar shown: the calendar's days stay, the stats block's figures go.
+        api.send(put(ME), ada.accessToken(), "{\"hiddenBlocks\":[\"stats\",\"badges\"]}");
+        JsonNode hidden = body(api.send(get(adaUrl), bob.accessToken(), null));
+        assertThat(hidden.path("badges").size()).as("no featured badge earned").isZero();
+        assertThat(hidden.path("stats").path("days").size()).isEqualTo(1);
+        assertThat(hidden.path("stats").path("allTimeFocusSeconds").asLong()).isZero();
+        assertThat(hidden.path("stats").path("currentStreak").asInt()).isZero();
+
+        api.send(put(ME), ada.accessToken(), "{\"hiddenBlocks\":[\"stats\",\"calendar\"]}");
+        assertThat(body(api.send(get(adaUrl), bob.accessToken(), null)).path("stats").isNull()).isTrue();
+
+        // The owner still sees everything.
+        JsonNode own = body(api.send(get(adaUrl), ada.accessToken(), null));
+        assertThat(own.path("badges").size()).isPositive();
+        assertThat(own.path("stats").path("allTimeFocusSeconds").asLong()).isEqualTo(3600);
+    }
+
+    @Test
     void visibilityIsAppliedToOthers() throws Exception {
         AccountApi api = new AccountApi(mvc);
         AccountApi.Account ada = api.register();

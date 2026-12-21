@@ -51,8 +51,11 @@ public class EmailChangeService {
 
     /**
      * Mails a confirmation link to the new address (24 hours, works once; a newer request replaces it). 409
-     * WRONG_PASSWORD, EMAIL_UNCHANGED (it is already the account's address) or EMAIL_TAKEN; 429 after 3 link mails to
-     * the new address in an hour; 503 MAIL_DISABLED when e-mail is off.
+     * WRONG_PASSWORD or EMAIL_UNCHANGED (it is already the account's address); 429 after 3 mails to the new address in
+     * an hour; 503 MAIL_DISABLED when e-mail is off.
+     * An address another account already has gets the same answer (rapor 2, 1.2: a 409 EMAIL_TAKEN told which
+     * addresses are registered): its owner is told someone tried to move an account there, no link is issued, and
+     * the old address hears about the request as usual, so neither the answer nor the caller's own inbox differs.
      */
     @Transactional
     public void request(UUID userId, String rawNewEmail, String currentPassword) {
@@ -70,12 +73,16 @@ public class EmailChangeService {
         if (newEmail.equals(user.getEmail())) {
             throw new BusinessRuleException(EMAIL_UNCHANGED, "This is already your e-mail address.");
         }
-        if (users.existsByEmail(newEmail)) {
-            throw taken();
-        }
+        // Counted before the lookup: a registered and a free address meet the same limit.
         long retryAfter = mailLimiter.retryAfter(newEmail);
         if (retryAfter > 0) {
             throw new RateLimitedException(retryAfter);
+        }
+        if (users.existsByEmail(newEmail)) {
+            mailer.sendAfterCommit(mails.emailChangeAttemptOnExistingAccount(newEmail));
+            mailer.sendAfterCommit(mails.emailChangeRequested(user.getEmail(), user.getUsername(), newEmail));
+            log.info("email change requested to a registered address user={}", user.getId());
+            return;
         }
         String token = links.issue(user.getId(), AccountTokenPurpose.EMAIL_CHANGE, newEmail,
                 Duration.ofHours(props.verifyTtlHours()));

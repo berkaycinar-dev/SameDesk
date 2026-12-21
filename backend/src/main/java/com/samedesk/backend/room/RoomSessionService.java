@@ -305,14 +305,16 @@ public class RoomSessionService {
     }
 
     /**
-     * The people shown in the room. Public room (anyone signed in may look): the people inside now.
-     * Private room (members only): every member, away when not inside.
+     * The people shown in the room. Public room (anyone signed in may look, but not someone the owner banned: 409
+     * BANNED_FROM_ROOM): the people inside now. Private room (members only): every member, away when not inside.
      */
     @Transactional(readOnly = true)
     public List<ActiveMemberResponse> active(UUID userId, UUID roomId) {
         Room room = rooms.findById(roomId).orElseThrow(RoomSessionService::roomNotFound);
         if (room.getVisibility() == RoomVisibility.PRIVATE) {
             requireMember(room, userId);
+        } else {
+            requireNotBanned(bans, roomId, userId);
         }
         return presence(room);
     }

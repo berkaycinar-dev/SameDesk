@@ -75,9 +75,22 @@ app:
     # STOMP connection liveness, negotiated with the client; separate from room session heartbeats.
     heartbeat-ms: 10000
     # How long "this person may receive this room" is remembered before the database is asked again (every outgoing
-    # message asks per receiver). MEMBER_LEFT and ROOM_DELETED clear it at once; a membership removed another way
+    # message asks per receiver). MEMBER_LEFT, MEMBER_REMOVED and ROOM_DELETED clear it at once; a membership removed another way
     # (account deletion) is noticed after at most this long. 0 = ask every time.
     access-cache-seconds: 10
+    # Bounds against floods (rapor 2, 1.9). Frames one person may send per minute over all connections (heartbeats
+    # do not count; the site sends a few per connection and room change), 0 = no limit. Over it: ERROR RATE_LIMITED
+    # and the connection closes.
+    frames-per-minute: ${WEBSOCKET_FRAMES_PER_MINUTE:120}
+    # Largest inbound STOMP message (the client only sends CONNECT and SUBSCRIBE).
+    max-frame-bytes: 16384
+    # Waiting room of the inbound and outbound channels (Spring's default is unbounded). A full inbound queue
+    # refuses the frame and closes its connection; a full outbound queue drops the broadcast (logged).
+    inbound-queue: 1000
+    outbound-queue: 10000
+    # A slow client is disconnected when this much waits for it or one send takes longer.
+    send-buffer-bytes: 524288
+    send-time-ms: 10000
   cors:
     # Vite dev server. Add more origins comma-separated, e.g. via CORS_ORIGINS env var.
     allowed-origins: ${CORS_ORIGINS:http://localhost:5173}
@@ -136,6 +149,8 @@ app:
       "[/api/v1/integrations/github/webhook]": 300
       # Free text from the help page: a few a minute per IP (and 5 an hour per person, app.feedback.per-hour).
       "[/api/v1/feedback]": 10
+      # Focus outside a room, as the site's timer reports it: at a stop and every few minutes of a long run.
+      "[/api/v1/focus/solo]": 10
     # GET paths limited per IP (a * stands for one segment; all codes share one counter). The public user name
     # check: enough for typing, too few to list names.
     read-limits:
@@ -144,12 +159,19 @@ app:
       "[/api/v1/rooms/invite/*]": 20
       # The data export reads every table of the person; a few downloads a minute are plenty.
       "[/api/v1/users/me/export]": 5
+      # The heavier reads (ranking over every account, a room's race); the site reads them on opening a page.
+      "[/api/v1/leaderboard]": 60
+      "[/api/v1/rooms/*/race]": 60
     # Writing requests (POST, PUT, PATCH, DELETE) per signed-in user per window, all endpoints together.
     # Heartbeats are about 4 a minute, so normal use stays far below. 0 = off.
     user-writes: ${RATE_LIMIT_USER_WRITES:120}
-    # Second login limit per email, whatever the IP: slows down guessing one account's password from
-    # many addresses. Same 429 for registered and unknown emails. 0 = off.
+    # Reads (GET, HEAD) per signed-in user per window, all endpoints together; wider than writes. 0 = off.
+    user-reads: ${RATE_LIMIT_USER_READS:300}
+    # Second login limit, per email (rapor 2, 1.7). Same 429 for registered and unknown emails. 0 = off.
+    # Counted per email AND client IP: someone typing wrong passwords on purpose locks only their own address out.
     login-per-email: ${RATE_LIMIT_LOGIN_PER_EMAIL:10}
+    # The same email from all IPs together: guessing from many addresses still stops here.
+    login-per-email-all-ips: ${RATE_LIMIT_LOGIN_PER_EMAIL_ALL_IPS:100}
     login-per-email-window-seconds: 900
   redis:
     # Shared rate limit counters (R10/R31), e.g. redis://localhost:6379 (docker-compose.yml) or rediss://... with a
@@ -194,6 +216,9 @@ app:
     # A started sign-in is valid this long (minutes); a Google re-authentication replaces the password this long.
     request-ttl-minutes: 10
     reauth-ttl-minutes: 5
+    # A re-authentication counts only when the Google sign-in itself is at most this old (auth_time). 0 = off. Before
+    # turning it on, enable "auth_time" for the client in Google Cloud, or every re-authentication is refused.
+    reauth-max-age-minutes: ${GOOGLE_REAUTH_MAX_AGE_MINUTES:0}
   room-sessions:
     # No heartbeat for this long = connection lost, the session is closed (reason TIMEOUT).
     # Shared with D's real-time side: change it only together with D.

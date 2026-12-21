@@ -314,6 +314,7 @@ const GOOGLE_CARD_COPY = {
   get busy() { return t('Google’a yönlendiriliyor…') },
   get cancel() { return t('Vazgeç') },
   get unlinked() { return t('Google bağlantısı kaldırıldı.') },
+  get unlinkPassword() { return t('Bağlantıyı kaldırmak için mevcut şifreni yaz.') },
   get needPassword() { return t('Bağlantıyı kaldırmak için önce bir şifre belirle; yoksa hesabına giremezsin.') },
   get failed() { return t('Google bağlantısı başlatılamadı.') },
   get unlinkFailed() { return t('Bağlantı kaldırılamadı.') },
@@ -346,14 +347,23 @@ function GoogleRows({ user, onUserChange }) {
       setBusy(false)
     }
   }
-  const unlink = async () => {
+  // Bağlantıyı kaldırmak da şifre ister (sunucu: rapor 2, 1.3); şifre alanı "Bağlantıyı kaldır"ın arkasında açılır.
+  const unlink = async (e) => {
+    e.preventDefault()
+    if (!password) {
+      setProblem(GOOGLE_CARD_COPY.unlinkPassword)
+      document.getElementById('acc-google-unlink-password')?.focus()
+      return
+    }
     setBusy(true)
     setProblem('')
     try {
-      onUserChange?.(applyServerUser(await unlinkGoogle()))
+      onUserChange?.(applyServerUser(await unlinkGoogle(password)))
       setSaved(GOOGLE_CARD_COPY.unlinked)
+      setPassword('')
+      setOpen(false)
     } catch (err) {
-      setProblem(googleErrorText(err) ?? errorText(err, GOOGLE_CARD_COPY.unlinkFailed))
+      setProblem(err.code === 'WRONG_PASSWORD' ? LOGIN_COPY.wrong : googleErrorText(err) ?? errorText(err, GOOGLE_CARD_COPY.unlinkFailed))
     }
     setBusy(false)
   }
@@ -368,7 +378,9 @@ function GoogleRows({ user, onUserChange }) {
           <span className="site-muted account__row-value--wrap">{user.googleLinked ? GOOGLE_CARD_COPY.on(user.googleEmail ?? user.email) : GOOGLE_CARD_COPY.off}</span>
         </div>
         {user.googleLinked ? (
-          <ConfirmButton label={GOOGLE_CARD_COPY.unlink} onConfirm={unlink} disabled={busy || !user.hasPassword} />
+          <button type="button" className="site-btn" aria-expanded={open} aria-controls="googleKaldirFormu" onClick={() => { setOpen((o) => !o); setProblem('') }} disabled={busy || !user.hasPassword}>
+            {open ? GOOGLE_CARD_COPY.cancel : GOOGLE_CARD_COPY.unlink}
+          </button>
         ) : (
           <button type="button" className="site-btn" aria-expanded={open} aria-controls="googleFormu" onClick={() => setOpen((o) => !o)} disabled={busy || !enabled}>
             {open ? GOOGLE_CARD_COPY.cancel : GOOGLE_CARD_COPY.link}
@@ -401,6 +413,29 @@ function GoogleRows({ user, onUserChange }) {
                 {!busy && <GoogleIcon size={18} />}
                 <span>{busy ? GOOGLE_CARD_COPY.busy : GOOGLE_CARD_COPY.linkGo}</span>
               </button>
+            </div>
+          </form>
+        </div>
+      )}
+      {open && user.googleLinked && user.hasPassword && (
+        <div className="account__row-notes" id="googleKaldirFormu">
+          <form className="auth__form" onSubmit={unlink} noValidate aria-label={GOOGLE_CARD_COPY.unlink}>
+            <input type="text" name="username" autoComplete="username" value={user.email} readOnly hidden />
+            <Field id="acc-google-unlink-password" label={LOGIN_COPY.current} hint={GOOGLE_CARD_COPY.unlinkPassword}>
+              <PasswordInput
+                id="acc-google-unlink-password"
+                describedBy="acc-google-unlink-password-hint"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value)
+                  setProblem('')
+                }}
+                autoComplete="current-password"
+              />
+            </Field>
+            {problem && <Notice kind="error">{problem}</Notice>}
+            <div className="account__actions">
+              <button type="submit" className="site-btn" disabled={busy}>{GOOGLE_CARD_COPY.unlink}</button>
             </div>
           </form>
         </div>

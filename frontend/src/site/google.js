@@ -108,7 +108,7 @@ export async function finishGoogleReauth(code, state) {
 }
 
 /** Google bağlantısını kaldırır (yalnız şifreli hesapta); güncel kullanıcı döner. */
-export const unlinkGoogle = () => api('/api/v1/users/me/google', { method: 'DELETE' })
+export const unlinkGoogle = (currentPassword) => api('/api/v1/users/me/google', { method: 'DELETE', body: { currentPassword } })
 
 /** Geçerli yeniden doğrulama token'ı var mı (silmeden bakar). */
 export function hasGoogleReauth() {
@@ -152,6 +152,7 @@ const GOOGLE_ERRORS = {
   GOOGLE_ACCOUNT_IN_USE: () => t('Bu Google hesabı başka bir SameDesk hesabına bağlı.'),
   GOOGLE_NOT_LINKED: () => t('Hesabına bağlı bir Google hesabı yok.'),
   GOOGLE_ACCOUNT_MISMATCH: () => t('Bu, hesabına bağlı Google hesabı değil. Bağlı hesapla doğrula.'),
+  GOOGLE_REAUTH_STALE: () => t('Google oturumun eski. Google’dan çıkış yapıp yeniden gir, sonra tekrar doğrula.'),
   GOOGLE_STORAGE: () => t('Tarayıcın bu sekmede veri saklamaya izin vermiyor; Google ile giriş başlatılamadı.'),
   PASSWORD_REQUIRED: () => t('Önce bir şifre belirle; yoksa Google olmadan hesabına giremezsin.'),
   REAUTH_REQUIRED: () => t('Devam etmek için önce Google ile kimliğini doğrula.'),

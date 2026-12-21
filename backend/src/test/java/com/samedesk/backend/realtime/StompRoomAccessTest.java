@@ -97,6 +97,27 @@ class StompRoomAccessTest {
     }
 
     @Test
+    void aYesReadWhileTheRoomIsForgottenIsNotRememberedAfterIt() {
+        // rapor 2, 1.10: the owner removes someone while a delivery to them is asking the database
+        StompRoomAccess cached = new StompRoomAccess(jwtDecoder, rooms, versions, authSessions, clock,
+                java.time.Duration.ofSeconds(10));
+        connectAndSubscribe(cached);
+        cached.forgetRoom(ROOM_ID); // start from an empty cache
+        Message<?> event = roomEvent();
+        java.util.concurrent.atomic.AtomicBoolean removed = new java.util.concurrent.atomic.AtomicBoolean();
+        when(rooms.canAccess(USER_ID, ROOM_ID)).thenAnswer(inv -> {
+            if (removed.compareAndSet(false, true)) {
+                cached.forgetRoom(ROOM_ID); // MEMBER_REMOVED arrives mid-check; this read predates it
+                return true;
+            }
+            return false; // committed: no longer a member
+        });
+
+        assertThat(cached.authorizeDelivery(event)).as("asked again").isNull();
+        assertThat(cached.authorizeDelivery(event)).as("nothing remembered").isNull();
+    }
+
+    @Test
     void roomAccessIsAskedAgainAfterTheWindow() {
         StompRoomAccess cached = new StompRoomAccess(jwtDecoder, rooms, versions, authSessions, clock,
                 java.time.Duration.ofSeconds(10));
@@ -107,6 +128,34 @@ class StompRoomAccessTest {
         when(rooms.canAccess(USER_ID, ROOM_ID)).thenReturn(false);
         when(clock.instant()).thenReturn(NOW.plusSeconds(11));
         assertThat(cached.authorizeDelivery(event)).isNull();
+    }
+
+    @Test
+    void framesOverThePersonsMinuteLimitAreRefusedOverAllConnections() {
+        // rapor 2, 1.9: 3 frames a minute; CONNECT and SUBSCRIBE count, heartbeats do not
+        StompRoomAccess limited = new StompRoomAccess(jwtDecoder, rooms, versions, authSessions, clock,
+                java.time.Duration.ZERO, 3);
+        connectAndSubscribe(limited); // 2 frames
+        StompHeaderAccessor heartbeat = StompHeaderAccessor.createForHeartbeat();
+        heartbeat.setSessionId(SESSION_ID);
+        for (int i = 0; i < 10; i++) {
+            limited.preSend(MessageBuilder.createMessage(new byte[0], heartbeat.getMessageHeaders()), null);
+        }
+        StompHeaderAccessor second = StompHeaderAccessor.create(StompCommand.CONNECT);
+        second.setSessionId("second-tab");
+        second.setNativeHeader("Authorization", "Bearer test-token");
+        second.setLeaveMutable(true);
+        limited.preSend(MessageBuilder.createMessage(new byte[0], second.getMessageHeaders()), null); // 3rd
+
+        StompHeaderAccessor flood = StompHeaderAccessor.create(StompCommand.SUBSCRIBE);
+        flood.setSessionId("second-tab");
+        flood.setSubscriptionId("s2");
+        flood.setDestination(StompRoomAccess.LOBBY_DESTINATION);
+        assertThatThrownBy(() -> limited.preSend(MessageBuilder.createMessage(new byte[0], flood.getMessageHeaders()), null))
+                .isInstanceOf(StompRateLimitedException.class);
+
+        when(clock.instant()).thenReturn(NOW.plusSeconds(60));
+        assertThat(limited.preSend(MessageBuilder.createMessage(new byte[0], flood.getMessageHeaders()), null)).isNotNull();
     }
 
     private void connectAndSubscribe(StompRoomAccess target) {

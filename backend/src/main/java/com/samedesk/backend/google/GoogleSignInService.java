@@ -52,6 +52,8 @@ public class GoogleSignInService {
     private static final Logger log = LoggerFactory.getLogger(GoogleSignInService.class);
     private static final Base64.Encoder B64 = Base64.getUrlEncoder().withoutPadding();
     private static final int USERNAME_BASE_MAX = 14;
+    /** Asks Google to put auth_time into the id_token of a re-authentication (OIDC "claims" request parameter). */
+    static final String AUTH_TIME_CLAIMS = "{\"id_token\":{\"auth_time\":{\"essential\":true}}}";
 
     private final GoogleProperties properties;
     private final GoogleAuthRequests requests;
@@ -184,11 +186,14 @@ public class GoogleSignInService {
 
     /**
      * Finishes a REAUTH: the same Google account as the linked one (else 409 GOOGLE_ACCOUNT_MISMATCH) gives a
-     * one-time token that stands in for the password for a few minutes.
+     * one-time token that stands in for the password for a few minutes. With {@code reauth-max-age-minutes} set,
+     * the Google sign-in itself must be that recent (409 GOOGLE_REAUTH_STALE): an open Google session in the
+     * browser is otherwise one click away from deleting the account or changing its password (rapor 2, 1.6).
      */
     public GoogleReauthResponse reauth(UUID userId, String code, String state) {
         GoogleAuthRequests.Pending pending = take(state, GooglePurpose.REAUTH, userId);
         GoogleIdentity identity = identify(code, pending);
+        requireRecentSignIn(userId, identity);
         Duration ttl = Duration.ofMinutes(properties.reauthTtlMinutes());
         String token = tx.execute(s -> {
             User user = load(userId);
@@ -201,8 +206,12 @@ public class GoogleSignInService {
         return new GoogleReauthResponse(token, ttl.toSeconds());
     }
 
-    /** Removes the link. 409 PASSWORD_REQUIRED when the account has no password (it could not sign in any more). */
-    public UserResponse unlink(UUID userId) {
+    /**
+     * Removes the link. 409 PASSWORD_REQUIRED when the account has no password (it could not sign in any more), 409
+     * WRONG_PASSWORD / 429 like login when the current password is not given right: a stolen access token alone must
+     * not be able to take away the owner's second way in (rapor 2, 1.3).
+     */
+    public UserResponse unlink(UUID userId, String currentPassword) {
         return tx.execute(s -> {
             User user = load(userId);
             if (!user.isGoogleLinked()) {
@@ -212,10 +221,22 @@ public class GoogleSignInService {
                 throw GoogleErrors.conflict(GoogleErrors.PASSWORD_REQUIRED,
                         "Set a password first; without it the account could not sign in.");
             }
+            passwords.requirePassword(user, currentPassword);
             user.unlinkGoogle();
             log.info("google unlinked user={}", user.getId());
             return UserResponse.from(user);
         });
+    }
+
+    private void requireRecentSignIn(UUID userId, GoogleIdentity identity) {
+        Instant now = clock.instant();
+        Long ageSeconds = identity.authTime() == null ? null : Duration.between(identity.authTime(), now).toSeconds();
+        log.info("google reauth user={} authAgeSeconds={}", userId, ageSeconds);
+        int maxAge = properties.reauthMaxAgeMinutes();
+        if (maxAge > 0 && (ageSeconds == null || ageSeconds > Duration.ofMinutes(maxAge).toSeconds())) {
+            throw GoogleErrors.conflict(GoogleErrors.REAUTH_STALE,
+                    "Sign out of Google and sign in again, then confirm once more.");
+        }
     }
 
     private GoogleStartResponse start(GooglePurpose purpose, UUID userId, String loginHint) {
@@ -239,6 +260,9 @@ public class GoogleSignInService {
                 .queryParam("prompt", "select_account");
         if (loginHint != null && !loginHint.isBlank()) {
             url.queryParam("login_hint", enc(loginHint));
+        }
+        if (purpose == GooglePurpose.REAUTH) {
+            url.queryParam("claims", enc(AUTH_TIME_CLAIMS));
         }
         return new GoogleStartResponse(url.build(true).toUriString(), state);
     }

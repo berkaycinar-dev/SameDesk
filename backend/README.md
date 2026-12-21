@@ -62,6 +62,9 @@ Bruno ile: Bruno'da **Open Collection** → `backend/bruno` → ortam olarak **l
 | `API_DOCS_ENABLED` | `true` | `false` olursa `GET /api/v1/docs/openapi.yaml` (API sözleşmesi dosyası) 404 verir |
 | `RATE_LIMIT_ENABLED` | `true` | `false` olursa bütün istek sınırları kapanır |
 | `RATE_LIMIT_USER_WRITES` | `120` | Giriş yapmış kullanıcı başına dakikada yazan istek sayısı (`0` = kapalı) |
+| `RATE_LIMIT_USER_READS` | `300` | Giriş yapmış kullanıcı başına dakikada okuma (`GET`, `HEAD`) sayısı, bütün uçlar toplam (`0` = kapalı) |
+| `RATE_LIMIT_LOGIN_PER_EMAIL_ALL_IPS` | `100` | Bir e-postaya 15 dakikada bütün IP'lerden toplam giriş denemesi (aşağıda "Login") |
+| `GOOGLE_REAUTH_MAX_AGE_MINUTES` | `0` | Google ile yeniden doğrulama yalnız Google'a en çok bu kadar dakika önce girilmişse sayılır (`auth_time`). `0` = bakılmaz. Açmadan önce Google Cloud'da istemci için `auth_time` açılmalı |
 | `MAIL_PROVIDER` | `log` (yerel), `none` (`prod`) | E-posta sağlayıcısı: `resend`, `log` (yalnız yerel; e-postayı loga yazar, `prod`'da açılmaz) ya da `none` (e-posta kapalı). Aşağıda "E-posta" |
 | `RESEND_API_KEY` | boş | `MAIL_PROVIDER=resend` iken zorunlu. **Gizli** |
 | `MAIL_FROM` | boş | Gönderen, örn. `SameDesk <noreply@alan-adin>`; alan adı Resend'de doğrulanmış olmalı. `resend` iken zorunlu |
@@ -85,14 +88,16 @@ değişken yüzünden geliştirme değeri sessizce kullanılmasın. Repodaki gel
 ### İstek sınırı (rate limit)
 
 IP başına, uç başına dakikada sınırlı olanlar (hepsi `POST`): `auth/login` 10, `register` 5, `refresh` 30,
-`logout` 30, `auth/password/forgot` 5, `auth/password/reset` 10, `auth/email/verify` 10, `rooms/join-by-code` 10, `rooms/{id}/join` 20 (davet kodu tahmininin ikinci kapısı; oda kimliği
+`logout` 30, `focus/solo` 10, `auth/password/forgot` 5, `auth/password/reset` 10, `auth/email/verify` 10, `rooms/join-by-code` 10, `rooms/{id}/join` 20 (davet kodu tahmininin ikinci kapısı; oda kimliği
 değişse de sayaç ortak), `integrations/github/authorize` 10, `.../link` 10 ve herkese açık `.../webhook` 300
 (GitHub birkaç adresten çağırır, yalnız seli keser). Sınırlar `app.rate-limit.limits` altındadır; anahtarda `*`
 tek bir yol parçasının yerini tutar. Ayrıca **giriş yapmış kullanıcı başına** yazan istekler (POST, PUT, PATCH,
-DELETE; okumalar sayılmaz) dakikada 120 ile sınırlıdır, bütün uçlar toplam (`RATE_LIMIT_USER_WRITES`, `0` = kapalı).
+DELETE) dakikada 120 ile sınırlıdır, bütün uçlar toplam (`RATE_LIMIT_USER_WRITES`, `0` = kapalı); okumaları
+(GET, HEAD) ayrı sayılır, dakikada 300 (`RATE_LIMIT_USER_READS`).
 Heartbeat dakikada yaklaşık 4 istektir, normal kullanım bunun çok altında kalır. Kapsam dışı: WebSocket/STOMP
-mesajları (istemci yalnız kendi kişisel ve oda kanallarına abone olur, uygulama hedeflerine yayın yapamaz) ve
-okuma uçları; istisnalar herkese açık `GET users/username-availability` (IP başına 30) ve `GET users/me/export` (5), `app.rate-limit.read-limits`.
+mesajları (kendi sınırları var: "Testler" altındaki STOMP paragrafı). IP başına sınırlı okumalar: herkese açık
+`GET users/username-availability` (30), `GET users/me/export` (5), `GET leaderboard` (60) ve `GET rooms/{id}/race` (60),
+`app.rate-limit.read-limits`.
 E-posta bağlantısı gönderen istekler ayrıca adres başına saatte 3 ile sınırlıdır (`app.account.mails-per-email-per-hour`).
 Yollar çözülmüş hâliyle karşılaştırılır (`/auth/%6Cogin` de `login` sayılır) ve `HEAD`, `GET` gibi sayılır; metrik
 token'ı denetimi de aynı yolu kullanır (`RequestPaths`).
@@ -116,10 +121,11 @@ listenin sonuna ekler, istemcinin yazdığı değerler solda kalır ve okunmaz. 
 ikinci adrestir (`RATE_LIMIT_TRUSTED_PROXIES=2`). Başlıkta bundan az adres varsa TCP adresi kullanılır.
 Sahte `X-Forwarded-For` göndermek sınırı aşmaz.
 
-Login'de ayrıca **e-posta başına** sınır var, IP'den bağımsız: 15 dakikada 10 deneme
-(`RATE_LIMIT_LOGIN_PER_EMAIL`, `0` = kapalı). Kayıtlı ve kayıtsız e-posta aynı `429 RATE_LIMITED` cevabını
-aynı sayıda denemeden sonra alır; e-posta varlığı sızmaz. Bedeli: biri bir e-postayı bilerek 15 dakika
-kilitleyebilir.
+Login'de ayrıca **e-posta başına** iki sınır var: aynı e-posta ve aynı IP'den 15 dakikada 10 deneme
+(`RATE_LIMIT_LOGIN_PER_EMAIL`, `0` = kapalı) ve aynı e-postaya bütün IP'lerden toplam 100
+(`RATE_LIMIT_LOGIN_PER_EMAIL_ALL_IPS`). Kayıtlı ve kayıtsız e-posta aynı `429 RATE_LIMITED` cevabını
+aynı sayıda denemeden sonra alır; e-posta varlığı sızmaz. Biri bilerek yanlış şifre girerse yalnız kendi
+adresinden kilitlenir; sahibini kilitlemek için birçok adresten 100 deneme gerekir.
 
 Deploy sonrası doğrulama (Render davranışı değişirse sayı yanlış kalır): login'e 11 kez, her seferinde
 farklı sahte `X-Forwarded-For` ile istek at. 11. istek `429` dönmeli. Dönmüyorsa Render başlığa
@@ -275,7 +281,7 @@ Uygulamanın canlı olması ve veritabanıyla istek karşılamaya hazır olması
 
 50 kişilik gerçek zamanlı bağlantı testi, bellek/CPU sınırları olan geçici Docker ortamını tek komutla kurar ve kaynak kullanım raporu üretir: [CAPACITY_TEST.md](CAPACITY_TEST.md).
 
-STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan eder (`app.websocket.heartbeat-ms`). İstemci de heartbeat desteğini ilan etmelidir; `0,0` kullanan istemcilerde bu kontrol devreye girmez. Bu, REST oda oturumunun heartbeat'inden ayrıdır ve kullanıcının çalışma/puan durumunu değiştirmez. Her giden mesajda alıcının odaya erişimi için veritabanına gidilmez: olumlu sonuç `app.websocket.access-cache-seconds` (10 sn) hatırlanır, üyelik değişince (`MEMBER_LEFT`, `ROOM_DELETED`) oda için silinir (R35). Bir bağlantı en çok 50 abonelik, bir kişi en çok 20 açık bağlantı tutabilir (`StompRoomAccess`); fazlası `FORBIDDEN` alır. Bağlantı ayrıntıları ve frontend yeniden bağlantı adımları: [STOMP sözleşmesi](../contracts/stomp-messages.md#bağlantı-sağlığı-ve-yeniden-bağlantı).
+STOMP bağlantısında sunucu varsayılan 10 saniyelik heartbeat aralığı ilan eder (`app.websocket.heartbeat-ms`). İstemci de heartbeat desteğini ilan etmelidir; `0,0` kullanan istemcilerde bu kontrol devreye girmez. Bu, REST oda oturumunun heartbeat'inden ayrıdır ve kullanıcının çalışma/puan durumunu değiştirmez. Her giden mesajda alıcının odaya erişimi için veritabanına gidilmez: olumlu sonuç `app.websocket.access-cache-seconds` (10 sn) hatırlanır, üyelik değişince (`MEMBER_LEFT`, `ROOM_DELETED`) oda için silinir (R35). Bir bağlantı en çok 50 abonelik, bir kişi en çok 20 açık bağlantı tutabilir (`StompRoomAccess`); fazlası `FORBIDDEN` alır. Bir kişi bütün bağlantılarından dakikada en çok 120 çerçeve gönderebilir (heartbeat sayılmaz; `app.websocket.frames-per-minute`, `WEBSOCKET_FRAMES_PER_MINUTE`), fazlası `ERROR RATE_LIMITED` alır ve bağlantı kapanır. Gelen mesaj en çok 16 KB; gelen ve giden kanalların kuyrukları sınırlı (1000 / 10000; Spring'in varsayılanı sınırsız), yavaş istemci 512 KB birikince ya da bir gönderim 10 sn sürünce düşer (`StompConfig`, `app.websocket.*`). Bağlantı ayrıntıları ve frontend yeniden bağlantı adımları: [STOMP sözleşmesi](../contracts/stomp-messages.md#bağlantı-sağlığı-ve-yeniden-bağlantı).
 
 | Test | Ne kontrol eder | Gerekenler |
 |---|---|---|

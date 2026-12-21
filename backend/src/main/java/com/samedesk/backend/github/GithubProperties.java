@@ -1,5 +1,6 @@
 package com.samedesk.backend.github;
 
+import com.samedesk.backend.common.config.Secrets;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
@@ -35,6 +36,15 @@ public record GithubProperties(
         @DefaultValue Commit commit,
         @DefaultValue("") String tokenKey,
         @DefaultValue Events events) {
+
+    /** The secrets and keys are never printed (see {@link Secrets}). */
+    @Override
+    public String toString() {
+        return "GithubProperties[clientId=" + clientId + ", clientSecret=" + Secrets.redact(clientSecret)
+                + ", appSlug=" + appSlug + ", webhookSecret=" + Secrets.redact(webhookSecret) + ", appId=" + appId
+                + ", privateKey=" + Secrets.redact(privateKey) + ", callbackUrl=" + callbackUrl + ", devMode=" + devMode
+                + ", commit=" + commit + ", tokenKey=" + Secrets.redact(tokenKey) + ", events=" + events + "]";
+    }
 
     /**
      * @param enabled        read linked people's GitHub activity and credit pushes the webhook did not bring
