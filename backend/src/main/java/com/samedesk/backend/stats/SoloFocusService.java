@@ -22,6 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>a stretch must have ended at most {@link #LATE} ago (no backfilling of history) and not in the future;</li>
  *   <li>at most {@link #MAX_STRETCH} of it counts (the stopwatch's run limit);</li>
  *   <li>only time after the person's last solo stretch counts, so a repeated or overlapping report adds nothing;</li>
+ *   <li>only time after the person's last room visit ended counts: that visit already counted its own focus, so a
+ *       stretch sent after leaving a room cannot count the same minutes again (report 2, 2.1);</li>
  *   <li>not while the person is inside a room (409 IN_ROOM): there the room visit counts the focus.</li>
  * </ul>
  * What counts goes to the daily summary (focus_days: profile history, streak, goals). Points and the race stay inside
@@ -80,6 +82,10 @@ public class SoloFocusService {
         if (last != null && last.isAfter(from)) {
             from = last;
         }
+        Instant roomLeft = lastRoomTimeAfter(userId, from);
+        if (roomLeft != null) {
+            from = roomLeft;
+        }
         int counted = 0;
         Instant countedFrom = null;
         Instant countedTo = null;
@@ -101,6 +107,18 @@ public class SoloFocusService {
                                where user_id = ? and ended_at is null and last_seen_at > ?)""",
                 Boolean.class, userId, Timestamp.from(now.minus(ROOM_ALIVE)));
         return Boolean.TRUE.equals(inside);
+    }
+
+    /**
+     * The end of the person's latest room visit that reaches past {@code from}: its end, or for a visit nobody has
+     * closed yet (gone quiet, not swept) its last heartbeat, up to which a room visit counts. Null when none does.
+     */
+    private Instant lastRoomTimeAfter(UUID userId, Instant from) {
+        return jdbc.query("""
+                select max(coalesce(ended_at, last_seen_at)) from room_sessions
+                where user_id = ? and coalesce(ended_at, last_seen_at) > ?""",
+                rs -> rs.next() && rs.getTimestamp(1) != null ? rs.getTimestamp(1).toInstant() : null,
+                userId, Timestamp.from(from));
     }
 
     private int today(UUID userId, Instant now) {

@@ -1360,7 +1360,8 @@ paths:
         timer, so it takes only what a room visit could also have counted:
         the stretch must have ended at most 15 minutes ago and not in the future (1 minute of clock difference is
         tolerated); at most 240 minutes of it count (the stopwatch's run limit); only the time after the person's
-        last solo stretch counts, so a repeated or overlapping report adds nothing (`countedSeconds` 0).
+        last solo stretch and after the end of their last room visit counts (that visit counted its own focus), so a
+        repeated or overlapping report adds nothing (`countedSeconds` 0).
         Not while the person is inside a room (409 `IN_ROOM`; the room counts focus there).
         The counted time goes to the daily summary (GET /users/me/stats, goals, streak and hours badges). It earns
         no points and no race score: those stay inside rooms, where the server sees the person.
