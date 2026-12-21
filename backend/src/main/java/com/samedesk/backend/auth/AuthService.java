@@ -113,6 +113,9 @@ public class AuthService {
         requirePasswordFits(request.password());
         String email = normalizeEmail(request.email());
         String username = request.username();
+        // Parallel requests for one address queue here. Without it the loser's unique violation marks the whole
+        // transaction rollback-only and its 202 turned into a 500 (report 2, 3.3).
+        users.lockByKey("register:" + email);
         if (User.isReservedUsername(username) || users.existsByUsernameIgnoreCase(username)) {
             throw new BusinessRuleException("USERNAME_TAKEN", "This username is already taken.");
         }
