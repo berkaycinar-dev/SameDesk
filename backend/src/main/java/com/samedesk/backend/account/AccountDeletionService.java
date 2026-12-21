@@ -97,9 +97,14 @@ public class AccountDeletionService {
      * token instead (409 REAUTH_REQUIRED).
      */
     public void delete(UUID userId, String password, String reauthToken) {
-        tx.executeWithoutResult(s -> passwords.requireProof(load(userId), password, reauthToken));
+        // The GitHub token is read first (it may renew over the network, so never inside the transaction). The proof
+        // and the erasing share ONE transaction: a Google re-authentication token is used up by the proof, and if the
+        // erasing then fails the whole thing rolls back and the token is still usable (report 2, 3.5).
         Optional<String> githubToken = github.tokenForRevocation(userId);
-        tx.executeWithoutResult(s -> erase(userId));
+        tx.executeWithoutResult(s -> {
+            passwords.requireProof(load(userId), password, reauthToken);
+            erase(userId);
+        });
         githubToken.ifPresent(token -> github.revokeGrant(userId, token));
         log.info("account deleted user={}", userId);
     }
