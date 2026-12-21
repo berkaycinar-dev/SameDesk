@@ -3578,13 +3578,16 @@ components:
           description: The caller's own profile.
         badges:
           type: array
+          description: Only the featured ones when the owner hides the badges block (the owner always gets all).
           items:
             $ref: "#/components/schemas/BadgeResponse"
         stats:
           allOf:
             - $ref: "#/components/schemas/StatsResponse"
           nullable: true
-          description: The last 182 days; null when the owner hides both the stats and the calendar block.
+          description: |
+            The last 182 days; null when the owner hides both the stats and the calendar block. With only the stats
+            block hidden, the days stay and the totals, best day and streaks are 0 or null.
 
     Preferences:
       type: object

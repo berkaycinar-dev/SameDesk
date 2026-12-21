@@ -4,6 +4,7 @@ import com.samedesk.backend.common.error.NotFoundException;
 import com.samedesk.backend.common.error.UnauthorizedException;
 import com.samedesk.backend.stats.BadgeResponse;
 import com.samedesk.backend.stats.FocusStatsService;
+import com.samedesk.backend.stats.StatsResponse;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -102,13 +103,27 @@ public class ProfileService {
         if (!mine && !allowed(s.visibility(), viewerId, ownerId)) {
             throw new NotFoundException(PROFILE_HIDDEN, "This profile is not shown to you.");
         }
-        List<BadgeResponse> badges = stats.badges(ownerId);
+        List<BadgeResponse> all = stats.badges(ownerId);
         List<String> earned = s.featured().stream()
-                .filter(id -> badges.stream().anyMatch(b -> b.id().equals(id) && b.tier() >= 0)).toList();
-        boolean showStats = !(s.hidden().contains("stats") && s.hidden().contains("calendar"));
+                .filter(id -> all.stream().anyMatch(b -> b.id().equals(id) && b.tier() >= 0)).toList();
+        // Hidden blocks are left out here, not only on the site (rapor 2, 1.4). A hidden badge block still shows the
+        // featured badges: the owner chose those for under the name.
+        List<BadgeResponse> badges = mine || !s.hidden().contains("badges") ? all
+                : all.stream().filter(b -> earned.contains(b.id())).toList();
+        boolean hideStats = !mine && s.hidden().contains("stats");
+        boolean hideCalendar = !mine && s.hidden().contains("calendar");
+        StatsResponse shown = hideStats && hideCalendar ? null : stats.stats(ownerId);
+        if (shown != null && hideStats) {
+            shown = calendarOnly(shown);
+        }
         return new PublicProfileResponse(owner.getId(), owner.getUsername(), owner.getDisplayName(), owner.getAvatar(),
                 owner.getCreatedAt(), s.bio(), s.accent(), earned, s.order(), s.hidden(), owner.getWorkingOn(),
-                githubLinked(ownerId), mine, badges, showStats ? stats.stats(ownerId) : null);
+                githubLinked(ownerId), mine, badges, shown);
+    }
+
+    /** The calendar's days without the stats block's figures (totals, best day, streaks). */
+    static StatsResponse calendarOnly(StatsResponse s) {
+        return new StatsResponse(s.from(), s.to(), s.today(), s.zone(), s.days(), 0, 0, 0, null, 0, 0, 0, 0);
     }
 
     /** Whether the viewer passes the owner's visibility setting (the owner is checked by the caller). */
