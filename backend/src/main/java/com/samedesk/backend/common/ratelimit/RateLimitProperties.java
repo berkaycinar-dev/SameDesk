@@ -25,6 +25,11 @@ import org.springframework.boot.context.properties.bind.ConstructorBinding;
  * @param readLimits                 request path -> allowed GET requests per client IP per window, for the few
  *                                   reads worth limiting (the public username check, the invite link preview);
  *                                   a path may hold a * for one segment, all such paths share one counter
+ * @param loginPerEmailAllIps        login attempts per email per {@code loginPerEmailWindowSeconds} from all IPs
+ *                                   together; {@code loginPerEmail} counts per email and IP. Someone typing
+ *                                   wrong passwords on purpose locks only their own address out, not the
+ *                                   owner; guessing from many addresses still stops here. 0 or less = ten
+ *                                   times {@code loginPerEmail}
  */
 @ConfigurationProperties(prefix = "app.rate-limit")
 public record RateLimitProperties(
@@ -36,7 +41,8 @@ public record RateLimitProperties(
         int loginPerEmail,
         long loginPerEmailWindowSeconds,
         int userWrites,
-        Map<String, Integer> readLimits) {
+        Map<String, Integer> readLimits,
+        int loginPerEmailAllIps) {
 
     @ConstructorBinding
     public RateLimitProperties {
@@ -51,6 +57,9 @@ public record RateLimitProperties(
         if (loginPerEmailWindowSeconds <= 0) {
             loginPerEmailWindowSeconds = 900;
         }
+        if (loginPerEmailAllIps <= 0) {
+            loginPerEmailAllIps = loginPerEmail * 10;
+        }
     }
 
     /** Without read limits (tests and callers that only need the POST limits). */
@@ -58,6 +67,6 @@ public record RateLimitProperties(
                                Map<String, Integer> limits, int loginPerEmail, long loginPerEmailWindowSeconds,
                                int userWrites) {
         this(enabled, windowSeconds, clientIpHeader, trustedProxies, limits, loginPerEmail, loginPerEmailWindowSeconds,
-                userWrites, Map.of());
+                userWrites, Map.of(), 0);
     }
 }

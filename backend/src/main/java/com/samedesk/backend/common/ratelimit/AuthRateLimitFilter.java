@@ -8,8 +8,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.Enumeration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -136,29 +134,8 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
         return auth instanceof JwtAuthenticationToken jwt && auth.isAuthenticated() ? jwt.getToken().getSubject() : null;
     }
 
-    /**
-     * The caller's IP. With no header configured: the TCP peer. Behind a proxy: the address
-     * {@code trustedProxies} places from the right of the configured header (Render: the second from the right).
-     * Proxies append to X-Forwarded-For, so everything to the left of that came from the client and
-     * may be fake; it is never read. A header with fewer entries than trusted proxies did not pass
-     * through them, so the TCP peer is used.
-     */
+    /** The caller's IP ({@link ClientIp}). */
     String clientIp(HttpServletRequest request) {
-        String header = props.clientIpHeader();
-        if (header == null || header.isBlank()) {
-            return request.getRemoteAddr();
-        }
-        // Several header lines count as one comma-separated list, in order.
-        List<String> hops = new ArrayList<>();
-        for (Enumeration<String> values = request.getHeaders(header); values != null && values.hasMoreElements(); ) {
-            for (String part : values.nextElement().split(",")) {
-                hops.add(part.trim());
-            }
-        }
-        int index = hops.size() - props.trustedProxies();
-        if (index < 0 || hops.get(index).isEmpty()) {
-            return request.getRemoteAddr();
-        }
-        return hops.get(index);
+        return ClientIp.of(request, props);
     }
 }
