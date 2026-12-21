@@ -194,6 +194,9 @@ app:
     # A started sign-in is valid this long (minutes); a Google re-authentication replaces the password this long.
     request-ttl-minutes: 10
     reauth-ttl-minutes: 5
+    # A re-authentication counts only when the Google sign-in itself is at most this old (auth_time). 0 = off. Before
+    # turning it on, enable "auth_time" for the client in Google Cloud, or every re-authentication is refused.
+    reauth-max-age-minutes: ${GOOGLE_REAUTH_MAX_AGE_MINUTES:0}
   room-sessions:
     # No heartbeat for this long = connection lost, the session is closed (reason TIMEOUT).
     # Shared with D's real-time side: change it only together with D.

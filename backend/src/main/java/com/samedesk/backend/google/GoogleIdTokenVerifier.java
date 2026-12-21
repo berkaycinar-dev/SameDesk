@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -77,7 +78,18 @@ public class GoogleIdTokenVerifier {
         if (!emailVerified(jwt.getClaims().get("email_verified"))) {
             throw GoogleErrors.conflict(GoogleErrors.EMAIL_NOT_VERIFIED, "Google has not verified this e-mail address.");
         }
-        return new GoogleIdentity(sub, email.trim().toLowerCase(Locale.ROOT));
+        return new GoogleIdentity(sub, email.trim().toLowerCase(Locale.ROOT), authTime(jwt.getClaims().get("auth_time")));
+    }
+
+    /** auth_time is seconds since the epoch; anything else counts as missing. */
+    private static Instant authTime(Object claim) {
+        if (claim instanceof Number n) {
+            return Instant.ofEpochSecond(n.longValue());
+        }
+        if (claim instanceof Instant i) {
+            return i;
+        }
+        return null;
     }
 
     /** Google sends a boolean; older tokens had the string "true". */

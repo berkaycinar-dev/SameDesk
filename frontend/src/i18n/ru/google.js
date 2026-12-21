@@ -23,6 +23,7 @@ export default {
   'Bu Google hesabı başka bir SameDesk hesabına bağlı.': 'Этот аккаунт Google подключён к другому аккаунту SameDesk.',
   'Hesabına bağlı bir Google hesabı yok.': 'К твоему аккаунту не подключён аккаунт Google.',
   'Bu, hesabına bağlı Google hesabı değil. Bağlı hesapla doğrula.': 'Это не тот аккаунт Google, что подключён к твоему аккаунту. Подтверди подключённым.',
+  'Google oturumun eski. Google’dan çıkış yapıp yeniden gir, sonra tekrar doğrula.': 'Вход в Google был давно. Выйди из Google, войди снова и подтверди ещё раз.',
   'Tarayıcın bu sekmede veri saklamaya izin vermiyor; Google ile giriş başlatılamadı.': 'Браузер не разрешает хранить данные в этой вкладке; вход через Google не начался.',
   'Önce bir şifre belirle; yoksa Google olmadan hesabına giremezsin.': 'Сначала задай пароль, иначе без Google в аккаунт не войти.',
   'Devam etmek için önce Google ile kimliğini doğrula.': 'Чтобы продолжить, сначала подтверди через Google, что это ты.',

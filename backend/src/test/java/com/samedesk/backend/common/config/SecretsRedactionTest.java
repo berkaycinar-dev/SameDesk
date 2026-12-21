@@ -35,7 +35,7 @@ class SecretsRedactionTest {
 
     @Test
     void googlePropertiesHideTheClientSecret() {
-        String text = new GoogleProperties("client", SECRET, "http://r", "http://a", "http://t", "http://j", 10, 5)
+        String text = new GoogleProperties("client", SECRET, "http://r", "http://a", "http://t", "http://j", 10, 5, 0)
                 .toString();
         assertThat(text).doesNotContain(SECRET).contains("clientSecret=***");
     }

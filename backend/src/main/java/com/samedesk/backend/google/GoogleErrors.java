@@ -16,6 +16,7 @@ final class GoogleErrors {
     static final String ACCOUNT_IN_USE = "GOOGLE_ACCOUNT_IN_USE";
     static final String NOT_LINKED = "GOOGLE_NOT_LINKED";
     static final String ACCOUNT_MISMATCH = "GOOGLE_ACCOUNT_MISMATCH";
+    static final String REAUTH_STALE = "GOOGLE_REAUTH_STALE";
     static final String PASSWORD_REQUIRED = "PASSWORD_REQUIRED";
 
     private GoogleErrors() {

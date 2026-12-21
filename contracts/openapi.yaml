@@ -1042,7 +1042,10 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "409":
-          description: "`code` is GOOGLE_STATE_INVALID, GOOGLE_SIGNIN_FAILED, GOOGLE_EMAIL_NOT_VERIFIED or GOOGLE_ACCOUNT_MISMATCH."
+          description: |
+            `code` is GOOGLE_STATE_INVALID, GOOGLE_SIGNIN_FAILED, GOOGLE_EMAIL_NOT_VERIFIED, GOOGLE_ACCOUNT_MISMATCH or
+            GOOGLE_REAUTH_STALE (the server requires a recent Google sign-in, `auth_time`, and this one is older or
+            has none: sign out of Google, sign in again, retry).
           content:
             application/problem+json:
               schema:
