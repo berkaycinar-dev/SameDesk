@@ -24,8 +24,7 @@ public class UserService {
     @Transactional
     public UserResponse changeAvatar(UUID userId, Map<String, Object> avatar) {
         String json = AvatarRules.toJson(avatar);
-        User user = users.findById(userId)
-                .orElseThrow(() -> new UnauthorizedException("UNAUTHENTICATED", "Account no longer exists."));
+        User user = loadActive(userId);
         user.changeAvatar(json);
         return UserResponse.from(user);
     }
@@ -45,8 +44,7 @@ public class UserService {
      */
     @Transactional
     public UserResponse changeUsername(UUID userId, String username) {
-        User user = users.findById(userId)
-                .orElseThrow(() -> new UnauthorizedException("UNAUTHENTICATED", "Account no longer exists."));
+        User user = loadActive(userId);
         if (user.getUsername().equals(username)) {
             return UserResponse.from(user);
         }
@@ -61,6 +59,13 @@ public class UserService {
             throw taken();
         }
         return UserResponse.from(user);
+    }
+
+    /** An account being deleted (anonymized, V20) can no longer be written to: same answer as a missing one. */
+    private User loadActive(UUID userId) {
+        return users.findById(userId)
+                .filter(u -> u.getDeletedAt() == null)
+                .orElseThrow(() -> new UnauthorizedException("UNAUTHENTICATED", "Account no longer exists."));
     }
 
     private static BusinessRuleException taken() {

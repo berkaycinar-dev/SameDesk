@@ -54,6 +54,16 @@ class GlobalExceptionHandlerTest {
             throw new DataIntegrityViolationException("duplicate key value violates unique constraint \"secret_idx\"");
         }
 
+        @GetMapping("/probe/optimistic")
+        String optimistic() {
+            throw new org.springframework.dao.OptimisticLockingFailureException("row 42 was updated by another tx");
+        }
+
+        @GetMapping("/probe/constraint")
+        String constraint() {
+            throw new jakarta.validation.ConstraintViolationException("bad", java.util.Set.of());
+        }
+
         @GetMapping("/probe/off")
         String off() {
             throw new ServiceUnavailableException("MAIL_DISABLED", "E-mail is not set up on this server.");
@@ -68,6 +78,21 @@ class GlobalExceptionHandlerTest {
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new Probe())
             .setControllerAdvice(new GlobalExceptionHandler())
             .build();
+
+    @Test
+    void optimisticLockFailureIsConflictNotServerError() throws Exception {
+        mvc.perform(get("/probe/optimistic"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONFLICT"))
+                .andExpect(jsonPath("$.detail").value(Matchers.not(Matchers.containsString("row 42"))));
+    }
+
+    @Test
+    void constraintViolationIsBadRequest() throws Exception {
+        mvc.perform(get("/probe/constraint"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
 
     @Test
     void brokenJsonIsMalformedRequest() throws Exception {

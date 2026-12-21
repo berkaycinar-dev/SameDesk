@@ -55,6 +55,10 @@ public class GoalService {
                         weekly_minutes = excluded.weekly_minutes, updated_at = excluded.updated_at""",
                     userId, request.dailyMinutes(), request.weeklyMinutes(), Timestamp.from(now));
         } catch (DataIntegrityViolationException e) {
+            // Only a missing user row (foreign key, SQLSTATE 23503) means "account gone"; anything else is not a 401.
+            if (!(e.getMostSpecificCause() instanceof java.sql.SQLException sql) || !"23503".equals(sql.getSQLState())) {
+                throw e;
+            }
             throw new UnauthorizedException("UNAUTHENTICATED", "Account no longer exists.");
         }
         // A raised goal applies to today's badge count at once; a lowered one only from tomorrow (V36, report 2 2.2).

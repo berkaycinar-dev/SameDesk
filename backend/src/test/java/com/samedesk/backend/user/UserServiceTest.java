@@ -50,6 +50,23 @@ class UserServiceTest {
     }
 
     @Test
+    void anAccountThatWasDeletedCannotChangeAvatarOrUsername() {
+        User user = new User("ada@example.com", "ada_l", "hash", Instant.EPOCH);
+        org.springframework.test.util.ReflectionTestUtils.setField(user, "id", ME);
+        user.anonymize(Instant.parse("2026-12-20T10:00:00Z"));
+        String avatarBefore = user.getAvatar();
+        String nameBefore = user.getUsername();
+        when(users.findById(ME)).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> service.changeAvatar(ME, Map.of("body", "male")))
+                .isInstanceOf(UnauthorizedException.class);
+        assertThatThrownBy(() -> service.changeUsername(ME, "new_name")).isInstanceOf(UnauthorizedException.class);
+
+        assertThat(user.getAvatar()).isEqualTo(avatarBefore);
+        assertThat(user.getUsername()).isEqualTo(nameBefore);
+    }
+
+    @Test
     void changeUsernameRefusesSomeoneElsesNameButAllowsAChangeOfCase() {
         User user = new User("ada@example.com", "ada_l", "hash", Instant.EPOCH);
         when(users.findById(ME)).thenReturn(Optional.of(user));

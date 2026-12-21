@@ -651,6 +651,38 @@ class RoomSessionServiceTest {
     }
 
     @Test
+    void countFocusUntilCountsTheStretchSinceTheLastHeartbeatWithoutEndingTheSession() {
+        Room room = raceRoom(RoomVisibility.PRIVATE);
+        when(rooms.findById(ROOM)).thenReturn(Optional.of(room));
+        RoomSession open = new RoomSession(ROOM, ME, NOW.minusSeconds(40));
+        open.changeStatus(PresenceStatus.FOCUS, null, null, NOW.minusSeconds(40));
+        open.takeFocus(NOW.minusSeconds(25)); // the last heartbeat counted up to here
+        open.touch(NOW.minusSeconds(25));
+
+        service.countFocusUntil(open, NOW);
+
+        verify(race).recordFocus(eq(room), eq(ME), any(RoomSession.FocusStretch.class));
+        verify(focusDays).add(ME, NOW.minusSeconds(25), NOW);
+        assertThat(open.isOpen()).isTrue();
+        verify(race, never()).exited(any(), any());
+    }
+
+    @Test
+    void countFocusUntilOnAStaleSessionCountsOnlyUpToItsLastHeartbeat() {
+        Room room = raceRoom(RoomVisibility.PRIVATE);
+        when(rooms.findById(ROOM)).thenReturn(Optional.of(room));
+        Instant lastSeen = NOW.minusSeconds(90_000); // older than the 86 400 s timeout
+        RoomSession stale = new RoomSession(ROOM, ME, lastSeen.minusSeconds(60));
+        stale.changeStatus(PresenceStatus.FOCUS, null, null, lastSeen.minusSeconds(60));
+        stale.touch(lastSeen);
+
+        service.countFocusUntil(stale, NOW);
+
+        verify(focusDays).add(ME, lastSeen.minusSeconds(60), lastSeen);
+        assertThat(stale.getEndReason()).isEqualTo(SessionEndReason.TIMEOUT);
+    }
+
+    @Test
     void enteringARaceRoomTellsTheRace() {
         Room room = raceRoom(RoomVisibility.PUBLIC);
         when(rooms.findByIdForUpdate(ROOM)).thenReturn(Optional.of(room));

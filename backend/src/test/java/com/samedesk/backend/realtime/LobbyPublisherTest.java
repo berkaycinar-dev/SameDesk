@@ -117,6 +117,28 @@ class LobbyPublisherTest {
     }
 
     @Test
+    void aListenerJoiningAQuietLobbyGetsTheCurrentCounts() {
+        var first = mock(SimpSubscription.class);
+        var second = mock(SimpSubscription.class);
+        when(users.findSubscriptions(any())).thenReturn(Set.of(first));
+        when(sessions.countInsidePublicRooms()).thenReturn(List.of(count(roomA, 2), count(roomB, 1)));
+        publisher.publishChanges();
+        publisher.publishChanges();
+        verify(messaging, times(1)).convertAndSend(eq(StompRoomAccess.LOBBY_DESTINATION), any(Object.class));
+
+        // Counts do not change, but a second client subscribes.
+        when(users.findSubscriptions(any())).thenReturn(Set.of(first, second));
+        publisher.publishChanges();
+
+        assertThat(lastSent(2)).containsExactlyInAnyOrder(new LobbyPublisher.RoomCount(roomA, 2),
+                new LobbyPublisher.RoomCount(roomB, 1));
+
+        // Same two listeners again: silent.
+        publisher.publishChanges();
+        verify(messaging, times(2)).convertAndSend(eq(StompRoomAccess.LOBBY_DESTINATION), any(Object.class));
+    }
+
+    @Test
     void aFailedTickRetriesTheSameDifference() {
         listenerPresent();
         when(sessions.countInsidePublicRooms()).thenThrow(new IllegalStateException("db down"))

@@ -47,10 +47,12 @@ class RoomManagementServiceTest {
     private final UserEventPublisher userEvents = mock(UserEventPublisher.class);
     private final RaceService race = mock(RaceService.class);
     private final GithubLinkRepository githubLinks = mock(GithubLinkRepository.class);
+    private final RoomSessionService roomSessions = mock(RoomSessionService.class);
     private final RoomService service = new RoomService(rooms, members, sessions, mock(RoomBanRepository.class), users, events, userEvents, race,
             githubLinks, new GithubProperties("", "", "", "", "", "", "http://localhost:5173/github-baglandi", true,
                     new GithubProperties.Commit(5, 5, 100, 10, 3), "", new GithubProperties.Events(true, 60000, 6)),
-            mock(GithubInstallationService.class), mock(EmailVerificationGate.class), Clock.fixed(NOW, ZoneOffset.UTC));
+            mock(GithubInstallationService.class), mock(EmailVerificationGate.class),
+            roomSessions, Clock.fixed(NOW, ZoneOffset.UTC));
 
     // ---------- theme on create ----------
 

@@ -7,6 +7,7 @@ import com.samedesk.backend.auth.AuthResponse;
 import com.samedesk.backend.auth.AuthService;
 import com.samedesk.backend.common.error.UnauthorizedException;
 import com.samedesk.backend.user.User;
+import com.samedesk.backend.user.UsernameRules;
 import com.samedesk.backend.user.UserRepository;
 import com.samedesk.backend.user.UserResponse;
 import java.nio.charset.StandardCharsets;
@@ -51,7 +52,9 @@ public class GoogleSignInService {
 
     private static final Logger log = LoggerFactory.getLogger(GoogleSignInService.class);
     private static final Base64.Encoder B64 = Base64.getUrlEncoder().withoutPadding();
-    private static final int USERNAME_BASE_MAX = 14;
+    /** Room for "_" and four digits inside {@link UsernameRules#MAX}. */
+    private static final int USERNAME_BASE_MAX = UsernameRules.MAX - 5;
+    private static final int LOGIN_ATTEMPTS = 3;
     /** Asks Google to put auth_time into the id_token of a re-authentication (OIDC "claims" request parameter). */
     static final String AUTH_TIME_CLAIMS = "{\"id_token\":{\"auth_time\":{\"essential\":true}}}";
 
@@ -126,32 +129,38 @@ public class GoogleSignInService {
     public AuthResponse login(String code, String state) {
         GoogleAuthRequests.Pending pending = take(state, GooglePurpose.LOGIN, null);
         GoogleIdentity identity = identify(code, pending);
-        try {
-            return tx.execute(s -> {
-                User existing = users.findByGoogleSub(identity.sub()).orElse(null);
-                if (existing != null) {
-                    if (existing.getDeletedAt() != null) {
-                        throw GoogleErrors.failed();
+        // A parallel sign-up can win the insert (same Google account, or a user name this one also picked). Each
+        // retry reads everything again: the winner's account is found, or the next free user name is chosen.
+        for (int attempt = 1; ; attempt++) {
+            try {
+                return tx.execute(s -> {
+                    User existing = users.findByGoogleSub(identity.sub()).orElse(null);
+                    if (existing != null) {
+                        if (existing.getDeletedAt() != null) {
+                            throw GoogleErrors.failed();
+                        }
+                        // the Google address may have changed since linking; the SameDesk e-mail stays as it is
+                        if (!identity.email().equals(existing.getGoogleEmail())) {
+                            existing.linkGoogle(identity.sub(), identity.email());
+                        }
+                        log.info("google sign-in user={}", existing.getId());
+                        return auth.tokensFor(existing);
                     }
-                    // the Google address may have changed since linking; the SameDesk e-mail stays as it is
-                    if (!identity.email().equals(existing.getGoogleEmail())) {
-                        existing.linkGoogle(identity.sub(), identity.email());
+                    if (users.existsByEmail(identity.email())) {
+                        throw GoogleErrors.conflict(GoogleErrors.EMAIL_IN_USE,
+                                "An account with this e-mail exists. Sign in with its password, then link Google.");
                     }
-                    log.info("google sign-in user={}", existing.getId());
-                    return auth.tokensFor(existing);
+                    User created = users.saveAndFlush(User.fromGoogle(identity.email(),
+                            freeUsername(identity.email()), identity.sub(), identity.email(), clock.instant()));
+                    log.info("google sign-up user={}", created.getId());
+                    return auth.tokensFor(created);
+                });
+            } catch (DataIntegrityViolationException e) {
+                if (attempt >= LOGIN_ATTEMPTS) {
+                    throw GoogleErrors.failed();
                 }
-                if (users.existsByEmail(identity.email())) {
-                    throw GoogleErrors.conflict(GoogleErrors.EMAIL_IN_USE,
-                            "An account with this e-mail exists. Sign in with its password, then link Google.");
-                }
-                User created = users.saveAndFlush(User.fromGoogle(identity.email(), freeUsername(identity.email()),
-                        identity.sub(), identity.email(), clock.instant()));
-                log.info("google sign-up user={}", created.getId());
-                return auth.tokensFor(created);
-            });
-        } catch (DataIntegrityViolationException e) {
-            // a parallel sign-in with the same Google account or address won the insert: try again
-            throw GoogleErrors.failed();
+                log.info("google sign-up lost an insert race, retrying attempt={}", attempt);
+            }
         }
     }
 
@@ -306,10 +315,10 @@ public class GoogleSignInService {
         if (base.length() > USERNAME_BASE_MAX) {
             base = base.substring(0, USERNAME_BASE_MAX).replaceAll("_$", "");
         }
-        if (base.length() < 3 || User.isReservedUsername(base)) {
+        if (base.length() < UsernameRules.MIN || User.isReservedUsername(base)) {
             base = "user";
         }
-        if (base.length() >= 3 && !users.existsByUsernameIgnoreCase(base)) {
+        if (!users.existsByUsernameIgnoreCase(base)) {
             return base;
         }
         for (int i = 0; i < 20; i++) {
@@ -320,7 +329,11 @@ public class GoogleSignInService {
         }
         byte[] tail = new byte[4];
         random.nextBytes(tail);
-        return "user_" + HexFormat.of().formatHex(tail);
+        String name = "user_" + HexFormat.of().formatHex(tail);
+        if (!name.matches(UsernameRules.INPUT_PATTERN)) { // cannot happen; the rule stays the single source
+            throw new IllegalStateException("generated user name breaks UsernameRules: " + name);
+        }
+        return name;
     }
 
     private static String enc(String value) {

@@ -31,4 +31,12 @@ public interface UserRepository extends JpaRepository<User, UUID> {
      */
     @Query(value = "select id from users where id = :id for update", nativeQuery = true)
     List<UUID> lockById(@Param("id") UUID id);
+
+    /**
+     * Takes a transaction-scoped advisory lock keyed on the text (released at commit or rollback). Private
+     * registration uses it per e-mail address so two parallel requests for one address run one after the other:
+     * the second then finds the first one's account instead of failing on the unique index.
+     */
+    @Query(value = "select 1 from (select pg_advisory_xact_lock(hashtext(:key))) l", nativeQuery = true)
+    int lockByKey(@Param("key") String key);
 }

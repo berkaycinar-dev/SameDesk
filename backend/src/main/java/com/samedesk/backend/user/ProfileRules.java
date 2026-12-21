@@ -18,6 +18,8 @@ public final class ProfileRules {
 
     static final String INVALID = "INVALID_PROFILE";
     public static final int DISPLAY_NAME_MAX = 40;
+    /** users.display_name is varchar(160): code points, whatever the visible count says (V29). */
+    static final int DISPLAY_NAME_COLUMN = 160;
     public static final int BIO_MAX = 160;
     public static final int WORKING_ON_MAX = 60;
     public static final int FEATURED_MAX = 3;
@@ -35,7 +37,8 @@ public final class ProfileRules {
         if (clean.isEmpty()) {
             return null;
         }
-        if (visibleLength(clean) > DISPLAY_NAME_MAX) {
+        // 40 visible characters can still be hundreds of code points (long emoji sequences): the column is the limit.
+        if (visibleLength(clean) > DISPLAY_NAME_MAX || clean.codePointCount(0, clean.length()) > DISPLAY_NAME_COLUMN) {
             throw invalid("displayName", "Display name may be at most " + DISPLAY_NAME_MAX + " characters.");
         }
         return clean;
