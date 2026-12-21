@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
+import com.samedesk.backend.room.RoomAccessChecker;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +27,9 @@ class RoomFlowIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    RoomAccessChecker rooms;
 
     @Test
     void registerCreateJoinVisitAndDelete() throws Exception {
@@ -164,7 +168,13 @@ class RoomFlowIntegrationTest extends PostgresIntegrationTest {
         assertThat(enter.getStatus()).isEqualTo(409);
         assertThat(field(enter, "code")).isEqualTo("BANNED_FROM_ROOM");
         assertThat(send(post("/api/v1/rooms/" + publicId + "/join"), guest, null).getStatus()).isEqualTo(409);
+        // nor can they keep watching who is inside and what they work on (rapor 2, 1.5)
+        MockHttpServletResponse watch = send(get("/api/v1/rooms/" + publicId + "/sessions/active"), guest, null);
+        assertThat(watch.getStatus()).isEqualTo(409);
+        assertThat(field(watch, "code")).isEqualTo("BANNED_FROM_ROOM");
+        assertThat(rooms.canAccess(UUID.fromString(guestId), UUID.fromString(publicId))).as("STOMP check").isFalse();
         assertThat(send(delete("/api/v1/rooms/" + publicId + "/bans/" + guestId), owner, null).getStatus()).isEqualTo(204);
+        assertThat(rooms.canAccess(UUID.fromString(guestId), UUID.fromString(publicId))).isTrue();
         assertThat(send(post("/api/v1/rooms/" + publicId + "/sessions"), guest, null).getStatus()).isEqualTo(200);
     }
 

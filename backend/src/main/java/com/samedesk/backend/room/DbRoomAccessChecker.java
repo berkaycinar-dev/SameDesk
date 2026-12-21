@@ -12,11 +12,14 @@ public class DbRoomAccessChecker implements RoomAccessChecker {
     private final RoomRepository rooms;
     private final RoomMemberRepository members;
     private final RoomSessionRepository sessions;
+    private final RoomBanRepository bans;
 
-    public DbRoomAccessChecker(RoomRepository rooms, RoomMemberRepository members, RoomSessionRepository sessions) {
+    public DbRoomAccessChecker(RoomRepository rooms, RoomMemberRepository members, RoomSessionRepository sessions,
+                               RoomBanRepository bans) {
         this.rooms = rooms;
         this.members = members;
         this.sessions = sessions;
+        this.bans = bans;
     }
 
     @Override
@@ -28,9 +31,11 @@ public class DbRoomAccessChecker implements RoomAccessChecker {
     @Override
     @Transactional(readOnly = true)
     public boolean canAccess(UUID userId, UUID roomId) {
+        // Someone the owner banned reads nothing of the room, a public one included (rapor 2, 1.5).
         return rooms.findById(roomId)
                 .map(r -> r.getVisibility() == RoomVisibility.PUBLIC || members.existsByRoomIdAndUserId(roomId, userId))
-                .orElse(false);
+                .orElse(false)
+                && !bans.existsByRoomIdAndUserId(roomId, userId);
     }
 
     @Override

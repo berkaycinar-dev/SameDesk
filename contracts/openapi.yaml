@@ -2262,7 +2262,9 @@ paths:
         "404":
           $ref: "#/components/responses/RoomNotFound"
         "409":
-          description: The caller is not a member of this public room (`code` is NOT_A_MEMBER).
+          description: |
+            `code` is NOT_A_MEMBER, or BANNED_FROM_ROOM (the owner banned the caller from this public room; a banned
+            person also gets nothing on the room's STOMP channels).
           content:
             application/problem+json:
               schema:
