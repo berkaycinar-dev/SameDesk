@@ -134,6 +134,20 @@ class CommitCreditServiceTest {
     }
 
     @Test
+    void aRoomWithoutTheRaceNeverCountsACommitEvenIfTheBonusWasAskedFor() {
+        // report 2, 2.3: creditCommit trusts its caller; the caller only picks rooms whose bonus (so race) is on
+        Room room = new Room("Oda", null, RoomVisibility.PUBLIC, null, 8, UUID.randomUUID(), NOW, false, true);
+        ReflectionTestUtils.setField(room, "id", UUID.randomUUID());
+        inside(room, focusing());
+        span(room, PUSHED.minusSeconds(600), PUSHED.plusSeconds(600));
+        stillInside(room);
+
+        assertThat(service.credit(ME, SHA, "me/repo").outcome()).isEqualTo(Outcome.NOT_IN_COMMIT_ROOM);
+        assertThat(service.creditLate(ME, SHA, "org/repo", PUSHED).outcome()).isEqualTo(Outcome.NOT_IN_COMMIT_ROOM);
+        verify(race, never()).creditCommit(any(), any(), anyInt(), any());
+    }
+
+    @Test
     void notInsideAnyRoomDoesNotCount() {
         when(sessions.findByUserIdAndEndedAtIsNull(ME)).thenReturn(List.of());
 
