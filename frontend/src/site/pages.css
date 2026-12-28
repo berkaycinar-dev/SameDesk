@@ -5420,6 +5420,7 @@ p.account__nochange {
   font-weight: 600;
 }
 
+.lobby-filters__theme,
 .lobby-filters__sort {
   display: inline-flex;
   align-items: center;

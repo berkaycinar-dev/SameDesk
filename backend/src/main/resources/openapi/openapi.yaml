@@ -1504,7 +1504,8 @@ paths:
         **Search and filters (PUBLIC only; all optional and combinable, ignored for `scope=MINE`).** `q`: part of
         the room name, any case (`%` and `_` are ordinary characters). `available=true`: only rooms with a free
         seat (people inside fewer than `maxMembers`). `race=true` / `race=false`: only rooms with / without a
-        score race (leave out for both). `sort`: `NEWEST` (default) or `POPULAR` (most people inside first, then
+        score race (leave out for both). `theme`: only rooms with this theme (same names as `CreateRoomRequest.theme`;
+        an unknown name matches nothing). `sort`: `NEWEST` (default) or `POPULAR` (most people inside first, then
         newest). `X-Total-Count` counts the rooms that match. An unknown `sort` value is a 400.
       security:
         - bearerAuth: []
@@ -1553,6 +1554,12 @@ paths:
           description: "`true` = only rooms with a score race, `false` = only rooms without. Public rooms only."
           schema:
             type: boolean
+        - name: theme
+          in: query
+          required: false
+          description: Only rooms with this theme. Public rooms only.
+          schema:
+            type: string
         - name: sort
           in: query
           required: false
