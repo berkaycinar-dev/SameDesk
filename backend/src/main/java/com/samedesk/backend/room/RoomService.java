@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -35,11 +36,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Business rules for rooms: create, list, read, edit, renew the invite code, preview an invite, join, leave and
- * delete. Kicking and banning: RoomModerationService.
+ * delete; hand the room to another person. Kicking and banning: RoomModerationService.
  *
  * Public rooms have no members: anyone enters while there is a free seat, works and leaves
  * (RoomSessionService). Private (invite) rooms keep members: you join once with the invite code and stay
- * a member (shown as away when not inside) until you leave. Limits: a user creates at most
+ * a member (shown as away when not inside) until you leave. Limits: a user owns at most
  * {@link #MAX_OWNED_ROOMS} rooms and is a member of at most {@link #MAX_JOINED_ROOMS} other people's
  * private rooms; past them the request is refused and the client asks to delete or leave a room.
  */
@@ -56,6 +57,11 @@ public class RoomService {
     /** No 0/O/1/I so a code read aloud or typed by hand is harder to get wrong. */
     private static final String CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final int CODE_LENGTH = 8;
+
+    /** Advisory lock key of an account: ownership transfer and account deletion of one person never overlap. */
+    public static String accountLockKey(UUID userId) {
+        return "account:" + userId;
+    }
 
     /** Lobby event types (/topic/lobby); a changed room reuses ROOM_UPDATED. */
     public static final String LOBBY_ROOM_OPENED = "ROOM_OPENED";
@@ -367,6 +373,83 @@ public class RoomService {
     }
 
     /**
+     * The owner hands the room to another person in it: a private room's member, or someone inside a public room now
+     * (public rooms have no members); anyone else gives 404 MEMBER_NOT_FOUND. The old owner stays (a private room's
+     * MEMBER, their open visit and scores untouched); only the new owner can give the room back. rooms.owner_id and
+     * the OWNER membership change together.
+     *
+     * Refused: 409 TRANSFER_TO_SELF, TARGET_ACCOUNT_DELETED, TARGET_BANNED, TARGET_ROOM_LIMIT (the target already owns
+     * MAX_OWNED_ROOMS rooms) and OWNER_JOIN_LIMIT (a private room: the old owner is already a member of
+     * MAX_JOINED_ROOMS other invite rooms). Only the owner (409 NOT_ROOM_OWNER; to a non-member a private room does
+     * not exist), so of two transfers at once the second is refused.
+     *
+     * Locks, always in this order: both accounts' advisory locks (account deletion takes the same one), the room row
+     * (as join, leave, kick and delete do), then both user rows (the room and join limits). Ids in one order, so two
+     * transfers between the same two people cannot block each other.
+     *
+     * After the commit ROOM_UPDATED (with the new ownerId, never the invite code) goes to the room, and for a public
+     * room to the lobby; ROOM_OWNER_CHANGED goes to both people's own queues, for their tabs outside the room.
+     */
+    @Transactional
+    public RoomResponse transferOwnership(UUID userId, UUID roomId, UUID targetId) {
+        List<UUID> people = Stream.of(userId, targetId).distinct().sorted().toList();
+        people.forEach(id -> users.lockByKey(accountLockKey(id)));
+        Room room = rooms.findByIdForUpdate(roomId).orElseThrow(RoomService::notFound);
+        requireOwner(members, room, userId, "Only the owner can transfer the room.");
+        if (targetId.equals(userId)) {
+            throw new BusinessRuleException("TRANSFER_TO_SELF", "You already own this room.");
+        }
+        User target = users.findById(targetId).orElseThrow(RoomService::targetNotInRoom);
+        if (target.getDeletedAt() != null) {
+            throw new BusinessRuleException("TARGET_ACCOUNT_DELETED", "This account has been deleted.");
+        }
+        if (bans.existsByRoomIdAndUserId(roomId, targetId)) {
+            throw new BusinessRuleException("TARGET_BANNED", "This person is banned from the room.");
+        }
+        boolean invite = room.getVisibility() == RoomVisibility.PRIVATE;
+        RoomMember newOwner = null;
+        if (invite) {
+            newOwner = members.findByRoomIdAndUserId(roomId, targetId).orElseThrow(RoomService::targetNotInRoom);
+        } else if (!roomSessions.inside(roomId, targetId)) {
+            throw targetNotInRoom();
+        }
+
+        people.forEach(users::lockById);
+        if (rooms.countByOwnerId(targetId) >= MAX_OWNED_ROOMS) {
+            throw new BusinessRuleException("TARGET_ROOM_LIMIT",
+                    "This person already owns " + MAX_OWNED_ROOMS + " rooms.");
+        }
+        if (invite) {
+            if (members.countByUserIdAndRole(userId, RoomRole.MEMBER) >= MAX_JOINED_ROOMS) {
+                throw new BusinessRuleException("OWNER_JOIN_LIMIT", "You are already a member of " + MAX_JOINED_ROOMS
+                        + " invite rooms, so you cannot stay in this one as a member. Leave one first.");
+            }
+            RoomMember oldOwner = members.findByRoomIdAndUserId(roomId, userId)
+                    .orElseThrow(() -> new IllegalStateException("Private room without its owner's membership"));
+            // Written first: the database allows only one OWNER membership per room at any moment.
+            oldOwner.changeRole(RoomRole.MEMBER);
+            members.flush();
+            newOwner.changeRole(RoomRole.OWNER);
+        }
+        room.transferTo(targetId);
+        rooms.flush();
+
+        long memberCount = invite ? members.countByRoomId(roomId) : 0;
+        long inside = sessions.countByRoomIdAndEndedAtIsNull(roomId);
+        RoomUpdatedEvent updated = RoomUpdatedEvent.of(room);
+        RoomOwnerChangedEvent personal = new RoomOwnerChangedEvent(roomId, room.getName(), targetId);
+        AfterCommit.run(() -> {
+            events.publish(roomId.toString(), RoomUpdatedEvent.TYPE, updated);
+            people.forEach(id -> userEvents.publish(UserQueue.ROOMS, id, RoomOwnerChangedEvent.TYPE, personal));
+        });
+        if (!invite) {
+            RoomResponse changed = RoomResponse.of(room, 0, inside, null);
+            AfterCommit.run(() -> events.publishLobby(RoomUpdatedEvent.TYPE, changed));
+        }
+        return RoomResponse.of(room, memberCount, inside, invite ? RoomRole.MEMBER : null);
+    }
+
+    /**
      * What an invite link shows before joining (no sign-in needed): name, theme, members and seats, race and commit
      * bonus. A code that is malformed, unknown or renewed gives ROOM_NOT_FOUND; a malformed one is refused before
      * the database is asked. Guessing is slowed per IP (app.rate-limit.read-limits).
@@ -383,7 +466,7 @@ public class RoomService {
 
     /**
      * Gives up membership of a private room: the open session (if any) ends with LEFT_ROOM and MEMBER_LEFT
-     * is published. The OWNER cannot leave (409 OWNER_CANNOT_LEAVE; they delete the room instead).
+     * is published. The OWNER cannot leave (409 OWNER_CANNOT_LEAVE; they hand the room over or delete it).
      * Public rooms have no membership: nothing changes. Leaving a private room you are not in looks like
      * the room does not exist.
      */
@@ -395,7 +478,7 @@ public class RoomService {
         }
         RoomMember member = members.findByRoomIdAndUserId(roomId, userId).orElseThrow(RoomService::notFound);
         if (member.getRole() == RoomRole.OWNER) {
-            throw new BusinessRuleException("OWNER_CANNOT_LEAVE", "The owner cannot leave the room. Delete it instead.");
+            throw new BusinessRuleException("OWNER_CANNOT_LEAVE", "The owner cannot leave the room. Transfer the ownership or delete it instead.");
         }
 
         User user = users.findById(userId)
@@ -469,7 +552,7 @@ public class RoomService {
         return text == null || text.isBlank() ? null : text.trim();
     }
 
-    /** OWNER for the creator, MEMBER for a private room's member, otherwise null. */
+    /** OWNER for the owner, MEMBER for a private room's member, otherwise null. */
     private static RoomRole roleOf(Room room, UUID userId, RoomRole membership) {
         if (room.getOwnerId().equals(userId)) {
             return RoomRole.OWNER;
@@ -511,6 +594,10 @@ public class RoomService {
     /** Spaces removed, upper case. Locale.ROOT: on a Turkish JVM "i" must not become "İ". */
     static String normalizeCode(String code) {
         return code == null ? "" : code.replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
+    }
+
+    private static NotFoundException targetNotInRoom() {
+        return new NotFoundException(RoomModerationService.MEMBER_NOT_FOUND, "This person is not in the room.");
     }
 
     private static NotFoundException notFound() {

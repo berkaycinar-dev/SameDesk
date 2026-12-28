@@ -46,7 +46,7 @@ public class Room {
     @Column(nullable = false, length = 20)
     private String theme = RoomTheme.DEFAULT;
 
-    @Column(name = "owner_id", nullable = false, updatable = false)
+    @Column(name = "owner_id", nullable = false)
     private UUID ownerId;
 
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -135,6 +135,11 @@ public class Room {
 
     public UUID getOwnerId() {
         return ownerId;
+    }
+
+    /** The room changes hands (RoomService.transferOwnership, which also moves the OWNER membership). */
+    void transferTo(UUID newOwnerId) {
+        this.ownerId = newOwnerId;
     }
 
     public Instant getCreatedAt() {

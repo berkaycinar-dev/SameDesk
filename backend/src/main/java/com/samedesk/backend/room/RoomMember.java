@@ -64,6 +64,11 @@ public class RoomMember {
         return role;
     }
 
+    /** Ownership transfer only (RoomService.transferOwnership): the database allows one OWNER per room. */
+    void changeRole(RoomRole newRole) {
+        this.role = newRole;
+    }
+
     public Instant getJoinedAt() {
         return joinedAt;
     }

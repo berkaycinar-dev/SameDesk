@@ -10,6 +10,7 @@ import com.samedesk.backend.room.RoomRepository;
 import com.samedesk.backend.room.RoomVisibility;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,7 +51,7 @@ public class RoomTimerService {
     /** Reads the room's timer (an idle one the first time). A phase that ran out meanwhile is settled and announced. */
     @Transactional
     public TimerStateResponse get(UUID userId, UUID roomId) {
-        Room room = visibleRoom(userId, roomId);
+        Room room = visible(userId, rooms.findById(roomId));
         requireShared(room);
         Instant now = clock.instant();
         RoomTimer timer = lockOrCreate(roomId);
@@ -64,7 +65,8 @@ public class RoomTimerService {
      */
     @Transactional
     public TimerStateResponse execute(UUID userId, UUID roomId, TimerCommandRequest request) {
-        Room room = visibleRoom(userId, roomId);
+        // Share-locked, so an ownership transfer cannot slip between the owner check and the change.
+        Room room = visible(userId, rooms.findByIdForShare(roomId));
         if (!room.getOwnerId().equals(userId)) {
             throw new BusinessRuleException(NOT_ROOM_OWNER, "Only the owner can run the room's shared timer.");
         }
@@ -87,11 +89,11 @@ public class RoomTimerService {
         return TimerStateResponse.of(timer, now);
     }
 
-    private Room visibleRoom(UUID userId, UUID roomId) {
-        Room room = rooms.findById(roomId)
+    private Room visible(UUID userId, Optional<Room> found) {
+        Room room = found
                 .orElseThrow(() -> new NotFoundException("ROOM_NOT_FOUND", "Room not found."));
         if (room.getVisibility() == RoomVisibility.PRIVATE && !room.getOwnerId().equals(userId)
-                && !members.existsByRoomIdAndUserId(roomId, userId)) {
+                && !members.existsByRoomIdAndUserId(room.getId(), userId)) {
             throw new NotFoundException("ROOM_NOT_FOUND", "Room not found.");
         }
         return room;

@@ -1,13 +1,13 @@
 # STOMP mesaj sözleşmesi
 
-Sürüm 14 · Sahip D · Engellenen kişinin metninin istemcide süzülmesi, güncel oda görünürlüğü, kişisel sayaç (pomodoro ve kronometre), heartbeat, yük doğrulaması, oda olayları MEMBER_LEFT, ROOM_DELETED, ROOM_UPDATED, MEMBER_REMOVED, ROOM_TIMER_CHANGED (ortak oda sayacı), kişisel oda kuyruğu (REMOVED_FROM_ROOM, INVITE_CODE_RENEWED), herkese açık oda lobisi `/topic/lobby` (ROOM_OPENED, ROOM_UPDATED, ROOM_CLOSED, ROOM_COUNTS) ve token iptali
+Sürüm 15 · Sahip D · Oda sahipliği devri (`ROOM_UPDATED.ownerId`, kişisel `ROOM_OWNER_CHANGED`), Engellenen kişinin metninin istemcide süzülmesi, güncel oda görünürlüğü, kişisel sayaç (pomodoro ve kronometre), heartbeat, yük doğrulaması, oda olayları MEMBER_LEFT, ROOM_DELETED, ROOM_UPDATED, MEMBER_REMOVED, ROOM_TIMER_CHANGED (ortak oda sayacı), kişisel oda kuyruğu (REMOVED_FROM_ROOM, INVITE_CODE_RENEWED), herkese açık oda lobisi `/topic/lobby` (ROOM_OPENED, ROOM_UPDATED, ROOM_CLOSED, ROOM_COUNTS) ve token iptali
 
 ## Bağlantı ve yetki
 
 - WebSocket adresi `/ws`. Yayın ortamında WSS kullanılır. Tarayıcı bağlantıları aynı origin veya `CORS_ORIGINS` içindeki açıkça belirtilen origin üzerinden açılır.
 - İstemci STOMP 1.2 `CONNECT` çerçevesinde `Authorization: Bearer <accessToken>` başlığını gönderir. Token URL'ye yazılmaz. HTTP el sıkışmasından sonra kimlik doğrulanır.
 - REST ve STOMP aynı `JwtDecoder` kullanır. JWT imzası, `iss` ve süre doğrulanır. Kimlik `sub` alanındaki kullanıcı UUID'sidir. Claim ve refresh davranışı [REST sözleşmesinde](openapi.yaml) tanımlanır.
-- Oda kanallarını `RoomAccessChecker.canAccess` tarafından erişimi doğrulanan kullanıcı dinleyebilir. PUBLIC odalar giriş yapmış kullanıcılara, PRIVATE odalar yalnızca üyelere açıktır. Oda kimliği küçük harfli UUID olarak yazılır. Her giriş yapmış kullanıcı `/topic/lobby` lobi kanalına abone olabilir (oda üyeliği gerekmez; yalnızca herkese açık odaların herkese zaten görünen bilgisi gider). Kişisel kanal olarak yalnızca `/user/queue/timers` (sayaç), `/user/queue/points` (puan) ve `/user/queue/rooms` (odadan çıkarılma, davet kodu yenileme) adresleri açıktır; kimlik JWT'den gelir. Wildcard, ham `/queue/...`, başka kullanıcı kimliği içeren ve diğer abonelik adresleri reddedilir.
+- Oda kanallarını `RoomAccessChecker.canAccess` tarafından erişimi doğrulanan kullanıcı dinleyebilir. PUBLIC odalar giriş yapmış kullanıcılara, PRIVATE odalar yalnızca üyelere açıktır. Oda kimliği küçük harfli UUID olarak yazılır. Her giriş yapmış kullanıcı `/topic/lobby` lobi kanalına abone olabilir (oda üyeliği gerekmez; yalnızca herkese açık odaların herkese zaten görünen bilgisi gider). Kişisel kanal olarak yalnızca `/user/queue/timers` (sayaç), `/user/queue/points` (puan) ve `/user/queue/rooms` (odadan çıkarılma, davet kodu yenileme, sahiplik devri) adresleri açıktır; kimlik JWT'den gelir. Wildcard, ham `/queue/...`, başka kullanıcı kimliği içeren ve diğer abonelik adresleri reddedilir.
 - İstemci `CONNECT`, `SUBSCRIBE`, `UNSUBSCRIBE` ve `DISCONNECT` kullanır. Odaya katılma ve oturum heartbeat'i REST üzerinden yapılır. İstemciden `SEND` kabul edilmez.
 - Token süresi dolduğunda açık aboneliğe olay teslimi durur. Sonraki abonelik işlemi de reddedilir. İstemci access token'ı REST üzerinden yenileyip tekrar bağlanır ve abone olur. Üyelik teslim anında yeniden kontrol edilir. Bu kontrolün olumlu sonucu (kişi-oda) en çok 10 saniye hatırlanır (`app.websocket.access-cache-seconds`, 0 = her seferinde sorulur); `MEMBER_LEFT`, `MEMBER_REMOVED` ve `ROOM_DELETED` yayınında oda için hemen unutulur. Başka yoldan silinen üyelik (hesap silme) en geç bu süre sonunda teslimi keser. Olumsuz sonuç hiç hatırlanmaz, yani yeni katılan beklemez.
 - Token iptali: access token hesabın token sürümünü (`ver`) taşır. "Her yerden çık", şifre değişikliği/sıfırlama ve hesap silme bu sürümü artırır; o cihazdan çıkış (`DELETE /api/v1/auth/sessions/{id}`, diğer cihazlardan çıkış ya da logout) da token'ın oturumunu (`sid`) kapatır ve aynı sonucu doğurur; o andan sonra bağlantıya teslim durur, sonraki `SUBSCRIBE`/`UNSUBSCRIBE` `ERROR` `UNAUTHENTICATED` alır, eski token'la yeni `CONNECT` de reddedilir. İstemci REST'te 401 alıp oturumu kapatır (refresh token'ları da iptal edilmiştir).
@@ -105,7 +105,7 @@ Aynı kanal ve aynı zarf (`schemaVersion`, `eventId`, `type`, `roomId`, `occurr
 
 ### ROOM_UPDATED
 
-Sahip odayı düzenledi (`PATCH /api/v1/rooms/{roomId}`). Aynı kanal ve zarf, işlem bittikten sonra yayınlanır. `payload` yeni değerleri taşır; istemci temayı, adı, kapasiteyi ve yarışı ek istek atmadan günceller. Davet kodu taşınmaz.
+Sahip odayı düzenledi (`PATCH /api/v1/rooms/{roomId}`) ya da devretti (`PUT /api/v1/rooms/{roomId}/owner`). Aynı kanal ve zarf, işlem bittikten sonra yayınlanır. `payload` yeni değerleri taşır; istemci temayı, adı, kapasiteyi ve yarışı ek istek atmadan günceller. Davet kodu taşınmaz.
 
 ```json
 {
@@ -122,12 +122,15 @@ Sahip odayı düzenledi (`PATCH /api/v1/rooms/{roomId}`). Aynı kanal ve zarf, i
     "maxMembers": 6,
     "raceEnabled": true,
     "commitBonusEnabled": false,
-    "sharedTimer": false
+    "sharedTimer": false,
+    "ownerId": "21711231-00d4-4ffc-bc72-c96190465cf3"
   }
 }
 ```
 
 `sharedTimer` (sürüm 12): oda kişisel sayaçtan ortak sayaca (ya da tersine) geçti. `true` olunca istemci `GET /api/v1/rooms/{roomId}/timer` ile ortak sayacı okur ve `ROOM_TIMER_CHANGED` olaylarını izler; `false` olunca herkes kendi sayacına döner.
+
+`ownerId` (sürüm 15): odanın şu anki sahibi. Elindekinden farklıysa oda devredilmiştir: istemci kendi rolünü yeniden hesaplar (`ownerId` kendisiyse `OWNER`, değilse davetli odada `MEMBER`, açık odada rol yok), eski sahip davet kodunu ve sahip düğmelerini hemen bırakır, yeni sahip kodu `GET /api/v1/rooms/{roomId}` ile okur. Herkese açık odada aynı değişiklik lobiye de `ROOM_UPDATED` olarak gider.
 
 ### ROOM_TIMER_CHANGED
 
@@ -198,6 +201,25 @@ Sahip davetli odanın davet kodunu yeniledi (`POST /api/v1/rooms/{roomId}/invite
   "payload": {
     "roomId": "d7aa307f-34e1-4435-bc7f-7338520b552d",
     "inviteCode": "K7MP3QXA"
+  }
+}
+```
+
+### ROOM_OWNER_CHANGED
+
+Oda devredildi. Yalnız eski ve yeni sahibin kişisel kuyruğuna `/user/queue/rooms` gider (odanın dışındaki sekmeleri ve cihazları için; odadakiler `ROOM_UPDATED` alır). Zarf `REMOVED_FROM_ROOM` ile aynıdır; `payload` `{ "roomId", "roomName", "ownerId" }`. Davet kodu taşınmaz. İşlem bittikten sonra yayınlanır.
+
+```json
+{
+  "schemaVersion": 1,
+  "eventId": "1d2e3f4a-5b6c-4d7e-8f9a-0b1c2d3e4f5a",
+  "type": "ROOM_OWNER_CHANGED",
+  "userId": "0b9e8d7c-6a5b-4c3d-9e2f-1a0b9c8d7e6f",
+  "occurredAt": "2026-12-28T12:10:00Z",
+  "payload": {
+    "roomId": "d7aa307f-34e1-4435-bc7f-7338520b552d",
+    "roomName": "Algoritma gece odası",
+    "ownerId": "21711231-00d4-4ffc-bc72-c96190465cf3"
   }
 }
 ```

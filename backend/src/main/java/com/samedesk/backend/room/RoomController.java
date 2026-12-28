@@ -107,6 +107,13 @@ public class RoomController {
         return roomService.renewInviteCode(userId(jwt), roomId);
     }
 
+    /** The owner hands the room to another person in it; the caller stays, no longer as its owner. */
+    @PutMapping("/{roomId}/owner")
+    public RoomResponse transferOwnership(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID roomId,
+                                          @Valid @RequestBody TransferOwnershipRequest request) {
+        return roomService.transferOwnership(userId(jwt), roomId, request.userId());
+    }
+
     /** What an invite link shows before joining. Open without sign-in (SecurityConfig), limited per IP. */
     @GetMapping("/invite/{code}")
     public InvitePreviewResponse invitePreview(@PathVariable String code) {
