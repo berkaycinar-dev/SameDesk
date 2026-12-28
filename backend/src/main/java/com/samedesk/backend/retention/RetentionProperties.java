@@ -18,6 +18,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param commitCreditsDays        counted GitHub commits (sha, repository)
  * @param pendingRegistrationHours accounts of a private registration whose e-mail link was never opened (R17)
  * @param feedbackDays             messages from the help page feedback form (W19)
+ * @param userReportsDays          reports about people (V37), open ones too
  * @param focusDaysDays            the daily focus summary of the profile (Y9); default 0 = kept, the calendar,
  *                                 streaks and level read it (earned badges stay either way, user_badges)
  * @param soloFocusDays            stretches of focus outside a room (Y10, POST /focus/solo); their time stays in
@@ -36,6 +37,7 @@ public record RetentionProperties(
         @DefaultValue("400") int commitCreditsDays,
         @DefaultValue("48") int pendingRegistrationHours,
         @DefaultValue("365") int feedbackDays,
+        @DefaultValue("365") int userReportsDays,
         @DefaultValue("0") int focusDaysDays,
         @DefaultValue("400") int soloFocusDays) {
 }

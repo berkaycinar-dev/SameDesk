@@ -149,6 +149,8 @@ app:
       "[/api/v1/integrations/github/webhook]": 300
       # Free text from the help page: a few a minute per IP (and 5 an hour per person, app.feedback.per-hour).
       "[/api/v1/feedback]": 10
+      # Reports about people, all of them together (and 10 a day per person, app.moderation.reports-per-day).
+      "[/api/v1/users/*/reports]": 10
       # Focus outside a room, as the site's timer reports it: at a stop and every few minutes of a long run.
       "[/api/v1/focus/solo]": 10
     # GET paths limited per IP (a * stands for one segment; all codes share one counter). The public user name
@@ -290,6 +292,8 @@ app:
     pending-registration-hours: ${RETENTION_PENDING_REGISTRATION_HOURS:48}
     # Messages from the help page feedback form.
     feedback-days: ${RETENTION_FEEDBACK_DAYS:365}
+    # Reports about people (backend/OPERATIONS.md), open ones too.
+    user-reports-days: ${RETENTION_USER_REPORTS_DAYS:365}
     # Daily focus summary of the profile (calendar, streaks, level). 0 = kept: one small row per active day, and the
     # level and streaks would drop if old days went. Earned badges stay either way.
     focus-days-days: ${RETENTION_FOCUS_DAYS_DAYS:0}
@@ -297,6 +301,9 @@ app:
   feedback:
     # Messages one person may send per hour (0 = no limit); over it 429 with Retry-After.
     per-hour: ${FEEDBACK_PER_HOUR:5}
+  moderation:
+    # Reports about people one person may send per day (0 = no limit); over it 429 with Retry-After.
+    reports-per-day: ${REPORTS_PER_DAY:10}
   github:
     # Commit bonus: a GitHub App links accounts (OAuth) and sends push webhooks. See backend/README.md.
     # Empty client id/secret = real linking is off; empty webhook secret = webhooks are refused.

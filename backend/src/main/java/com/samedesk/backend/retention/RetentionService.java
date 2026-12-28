@@ -71,6 +71,10 @@ public class RetentionService {
             deleted.put("feedback", batches("feedback", "created_at < ?",
                     Timestamp.from(now.minus(Duration.ofDays(props.feedbackDays())))));
         }
+        if (props.userReportsDays() > 0) {
+            deleted.put("user_reports", batches("user_reports", "created_at < ?",
+                    Timestamp.from(now.minus(Duration.ofDays(props.userReportsDays())))));
+        }
         if (props.pendingRegistrationHours() > 0) {
             // Never signed in, owns nothing: the row and whatever hangs on it (its link tokens) go.
             deleted.put("users (pending registration)", batches("users",

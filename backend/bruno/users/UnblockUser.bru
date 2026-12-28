@@ -1,0 +1,19 @@
+meta {
+  name: Unblock someone
+  type: http
+  seq: 20
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/users/me/blocks/00000000-0000-0000-0000-000000000000
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+docs {
+  Engeli kaldırır; engel yoksa da 204.
+}

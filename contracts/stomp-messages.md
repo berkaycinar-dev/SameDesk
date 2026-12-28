@@ -1,6 +1,6 @@
 # STOMP mesaj sözleşmesi
 
-Sürüm 13 · Sahip D · Güncel oda görünürlüğü, kişisel sayaç (pomodoro ve kronometre), heartbeat, yük doğrulaması, oda olayları MEMBER_LEFT, ROOM_DELETED, ROOM_UPDATED, MEMBER_REMOVED, ROOM_TIMER_CHANGED (ortak oda sayacı), kişisel oda kuyruğu (REMOVED_FROM_ROOM, INVITE_CODE_RENEWED), herkese açık oda lobisi `/topic/lobby` (ROOM_OPENED, ROOM_UPDATED, ROOM_CLOSED, ROOM_COUNTS) ve token iptali
+Sürüm 14 · Sahip D · Engellenen kişinin metninin istemcide süzülmesi, güncel oda görünürlüğü, kişisel sayaç (pomodoro ve kronometre), heartbeat, yük doğrulaması, oda olayları MEMBER_LEFT, ROOM_DELETED, ROOM_UPDATED, MEMBER_REMOVED, ROOM_TIMER_CHANGED (ortak oda sayacı), kişisel oda kuyruğu (REMOVED_FROM_ROOM, INVITE_CODE_RENEWED), herkese açık oda lobisi `/topic/lobby` (ROOM_OPENED, ROOM_UPDATED, ROOM_CLOSED, ROOM_COUNTS) ve token iptali
 
 ## Bağlantı ve yetki
 
@@ -61,6 +61,10 @@ Odaya erişimi olan kullanıcılar `/topic/rooms/{roomId}/events` adresine abone
 ```
 
 `eventId` ve UTC zamanını sunucu üretir. `MEMBER_JOINED` kalıcı oda üyeliği olayıdır. Spring'in bellek içi broker'ı mevcut abonelere yayın yapar. Yeniden bağlanınca güncel üyelik REST'ten okunabilir.
+
+### Engellenen kişiler
+
+Oda kanallarındaki mesajlar (oda olayları ve `PRESENCE_SNAPSHOT`) odadaki herkese aynı gider; sunucu burada engellemeyi uygulamaz. İstemci `GET /api/v1/users/me/blocks` ile kendi engellediklerini okur ve bu kişilerin `displayName` ile `workingOn` alanlarını göstermez (yerine `username`). Kişi listeden çıkarılmaz: koltuk ve kişi sayısı aynı kalır. Engellenen kişiye olay gitmez. REST listelerinde (`sessions/active`, `race`, `bans`) bu alanları sunucu boş verir.
 
 ### MEMBER_LEFT ve ROOM_DELETED
 

@@ -278,6 +278,8 @@ export const ERROR_TEXT = {
   get PAYLOAD_TOO_LARGE() { return t('Gönderdiğin bilgi çok büyük.') },
   get CONFLICT() { return t('Aynı anda başka bir değişiklik oldu. Tekrar dene.') },
   get INTERNAL_ERROR() { return t('Sunucuda bir sorun oldu. Biraz sonra tekrar dene.') },
+  get USER_NOT_FOUND() { return t('Bu adla bir kullanıcı yok.') },
+  get ALREADY_REPORTED() { return t('Bu kişiyi zaten şikâyet ettin.') },
   get WRONG_PASSWORD() { return t('Şifre yanlış.') },
   get EMAIL_UNCHANGED() { return t('Bu zaten hesabının e-posta adresi.') },
   get AUTH_SESSION_NOT_FOUND() { return t('Bu cihazın oturumu zaten kapanmış.') },

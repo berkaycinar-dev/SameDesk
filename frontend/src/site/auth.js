@@ -2,6 +2,7 @@
 // şifre sıfırlama API'den; token'lar api.js'te saklanır. Görünen ad sunucuda (profil, profileStore.js).
 
 import { ApiError, api, clearSession, errorText, readSession, writeSession } from './api'
+import { forgetBlocks } from './blocks'
 import { displayNameProblem, usernameProblem } from './nameRules'
 import { forgetMyProfile, saveMyProfile } from './profileStore'
 
@@ -150,6 +151,7 @@ export function logout() {
   const session = readSession()
   clearSession()
   forgetMyProfile()
+  forgetBlocks()
   if (session) {
     api('/api/v1/auth/logout', { method: 'POST', auth: false, body: { refreshToken: session.refreshToken } }).catch(() => {})
   }
@@ -253,6 +255,7 @@ export async function deleteAccount(password, reauthToken) {
   await api('/api/v1/users/me/delete', { method: 'POST', body: { password: password || undefined, reauthToken: reauthToken || undefined } })
   clearSession()
   forgetMyProfile()
+  forgetBlocks()
   try {
     if (session) {
       const names = readNames()

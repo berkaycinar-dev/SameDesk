@@ -48,6 +48,8 @@ import {
   updateRoom,
 } from './roomStore'
 import { minCapacity, settingsPatch } from './roomSettings'
+import SafetyDialogs from './SafetyDialogs'
+import { useBlocks } from './blocks'
 import { GithubLinkDialog, RoomConfirmDialog, RoomLimitDialog, RoomSettingsDialog } from './RoomDialogs'
 import GithubLinkedPage, { GithubInstalledPage } from './GithubLinkedPage'
 import { GITHUB_INSTALLED_PAGE, GITHUB_PAGE, fetchGithub, githubAvailable, githubErrorText, needsGithubInstall, needsGithubLink, startGithubInstall, startGithubLink } from './github'
@@ -282,6 +284,8 @@ export default function Site() {
   // Oda silme / ayrılma ya da sayaç çalışırken çıkış onayı: { kind: 'delete' | 'leave', room } | { kind: 'signout' } | null. Sınır penceresi: { kind, rooms } | null.
   const [confirm, setConfirm] = useState(null)
   const [limit, setLimit] = useState(null)
+  // engelleme onayı / şikâyet penceresi (SafetyDialogs): { kind, person, roomId? } | null
+  const [safety, setSafety] = useState(null)
   // GitHub bağlantısı: { linked, login, linkedAt, installUrl, devMode } | null (henüz okunmadı / okunamadı).
   // Bağlama uyarısı: { reason: 'enter' | 'create', returnTo } | null.
   const [github, setGithub] = useState(null)
@@ -632,6 +636,8 @@ export default function Site() {
   useEffect(() => {
     if (userId) syncProfileNow()
   }, [userId])
+  // engellenenler girişte okunur: odaya girince canlı listede metinleri baştan gizli olsun
+  useBlocks(userId)
   const unverified = user?.emailVerified === false
   useEffect(() => {
     if (!unverified) return undefined
@@ -1408,6 +1414,7 @@ export default function Site() {
                 onBrowse={() => go('lobi')}
                 onDelete={() => setConfirm({ kind: 'delete', room: current })}
                 onAsk={(ask) => setConfirm({ ...ask, room: current })}
+                onSafety={setSafety}
                 onRenewCode={() => setConfirm({ kind: 'renewCode', room: current })}
                 onSettings={() => setSettingsId(current.id)}
                 onGone={roomGone}
@@ -1493,6 +1500,7 @@ export default function Site() {
             return problem
           }}
         />
+        <SafetyDialogs ask={safety} onClose={() => setSafety(null)} onDone={(text) => say(text, 'success')} />
         <RoomLimitDialog
           limit={limit}
           onClose={() => setLimit(null)}
@@ -1507,7 +1515,7 @@ export default function Site() {
         {page === GITHUB_INSTALLED_PAGE && <GithubInstalledPage onDone={githubInstalled} onGo={go} />}
         <LoadGuard>
           <Suspense fallback={<PageLoading />}>
-            {page === 'profil' && <ProfilePage key={route.param ?? ''} user={user} username={route.param} avatar={headerAvatar} timer={timer} goals={goals} github={github} onGo={go} onUserChange={changeUser} listenPoints={listenPoints} listenResync={listenResync} />}
+            {page === 'profil' && <ProfilePage key={route.param ?? ''} user={user} username={route.param} avatar={headerAvatar} timer={timer} goals={goals} github={github} onGo={go} onUserChange={changeUser} onSafety={setSafety} listenPoints={listenPoints} listenResync={listenResync} />}
             {page === 'olustur' && <CreateRoomPage initialTheme={createTheme} onCreate={create} onBack={() => go('lobi')} isDark={isDark} githubConfigured={githubAvailable(github)} />}
             {page === 'avatar' && <AvatarPage avatar={myAvatar} onChange={changeAvatar} cloud={avatarCloudState} onEnterRoom={() => go('odam')} />}
           </Suspense>

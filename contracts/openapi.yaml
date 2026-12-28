@@ -155,7 +155,7 @@ tags:
 
       **Data export.** `GET /users/me/export` returns everything kept about the caller as one JSON file
       (`Content-Disposition: attachment`): profile, rooms created (also deleted ones), memberships, room visits, focus
-      history, points, race scores, timer, GitHub link, credited commits, preferences, feedback messages and signed-in devices. Secrets (password hash, token hashes,
+      history, points, race scores, timer, GitHub link, credited commits, preferences, feedback messages, blocked people, reports sent and signed-in devices. Secrets (password hash, token hashes,
       the stored GitHub token) are never in it. 5 requests per minute per IP.
 
       **Password.** `PUT /users/me/password` needs the current password (wrong: 409 `WRONG_PASSWORD`; the
@@ -169,6 +169,18 @@ tags:
       names are letters and digits up to 32 characters, text up to 40 characters). Everyone in a room
       sees it: `avatar` is part of `UserResponse` and `ActiveMemberResponse` (also in presence snapshots).
       `null` means the user never saved one; the frontend then draws a default.
+
+      **Blocking.** `PUT /users/me/blocks/{userId}` blocks someone, `DELETE` lifts it, `GET /users/me/blocks` lists
+      them. The caller then gets `displayName` and `workingOn` of that person as null in
+      `GET /rooms/{roomId}/sessions/active`, `GET /rooms/{roomId}/race` and `GET /rooms/{roomId}/bans`, and neither
+      can open the other's profile (404 `PROFILE_HIDDEN`, the same as a profile that is not shared). Nobody leaves a
+      room; seats and counts stay. The blocked person is not told and their own lists do not change. Messages on the
+      room's STOMP channels go to everyone in the room alike: there the client leaves the two fields out itself.
+
+      **Reporting.** `POST /users/{userId}/reports` with a reason, an optional note (500 characters) and the room it
+      happened in. One open report per caller and person (409 `ALREADY_REPORTED`), 10 reports per person per day (429).
+      Reports are read by the operators (backend/OPERATIONS.md); the reported person is not told. Blocks and reports
+      are deleted with either account; reports also after 365 days (`app.retention.user-reports-days`).
 
   - name: timer
     description: |
@@ -1441,6 +1453,109 @@ paths:
         "429":
           $ref: "#/components/responses/RateLimited"
 
+  /api/v1/users/me/blocks:
+    get:
+      tags: [users]
+      operationId: listMyBlocks
+      summary: People the caller blocked
+      description: Newest first. Without display names (the free text the caller chose not to see).
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The blocked people
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BlockedUserResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  /api/v1/users/me/blocks/{userId}:
+    put:
+      tags: [users]
+      operationId: blockUser
+      summary: Block someone
+      description: Effects are in the "users" tag. Blocking someone again changes nothing (204). The person is not told.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/TargetUserId"
+      responses:
+        "204":
+          description: Blocked
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/UserNotFound"
+        "409":
+          description: "`CANNOT_BLOCK_SELF`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+    delete:
+      tags: [users]
+      operationId: unblockUser
+      summary: Lift a block
+      description: Lifting a block that does not exist changes nothing (204).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/TargetUserId"
+      responses:
+        "204":
+          description: Not blocked any more
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/users/{userId}/reports:
+    post:
+      tags: [users]
+      operationId: reportUser
+      summary: Report someone
+      description: |
+        Stored for the operators; the reported person is not told. One open report per caller and person: another one
+        answers 409 `ALREADY_REPORTED` until the first is resolved. At most 10 reports per person per day, and 10
+        requests a minute per IP (429).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/TargetUserId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportUserRequest"
+      responses:
+        "201":
+          description: Stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportUserResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/UserNotFound"
+        "409":
+          description: "`ALREADY_REPORTED` or `CANNOT_REPORT_SELF`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
   /api/v1/users/{username}:
     get:
       tags: [users]
@@ -1449,7 +1564,7 @@ paths:
       description: |
         Case of the name is ignored. The owner's `visibility` decides: EVERYONE anyone signed in, ROOMMATES only
         people who are members of the same invite room or inside the same room now, ONLY_ME nobody else. The owner
-        always sees their own (`mine: true`). Never carries the e-mail address or the visibility setting.
+        always sees their own (`mine: true`). When one of the two blocked the other the answer is PROFILE_HIDDEN too. Never carries the e-mail address or the visibility setting.
       security:
         - bearerAuth: []
       parameters:
@@ -2777,7 +2892,7 @@ components:
       name: userId
       in: path
       required: true
-      description: The person kicked, banned or unbanned.
+      description: The person the request is about (kicked, banned, blocked, reported).
       schema:
         type: string
         format: uuid
@@ -2794,6 +2909,17 @@ components:
             title: Not found
             detail: Room not found
             code: ROOM_NOT_FOUND
+    UserNotFound:
+      description: There is no such account, or it was deleted (`code` is USER_NOT_FOUND).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            status: 404
+            title: Not found
+            detail: No such user.
+            code: USER_NOT_FOUND
     ValidationError:
       description: Request body failed validation (`code` is VALIDATION_ERROR, see `fieldErrors`).
       content:
@@ -3099,6 +3225,16 @@ components:
           type: object
           nullable: true
           description: data (the preferences document), updatedAt; null when nothing was saved
+        blockedUsers:
+          type: array
+          description: blockedId, username, createdAt (people the person blocked)
+          items:
+            type: object
+        reportsSent:
+          type: array
+          description: reportedId, reportedUsername, roomId, reason, note, createdAt, resolvedAt (reports the person sent; ones about them are not listed)
+          items:
+            type: object
         devices:
           type: array
           description: device, createdAt, lastUsedAt, expiresAt, revokedAt (sign-ins, also ended ones until cleaned up)
@@ -3655,6 +3791,52 @@ components:
           type: string
           format: date-time
 
+    BlockedUserResponse:
+      type: object
+      required: [userId, username, blockedAt]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        blockedAt:
+          type: string
+          format: date-time
+
+    ReportReason:
+      type: string
+      enum: [INAPPROPRIATE_TEXT, HARASSMENT, SPAM, OTHER]
+      description: INAPPROPRIATE_TEXT is a name or line the person wrote; HARASSMENT is behaviour towards someone.
+
+    ReportUserRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          $ref: "#/components/schemas/ReportReason"
+        note:
+          type: string
+          maxLength: 500
+          nullable: true
+          description: Trimmed by the server; blank counts as none.
+        roomId:
+          type: string
+          format: uuid
+          nullable: true
+          description: The room it happened in. An id that is not a room is stored as none.
+
+    ReportUserResponse:
+      type: object
+      required: [id, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+
     Avatar:
       type: object
       minProperties: 1
@@ -3952,11 +4134,11 @@ components:
         displayName:
           type: string
           nullable: true
-          description: Name shown instead of the user name; null when the person set none.
+          description: Name shown instead of the user name; null when the person set none or the caller blocked them (REST only; see the "users" tag).
         workingOn:
           type: string
           nullable: true
-          description: The person's "what I am working on" line; null when none.
+          description: The person's "what I am working on" line; null when none or the caller blocked them (REST only).
 
     PresenceStatus:
       type: string

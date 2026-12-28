@@ -1,0 +1,19 @@
+meta {
+  name: List people I blocked
+  type: http
+  seq: 18
+}
+
+get {
+  url: {{baseUrl}}/api/v1/users/me/blocks
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+docs {
+  Engellediğin kişiler, en yenisi başta.
+}

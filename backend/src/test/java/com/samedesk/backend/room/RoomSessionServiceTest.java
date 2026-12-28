@@ -15,6 +15,7 @@ import com.samedesk.backend.common.error.BusinessRuleException;
 import com.samedesk.backend.common.error.NotFoundException;
 import com.samedesk.backend.github.GithubInstallationService;
 import com.samedesk.backend.github.GithubLinkRepository;
+import com.samedesk.backend.moderation.UserBlockService;
 import com.samedesk.backend.race.RaceService;
 import com.samedesk.backend.stats.FocusDays;
 import java.time.Clock;
@@ -22,6 +23,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -37,12 +39,13 @@ class RoomSessionServiceTest {
     private final RoomMemberRepository members = mock(RoomMemberRepository.class);
     private final RoomSessionRepository sessions = mock(RoomSessionRepository.class);
     private final RoomBanRepository bans = mock(RoomBanRepository.class);
+    private final UserBlockService blocks = mock(UserBlockService.class);
     private final RaceService race = mock(RaceService.class);
     private final FocusDays focusDays = mock(FocusDays.class);
     private final GithubLinkRepository githubLinks = mock(GithubLinkRepository.class);
     private final GithubInstallationService githubInstallations = mock(GithubInstallationService.class);
     private final RoomSessionService service =
-            new RoomSessionService(rooms, members, sessions, bans, race, focusDays, githubLinks, githubInstallations,
+            new RoomSessionService(rooms, members, sessions, bans, blocks, race, focusDays, githubLinks, githubInstallations,
                     Clock.fixed(NOW, ZoneOffset.UTC), 86_400, 1_440); // stale and focus-cap rules: RoomSessionStaleTest
 
     // ---------- enter ----------
@@ -131,13 +134,35 @@ class RoomSessionServiceTest {
         verify(sessions, never()).findActive(any());
     }
 
+    @Test
+    void someoneTheCallerBlockedStaysInTheListWithoutTheirFreeText() {
+        stubRoomForRead(RoomVisibility.PRIVATE, true);
+        UUID other = UUID.randomUUID();
+        when(sessions.findMemberPresence(ROOM)).thenReturn(List.of(
+                presence(ME, 0, NOW.minusSeconds(600), PresenceStatus.FOCUS, null),
+                presence(other, 1, NOW.minusSeconds(60), PresenceStatus.FOCUS, null)));
+        when(blocks.blockedBy(ME)).thenReturn(Set.of(other));
+
+        List<ActiveMemberResponse> res = service.active(ME, ROOM);
+
+        assertThat(res).hasSize(2);
+        assertThat(res.get(0).displayName()).isEqualTo("Ad 0");
+        assertThat(res.get(1).displayName()).isNull();
+        assertThat(res.get(1).workingOn()).isNull();
+        assertThat(res.get(1).username()).isEqualTo("u1");
+        assertThat(res.get(1).seat()).isEqualTo(1);
+        assertThat(res.get(1).online()).isTrue();
+        // The snapshot for the whole room is the same for everyone.
+        assertThat(service.presence(ROOM).get(1).displayName()).isEqualTo("Ad 1");
+    }
+
     private static RoomSessionRepository.MemberPresence presence(UUID user, int seat, Instant startedAt,
                                                                  PresenceStatus status, Instant lastLeftAt) {
         return new RoomSessionRepository.MemberPresence() {
             public UUID getUserId() { return user; }
             public String getUsername() { return "u" + seat; }
-            public String getDisplayName() { return null; }
-            public String getWorkingOn() { return null; }
+            public String getDisplayName() { return "Ad " + seat; }
+            public String getWorkingOn() { return "tez"; }
             public RoomRole getRole() { return RoomRole.MEMBER; }
             public Integer getSeat() { return seat; }
             public String getAvatar() { return null; }
