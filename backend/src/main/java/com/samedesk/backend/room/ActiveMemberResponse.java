@@ -27,6 +27,12 @@ public record ActiveMemberResponse(UUID userId, String username, RoomRole role, 
                 s.getWorkingOn());
     }
 
+    /** For someone who blocked this person: no display name and working-on line, everything else as it is. */
+    ActiveMemberResponse withoutText() {
+        return new ActiveMemberResponse(userId, username, role, startedAt, avatar, seat, status, spot, slot, statusSince,
+                online, null, null);
+    }
+
     /** A private room's member: as they are if inside, otherwise away at their seat. */
     public static ActiveMemberResponse of(RoomSessionRepository.MemberPresence m) {
         if (m.getStartedAt() != null) {

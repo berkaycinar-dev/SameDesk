@@ -2,6 +2,7 @@ package com.samedesk.backend.user;
 
 import com.samedesk.backend.common.error.NotFoundException;
 import com.samedesk.backend.common.error.UnauthorizedException;
+import com.samedesk.backend.moderation.UserBlockService;
 import com.samedesk.backend.stats.BadgeResponse;
 import com.samedesk.backend.stats.FocusStatsService;
 import com.samedesk.backend.stats.StatsResponse;
@@ -41,12 +42,15 @@ public class ProfileService {
 
     private final UserRepository users;
     private final FocusStatsService stats;
+    private final UserBlockService blocks;
     private final JdbcTemplate jdbc;
     private final Clock clock;
 
-    public ProfileService(UserRepository users, FocusStatsService stats, JdbcTemplate jdbc, Clock clock) {
+    public ProfileService(UserRepository users, FocusStatsService stats, UserBlockService blocks, JdbcTemplate jdbc,
+                          Clock clock) {
         this.users = users;
         this.stats = stats;
+        this.blocks = blocks;
         this.jdbc = jdbc;
         this.clock = clock;
     }
@@ -90,7 +94,8 @@ public class ProfileService {
     /**
      * Someone's profile for the signed-in viewer. 404 USER_NOT_FOUND when there is no such (undeleted) account,
      * 404 PROFILE_HIDDEN when its visibility does not let the viewer in (same status: the room endpoints also
-     * answer 404 for what the caller may not see; the code lets the site say why).
+     * answer 404 for what the caller may not see; the code lets the site say why). A block between the two, whichever
+     * way round, gives the same PROFILE_HIDDEN, so the blocked person cannot tell it from a private profile.
      */
     @Transactional
     public PublicProfileResponse view(UUID viewerId, String username) {
@@ -100,7 +105,7 @@ public class ProfileService {
         User owner = load(ownerId);
         Settings s = settings(ownerId);
         boolean mine = ownerId.equals(viewerId);
-        if (!mine && !allowed(s.visibility(), viewerId, ownerId)) {
+        if (!mine && (blocks.eitherBlocked(viewerId, ownerId) || !allowed(s.visibility(), viewerId, ownerId))) {
             throw new NotFoundException(PROFILE_HIDDEN, "This profile is not shown to you.");
         }
         List<BadgeResponse> all = stats.badges(ownerId);

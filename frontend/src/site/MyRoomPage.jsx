@@ -13,6 +13,8 @@ import ThemeLabel from './ThemeLabel'
 import Icon from './AvatarIcons'
 import useFirstVisit from './useFirstVisit'
 import { activeMembers, setRoomStatus } from './roomStore'
+import { hideText, loadBlocks, unblockUser, useBlocks } from './blocks'
+import { errorText } from './api'
 import PersonCard, { PortraitShot } from './PersonCard'
 import { DevPushButton, RaceInfo, RaceList, RaceSummary, TrophyIcon } from './RacePanel'
 import { SharedTimerBadge } from './RoomFormParts'
@@ -43,8 +45,8 @@ const PRESENCE = { IDLE: 'idle', FOCUS: 'focus', BREAK: 'break', AWAY: 'away' }
  * { mates, mySeat, reload, loaded, stale, offline }. loaded: liste en az bir kez geldi; stale: son okumalar art arda
  * başarısız (gösterilen liste eski olabilir); offline: canlı kanal koptu, liste REST yedeğinden geliyor. mates: [{ id, name, username, avatar, seat, joinedAt, presence: { status, spot, slot,
  * since } }] ya da yüklenene kadar []. seat / mySeat: sunucunun verdiği koltuk numarası (herkeste aynı),
- * bilinmiyorsa null. joinedAt / since: ms (sunucunun startedAt / statusSince değeri), okunamazsa null. */
-function useLiveMates(roomId, meId, onGone, { subscribe, listenResync } = {}) {
+ * bilinmiyorsa null. blockedIds: engellediklerin (Set); adları kullanıcı adına düşer, çalışma satırları boş. joinedAt / since: ms (sunucunun startedAt / statusSince değeri), okunamazsa null. */
+function useLiveMates(roomId, meId, onGone, { subscribe, listenResync, blockedIds }) {
   const [members, setMembers] = useState([])
   const [health, setHealth] = useState({ loaded: false, stale: false, offline: false })
   const loadRef = useRef(() => {})
@@ -132,6 +134,7 @@ function useLiveMates(roomId, meId, onGone, { subscribe, listenResync } = {}) {
     () =>
       members
         .filter((m) => m.userId !== meId)
+        .map((m) => hideText(m, blockedIds))
         .map((m) => ({
           id: m.userId,
           name: m.displayName || m.username,
@@ -147,7 +150,7 @@ function useLiveMates(roomId, meId, onGone, { subscribe, listenResync } = {}) {
             since: Date.parse(m.statusSince) || null,
           },
         })),
-    [members, meId],
+    [members, meId, blockedIds],
   )
   // Kendi koltuğun bir kez öğrenilince tutulur: oturumun bir an düşüp listede görünmesen de (arka plan
   // sekmesi, yeniden giriş) avatarın başka koltuğa kaymaz. Sunucu yeni bir numara verirse o geçer.
@@ -288,10 +291,14 @@ const PEOPLE_COPY = {
   // canlı kanal koptu (liste yedekten geliyor): sakin not ve Yeniden dene
   get reconnecting() { return t('Yeniden bağlanılıyor…') },
   get retry() { return t('Yeniden dene') },
-  // sahibin kişi satırındaki menüsü
+  // kişi satırındaki menü (çıkar ve yasakla yalnız sahipte)
   manage: (name) => t('{{name}} için seçenekler', { name }),
   get kick() { return t('Odadan çıkar') },
   get ban() { return t('Yasakla') },
+  get report() { return t('Şikâyet et') },
+  get block() { return t('Engelle') },
+  get unblock() { return t('Engeli kaldır') },
+  get unblockFailed() { return t('Engel kaldırılamadı. Tekrar dene.') },
   // liste henüz hiç gelmedi: boş koltuk yerine yükleniyor satırları
   get loading() { return t('Odadakiler yükleniyor') },
   // giren / çıkan duyurusu (ekran okuyucu); her kişi ayrı cümle
@@ -582,9 +589,9 @@ const DotsIcon = () => (
   </svg>
 )
 
-// Sahibin odadakiler listesindeki kişi menüsü: Odadan çıkar ve Yasakla. İkisi de onay penceresi açar
-// (RoomConfirmDialog); açmadan önce odak ⋯ düğmesine döner, pencere kapanınca oraya döner (useModal).
-function PersonMenu({ name, onKick, onBan }) {
+// Odadakiler listesindeki kişi menüsü: herkeste Şikâyet et ve Engelle (engelliyse Engeli kaldır), sahipte ayrıca
+// Odadan çıkar ve Yasakla. Engeli kaldırma dışında hepsi pencere açar (SafetyDialogs, RoomConfirmDialog); açmadan önce odak ⋯ düğmesine döner, pencere kapanınca oraya döner (useModal).
+function PersonMenu({ name, onReport, onBlock, onUnblock, onKick, onBan }) {
   const { open, setOpen, wrapRef, btnRef, popId } = useMenu()
   const pick = (fn) => () => {
     setOpen(false)
@@ -597,14 +604,26 @@ function PersonMenu({ name, onKick, onBan }) {
         <DotsIcon />
       </button>
       <div id={popId} className="room-menu__pop" role="group" aria-label={PEOPLE_COPY.manage(name)} hidden={!open}>
-        <button type="button" className="room-menu__item" onClick={pick(onKick)}>
-          <Icon name="logout" size={16} />
-          {PEOPLE_COPY.kick}
+        <button type="button" className="room-menu__item" onClick={pick(onReport)}>
+          <Icon name="flag" size={16} />
+          {PEOPLE_COPY.report}
         </button>
-        <button type="button" className="room-menu__item room-menu__item--danger" onClick={pick(onBan)}>
-          <Icon name="close" size={16} />
-          {PEOPLE_COPY.ban}
+        <button type="button" className="room-menu__item" onClick={pick(onUnblock ?? onBlock)}>
+          <Icon name="none" size={16} />
+          {onUnblock ? PEOPLE_COPY.unblock : PEOPLE_COPY.block}
         </button>
+        {onKick && (
+          <button type="button" className="room-menu__item" onClick={pick(onKick)}>
+            <Icon name="logout" size={16} />
+            {PEOPLE_COPY.kick}
+          </button>
+        )}
+        {onBan && (
+          <button type="button" className="room-menu__item room-menu__item--danger" onClick={pick(onBan)}>
+            <Icon name="close" size={16} />
+            {PEOPLE_COPY.ban}
+          </button>
+        )}
       </div>
     </span>
   )
@@ -710,7 +729,7 @@ function StatusMenu({ status, away, onAway, spotName, aside, children }) {
   )
 }
 
-function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, onTimerModeChange, timerReadOnly = false, onLeave, onAsk, onDelete, onRenewCode, onSettings, onGone, focusMode, onFocusModeChange, arriving, githubDevMode = false, visit = 0, subscribeLive, listenResync }) {
+function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, onTimerModeChange, timerReadOnly = false, onLeave, onAsk, onSafety, onDelete, onRenewCode, onSettings, onGone, focusMode, onFocusModeChange, arriving, githubDevMode = false, visit = 0, subscribeLive, listenResync }) {
   const [spot, setSpot] = useState(null)
   const [spots, setSpots] = useState([])
   const [names, setNames] = useState(false)
@@ -739,7 +758,17 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
   const [away, setAway] = useState(false)
   // U: Uzaktayım / döndüm (durum değişimi çipin role=status'u ile duyurulur)
   useShortcut('u', () => setAway((v) => !v))
-  const { mates, mySeat, reload: reloadMates, loaded, stale, offline } = useLiveMates(room.id, meId, onGone, { subscribe: subscribeLive, listenResync })
+  const { ids: blockedIds } = useBlocks(meId)
+  // başka cihazda yapılan engelleme de görünsün: odaya girerken liste tazelenir
+  useEffect(() => {
+    if (meId) loadBlocks(meId)
+  }, [meId])
+  const [unblockError, setUnblockError] = useState('')
+  const { mates, mySeat, reload: reloadMates, loaded, stale, offline } = useLiveMates(room.id, meId, onGone, { subscribe: subscribeLive, listenResync, blockedIds })
+  const unblock = (id) => {
+    setUnblockError('')
+    unblockUser(id).then(reloadMates, (e) => setUnblockError(errorText(e, PEOPLE_COPY.unblockFailed)))
+  }
   // Giren / çıkan: önceki ve yeni liste farkı ekran okuyucuya duyurulur; görsel olarak yalnızca Kişiler
   // sekmesindeki sayı bir kez büyüyüp oturur (odağı bölmez). İlk liste duyurulmaz.
   const [seenMates, setSeenMates] = useState(null)
@@ -960,7 +989,8 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
     pickTab(next)
     document.getElementById(`${tabsId}-${next}`)?.focus()
   }
-  const { race, failed: raceFailed } = useRace(room.id, !!room.race, raceTick)
+  const { race: rawRace, failed: raceFailed } = useRace(room.id, !!room.race, raceTick)
+  const race = useMemo(() => (rawRace?.entries ? { ...rawRace, entries: rawRace.entries.map((e) => hideText(e, blockedIds)) } : rawRace), [rawRace, blockedIds])
   const myRace = race?.entries?.find((e) => e.me) ?? null
   // oda kapasitesinden kalan koltuklar listede kesikli satır olarak durur (6 kişilik odada 4 kişi: 2 boş)
   const emptySeats = Math.max(0, (room.capacity ?? 0) - people.length)
@@ -972,6 +1002,22 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
   const ownerOcc = room.ownerId == null ? null : occupants.find((o) => o.id === `user-${room.ownerId}`)
   const sharedOwner = timer.shared && timer.readOnly ? { name: ownerOcc?.name ?? null, here: ownerOcc ? ownerOcc.joinedAt != null : !loaded } : null
   const timerCard = <TimerArea mode={timerMode} timer={timer} stopwatch={stopwatch} compact={focusMode} hints={hints} owner={sharedOwner} race={!!room.race} />
+
+  const personMenu = (p) => {
+    const userId = p.id.replace(/^user-/, '')
+    const person = { userId, username: p.username, name: p.name }
+    const owner = isOwner && onAsk
+    return (
+      <PersonMenu
+        name={p.name}
+        onReport={() => onSafety({ kind: 'report', person, roomId: room.id })}
+        onBlock={() => onSafety({ kind: 'block', person })}
+        onUnblock={blockedIds.has(userId) ? () => unblock(userId) : null}
+        onKick={owner ? () => onAsk({ kind: 'kick', member: person }) : null}
+        onBan={owner ? () => onAsk({ kind: 'ban', member: person }) : null}
+      />
+    )
+  }
 
   // Panel tek sütunda: oda (levha, bilgi, ⋯ menüsü), sen (durum çipi ve üzerinde çalıştığın), masanın üç
   // sekmesi (Sayaç, Kişiler, yarış varsa Yarış) ve en altta odak modu, kısayollar ve Odadan çık.
@@ -1161,6 +1207,9 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
               </div>
             )}
             <div id={`${tabsId}-panel-people`} className="desk-tabs__panel desk-tabs__panel--list" role="tabpanel" aria-labelledby={`${tabsId}-people`} hidden={tab !== 'people'}>
+          <Notice kind="error" hidden={!unblockError} onClose={() => setUnblockError('')}>
+            {unblockError}
+          </Notice>
           <ul className={`people__list desk-list${peopleLayout.wide ? ' desk-list--wide' : ''}`} style={peopleLayout.style} aria-label={PEOPLE_COPY.list} aria-busy={!loaded || undefined}>
             {people.map((p) => (
               <li key={p.id} className="people__item">
@@ -1207,14 +1256,8 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
                 >
                   <Icon name="external" size={16} />
                 </a>
-                {/* yalnız oda sahibine: odadakini çıkarma ve yasaklama (ayarlardaki üye listesi aynen durur) */}
-                {isOwner && !p.me && onAsk && (
-                  <PersonMenu
-                    name={p.name}
-                    onKick={() => onAsk({ kind: 'kick', member: { userId: p.id.replace(/^user-/, ''), name: p.name } })}
-                    onBan={() => onAsk({ kind: 'ban', member: { userId: p.id.replace(/^user-/, ''), name: p.name } })}
-                  />
-                )}
+                {/* gerçek kişilerde: şikâyet ve engelleme; oda sahibinde ayrıca çıkarma ve yasaklama (ayarlardaki üye listesi aynen durur) */}
+                {!p.me && p.username && onSafety && personMenu(p)}
               </li>
             ))}
             {Array.from({ length: emptySeats }, (_, i) => (

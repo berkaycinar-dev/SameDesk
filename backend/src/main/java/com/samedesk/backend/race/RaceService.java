@@ -1,6 +1,7 @@
 package com.samedesk.backend.race;
 
 import com.samedesk.backend.common.error.NotFoundException;
+import com.samedesk.backend.moderation.UserBlockService;
 import com.samedesk.backend.room.FocusMode;
 import com.samedesk.backend.room.Room;
 import com.samedesk.backend.room.RoomMemberRepository;
@@ -18,6 +19,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,16 +46,19 @@ public class RaceService {
     private final RoomMemberRepository members;
     private final RoomSessionRepository sessions;
     private final FocusSpanRepository spans;
+    private final UserBlockService blocks;
     private final RaceRules rules;
     private final Clock clock;
 
     public RaceService(RaceScoreRepository scores, RoomRepository rooms, RoomMemberRepository members,
-                       RoomSessionRepository sessions, FocusSpanRepository spans, RaceRules rules, Clock clock) {
+                       RoomSessionRepository sessions, FocusSpanRepository spans, UserBlockService blocks,
+                       RaceRules rules, Clock clock) {
         this.scores = scores;
         this.rooms = rooms;
         this.members = members;
         this.sessions = sessions;
         this.spans = spans;
+        this.blocks = blocks;
         this.rules = rules;
         this.clock = clock;
     }
@@ -155,7 +160,7 @@ public class RaceService {
     /**
      * The current standings. Public room (anyone signed in may look): the people inside now. Invite room
      * (members only, 404 for others): every member, also those away. People without points are listed
-     * with 0, last.
+     * with 0, last. Someone the caller blocked keeps their place, without a display name.
      */
     @Transactional(readOnly = true)
     public RaceResponse standings(UUID userId, UUID roomId) {
@@ -193,7 +198,7 @@ public class RaceService {
                 .thenComparing(Comparator.comparingLong((Scored x) -> x.score().focusMinutes()).reversed())
                 .thenComparing(x -> x.racer().username(), String.CASE_INSENSITIVE_ORDER)).toList();
 
-        return new RaceResponse(roomId, true, period, start, resetsAt, ranked(scored, userId), now);
+        return new RaceResponse(roomId, true, period, start, resetsAt, ranked(scored, userId, blocks.blockedBy(userId)), now);
     }
 
     /** Deletes public rooms' rows of earlier days. Called by {@link RaceCleanup}. */
@@ -209,7 +214,7 @@ public class RaceService {
     }
 
     /** Equal points share a rank; the next rank skips (1, 1, 3). */
-    private static List<RaceEntryResponse> ranked(List<Scored> scored, UUID me) {
+    private static List<RaceEntryResponse> ranked(List<Scored> scored, UUID me, Set<UUID> blocked) {
         List<RaceEntryResponse> out = new ArrayList<>(scored.size());
         int rank = 0;
         long previous = -1;
@@ -219,8 +224,8 @@ public class RaceService {
                 rank = i + 1;
                 previous = x.score().points();
             }
-            out.add(new RaceEntryResponse(rank, x.racer().userId(), x.racer().username(), x.racer().displayName(),
-                    x.score().points(),
+            out.add(new RaceEntryResponse(rank, x.racer().userId(), x.racer().username(),
+                    blocked.contains(x.racer().userId()) ? null : x.racer().displayName(), x.score().points(),
                     x.score().focusMinutes(), x.score().pomodoros(), x.score().stopwatchBonuses(), x.score().commits(),
                     x.racer().inside(), x.racer().userId().equals(me)));
         }

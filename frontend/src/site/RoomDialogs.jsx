@@ -61,6 +61,13 @@ const CONFIRM_COPY = {
     get yes() { return t('Yasakla') },
     icon: 'close',
   },
+  // kişiyi engelleme (SafetyDialogs); ask.member: { name }
+  block: {
+    get title() { return t('Engellensin mi?') },
+    body: (ask) => t('{{name}} adlı kişinin görünen adını ve ne üzerinde çalıştığını görmezsin; birbirinizin profilini açamazsınız. Odada kalır ve ona bildirilmez.', { name: ask.member.name }),
+    get yes() { return t('Engelle') },
+    icon: 'none',
+  },
   signout: {
     get title() { return t('Çıkış yapılsın mı?') },
     body: () => t('Sayaç çalışıyor; çıkış yaparsan bu seans yarıda kalır.'),
@@ -73,7 +80,7 @@ const CONFIRM_COPY = {
 
 /**
  * Oda silme / ayrılma, davet kodu yenileme ya da sayaç çalışırken çıkış onayı. ask: { kind: 'delete' | 'leave' | 'renewCode', room } |
- * { kind: 'exit', room, reason } | { kind: 'kick' | 'ban', room, member: { userId, name } } | { kind: 'signout' } | null. onConfirm: Promise döner; hata metniyle reddedilirse pencerede gösterilir.
+ * { kind: 'exit', room, reason } | { kind: 'kick' | 'ban', room, member: { userId, name } } | { kind: 'block', member } | { kind: 'signout' } | null. onConfirm: Promise döner; hata metniyle reddedilirse pencerede gösterilir.
  * Odak "Vazgeç"te açılır: Enter'a basmak geri dönüşsüz eylemi yapmaz.
  */
 export function RoomConfirmDialog({ ask, onClose, onConfirm }) {

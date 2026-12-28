@@ -8333,6 +8333,66 @@ p.room-settings__empty {
   overflow: visible;
 }
 
+/* fareyle beliren profil bağlantısı menü düğmesinin soluna, durum noktasının üstüne gelsin */
+@media (hover: hover) {
+  .people__item:has(> .people__menu) > .people__profile {
+    right: 38px;
+  }
+}
+
+@media (hover: hover) and (pointer: coarse) {
+  .people__item:has(> .people__menu) > .people__profile {
+    right: 50px;
+  }
+}
+
+/* şikâyet penceresi: nedenler alt alta, satırın tamamı seçer */
+.report-dialog {
+  width: min(460px, calc(100vw - 32px));
+}
+
+.report-dialog .report-dialog__reasons {
+  gap: 6px;
+}
+
+.report-dialog__reason {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line-field);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.report-dialog__reason:hover {
+  background: var(--surface-2);
+}
+
+.report-dialog__reason:has(:checked) {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.report-dialog__reason:has(:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.report-dialog__reason input {
+  accent-color: var(--primary);
+}
+
+.report-dialog .report-dialog__note {
+  min-height: 84px;
+}
+
+.settings__blocked {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* son girilen odalarda doluluk da yazılır: dar yan sütunda kesilmesin, alt satıra geçsin */
 .lobby-recent__meta {
   white-space: normal;
