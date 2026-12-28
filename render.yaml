@@ -47,7 +47,7 @@ services:
       - key: GITHUB_TOKEN_KEY
         generateValue: true
       - key: GITHUB_CALLBACK_URL
-        value: https://samedesk.vercel.app/github-baglandi
+        value: https://samedesk.app/github-baglandi
       # Sign in with Google (optional; docs/google-giris-kurulum.md). Off while the id or secret is empty. The return
       # page has a localhost default, so it must be set here.
       - key: GOOGLE_CLIENT_ID
