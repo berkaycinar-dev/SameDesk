@@ -4247,7 +4247,7 @@ components:
         completedBlocks:
           type: integer
           format: int64
-          description: Focus blocks that earned points (not the same as the timer's `completedFocusBlocks`).
+          description: Focus blocks of at least 25 minutes that earned points (not the same as the timer's `completedFocusBlocks`).
         focusSeconds:
           type: integer
           format: int64
@@ -4326,11 +4326,11 @@ components:
         completedBlocks:
           type: integer
           format: int64
-          description: Focus blocks that earned points in the period.
+          description: Focus blocks of at least 25 minutes that earned points in the period.
         focusSeconds:
           type: integer
           format: int64
-          description: Focus time of those blocks.
+          description: Focus time of every block that earned points in the period, shorter ones included.
         me:
           type: boolean
 
