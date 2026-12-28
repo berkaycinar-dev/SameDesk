@@ -6,7 +6,7 @@ export default {
   '{{name}} için engeli kaldır': 'Débloquer {{name}}',
   'Engel kaldırılamadı. Tekrar dene.': 'Impossible de débloquer. Réessaie.',
   'Engellensin mi?': 'Bloquer cette personne ?',
-  '{{name}} için görünen adı ve ne üzerinde çalıştığını görmezsin; birbirinizin profilini açamazsınız. Odada kalır ve ona bildirilmez.': 'Tu ne verras plus le nom affiché ni la ligne d’activité de {{name}}, et aucun de vous ne pourra ouvrir le profil de l’autre. Cette personne reste dans la salle et n’est pas prévenue.',
+  '{{name}} adlı kişinin görünen adını ve ne üzerinde çalıştığını görmezsin; birbirinizin profilini açamazsınız. Odada kalır ve ona bildirilmez.': 'Tu ne verras plus le nom affiché ni la ligne d’activité de {{name}}, et aucun de vous ne pourra ouvrir le profil de l’autre. Cette personne reste dans la salle et n’est pas prévenue.',
   '{{name}} engellendi.': '{{name}} est bloqué.',
   'Kişi engellenemedi. Tekrar dene.': 'Impossible de bloquer cette personne. Réessaie.',
   '{{name}} engelli. Engeli kaldırırsan profilini yeniden görebilirsin.': '{{name}} est bloqué. Débloque cette personne pour revoir son profil.',

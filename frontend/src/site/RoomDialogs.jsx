@@ -64,7 +64,7 @@ const CONFIRM_COPY = {
   // kişiyi engelleme (SafetyDialogs); ask.member: { name }
   block: {
     get title() { return t('Engellensin mi?') },
-    body: (ask) => t('{{name}} için görünen adı ve ne üzerinde çalıştığını görmezsin; birbirinizin profilini açamazsınız. Odada kalır ve ona bildirilmez.', { name: ask.member.name }),
+    body: (ask) => t('{{name}} adlı kişinin görünen adını ve ne üzerinde çalıştığını görmezsin; birbirinizin profilini açamazsınız. Odada kalır ve ona bildirilmez.', { name: ask.member.name }),
     get yes() { return t('Engelle') },
     icon: 'none',
   },

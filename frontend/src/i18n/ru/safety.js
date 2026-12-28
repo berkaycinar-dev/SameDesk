@@ -6,7 +6,7 @@ export default {
   '{{name}} için engeli kaldır': 'Убрать {{name}} из чёрного списка',
   'Engel kaldırılamadı. Tekrar dene.': 'Не удалось убрать из чёрного списка. Попробуй ещё раз.',
   'Engellensin mi?': 'Добавить в чёрный список?',
-  '{{name}} için görünen adı ve ne üzerinde çalıştığını görmezsin; birbirinizin profilini açamazsınız. Odada kalır ve ona bildirilmez.': 'Ты не будешь видеть отображаемое имя {{name}} и строку о текущей работе, и вы не сможете открыть профили друг друга. Человек останется в комнате и не узнает об этом.',
+  '{{name}} adlı kişinin görünen adını ve ne üzerinde çalıştığını görmezsin; birbirinizin profilini açamazsınız. Odada kalır ve ona bildirilmez.': 'Ты не будешь видеть отображаемое имя {{name}} и строку о текущей работе, и вы не сможете открыть профили друг друга. Человек останется в комнате и не узнает об этом.',
   '{{name}} engellendi.': '{{name}} в чёрном списке.',
   'Kişi engellenemedi. Tekrar dene.': 'Не удалось добавить в чёрный список. Попробуй ещё раз.',
   '{{name}} engelli. Engeli kaldırırsan profilini yeniden görebilirsin.': '{{name}} в чёрном списке. Убери из списка, чтобы снова видеть профиль.',

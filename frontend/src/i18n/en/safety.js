@@ -6,7 +6,7 @@ export default {
   '{{name}} için engeli kaldır': 'Unblock {{name}}',
   'Engel kaldırılamadı. Tekrar dene.': 'Could not unblock. Try again.',
   'Engellensin mi?': 'Block this person?',
-  '{{name}} için görünen adı ve ne üzerinde çalıştığını görmezsin; birbirinizin profilini açamazsınız. Odada kalır ve ona bildirilmez.': 'You won’t see the display name or working-on line of {{name}}, and neither of you can open the other’s profile. They stay in the room and aren’t told.',
+  '{{name}} adlı kişinin görünen adını ve ne üzerinde çalıştığını görmezsin; birbirinizin profilini açamazsınız. Odada kalır ve ona bildirilmez.': 'You won’t see the display name or working-on line of {{name}}, and neither of you can open the other’s profile. They stay in the room and aren’t told.',
   '{{name}} engellendi.': '{{name}} is blocked.',
   'Kişi engellenemedi. Tekrar dene.': 'Could not block this person. Try again.',
   '{{name}} engelli. Engeli kaldırırsan profilini yeniden görebilirsin.': '{{name}} is blocked. Unblock them to see their profile again.',
