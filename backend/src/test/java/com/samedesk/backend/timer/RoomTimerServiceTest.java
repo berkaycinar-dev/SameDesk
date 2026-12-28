@@ -47,6 +47,7 @@ class RoomTimerServiceTest {
         ReflectionTestUtils.setField(room, "id", ROOM);
         ReflectionTestUtils.setField(room, "sharedTimer", shared);
         when(rooms.findById(ROOM)).thenReturn(Optional.of(room));
+        when(rooms.findByIdForShare(ROOM)).thenReturn(Optional.of(room));
         return room;
     }
 

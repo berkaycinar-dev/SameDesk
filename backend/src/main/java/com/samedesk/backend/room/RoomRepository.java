@@ -72,14 +72,22 @@ public interface RoomRepository extends JpaRepository<Room, UUID> {
 
     Optional<Room> findByInviteCode(String inviteCode);
 
-    /** The live rooms the user created (account deletion deletes them). */
+    /**
+     * Share-locks the room row: its owner cannot change until the transaction ends (the transfer takes the update
+     * lock), while rows that only reference the room can still be inserted.
+     */
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select r from Room r where r.id = :id")
+    Optional<Room> findByIdForShare(@Param("id") UUID id);
+
+    /** The live rooms the user owns (account deletion deletes them). */
     @Query("select r.id from Room r where r.ownerId = :ownerId")
     List<UUID> findIdsByOwnerId(@Param("ownerId") UUID ownerId);
 
-    /** How many rooms the user created (the limit counts these). */
+    /** How many rooms the user owns (the limit counts these). */
     long countByOwnerId(UUID ownerId);
 
-    /** "My rooms": the rooms the user created and the private rooms they are a member of, newest first. */
+    /** "My rooms": the rooms the user owns and the private rooms they are a member of, newest first. */
     @Query("""
             select r from Room r
             where r.ownerId = :userId or r.id in (select m.roomId from RoomMember m where m.userId = :userId)

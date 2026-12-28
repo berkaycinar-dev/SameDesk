@@ -263,6 +263,12 @@ public class RoomSessionService {
         return true;
     }
 
+    /** Whether the person is inside the room now (a stale session closes as TIMEOUT and counts as not inside). */
+    @Transactional
+    public boolean inside(UUID roomId, UUID userId) {
+        return liveSession(roomId, userId, clock.instant()) != null;
+    }
+
     /**
      * Counts the focus a still-open session has not had counted yet (since its last heartbeat) into the daily
      * summary and the race, up to now. For callers that end the session themselves (leaving a private room, deleting

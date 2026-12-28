@@ -293,6 +293,7 @@ const PEOPLE_COPY = {
   get retry() { return t('Yeniden dene') },
   // kişi satırındaki menü (çıkar ve yasakla yalnız sahipte)
   manage: (name) => t('{{name}} için seçenekler', { name }),
+  get transfer() { return t('Sahipliği devret') },
   get kick() { return t('Odadan çıkar') },
   get ban() { return t('Yasakla') },
   get report() { return t('Şikâyet et') },
@@ -590,8 +591,8 @@ const DotsIcon = () => (
 )
 
 // Odadakiler listesindeki kişi menüsü: herkeste Şikâyet et ve Engelle (engelliyse Engeli kaldır), sahipte ayrıca
-// Odadan çıkar ve Yasakla. Engeli kaldırma dışında hepsi pencere açar (SafetyDialogs, RoomConfirmDialog); açmadan önce odak ⋯ düğmesine döner, pencere kapanınca oraya döner (useModal).
-function PersonMenu({ name, onReport, onBlock, onUnblock, onKick, onBan }) {
+// Sahipliği devret, Odadan çıkar ve Yasakla. Engeli kaldırma dışında hepsi pencere açar (SafetyDialogs, RoomConfirmDialog); açmadan önce odak ⋯ düğmesine döner, pencere kapanınca oraya döner (useModal).
+function PersonMenu({ name, onReport, onBlock, onUnblock, onTransfer, onKick, onBan }) {
   const { open, setOpen, wrapRef, btnRef, popId } = useMenu()
   const pick = (fn) => () => {
     setOpen(false)
@@ -612,6 +613,12 @@ function PersonMenu({ name, onReport, onBlock, onUnblock, onKick, onBan }) {
           <Icon name="none" size={16} />
           {onUnblock ? PEOPLE_COPY.unblock : PEOPLE_COPY.block}
         </button>
+        {onTransfer && (
+          <button type="button" className="room-menu__item" onClick={pick(onTransfer)}>
+            <Icon name="transfer" size={16} />
+            {PEOPLE_COPY.transfer}
+          </button>
+        )}
         {onKick && (
           <button type="button" className="room-menu__item" onClick={pick(onKick)}>
             <Icon name="logout" size={16} />
@@ -1013,6 +1020,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
         onReport={() => onSafety({ kind: 'report', person, roomId: room.id })}
         onBlock={() => onSafety({ kind: 'block', person })}
         onUnblock={blockedIds.has(userId) ? () => unblock(userId) : null}
+        onTransfer={owner ? () => onAsk({ kind: 'transfer', member: person }) : null}
         onKick={owner ? () => onAsk({ kind: 'kick', member: person }) : null}
         onBan={owner ? () => onAsk({ kind: 'ban', member: person }) : null}
       />

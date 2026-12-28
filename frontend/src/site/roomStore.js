@@ -191,6 +191,15 @@ export async function renewInviteCode(roomId) {
 }
 
 /**
+ * Sahip odayı odadaki birine devreder (davetli odanın üyesi ya da açık odada içerideki); kendisi odada kalır.
+ * Dönüş: sitenin oda biçimi (artık sahibi değilsin, kod gelmez). Hata: ApiError (NOT_ROOM_OWNER, MEMBER_NOT_FOUND,
+ * TARGET_ROOM_LIMIT, OWNER_JOIN_LIMIT, TARGET_BANNED, TARGET_ACCOUNT_DELETED).
+ */
+export async function transferRoom(roomId, userId) {
+  return fromApi(await api(`/api/v1/rooms/${roomId}/owner`, { method: 'PUT', body: { userId } }))
+}
+
+/**
  * Davet bağlantısının önizlemesi (oturum gerekmez): { name, theme, members, capacity, full, race, commitBonus }.
  * Üye listesi, oda kimliği ya da sahip dönmez. Hata: ApiError (ROOM_NOT_FOUND: kod yok ya da yenilenmiş, RATE_LIMITED).
  */

@@ -28,7 +28,7 @@ export default {
   "Aramana uyan ayar yok.": "Ни одна настройка не подходит под поиск.",
   "Aramayı temizle": "Очистить поиск",
   "Seçtiğin dil hesabına kaydedilir; başka cihazdan girince de bu dil açılır.": "Выбранный язык сохраняется в аккаунте; на других устройствах сайт тоже откроется на нём.",
-  "Hesabımın ve kurduğum odaların kalıcı olarak silineceğini anlıyorum.": "Я понимаю, что мой аккаунт и созданные мной комнаты будут удалены навсегда.",
+  'Hesabımın ve sahibi olduğum odaların kalıcı olarak silineceğini anlıyorum.': 'Я понимаю, что мой аккаунт и принадлежащие мне комнаты будут удалены навсегда.',
   "Test bildirimi": "Тестовое уведомление",
   "Test bildirimi gönder": "Отправить тестовое уведомление",
   "Bildirimin bu cihazda nasıl göründüğünü dene.": "Проверь, как уведомление выглядит на этом устройстве.",

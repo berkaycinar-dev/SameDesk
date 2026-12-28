@@ -17,7 +17,7 @@ export default {
   'Kaydedilemedi. Tekrar dene.': 'Не удалось сохранить. Попробуй снова.',
   'Kayıt ol': 'Зарегистрироваться',
   Kazanıldı: 'Получено',
-  'Kendi odandan ayrılamazsın; istersen odayı sil.': 'Из своей комнаты выйти нельзя; вместо этого её можно удалить.',
+  'Kendi odandan ayrılamazsın; önce sahipliği devret ya da odayı sil.': 'Из своей комнаты выйти нельзя; сначала передай права или удали её.',
   'Kendi odanı kur': 'Создай свою комнату',
   'Kendinden kısaca bahset': 'Расскажи немного о себе',
   Kilitli: 'Закрыто',

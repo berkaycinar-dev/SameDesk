@@ -110,6 +110,8 @@ public class AccountDeletionService {
     }
 
     private void erase(UUID userId) {
+        // Nobody can hand this account a room while it is being erased (RoomService.transferOwnership).
+        users.lockByKey(RoomService.accountLockKey(userId));
         User user = load(userId);
         String email = user.getEmail();
         String username = user.getUsername();

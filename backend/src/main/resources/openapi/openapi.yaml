@@ -69,8 +69,12 @@ tags:
       leave. A member who is not inside (closed the app, in another room) is still listed in the room,
       as `AWAY` at their own seat (`ActiveMemberResponse.online` false).
 
-      **Limits.** A user creates at most 3 rooms (409 `ROOM_LIMIT`) and is a member of at most 5 other
+      **Limits.** A user owns at most 3 rooms (409 `ROOM_LIMIT`) and is a member of at most 5 other
       people's private rooms (409 `JOIN_LIMIT`). The client then asks the user to delete or leave a room.
+
+      **Ownership.** A room has exactly one owner: its creator, until they hand it to another person in it
+      (`PUT /api/v1/rooms/{roomId}/owner`). Everything tied to the owner (settings, kick and ban, the invite
+      code, the shared timer, deleting) goes to the new owner at once.
 
       **Deleting.** Only the owner deletes a room (`DELETE /api/v1/rooms/{roomId}`; 409 `NOT_ROOM_OWNER`
       otherwise). Memberships go with it, past visits stay as history (soft delete); `ROOM_DELETED` is published so people inside go back.
@@ -81,13 +85,13 @@ tags:
       and bans them (`PUT /api/v1/rooms/{roomId}/bans/{userId}`; joining and entering give 409
       `BANNED_FROM_ROOM` until the owner lifts the ban with `DELETE`, the list is `GET .../bans`). Both send
       `MEMBER_REMOVED` to the room and `REMOVED_FROM_ROOM` to the person. The owner cannot leave or be
-      removed; visibility does not change.
+      removed (hand the room over first); visibility does not change.
 
       **Theme.** `theme` is the scene the room is drawn with, one of `RoomTheme` (default `library`). Older
       sites sent it inside the description as `theme:<name>`; a create request like that has it moved to
       `theme` and the description cleared.
 
-      **Roles (not in the JWT).** `OWNER` (the creator, `ownerId`) and `MEMBER` (a private room's member).
+      **Roles (not in the JWT).** `OWNER` (`ownerId`) and `MEMBER` (a private room's member).
       The owner sees the invite code; members do not. Roles are read from the database on every check,
       so a change applies at once. D's STOMP checks call `RoomAccessChecker` (`canAccess`: any public
       room, a private room as a member; `roleOf`).
@@ -1984,6 +1988,61 @@ paths:
                 detail: A public room has no invite code.
                 code: ROOM_NOT_PRIVATE
 
+  /api/v1/rooms/{roomId}/owner:
+    put:
+      tags: [rooms]
+      operationId: transferRoomOwnership
+      summary: Hand the room to another person (owner only)
+      description: |
+        The target must be in the room: a private room's member, or someone inside a public room now (public
+        rooms have no members). The old owner stays in the room (a private room's `MEMBER`; open visits and
+        scores are untouched) and only the new owner can give it back. `ownerId` and the `OWNER` role change in
+        one transaction. After the commit `ROOM_UPDATED` (with `ownerId`, never the invite code) goes to the
+        room, for a public room also to `/topic/lobby`, and `ROOM_OWNER_CHANGED` goes to both people's
+        `/user/queue/rooms`. The new owner reads the invite code with `GET /api/v1/rooms/{roomId}`.
+        Only the owner (409 `NOT_ROOM_OWNER`; to a non-member a private room does not exist, 404).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransferOwnershipRequest"
+      responses:
+        "200":
+          description: The room as the caller sees it now (no longer the owner; no invite code)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          description: Unknown room (`ROOM_NOT_FOUND`) or the target is not in the room (`MEMBER_NOT_FOUND`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: |
+            `NOT_ROOM_OWNER`, `TRANSFER_TO_SELF`, `TARGET_ACCOUNT_DELETED`, `TARGET_BANNED`,
+            `TARGET_ROOM_LIMIT` (the target already owns 3 rooms) or `OWNER_JOIN_LIMIT` (private room: the
+            caller is already a member of 5 other private rooms, so cannot stay as a member).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: 409
+                title: Business rule violated
+                detail: This person already owns 3 rooms.
+                code: TARGET_ROOM_LIMIT
+
   /api/v1/rooms/invite/{code}:
     get:
       tags: [rooms]
@@ -2148,7 +2207,8 @@ paths:
       summary: Give up membership of a room
       description: |
         Removes the caller from the room, closes their open session (end reason `LEFT_ROOM`) and
-        publishes `MEMBER_LEFT`. The `OWNER` cannot leave (409 `OWNER_CANNOT_LEAVE`). Leaving a public
+        publishes `MEMBER_LEFT`. The `OWNER` cannot leave (409 `OWNER_CANNOT_LEAVE`; transfer the ownership
+        with `transferRoomOwnership` or delete the room). Leaving a public
         room you are not in changes nothing (204). A private room you are not in looks unknown (404).
       security:
         - bearerAuth: []
@@ -3970,6 +4030,15 @@ components:
         sharedTimer:
           type: boolean
           description: Switches between everyone's own timer (false) and one shared timer run by the owner (true).
+
+    TransferOwnershipRequest:
+      type: object
+      required: [userId]
+      properties:
+        userId:
+          type: string
+          format: uuid
+          description: The person in the room who becomes the owner.
 
     JoinRoomRequest:
       type: object

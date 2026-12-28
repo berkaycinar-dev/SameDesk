@@ -41,6 +41,7 @@ import {
   removeMember,
   banMember,
   roomBans,
+  transferRoom,
   unbanMember,
   renewInviteCode,
   saveRoomsCache,
@@ -67,7 +68,7 @@ import { stageTimerOf, useTimerMode } from './timerMode'
 import { loadMyRoom } from './myRoom'
 import { docTitle, pageName } from './pageTitle'
 import { afterBeatError, timerTarget } from './roomPresence'
-import { LOBBY_RESYNC, LOBBY_TOPIC, POINTS_QUEUE, ROOMS_QUEUE, applyLobbyEvent, pointsAwarded, removedFromRoom, withRenewedCode } from './liveRooms'
+import { LOBBY_RESYNC, LOBBY_TOPIC, POINTS_QUEUE, ROOMS_QUEUE, applyLobbyEvent, ownerChange, pointsAwarded, removedFromRoom, withOwner, withRenewedCode } from './liveRooms'
 import { createSiteRealtimeConnection } from '../realtime/siteConnection.js'
 import { LISTED_THEMES, THEMES } from '../rooms/themes'
 import LoadGuard from '../rooms/core/LoadGuard'
@@ -1040,6 +1041,7 @@ export default function Site() {
   // Lobi açıkken dinlenir. Kaçırılan olay beklenmez: bağlantı (yeniden) kurulunca liste REST'ten okunur.
   //   /user/queue/rooms  REMOVED_FROM_ROOM: atıldın / banlandın (removedFrom): içindeysen Lobi'ye dönülür, not görünür
   //                      INVITE_CODE_RENEWED: sahibin öbür sekmesinde yeni kod görünür
+  //                      ROOM_OWNER_CHANGED: oda devredildi (eski ve yeni sahibin bütün sekmeleri)
   //   /topic/lobby       oda açıldı / değişti / kapandı ve içerideki kişi sayısı değişimi
   //   /user/queue/points POINTS_AWARDED: kısa, sakin bildirim (odak modunda yalnızca ekran okuyucuya); profil puanını
   //                      yeniden okur (listenPoints)
@@ -1049,7 +1051,29 @@ export default function Site() {
   useEffect(() => {
     lobbyOpenRef.current = lobbyOpen
   }, [lobbyOpen])
+  // sunucudaki güncel oda listeye yazılır (yeni sahip davet kodunu böyle okur)
+  const rereadRoom = useEffectEvent((roomId) => {
+    fetchRoom(roomId)
+      .then((fresh) =>
+        setRooms((list) => (list.some((r) => r.id === fresh.id) ? list.map((r) => (r.id === fresh.id ? { ...r, ...fresh } : r)) : [fresh, ...list])),
+      )
+      .catch(() => {})
+  })
+  // Oda devredildi: rol hemen değişir. Eski sahibin açık ayar penceresi kapanır, yeni sahip odayı yeniden okur.
+  const applyOwner = useEffectEvent(({ roomId, ownerId }) => {
+    setRooms((list) => withOwner(list, roomId, ownerId, userId))
+    if (ownerId === userId) rereadRoom(roomId)
+    else setSettingsId((id) => (id === roomId ? null : id))
+  })
   const onRoomsQueue = useEffectEvent((event) => {
+    const change = event?.type === 'ROOM_OWNER_CHANGED' ? ownerChange(event) : null
+    if (change) {
+      applyOwner(change)
+      if (change.ownerId === userId) say(t('“{{name}}” odasının sahibi artık sensin.', { name: change.roomName }), 'success')
+      // Lobi'nin süzgeçli sayfası da sil / ayrıl düğmesini yeniden çizsin
+      lobbyListeners.current.forEach((fn) => fn(LOBBY_RESYNC))
+      return
+    }
     const removed = removedFromRoom(event)
     if (removed) {
       removedFrom(removed)
@@ -1149,6 +1173,22 @@ export default function Site() {
     if (!userId || !lobbyOpen) return undefined
     return live.current?.subscribe(LOBBY_TOPIC, onLobbyEvent)
   }, [userId, lobbyOpen])
+  // İçinde olduğun oda devredilirse oda kanalındaki ROOM_UPDATED yeni sahibi taşır. Bağlantı koptuysa olay
+  // kaçmış olabilir: oda yeniden okunur.
+  const onAdmittedRoomEvent = useEffectEvent((event) => {
+    const change = ownerChange(event)
+    const room = change && rooms.find((r) => r.id === change.roomId)
+    if (room && room.ownerId !== change.ownerId) applyOwner(change)
+  })
+  useEffect(() => {
+    if (!admittedId) return undefined
+    const off = live.current?.subscribe(`/topic/rooms/${admittedId}/events`, onAdmittedRoomEvent)
+    const offResync = listenResync(() => rereadRoom(admittedId))
+    return () => {
+      off?.()
+      offResync()
+    }
+  }, [admittedId, listenResync])
   // odanın kanalı (/topic/rooms/<id>/events): oda sayfası ortak sayacı ve oda ayarı değişimini buradan dinler
   const subscribeLive = useCallback((destination, handler) => live.current?.subscribe(destination, handler), [])
   const changeAvatar = (next) => {
@@ -1484,6 +1524,16 @@ export default function Site() {
               return null
             }
             if (kind === 'kick' || kind === 'ban') return removeMemberNow(room, member.userId, kind === 'ban')
+            if (kind === 'transfer') {
+              try {
+                const fresh = await transferRoom(room.id, member.userId)
+                setRooms((list) => list.map((r) => (r.id === fresh.id ? { ...r, ...fresh } : r)))
+                say(t('“{{room}}” odasının sahipliği {{name}} kişisine devredildi.', { room: room.name, name: member.name }), 'success')
+                return null
+              } catch (e) {
+                return errorText(e, t('Sahiplik devredilemedi.'))
+              }
+            }
             // eski kod ve bağlantı hemen geçersiz olur; yeni kod listedeki odaya yazılır
             if (kind === 'renewCode') {
               try {

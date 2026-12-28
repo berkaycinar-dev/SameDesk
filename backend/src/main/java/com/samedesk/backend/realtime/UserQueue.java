@@ -10,7 +10,7 @@ public enum UserQueue {
     TIMERS("/queue/timers"),
     /** Points just earned (POINTS_AWARDED). */
     POINTS("/queue/points"),
-    /** Things that happened to the user in a room they can no longer hear (REMOVED_FROM_ROOM). */
+    /** Things that happened to the user in a room they can no longer hear (REMOVED_FROM_ROOM), and their rooms' other personal news. */
     ROOMS("/queue/rooms");
 
     private final String destination;
