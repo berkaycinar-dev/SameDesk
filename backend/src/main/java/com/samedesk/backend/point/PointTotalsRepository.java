@@ -29,35 +29,43 @@ public class PointTotalsRepository {
     public record Row(UUID userId, String username, String avatar, long points, long blocks, long focusSeconds) {
     }
 
+    /** A shorter (custom) block earns its minutes but is not counted as a block: the pomodoro badges read that count. */
+    static final int MIN_COUNTED_BLOCK_SECONDS = 25 * 60;
+
     private final JdbcTemplate jdbc;
 
     public PointTotalsRepository(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
 
-    /** Adds one award to the all-time row and to the day, week and month that contain {@code day}. */
+    /**
+     * Adds one award to the all-time row and to the day, week and month that contain {@code day}. Points and focus
+     * time always count; {@code blocks} only grows for {@link #MIN_COUNTED_BLOCK_SECONDS} and longer.
+     */
     public void add(UUID userId, int points, int focusSeconds, LocalDate day, Instant now) {
         Timestamp at = Timestamp.from(now);
+        int blocks = focusSeconds >= MIN_COUNTED_BLOCK_SECONDS ? 1 : 0;
         jdbc.update("""
                 insert into point_totals (user_id, points, blocks, focus_seconds, updated_at)
-                values (?, ?, 1, ?, ?)
+                values (?, ?, ?, ?, ?)
                 on conflict (user_id) do update set
                     points = point_totals.points + excluded.points,
-                    blocks = point_totals.blocks + 1,
+                    blocks = point_totals.blocks + excluded.blocks,
                     focus_seconds = point_totals.focus_seconds + excluded.focus_seconds,
                     updated_at = excluded.updated_at
-                """, userId, points, focusSeconds, at);
+                """, userId, points, blocks, focusSeconds, at);
         for (PointPeriod period : PointPeriod.values()) {
             jdbc.update("""
                     insert into point_period_totals
                         (period, period_start, user_id, points, blocks, focus_seconds, updated_at)
-                    values (?, ?, ?, ?, 1, ?, ?)
+                    values (?, ?, ?, ?, ?, ?, ?)
                     on conflict (period, period_start, user_id) do update set
                         points = point_period_totals.points + excluded.points,
-                        blocks = point_period_totals.blocks + 1,
+                        blocks = point_period_totals.blocks + excluded.blocks,
                         focus_seconds = point_period_totals.focus_seconds + excluded.focus_seconds,
                         updated_at = excluded.updated_at
-                    """, period.name(), Date.valueOf(period.start(day)), userId, points, focusSeconds, at);
+                    """, period.name(), Date.valueOf(period.start(day)), userId, points, blocks,
+                    focusSeconds, at);
         }
     }
 

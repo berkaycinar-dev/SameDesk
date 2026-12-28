@@ -110,3 +110,15 @@ test('lobi sayfası: güncelleme ve sayı yerinde, liste değişebilecekse yenid
   assert.equal(lobbyPageEvent(page, LOBBY_RESYNC, plain, fromApi).refetch, true)
   assert.equal(lobbyPageEvent(page, { type: 'BOGUS', payload: {} }, plain, fromApi).refetch, false)
 })
+
+test('tema süzgeci: başka temada açılan oda yeniden istek doğurmaz, tema süzülüyken güncelleme yeniden ister', async () => {
+  const { lobbyPageEvent } = await import('../src/site/liveRooms.js')
+  const cabin = { q: '', available: false, race: 'all', sort: 'NEWEST', theme: 'cabin' }
+  const page = [room(A)]
+  const opened = (theme) => ({ type: 'ROOM_OPENED', payload: api(B, { theme }) })
+  assert.equal(lobbyPageEvent(page, opened('cabin'), cabin, fromApi).refetch, true)
+  assert.equal(lobbyPageEvent(page, opened('office'), cabin, fromApi).refetch, false)
+  assert.equal(lobbyPageEvent(page, opened('office'), { ...cabin, theme: '' }, fromApi).refetch, true)
+  // tema değiştiren oda süzgece girip çıkabilir: sayfada olmasa da yeniden istenir
+  assert.equal(lobbyPageEvent(page, { type: 'ROOM_UPDATED', payload: api(B, { theme: 'office' }) }, cabin, fromApi).refetch, true)
+})

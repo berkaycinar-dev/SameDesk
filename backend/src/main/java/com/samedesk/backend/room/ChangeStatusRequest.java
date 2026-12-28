@@ -1,5 +1,6 @@
 package com.samedesk.backend.room;
 
+import com.samedesk.backend.timer.TimerPreset;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -14,7 +15,8 @@ import jakarta.validation.constraints.Pattern;
  * @param slot            which place of the spot the client would like (0-based); the server may give another
  * @param mode            the timer used while FOCUS (race bonus); null = POMODORO
  * @param completedPreset set when a pomodoro focus block just ran out by itself (the preset it ran with,
- *                        e.g. "25-5"); the race credits it if the server counted enough focus time for it
+ *                        e.g. "25-5"); the race credits it if the server counted enough focus time for it.
+ *                        A custom length ("45-15") is accepted but earns no race bonus
  */
 public record ChangeStatusRequest(
         @NotNull PresenceStatus status,
@@ -22,7 +24,7 @@ public record ChangeStatusRequest(
         @Min(1) @Max(8) Integer spotCapacity,
         @Min(0) @Max(7) Integer slot,
         FocusMode mode,
-        @Pattern(regexp = "25-5|50-10|90-15") String completedPreset) {
+        @Pattern(regexp = TimerPreset.PATTERN) String completedPreset) {
 
     /** Without the race fields (older clients, tests). */
     public ChangeStatusRequest(PresenceStatus status, String spot, Integer spotCapacity, Integer slot) {

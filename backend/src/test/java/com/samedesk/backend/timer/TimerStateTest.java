@@ -226,7 +226,7 @@ class TimerStateTest {
 
     @Test
     void unknownOrMissingPresetIsRejectedAndChangesNothing() {
-        assertCode(() -> timer.apply(TimerCommandType.SET_PRESET, "7-7", T0), "INVALID_PRESET");
+        assertCode(() -> timer.apply(TimerCommandType.SET_PRESET, "4-4", T0), "INVALID_PRESET");
         assertCode(() -> timer.apply(TimerCommandType.SET_PRESET, null, T0), "INVALID_PRESET");
         assertThat(timer.getPreset()).isEqualTo("25-5");
         assertThat(timer.getVersion()).isZero();

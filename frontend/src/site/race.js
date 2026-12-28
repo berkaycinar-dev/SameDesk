@@ -25,6 +25,7 @@ export const RACE_COPY = {
   get rules() { return [
     t('Odakta geçen her dakika 1 puan.'),
     t('Süresi dolan pomodoro: 25 dk +10, 50 dk +25, 90 dk +50.'),
+    t('Özel sürede yarış bonusu yok; dakikalar sayılır.'),
     t('Kronometrede her 30 dk +10.'),
   ] },
   // yalnızca commit bonuslu odada kurallara eklenir

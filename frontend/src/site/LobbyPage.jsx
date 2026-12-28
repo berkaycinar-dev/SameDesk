@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { sanitizeAvatar } from '../avatars/options'
-import { THEMES } from '../rooms/themes'
+import { LISTED_THEMES, THEMES } from '../rooms/themes'
 import WorkingOnField from './WorkingOnField'
 import { activeMembers, codeMatches, DEFAULT_ROOM_FILTERS, dropFavorites, fetchPublicRooms, fetchRoom, fromApi, isRoomFull, loadFavorites, loadRoomFilters, PUBLIC_PAGE_SIZE, ROOM_QUERY_MAX, saveRoomFilters, toggleFavorite } from './roomStore'
 import { codeFromInput } from './invite'
@@ -237,6 +237,7 @@ const SEARCH_COPY = {
   get raceYes() { return t('Yarışlı') },
   get raceNo() { return t('Yarışsız') },
   get sort() { return t('Sırala') },
+  get theme() { return t('Tema') },
   get filter() { return t('Filtrele') },
   activeCount: (count) => t('{{count}} filtre etkin', { count }),
   get newest() { return t('En yeni') },
@@ -674,7 +675,7 @@ function RoomFilters({ filters, onChange, query, onQuery, searchRef, onClear }) 
   const races = [['all', SEARCH_COPY.raceAll], ['yes', SEARCH_COPY.raceYes], ['no', SEARCH_COPY.raceNo]]
   const sorts = [['NEWEST', SEARCH_COPY.newest], ['POPULAR', SEARCH_COPY.popular]]
   // arama kutusu kendisi görünür; sayıya panelin içindekiler girer
-  const active = (filters.available ? 1 : 0) + (filters.race !== 'all' ? 1 : 0)
+  const active = (filters.available ? 1 : 0) + (filters.race !== 'all' ? 1 : 0) + (filters.theme ? 1 : 0)
   const any = active > 0 || Boolean(query.trim())
   return (
     <div className="lobby-filters">
@@ -716,6 +717,24 @@ function RoomFilters({ filters, onChange, query, onQuery, searchRef, onClear }) 
               {label}
             </button>
           ))}
+        </div>
+        <div className="lobby-filters__theme">
+          <label htmlFor="lobbyTheme" className="lobby-filters__label">
+            {SEARCH_COPY.theme}:
+          </label>
+          <span className="spot-picker__field">
+            <select id="lobbyTheme" className="spot-picker__select" value={filters.theme} onChange={(e) => onChange({ theme: e.target.value })}>
+              <option value="">{SEARCH_COPY.raceAll}</option>
+              {LISTED_THEMES.map(([value, theme]) => (
+                <option key={value} value={value}>
+                  {theme.label}
+                </option>
+              ))}
+            </select>
+            <svg className="spot-picker__chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </span>
         </div>
         {/* sıralama bir seçim: etiketli açılır liste (oda sayfasındaki yer seçimiyle aynı alan) */}
         <div className="lobby-filters__sort">
@@ -816,9 +835,9 @@ export default function LobbyPage({ rooms, joined, username, waking = false, cur
   // Açık odalar sunucudan sayfa sayfa. Canlı lobi olayı (Site: listenLobby) gösterilen sayfadaki odaları yerinde
   // günceller; sayfanın üyeleri ya da toplamı değişebilecekse (liveRooms.lobbyPageEvent) sayfa kısa bir
   // beklemeyle bir kez yeniden istenir.
-  const { q: searchQ, available, race, sort } = filters
-  const filtered = Boolean(searchQ.trim()) || available || race !== 'all'
-  const key = JSON.stringify([searchQ.trim(), available, race, sort, publicPage])
+  const { q: searchQ, available, race, sort, theme } = filters
+  const filtered = Boolean(searchQ.trim()) || available || race !== 'all' || Boolean(theme)
+  const key = JSON.stringify([searchQ.trim(), available, race, sort, theme, publicPage])
   const [listed, setListed] = useState(null)
   const [retry, setRetry] = useState(0)
   const [liveTick, setLiveTick] = useState(0)
@@ -838,7 +857,7 @@ export default function LobbyPage({ rooms, joined, username, waking = false, cur
   useEffect(() => () => clearTimeout(liveTimer.current), [])
   useEffect(() => {
     let alive = true
-    fetchPublicRooms({ q: searchQ, available, race, sort }, publicPage).then(
+    fetchPublicRooms({ q: searchQ, available, race, sort, theme }, publicPage).then(
       (r) => {
         if (!alive) return
         // sayfa artık yok (odalar silindi): son sayfaya
@@ -850,7 +869,7 @@ export default function LobbyPage({ rooms, joined, username, waking = false, cur
     return () => {
       alive = false
     }
-  }, [key, searchQ, available, race, sort, publicPage, liveTick, retry])
+  }, [key, searchQ, available, race, sort, theme, publicPage, liveTick, retry])
   const loading = listed?.key !== key
   const fresh = listed && !listed.error ? listed : null
   // sunucu cevabı gelene kadar (ya da sunucu uyurken) süzgeçsiz ilk sayfa Site'ın kayıtlı listesinden

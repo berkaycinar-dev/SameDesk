@@ -148,7 +148,7 @@ public abstract class TimerClock {
             case SET_PRESET -> {
                 preset = TimerPreset.find(newPreset)
                         .orElseThrow(() -> new BusinessRuleException("INVALID_PRESET",
-                                "Unknown preset. Use 25-5, 50-10 or 90-15."))
+                                "Unknown preset. Use \"focus-break\" minutes: focus 5-180, break 1-60 (e.g. 25-5)."))
                         .id();
                 toIdle();
                 yield Change.RESET;

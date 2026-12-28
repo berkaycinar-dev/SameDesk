@@ -72,6 +72,19 @@ class LeaderboardIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void aBlockUnderTwentyFiveMinutesEarnsPointsButIsNotCountedAsABlock() throws Exception {
+        UUID id = UUID.fromString(api.register().id());
+        totals.add(id, 5, 300, today(), Instant.now()); // first row: insert
+        assertThat(totals.total(id)).isEqualTo(new PointTotalsRepository.Totals(5, 0, 300));
+
+        totals.add(id, 24, 1440, today(), Instant.now()); // then the update path, just under the limit
+        totals.add(id, 25, 1500, today(), Instant.now());
+
+        assertThat(totals.total(id)).isEqualTo(new PointTotalsRepository.Totals(54, 1, 3240));
+        assertThat(totals.inPeriod(id, PointPeriod.DAY, today())).isEqualTo(new PointTotalsRepository.Totals(54, 1, 3240));
+    }
+
+    @Test
     void weeklyLeaderboardRanksTiesTogetherAndShowsMine() throws Exception {
         AccountApi.Account a = api.register();
         AccountApi.Account b = api.register();

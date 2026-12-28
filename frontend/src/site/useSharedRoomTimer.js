@@ -4,7 +4,8 @@ import { errorText } from './api'
 import { notifyPhase } from './notify'
 import { fetchRoomTimer, sendRoomTimerCommand } from './roomStore'
 import { elapsedOf, needsSettle, newerTimer, remainingOf, roomTimerFromEvent, sharedFlagFromEvent, timerFromApi, timerTransition, toggleCommand } from './sharedTimer'
-import { NOTIFY_TEXT, PHASE_TEXT, PRESETS } from './usePomodoro'
+import { NOTIFY_TEXT, PHASE_TEXT } from './usePomodoro'
+import { presetOf } from './presets'
 import { t } from '../i18n/index.js'
 
 // Ortak oda sayacı (oda ayarı "Ortak sayaç"): sayacı yalnız oda sahibi yönetir, odadaki herkes aynı sayacı görür.
@@ -166,7 +167,7 @@ export default function useSharedRoomTimer({ room, isOwner, subscribe, listenRes
   )
 
   const mode = state?.mode ?? 'pomodoro'
-  const preset = PRESETS.find((x) => x.id === state?.preset) ?? PRESETS[0]
+  const preset = presetOf(state?.preset)
   const fresh = !state || state.status === 'idle'
   const phase = state?.phase ?? 'focus'
   const elapsed = elapsedOf(state, now)
@@ -202,7 +203,7 @@ export default function useSharedRoomTimer({ room, isOwner, subscribe, listenRes
     const step = timerTransition(seen.current, state, Date.now())
     seen.current = state
     if (!step) return
-    const p = PRESETS.find((x) => x.id === state.preset) ?? PRESETS[0]
+    const p = presetOf(state.preset)
     const natural = step.natural && (step.kind === 'break' || step.kind === 'focus')
     if (natural) {
       chime()
