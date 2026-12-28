@@ -183,8 +183,8 @@ public class RoomService {
         } else {
             PageRequest paging = PageRequest.of(safePage, safeSize);
             found = query.sortOrDefault() == RoomSort.POPULAR
-                    ? rooms.searchPublicPopular(query.namePattern(), query.raceMode(), query.available(), paging)
-                    : rooms.searchPublicNewest(query.namePattern(), query.raceMode(), query.available(), paging);
+                    ? rooms.searchPublicPopular(query.namePattern(), query.raceMode(), query.available(), query.themeFilter(), paging)
+                    : rooms.searchPublicNewest(query.namePattern(), query.raceMode(), query.available(), query.themeFilter(), paging);
         }
         return new RoomList(describe(userId, found.getContent()), found.getTotalElements(), safePage, safeSize);
     }

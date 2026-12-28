@@ -15,6 +15,14 @@ class PointRulesTest {
     private final PointRules defaults = rules(1, Map.of("25-5", 0, "50-10", 10, "90-15", 25));
 
     @Test
+    void aCustomLengthEarnsItsMinutesAndNoBonus() {
+        PointRules.Award award = defaults.forFocusBlock("180-10", 180 * 60);
+
+        assertThat(award.basePoints()).isEqualTo(180);
+        assertThat(award.bonusPoints()).isZero();
+    }
+
+    @Test
     void shortBlockEarnsOnePointPerMinuteAndNoBonus() {
         PointRules.Award award = defaults.forFocusBlock("25-5", 25 * 60);
 

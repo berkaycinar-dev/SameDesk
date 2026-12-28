@@ -1001,7 +1001,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
   // (not "Oda sahibi" der). Liste gelene kadar odada sayılır, "odada değil" notu yanıp sönmesin.
   const ownerOcc = room.ownerId == null ? null : occupants.find((o) => o.id === `user-${room.ownerId}`)
   const sharedOwner = timer.shared && timer.readOnly ? { name: ownerOcc?.name ?? null, here: ownerOcc ? ownerOcc.joinedAt != null : !loaded } : null
-  const timerCard = <TimerArea mode={timerMode} timer={timer} stopwatch={stopwatch} compact={focusMode} hints={hints} owner={sharedOwner} />
+  const timerCard = <TimerArea mode={timerMode} timer={timer} stopwatch={stopwatch} compact={focusMode} hints={hints} owner={sharedOwner} race={!!room.race} />
 
   const personMenu = (p) => {
     const userId = p.id.replace(/^user-/, '')

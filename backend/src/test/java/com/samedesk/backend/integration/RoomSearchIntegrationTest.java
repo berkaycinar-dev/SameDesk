@@ -15,7 +15,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.EnabledIfDockerAvailable;
 
-/** GET /rooms for the public list: paging headers, name search, free-seat and race filters, popularity order. */
+/** GET /rooms for the public list: paging headers, name search, free-seat, race and theme filters, popularity order. */
 @EnabledIfDockerAvailable
 class RoomSearchIntegrationTest extends PostgresIntegrationTest {
 
@@ -75,6 +75,37 @@ class RoomSearchIntegrationTest extends PostgresIntegrationTest {
         assertThat(plain.getStatus()).isEqualTo(200);
         assertThat(plain.getContentAsString()).startsWith("[");
         assertThat(Long.parseLong(plain.getHeader("X-Total-Count"))).isGreaterThanOrEqualTo(3);
+    }
+
+    @Test
+    void theThemeFilterKeepsTotalsAndPagesRight() throws Exception {
+        AccountApi api = new AccountApi(mvc);
+        AccountApi.Account owner = api.register();
+        String tag = "th" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+
+        String first = createThemedRoom(api, owner, tag + " bir", "cabin");
+        String other = createThemedRoom(api, owner, tag + " iki", "office");
+        String last = createThemedRoom(api, owner, tag + " uc", "cabin");
+
+        assertThat(ids(list(owner, "q=" + tag + "&theme=cabin"))).containsExactly(last, first);
+        assertThat(ids(list(owner, "q=" + tag + "&theme=office&sort=POPULAR"))).containsExactly(other);
+        assertThat(ids(list(owner, "q=" + tag + "&theme=nope"))).isEmpty();
+
+        MockHttpServletResponse page = list(owner, "q=" + tag + "&theme=cabin&size=1&page=1");
+        assertThat(page.getHeader("X-Total-Count")).isEqualTo("2");
+        assertThat(ids(page)).containsExactly(first);
+
+        // The theme alone (no name search) also filters.
+        assertThat(ids(list(owner, "theme=office"))).contains(other).doesNotContain(first, last);
+    }
+
+    private String createThemedRoom(AccountApi api, AccountApi.Account owner, String name, String theme)
+            throws Exception {
+        MockHttpServletResponse res = api.send(post("/api/v1/rooms"), owner.accessToken(),
+                "{\"name\":\"" + name + "\",\"visibility\":\"PUBLIC\",\"maxMembers\":4,\"theme\":\""
+                        + theme + "\"}");
+        assertThat(res.getStatus()).as(res.getContentAsString()).isEqualTo(201);
+        return AccountApi.field(res, "id");
     }
 
     private String createRoom(AccountApi api, AccountApi.Account owner, String name, int max, boolean race)

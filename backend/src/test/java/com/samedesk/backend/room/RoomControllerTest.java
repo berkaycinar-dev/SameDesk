@@ -254,11 +254,11 @@ class RoomControllerTest {
 
     @Test
     void listPassesTheSearchAndFiltersOn() throws Exception {
-        RoomQuery wanted = new RoomQuery("odak", true, false, RoomSort.POPULAR);
+        RoomQuery wanted = new RoomQuery("odak", true, false, RoomSort.POPULAR, "cabin");
         when(roomService.list(ME, RoomScope.PUBLIC, 0, 100, wanted)).thenReturn(new RoomList(List.of(), 0, 0, 100));
 
         mockMvc.perform(get("/api/v1/rooms").param("q", "odak").param("available", "true")
-                        .param("race", "false").param("sort", "POPULAR"))
+                        .param("race", "false").param("sort", "POPULAR").param("theme", "cabin"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("X-Total-Count", "0"));
         verify(roomService).list(ME, RoomScope.PUBLIC, 0, 100, wanted);

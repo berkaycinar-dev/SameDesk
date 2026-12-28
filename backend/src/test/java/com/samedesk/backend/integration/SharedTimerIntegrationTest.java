@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -83,6 +84,46 @@ class SharedTimerIntegrationTest extends PostgresIntegrationTest {
         assertThat(personal.getStatus()).isEqualTo(200);
         assertThat(personal.getContentAsString()).contains("\"sharedTimer\":false");
         assertThat(send(get(timer), guest, null).getContentAsString()).contains("SHARED_TIMER_OFF");
+    }
+
+    @Test
+    void aCustomLengthIsStoredOnBothTimersAndEarnsOnlyItsMinutes() throws Exception {
+        String me = register();
+        String roomId = field(send(post("/api/v1/rooms"), me, "{\"name\":\"Özel\",\"sharedTimer\":true}"), "id");
+
+        for (String bad : new String[] {"4-5", "181-5", "25-61", "25-0", "x"}) {
+            MockHttpServletResponse refused = send(post("/api/v1/timer/commands"), me, command(0, "SET_PRESET", bad));
+            assertThat(refused.getContentAsString()).as(bad).contains("INVALID_PRESET");
+        }
+        MockHttpServletResponse shared = send(post("/api/v1/rooms/" + roomId + "/timer/commands"), me,
+                command(0, "SET_PRESET", "180-60"));
+        assertThat(field(shared, "preset")).isEqualTo("180-60");
+        assertThat(shared.getContentAsString()).contains("\"totalSeconds\":10800");
+        MockHttpServletResponse set = send(post("/api/v1/timer/commands"), me, command(0, "SET_PRESET", "45-15"));
+        assertThat(field(set, "preset")).isEqualTo("45-15");
+        assertThat(set.getContentAsString()).contains("\"remainingSeconds\":2700");
+
+        // Inside the room for the whole block; the block then runs out.
+        assertThat(send(post("/api/v1/rooms/" + roomId + "/sessions"), me, null).getStatus()).isEqualTo(200);
+        assertThat(send(post("/api/v1/timer/commands"), me, command(1, "START", null)).getStatus()).isEqualTo(200);
+        jdbc.update("update room_sessions set started_at = started_at - interval '1 hour', "
+                + "status_since = status_since - interval '1 hour' where room_id = ?::uuid", roomId);
+        jdbc.update("update timer_states set ends_at = now() - interval '1 second' where preset = '45-15' "
+                + "and user_id in (select owner_id from rooms where id = ?::uuid)", roomId);
+        assertThat(field(send(get("/api/v1/timer"), me, null), "phase")).isEqualTo("BREAK");
+
+        assertThat(jdbc.queryForMap("select preset, base_points, bonus_points from point_events where user_id in "
+                + "(select owner_id from rooms where id = ?::uuid)", roomId))
+                .containsEntry("preset", "45-15").containsEntry("base_points", 45).containsEntry("bonus_points", 0);
+
+        // Reporting the finished custom block to the room is accepted.
+        assertThat(send(put("/api/v1/rooms/" + roomId + "/sessions/current/status"), me,
+                "{\"status\":\"IDLE\",\"completedPreset\":\"45-15\"}").getStatus()).isEqualTo(200);
+    }
+
+    private static String command(long version, String type, String preset) {
+        return "{\"commandId\":\"" + UUID.randomUUID() + "\",\"expectedVersion\":" + version + ",\"type\":\"" + type
+                + "\"" + (preset == null ? "" : ",\"preset\":\"" + preset + "\"") + "}";
     }
 
     @Test

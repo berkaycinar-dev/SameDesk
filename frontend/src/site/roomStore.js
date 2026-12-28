@@ -73,15 +73,16 @@ export async function fetchRooms() {
 // GET /api/v1/rooms, scope=PUBLIC). Sonuç önbelleğe yazılmaz: önbellek fetchRooms'un süzgeçsiz ilk sayfasıdır.
 export const PUBLIC_PAGE_SIZE = 12
 export const ROOM_QUERY_MAX = 60
-export const DEFAULT_ROOM_FILTERS = { q: '', available: false, race: 'all', sort: 'NEWEST' }
+export const DEFAULT_ROOM_FILTERS = { q: '', available: false, race: 'all', sort: 'NEWEST', theme: '' }
 
-/** filters: { q, available, race: 'all' | 'yes' | 'no', sort: 'NEWEST' | 'POPULAR' }. Dönüş: { rooms, total }. */
-export async function fetchPublicRooms({ q, available, race, sort }, page = 0, size = PUBLIC_PAGE_SIZE) {
+/** filters: { q, available, race: 'all' | 'yes' | 'no', sort: 'NEWEST' | 'POPULAR', theme: tema adı ya da '' (hepsi) }. Dönüş: { rooms, total }. */
+export async function fetchPublicRooms({ q, available, race, sort, theme }, page = 0, size = PUBLIC_PAGE_SIZE) {
   const params = new URLSearchParams({ scope: 'PUBLIC', sort, page, size })
   const text = q.trim().slice(0, ROOM_QUERY_MAX)
   if (text) params.set('q', text)
   if (available) params.set('available', 'true')
   if (race !== 'all') params.set('race', String(race === 'yes'))
+  if (theme) params.set('theme', theme)
   const { data, headers } = await api(`/api/v1/rooms?${params}`, { withHeaders: true })
   const raw = headers.get('X-Total-Count')
   // başlık okunamazsa (CORS açmadıysa) toplam bu sayfaya kadar olanlar: sonraki sayfa düğmesi çıkmaz
@@ -91,7 +92,7 @@ export async function fetchPublicRooms({ q, available, race, sort }, page = 0, s
 
 // Lobi süzgeci sekme oturumunda (sessionStorage) kalır: odaya girip Lobi'ye dönünce aynı süzgeç gelir,
 // sekme kapanınca biter. Kullanıcı başına: aynı sekmede başka hesaba geçilirse karışmaz.
-//   samedesk.roomFilters.<kullanıcı adı>  { q, available, race, sort }
+//   samedesk.roomFilters.<kullanıcı adı>  { q, available, race, sort, theme }
 const FILTERS_PREFIX = 'samedesk.roomFilters.'
 
 export function loadRoomFilters(username) {
@@ -102,6 +103,7 @@ export function loadRoomFilters(username) {
       available: v?.available === true,
       race: ['yes', 'no'].includes(v?.race) ? v.race : 'all',
       sort: v?.sort === 'POPULAR' ? 'POPULAR' : 'NEWEST',
+      theme: typeof v?.theme === 'string' && /^[a-z]{1,20}$/.test(v.theme) ? v.theme : '',
     }
   } catch {
     return DEFAULT_ROOM_FILTERS

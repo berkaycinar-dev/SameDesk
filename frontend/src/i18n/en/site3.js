@@ -328,4 +328,6 @@ export default {
   '{{mode}}: {{state}}, {{clock}}. {{room}} odasına dön': '{{mode}}: {{state}}, {{clock}}. Back to {{room}}',
   '{{label}} sesi duraklatıldı. Başlatmak için dokun': '{{label}} sound is paused. Tap to start',
   'Başlatmak için dokun': 'Tap to start',
+  'Özel sürede yarış bonusu yok; dakikalar sayılır.': 'No race bonus on custom lengths; minutes still count.',
+  'Odak {{focusMin}}-{{focusMax}}, mola {{breakMin}}-{{breakMax}} dk olmalı.': 'Focus must be {{focusMin}}-{{focusMax}} and break {{breakMin}}-{{breakMax}} min.',
 }

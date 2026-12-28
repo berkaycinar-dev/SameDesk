@@ -74,9 +74,9 @@ export const LOBBY_RESYNC = { type: 'RESYNC' }
  * Lobi'de gösterilen süzgeçli sayfaya canlı olayı uygular. Dönüş: { rooms, refetch }.
  * rooms: sayfadaki odalar, yerinde güncel (ad, tema, kapasite, yarış, ortak sayaç ve içerideki sayı). Yeni oda
  * buraya eklenmez; sayfanın sırası ve boyu sunucunundur. refetch: sayfanın üyeleri ya da toplamı değişmiş
- * olabilir, sunucudan yeniden istenmeli: oda açıldı ya da kapandı; ad, yarış ya da kapasite süzgeci varken oda
- * değişti; "boş yeri olanlar" ya da "en kalabalık" seçiliyken bir odanın sayısı değişti; bağlantı yeniden kuruldu.
- * filters: { q, available, race, sort } (roomStore.DEFAULT_ROOM_FILTERS biçimi).
+ * olabilir, sunucudan yeniden istenmeli: oda açıldı (tema süzgecine uyuyorsa) ya da kapandı; ad, yarış, tema ya da kapasite
+ * süzgeci varken oda değişti; "boş yeri olanlar" ya da "en kalabalık" seçiliyken bir odanın sayısı değişti; bağlantı yeniden kuruldu.
+ * filters: { q, available, race, sort, theme } (roomStore.DEFAULT_ROOM_FILTERS biçimi).
  */
 export function lobbyPageEvent(rooms, event, filters, fromApi) {
   const p = event?.payload
@@ -84,11 +84,12 @@ export function lobbyPageEvent(rooms, event, filters, fromApi) {
     case 'RESYNC':
       return { rooms, refetch: true }
     case 'ROOM_OPENED':
-      return { rooms, refetch: isId(p?.id) && p.visibility === 'PUBLIC' }
+      // başka temada açılan oda süzülmüş sayfaya da toplamına da girmez
+      return { rooms, refetch: isId(p?.id) && p.visibility === 'PUBLIC' && (!filters.theme || p.theme === filters.theme) }
     case 'ROOM_CLOSED':
       return { rooms: applyLobbyEvent(rooms, event, fromApi), refetch: isId(p?.roomId) }
     case 'ROOM_UPDATED': {
-      const narrowed = Boolean(filters.q.trim()) || filters.race !== 'all' || filters.available
+      const narrowed = Boolean(filters.q.trim()) || filters.race !== 'all' || filters.available || Boolean(filters.theme)
       return { rooms: applyLobbyEvent(rooms, event, fromApi), refetch: isId(p?.id) && narrowed }
     }
     case 'ROOM_COUNTS': {

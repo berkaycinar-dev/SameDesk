@@ -44,8 +44,9 @@ public class RoomController {
                                                    @RequestParam(required = false) String q,
                                                    @RequestParam(defaultValue = "false") boolean available,
                                                    @RequestParam(required = false) Boolean race,
-                                                   @RequestParam(required = false) RoomSort sort) {
-        RoomQuery query = new RoomQuery(q, available, race, sort);
+                                                   @RequestParam(required = false) RoomSort sort,
+                                                   @RequestParam(required = false) String theme) {
+        RoomQuery query = new RoomQuery(q, available, race, sort, theme);
         RoomList found = roomService.list(userId(jwt), scope, page, size, query);
         // The body stays an array so existing clients keep working; the paging position is in the headers.
         return ResponseEntity.ok()
