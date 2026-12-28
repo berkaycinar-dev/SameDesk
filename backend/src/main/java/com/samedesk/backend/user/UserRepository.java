@@ -13,6 +13,10 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     boolean existsByEmail(String email);
 
+    /** Only the id, so the entity is not cached before its row is locked ({@link #lockById}). */
+    @Query("select u.id from User u where u.email = :email")
+    Optional<UUID> findIdByEmail(@Param("email") String email);
+
     boolean existsByUsernameIgnoreCase(String username);
 
     /** The account a Google account is linked to (V35); deleted accounts have no link left. */
