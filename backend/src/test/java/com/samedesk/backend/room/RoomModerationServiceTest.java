@@ -9,6 +9,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.samedesk.backend.account.EmailVerificationGate;
 import com.samedesk.backend.common.error.BusinessRuleException;
 import com.samedesk.backend.common.error.NotFoundException;
 import com.samedesk.backend.github.GithubInstallationService;
@@ -55,7 +56,8 @@ class RoomModerationServiceTest {
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
     private final UserBlockService blocks = mock(UserBlockService.class);
     private final RoomSessionService roomSessions = new RoomSessionService(rooms, members, sessions, bans, blocks, race,
-            mock(FocusDays.class), mock(GithubLinkRepository.class), mock(GithubInstallationService.class), clock, 60, 240);
+            mock(FocusDays.class), mock(GithubLinkRepository.class), mock(GithubInstallationService.class),
+            mock(EmailVerificationGate.class), clock, 60, 240);
     private final RoomModerationService service = new RoomModerationService(rooms, members, bans, blocks, roomSessions, users,
             events, userEvents, race, clock);
 

@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { SIGNED_OUT_EVENT, api, errorText, isOffline, isOfflineText, isWakingText, readSession, serverWaking, wakeServer } from './api'
+import { ERROR_TEXT, SIGNED_OUT_EVENT, api, errorText, isOffline, isOfflineText, isWakingText, readSession, serverWaking, wakeServer } from './api'
 import { mergeFocusHistory } from './profileStats'
 import { currentUser, logout, refreshUser } from './auth'
 import SettingsPage from './SettingsPage'
@@ -686,12 +686,13 @@ export default function Site() {
     say(blockedText(code), 'warn')
     askGithub(code, { kind: 'enter', roomId })
   })
-  // Hatırlanan odaya (yenileme, header sayacı, zaman aşımı sonrası) girilemedi: oda dolu ya da silinmiş.
+  // Hatırlanan odaya (yenileme, header sayacı, zaman aşımı sonrası) girilemedi: oda dolu, silinmiş ya da e-posta doğrulanmamış.
   // Lobi'ye dönülür; liste orada sunucudan tazelenir.
   const bounceToLobby = useEffectEvent((code) => {
     setCurrentId(null)
     go('lobi', { force: true })
-    say(code === 'ROOM_FULL' ? ENTER_COPY.full : code === 'BANNED_FROM_ROOM' ? ENTER_COPY.banned : ENTER_COPY.gone, 'warn')
+    const why = { ROOM_FULL: ENTER_COPY.full, BANNED_FROM_ROOM: ENTER_COPY.banned, EMAIL_NOT_VERIFIED: ERROR_TEXT.EMAIL_NOT_VERIFIED }[code]
+    say(why ?? ENTER_COPY.gone, 'warn')
   })
   // Oda sahibi seni attı ya da banladı (canlı REMOVED_FROM_ROOM ya da sinyalin 409 REMOVED_FROM_ROOM'u):
   // davetli odada üyelik gittiği için oda listeden çıkar; açık oda listede kalır (atılan yeniden girebilir,
@@ -726,7 +727,7 @@ export default function Site() {
     // uyarı açılır. Oda dolu ya da artık yok: Lobi'ye dönülür, not görünür (oda açıkmış gibi kalmaz).
     const refused = (e) => {
       if (stopped) return false
-      if (e.code === 'ROOM_FULL' || e.code === 'ROOM_NOT_FOUND' || e.code === 'BANNED_FROM_ROOM') {
+      if (['ROOM_FULL', 'ROOM_NOT_FOUND', 'BANNED_FROM_ROOM', 'EMAIL_NOT_VERIFIED'].includes(e.code)) {
         bounceToLobby(e.code)
         return true
       }

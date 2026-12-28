@@ -294,13 +294,15 @@ public class RoomService {
      * last seat cannot be taken twice. A commit-bonus room needs a linked GitHub account (409
      * GITHUB_NOT_LINKED), the owner too; for a private room this is checked after the invite code.
      * Someone the owner banned is refused (409 BANNED_FROM_ROOM); for a private room after the invite code, so a
-     * banned person cannot learn more than a stranger with a wrong code.
+     * banned person cannot learn more than a stranger with a wrong code. Then 409 EMAIL_NOT_VERIFIED while the
+     * caller's e-mail is not verified (a member already in stays one).
      */
     @Transactional
     public RoomResponse join(UUID userId, UUID roomId, String inviteCode) {
         Room room = rooms.findByIdForUpdate(roomId).orElseThrow(RoomService::notFound);
         if (room.getVisibility() == RoomVisibility.PUBLIC) {
             RoomSessionService.requireNotBanned(bans, roomId, userId);
+            verifiedEmail.requireVerified(userId);
             requireGithub(room, userId);
             return RoomResponse.of(room, 0, sessions.countByRoomIdAndEndedAtIsNull(roomId), roleOf(room, userId, null));
         }
@@ -315,6 +317,7 @@ public class RoomService {
             throw notFound(); // same answer as an unknown room: ids cannot be probed
         }
         RoomSessionService.requireNotBanned(bans, roomId, userId);
+        verifiedEmail.requireVerified(userId);
         requireGithub(room, userId);
         long count = members.countByRoomId(roomId);
         if (count >= room.getMaxMembers()) {

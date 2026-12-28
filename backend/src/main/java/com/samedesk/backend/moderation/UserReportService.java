@@ -1,5 +1,6 @@
 package com.samedesk.backend.moderation;
 
+import com.samedesk.backend.account.EmailVerificationGate;
 import com.samedesk.backend.common.error.BusinessRuleException;
 import com.samedesk.backend.common.error.RateLimitedException;
 import com.samedesk.backend.common.ratelimit.RateLimiter;
@@ -28,8 +29,11 @@ public class UserReportService {
     private final Clock clock;
     private final int perDay;
     private final RateLimiter limiter;
+    private final EmailVerificationGate verifiedEmail;
 
-    public UserReportService(JdbcTemplate jdbc, Clock clock, ModerationProperties props, RateLimiterFactory limiters) {
+    public UserReportService(JdbcTemplate jdbc, Clock clock, ModerationProperties props, RateLimiterFactory limiters,
+                             EmailVerificationGate verifiedEmail) {
+        this.verifiedEmail = verifiedEmail;
         this.jdbc = jdbc;
         this.clock = clock;
         this.perDay = props.reportsPerDay();
@@ -45,6 +49,8 @@ public class UserReportService {
         if (reporterId.equals(reportedId)) {
             throw new BusinessRuleException("CANNOT_REPORT_SELF", "You cannot report yourself.");
         }
+        // Reports are read by hand: throwaway accounts must not flood them.
+        verifiedEmail.requireVerified(reporterId);
         UserBlockService.requireUser(jdbc, reportedId);
         if (Boolean.TRUE.equals(jdbc.queryForObject("""
                 select exists (select 1 from user_reports

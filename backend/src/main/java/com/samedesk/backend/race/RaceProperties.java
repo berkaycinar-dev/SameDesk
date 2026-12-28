@@ -23,7 +23,7 @@ public record RaceProperties(
         @DefaultValue Map<String, Integer> pomodoroBonus,
         @DefaultValue("30") int stopwatchBonusMinutes,
         @DefaultValue("10") int stopwatchBonus,
-        @DefaultValue("0.8") double minBlockShare,
+        @DefaultValue("0.9") double minBlockShare,
         @DefaultValue("300") long reconnectGraceSeconds,
         @DefaultValue("Europe/Istanbul") String zone) {
 }
