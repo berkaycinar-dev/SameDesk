@@ -12,7 +12,7 @@ Her şey ücretsiz planlarla yürür: Render free web service, Neon free, ücret
 
 1. GitHub App'i README'deki adımlarla oluşturun. Webhook URL:
    `https://demo-backend-bcns.onrender.com/api/v1/integrations/github/webhook`, content type
-   `application/json`. Callback URL: `https://samedesk.vercel.app/github-baglandi`.
+   `application/json`. Callback URL: `https://samedesk.app/github-baglandi`.
 2. Webhook secret'ı kendi bilgisayarınızda üretin ve hiçbir dosyaya yazmayın:
 
    ```sh
