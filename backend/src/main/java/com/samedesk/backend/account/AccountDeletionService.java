@@ -29,8 +29,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  *   <li>The person leaves every room: open visit closed (EXIT), memberships of other people's invite rooms given up
  *       (MEMBER_LEFT, their race rows there removed), own rooms deleted the usual way (soft delete, ROOM_DELETED,
  *       other people's visits and scores there stay; report item 4).</li>
- *   <li>Their own data is deleted: points, focus spans, commit credits, timer, refresh tokens, e-mail link tokens and
- *       the GitHub link with its stored token. The App's authorization on GitHub is revoked too (best effort, after
+ *   <li>Their own data is deleted: points, focus spans, commit credits, timer, refresh tokens, e-mail link tokens,
+ *       blocks and reports (by them and about them) and the GitHub link with its stored token. The App's authorization on GitHub is revoked too (best effort, after
  *       the commit; report item 18).</li>
  *   <li>The users row is anonymized, not deleted (V20): other people's rooms, visits and race standings point at it.
  *       Past visits and race scores stay attached to the anonymous name.</li>
@@ -123,6 +123,9 @@ public class AccountDeletionService {
         for (String table : PERSONAL_TABLES) {
             jdbc.update("delete from " + table + " where user_id = ?", userId);
         }
+        // Both directions: an anonymous row says nothing in a block list, and there is nobody left to act on in a report.
+        jdbc.update("delete from user_blocks where blocker_id = ? or blocked_id = ?", userId, userId);
+        jdbc.update("delete from user_reports where reporter_id = ? or reported_id = ?", userId, userId);
         // The services above may have cleared the persistence context: change a freshly read row.
         load(userId).anonymize(clock.instant());
         versions.forget(userId);

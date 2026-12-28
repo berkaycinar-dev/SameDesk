@@ -2,6 +2,7 @@ package com.samedesk.backend.room;
 
 import com.samedesk.backend.common.error.BusinessRuleException;
 import com.samedesk.backend.common.error.NotFoundException;
+import com.samedesk.backend.moderation.UserBlockService;
 import com.samedesk.backend.race.RaceService;
 import com.samedesk.backend.realtime.AfterCommit;
 import com.samedesk.backend.realtime.RoomEventPublisher;
@@ -11,6 +12,7 @@ import com.samedesk.backend.user.User;
 import com.samedesk.backend.user.UserRepository;
 import java.time.Clock;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,6 +36,7 @@ public class RoomModerationService {
     private final RoomRepository rooms;
     private final RoomMemberRepository members;
     private final RoomBanRepository bans;
+    private final UserBlockService blocks;
     private final RoomSessionService roomSessions;
     private final UserRepository users;
     private final RoomEventPublisher events;
@@ -42,11 +45,13 @@ public class RoomModerationService {
     private final Clock clock;
 
     public RoomModerationService(RoomRepository rooms, RoomMemberRepository members, RoomBanRepository bans,
-                                 RoomSessionService roomSessions, UserRepository users, RoomEventPublisher events,
-                                 UserEventPublisher userEvents, RaceService race, Clock clock) {
+                                 UserBlockService blocks, RoomSessionService roomSessions, UserRepository users,
+                                 RoomEventPublisher events, UserEventPublisher userEvents, RaceService race,
+                                 Clock clock) {
         this.rooms = rooms;
         this.members = members;
         this.bans = bans;
+        this.blocks = blocks;
         this.roomSessions = roomSessions;
         this.users = users;
         this.events = events;
@@ -75,12 +80,16 @@ public class RoomModerationService {
         bans.deleteByRoomIdAndUserId(roomId, targetId);
     }
 
-    /** The room's bans, newest first. Only the owner. */
+    /** The room's bans, newest first. Only the owner. Someone the owner also blocked comes without a display name. */
     @Transactional(readOnly = true)
     public List<RoomBanResponse> bans(UUID ownerId, UUID roomId) {
         Room room = rooms.findById(roomId).orElseThrow(RoomModerationService::roomNotFound);
         RoomService.requireOwner(members, room, ownerId, "Only the owner can see the bans.");
-        return bans.findBanned(roomId).stream().map(RoomBanResponse::of).toList();
+        Set<UUID> blocked = blocks.blockedBy(ownerId);
+        return bans.findBanned(roomId).stream().map(RoomBanResponse::of)
+                .map(b -> blocked.contains(b.userId())
+                        ? new RoomBanResponse(b.userId(), b.username(), null, b.bannedAt()) : b)
+                .toList();
     }
 
     private void remove(UUID ownerId, UUID roomId, UUID targetId, boolean banned) {

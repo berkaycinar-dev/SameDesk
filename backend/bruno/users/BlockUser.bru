@@ -1,0 +1,19 @@
+meta {
+  name: Block someone
+  type: http
+  seq: 19
+}
+
+put {
+  url: {{baseUrl}}/api/v1/users/me/blocks/00000000-0000-0000-0000-000000000000
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+docs {
+  Adresteki kimliği kişinin userId değeriyle değiştir. Tekrarı 204, kendini 409 CANNOT_BLOCK_SELF.
+}

@@ -66,6 +66,30 @@ Etiketlerde e-posta, IP ya da yol yoktur; her metrikte `application="samedesk-ba
 
 Bağlanacak dış hesap Berkay'ındır: Grafana Cloud (ücretsiz katman; Alloy/Agent ya da `remote_write`) ya da herhangi bir Prometheus, hedef `https://<backend>/actuator/prometheus` + bearer token. Render ücretsiz planı uyuduğunda hedef de yanıt vermez; `up == 0` alarmı bu yüzden uyku saatlerinde gürültü yapabilir. Hata takibi (Sentry vb.) bu işe dahil değildir.
 
+## Kullanıcı şikâyetleri
+
+Şikâyetler `user_reports` tablosunda durur; yönetim ekranı yoktur. Açık olanlar, en eskisi başta:
+
+```sql
+select r.id, r.created_at, r.reason, r.note, reporter.username as sikayet_eden,
+       reported.id as kisi_id, reported.username as kisi, reported.display_name, reported.working_on,
+       room.name as oda, count(*) over (partition by r.reported_id) as kisi_hakkinda_acik
+from user_reports r
+join users reporter on reporter.id = r.reporter_id
+join users reported on reported.id = r.reported_id
+left join rooms room on room.id = r.room_id
+where r.resolved_at is null
+order by r.created_at;
+```
+
+`display_name` ve `working_on` kişinin şu anki metnidir; şikâyetten sonra değiştirmiş olabilir. İncelenen şikâyeti kapatmak (sonra aynı kişi yeniden şikâyet edilebilir):
+
+```sql
+update user_reports set resolved_at = now() where id = '<id>' and resolved_at is null;
+```
+
+Not kişisel veridir: dışarı kopyalanmaz. Satırlar 365 gün sonra ya da iki hesaptan biri silinince gider.
+
 ## Doğrulama
 
 `./mvnw verify` takip numarasının üretimini, aynı thread'de kimlik karışmamasını, hata durumlarını ve filtre kaydının hassas verileri içermemesini sınar.

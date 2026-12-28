@@ -5,6 +5,7 @@ import com.samedesk.backend.common.error.NotFoundException;
 import com.samedesk.backend.github.GithubInstallationService;
 import com.samedesk.backend.github.GithubLinkRepository;
 import com.samedesk.backend.github.GithubLinkService;
+import com.samedesk.backend.moderation.UserBlockService;
 import com.samedesk.backend.race.RaceService;
 import com.samedesk.backend.stats.FocusDays;
 import java.time.Clock;
@@ -12,6 +13,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -47,6 +49,7 @@ public class RoomSessionService {
     private final RoomMemberRepository members;
     private final RoomSessionRepository sessions;
     private final RoomBanRepository bans;
+    private final UserBlockService blocks;
     private final RaceService race;
     private final FocusDays focusDays;
     private final GithubLinkRepository githubLinks;
@@ -56,8 +59,8 @@ public class RoomSessionService {
     private final Duration maxFocus;
 
     public RoomSessionService(RoomRepository rooms, RoomMemberRepository members,
-                              RoomSessionRepository sessions, RoomBanRepository bans, RaceService race,
-                              FocusDays focusDays,
+                              RoomSessionRepository sessions, RoomBanRepository bans, UserBlockService blocks,
+                              RaceService race, FocusDays focusDays,
                               GithubLinkRepository githubLinks,
                               GithubInstallationService githubInstallations, Clock clock,
                               @Value("${app.room-sessions.timeout-seconds:60}") long timeoutSeconds,
@@ -66,6 +69,7 @@ public class RoomSessionService {
         this.members = members;
         this.sessions = sessions;
         this.bans = bans;
+        this.blocks = blocks;
         this.race = race;
         this.focusDays = focusDays;
         this.githubLinks = githubLinks;
@@ -321,6 +325,7 @@ public class RoomSessionService {
     /**
      * The people shown in the room. Public room (anyone signed in may look, but not someone the owner banned: 409
      * BANNED_FROM_ROOM): the people inside now. Private room (members only): every member, away when not inside.
+     * Someone the caller blocked stays in the list (same seat, same count) without their free text.
      */
     @Transactional(readOnly = true)
     public List<ActiveMemberResponse> active(UUID userId, UUID roomId) {
@@ -330,10 +335,14 @@ public class RoomSessionService {
         } else {
             requireNotBanned(bans, roomId, userId);
         }
-        return presence(room);
+        Set<UUID> blocked = blocks.blockedBy(userId);
+        return presence(room).stream().map(m -> blocked.contains(m.userId()) ? m.withoutText() : m).toList();
     }
 
-    /** Same list without the access check, for the presence snapshots. Empty if the room is gone. */
+    /**
+     * Same list without the access check, for the presence snapshots. One snapshot goes to everyone in the room, so
+     * blocks are not applied here; the client leaves the text out. Empty if the room is gone.
+     */
     @Transactional(readOnly = true)
     public List<ActiveMemberResponse> presence(UUID roomId) {
         return rooms.findById(roomId).map(this::presence).orElse(List.of());

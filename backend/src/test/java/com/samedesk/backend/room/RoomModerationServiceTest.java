@@ -13,6 +13,7 @@ import com.samedesk.backend.common.error.BusinessRuleException;
 import com.samedesk.backend.common.error.NotFoundException;
 import com.samedesk.backend.github.GithubInstallationService;
 import com.samedesk.backend.github.GithubLinkRepository;
+import com.samedesk.backend.moderation.UserBlockService;
 import com.samedesk.backend.race.RaceService;
 import com.samedesk.backend.realtime.RoomEventPublisher;
 import com.samedesk.backend.realtime.UserEventPublisher;
@@ -25,6 +26,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -51,9 +53,10 @@ class RoomModerationServiceTest {
     private final UserEventPublisher userEvents = mock(UserEventPublisher.class);
     private final RaceService race = mock(RaceService.class);
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-    private final RoomSessionService roomSessions = new RoomSessionService(rooms, members, sessions, bans, race,
+    private final UserBlockService blocks = mock(UserBlockService.class);
+    private final RoomSessionService roomSessions = new RoomSessionService(rooms, members, sessions, bans, blocks, race,
             mock(FocusDays.class), mock(GithubLinkRepository.class), mock(GithubInstallationService.class), clock, 60, 240);
-    private final RoomModerationService service = new RoomModerationService(rooms, members, bans, roomSessions, users,
+    private final RoomModerationService service = new RoomModerationService(rooms, members, bans, blocks, roomSessions, users,
             events, userEvents, race, clock);
 
     // ---------- kick ----------
@@ -189,10 +192,14 @@ class RoomModerationServiceTest {
         RoomBanRepository.BannedUser banned = mock(RoomBanRepository.BannedUser.class);
         when(banned.getUserId()).thenReturn(MEMBER);
         when(banned.getUsername()).thenReturn("mert");
+        when(banned.getDisplayName()).thenReturn("Mert");
         when(banned.getBannedAt()).thenReturn(NOW);
         when(bans.findBanned(room.getId())).thenReturn(List.of(banned));
 
         assertThat(service.bans(OWNER, room.getId()))
+                .containsExactly(new RoomBanResponse(MEMBER, "mert", "Mert", NOW));
+        when(blocks.blockedBy(OWNER)).thenReturn(Set.of(MEMBER));
+        assertThat(service.bans(OWNER, room.getId())).as("the owner also blocked them: no free text")
                 .containsExactly(new RoomBanResponse(MEMBER, "mert", null, NOW));
 
         service.unban(OWNER, room.getId(), MEMBER);

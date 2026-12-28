@@ -91,6 +91,15 @@ public class AccountExportService {
                 }).orElse(null));
         out.put("feedback", rows("""
                 select category, page, message, created_at from feedback where user_id = ? order by created_at""", userId));
+        out.put("blockedUsers", rows("""
+                select b.blocked_id, u.username, b.created_at from user_blocks b join users u on u.id = b.blocked_id
+                where b.blocker_id = ? order by b.created_at""", userId));
+        // Only the reports the person sent. That others blocked or reported them is not told (it would point at who did).
+        out.put("reportsSent", rows("""
+                select r.reported_id, u.username as reported_username, r.room_id, r.reason, r.note, r.created_at,
+                       r.resolved_at
+                from user_reports r join users u on u.id = r.reported_id
+                where r.reporter_id = ? order by r.created_at""", userId));
         out.put("profileSettings", rows("""
                 select bio, accent, featured_badges::text as featured_badges, block_order::text as block_order,
                        hidden_blocks::text as hidden_blocks, visibility, updated_at

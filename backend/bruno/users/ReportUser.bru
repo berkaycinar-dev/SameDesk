@@ -1,0 +1,27 @@
+meta {
+  name: Report someone
+  type: http
+  seq: 21
+}
+
+post {
+  url: {{baseUrl}}/api/v1/users/00000000-0000-0000-0000-000000000000/reports
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "reason": "INAPPROPRIATE_TEXT",
+    "note": "Görünen adı hakaret içeriyor",
+    "roomId": null
+  }
+}
+
+docs {
+  Aynı kişi hakkında açık şikâyet varken 409 ALREADY_REPORTED; günde 10 (429).
+}

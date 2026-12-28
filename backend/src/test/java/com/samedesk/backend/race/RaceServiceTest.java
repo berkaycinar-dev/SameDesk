@@ -13,6 +13,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.samedesk.backend.common.error.NotFoundException;
+import com.samedesk.backend.moderation.UserBlockService;
 import com.samedesk.backend.room.FocusMode;
 import com.samedesk.backend.room.PresenceStatus;
 import com.samedesk.backend.room.Room;
@@ -52,7 +53,8 @@ class RaceServiceTest {
     private final RaceRules rules = new RaceRules(new RaceProperties(1,
             Map.of("25-5", 10, "50-10", 25, "90-15", 50), 30, 10, 0.8, 300, "Europe/Istanbul"));
     private final RaceService service =
-            new RaceService(scores, rooms, members, sessions, spans, rules, Clock.fixed(NOW, ZoneOffset.UTC));
+            new RaceService(scores, rooms, members, sessions, spans, mock(UserBlockService.class), rules,
+                    Clock.fixed(NOW, ZoneOffset.UTC));
 
     // ---------- focus ----------
 
