@@ -9,6 +9,7 @@ import { deleteAccount, exportAccount } from './auth'
 import { errorText } from './api'
 import { GoogleProof } from './GoogleSignIn'
 import { googleErrorText, googleReauthToken, hasGoogleReauth, settleGoogleReauth, takeGoogleOpen } from './google'
+import { loadBlocks, unblockUser, useBlocks } from './blocks'
 import { saveMyProfile, useMyProfile } from './profileStore'
 import Notice from './Notice'
 import SettingsNav from './SettingsNav'
@@ -71,6 +72,14 @@ const SETTINGS_COPY = {
   get keysHint() { return t('Odadayken çalışır; yazı yazarken kapalıdır.') },
   get singleKeys() { return t('Tek tuşlu kısayollar') },
   get singleKeysHint() { return t('Kapalıyken F, U, 1-3, ? ve / tuşları bir şey yapmaz (sesle komut ya da yanlışlıkla basma için). Boşluk, Esc ve Ctrl’li kısayollar çalışır.') },
+  get blocks() { return t('Engellenenler') },
+  get noBlocks() { return t('Kimseyi engellemedin.') },
+  get blocksLoading() { return t('Engellenenler yükleniyor…') },
+  get blocksFailed() { return t('Engellenenler yüklenemedi.') },
+  get blocksRetry() { return t('Tekrar dene') },
+  get unblock() { return t('Engeli kaldır') },
+  unblockLabel: (name) => t('{{name}} için engeli kaldır', { name }),
+  get unblockFailed() { return t('Engel kaldırılamadı. Tekrar dene.') },
   get privacy() { return t('Gizlilik ve veri') },
   get visibility() { return t('Profilimi kimler görebilir') },
   get visibilityGroup() { return t('Profil görünürlüğü') },
@@ -356,6 +365,7 @@ export default function SettingsPage({ start = null, user, onUserChange, onLogou
             <GroupHead id="hesap" />
             <ProfileCard user={user} onUserChange={onUserChange} />
             <AccountCard user={user} github={github} onGithubChange={onGithubChange} onLogout={onLogout} onUserChange={onUserChange} />
+            <BlocksCard user={user} />
             <PrivacyCard user={user} onDeleted={onDeleted} />
           </div>
         </div>
@@ -603,6 +613,56 @@ function DeleteAccountRow({ user, onDeleted }) {
         </div>
       )}
     </>
+  )
+}
+
+// Engellediğin kişiler: kullanıcı adı ve engeli kaldırma. Görünen ad yazılmaz (görmek istemediğin metin olabilir).
+function BlocksCard({ user }) {
+  const { list, failed } = useBlocks(user.id)
+  const [busyId, setBusyId] = useState(null)
+  const [error, setError] = useState('')
+  const unblock = async (b) => {
+    setBusyId(b.userId)
+    setError('')
+    try {
+      await unblockUser(b.userId)
+      // satır kalkınca odak kaybolmasın
+      document.getElementById('ayarEngel')?.focus()
+    } catch (e) {
+      setError(errorText(e, SETTINGS_COPY.unblockFailed))
+    } finally {
+      setBusyId(null)
+    }
+  }
+  return (
+    <section className="site-card account__card" aria-labelledby="ayarEngel">
+      <h3 id="ayarEngel" tabIndex={-1}>
+        <Icon name="none" size={20} />
+        {SETTINGS_COPY.blocks}
+      </h3>
+      {!list && !failed && <Notice busy>{SETTINGS_COPY.blocksLoading}</Notice>}
+      {!list && failed && (
+        <Notice kind="error" action={{ label: SETTINGS_COPY.blocksRetry, onClick: () => loadBlocks(user.id) }}>
+          {SETTINGS_COPY.blocksFailed}
+        </Notice>
+      )}
+      {list?.length === 0 && <p className="site-muted settings__lead">{SETTINGS_COPY.noBlocks}</p>}
+      {list?.length > 0 && (
+        <ul className="room-limit__list">
+          {list.map((b) => (
+            <li key={b.userId} className="room-limit__item">
+              <strong className="settings__blocked">@{b.username}</strong>
+              <button type="button" className="site-btn site-btn--small" disabled={busyId != null} onClick={() => unblock(b)} aria-label={SETTINGS_COPY.unblockLabel(`@${b.username}`)}>
+                {SETTINGS_COPY.unblock}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Notice kind="error" hidden={!error}>
+        {error}
+      </Notice>
+    </section>
   )
 }
 

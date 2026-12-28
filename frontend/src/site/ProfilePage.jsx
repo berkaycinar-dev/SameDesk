@@ -29,6 +29,7 @@ import {
 } from './profileStats'
 import { formatMinutes } from './usePomodoro'
 import useWorkingOn from './workingOn'
+import { findBlocked, unblockUser, useBlocks } from './blocks'
 import { profileView, saveMyProfile, useMyProfile } from './profileStore'
 import { weekOf } from './weekStats'
 import './ProfilePage.css'
@@ -45,6 +46,12 @@ const COPY = {
   get missing() { return t('Bu adla bir kullanıcı yok.') },
   get loading() { return t('Profil yükleniyor…') },
   get loadFailed() { return t('Profil yüklenemedi. Tekrar dene.') },
+  // engellediğin kişi: profili kapalı, buradan kaldırılır
+  blocked: (name) => t('{{name}} engelli. Engeli kaldırırsan profilini yeniden görebilirsin.', { name }),
+  get report() { return t('Şikâyet et') },
+  get block() { return t('Engelle') },
+  get unblock() { return t('Engeli kaldır') },
+  get unblockFailed() { return t('Engel kaldırılamadı. Tekrar dene.') },
   get edit() { return t('Profili düzenle') },
   get settings() { return t('Ayarlar') },
   get stats() { return t('İstatistikler') },
@@ -218,11 +225,14 @@ function useOtherProfile(username) {
   return res.name === username ? res : { name: username, state: 'loading', data: null }
 }
 
-export default function ProfilePage({ user, username, avatar, timer, goals, github, onGo, onUserChange, listenPoints, listenResync }) {
+export default function ProfilePage({ user, username, avatar, timer, goals, github, onGo, onUserChange, onSafety, listenPoints, listenResync }) {
   const mine = isOwnProfile(username, user.username)
   const myProfile = useMyProfile(user.id)
   const profile = profileView(myProfile)
-  const other = useOtherProfile(mine ? null : username)
+  const { list: blocks } = useBlocks(user.id)
+  const blocked = mine ? null : findBlocked(blocks, username)
+  // engelliyken sunucu profili zaten vermez; kaldırılınca okunur
+  const other = useOtherProfile(mine || blocked ? null : username)
   // düzenlerken taslak (ad dahil) üst kartta canlı görünür; Vazgeç atar
   const [draft, setDraft] = useState(null)
   const editing = draft != null
@@ -273,6 +283,7 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
     const name = otherData.displayName || otherData.username
     return otherData.avatar ? sanitizeAvatar({ ...otherData.avatar, name }) : randomAvatar(seededRandom(otherData.username), name)
   }, [otherData])
+  if (blocked) return <BlockedProfile person={blocked} />
   if (!mine && !otherData) return <ProfileState state={other.state} error={other.error} />
   const view = mine
     ? { name: (editing && draft.name.trim()) || user.displayName, handle: user.username, avatar, stats: myStats, badges: myProfile?.badges, profile: editing ? draft : profile, githubLinked: !!github?.linked, work, joined: user.createdAt }
@@ -339,6 +350,16 @@ export default function ProfilePage({ user, username, avatar, timer, goals, gith
               </p>
             )}
             <LevelStrip minutes={totalMinutes} />
+            {!mine && (
+              <div className="profile__safety">
+                {['report', 'block'].map((kind) => (
+                  <button key={kind} type="button" className="site-btn" onClick={() => onSafety({ kind, person: { userId: otherData.userId, username: otherData.username, name: view.name } })}>
+                    <Icon name={kind === 'report' ? 'flag' : 'none'} />
+                    {COPY[kind]}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <ProfileStage avatar={view.avatar} mode={stageMode} greet={!mine} />
         </div>
@@ -985,6 +1006,41 @@ function ProfileEditor({ draft, onChange, badges, onSave, onCancel }) {
         </button>
       </div>
     </section>
+  )
+}
+
+// Engellediğin kişinin profili: yalnız durum ve engeli kaldırma
+function BlockedProfile({ person }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const unblock = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      // başarıda liste değişir ve sayfa profili okur
+      await unblockUser(person.userId)
+    } catch (e) {
+      setError(errorText(e, COPY.unblockFailed))
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="profile">
+      <section className="site-card profile__card">
+        <p className="profile__sample">
+          <Icon name="none" size={18} />
+          {COPY.blocked(`@${person.username}`)}
+        </p>
+        <Notice kind="error" hidden={!error}>
+          {error}
+        </Notice>
+        <div className="profile__safety">
+          <button type="button" className="site-btn" onClick={unblock} disabled={busy}>
+            {COPY.unblock}
+          </button>
+        </div>
+      </section>
+    </div>
   )
 }
 

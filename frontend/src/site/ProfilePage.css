@@ -332,6 +332,14 @@
   overflow-wrap: anywhere;
 }
 
+/* başkasının profili: şikâyet et ve engelle */
+.profile__safety {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 24px;
+}
+
 /* boş hakkımda: düzenleyiciyi açan kesik çizgili yer tutucu */
 .profile__bio-add {
   /* sessiz bağlantı: düzenle düğmesiyle yarışmasın; dokunma alanı yine 44 px */
