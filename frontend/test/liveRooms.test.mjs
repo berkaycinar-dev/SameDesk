@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { applyLobbyEvent, pointsAwarded, removedFromRoom, withRenewedCode } from '../src/site/liveRooms.js'
+import { applyLobbyEvent, ownerChange, pointsAwarded, removedFromRoom, withOwner, withRenewedCode } from '../src/site/liveRooms.js'
 import { createRealtimeConnection } from '../src/realtime/connection.js'
 
 const A = '11111111-1111-1111-1111-111111111111'
@@ -121,4 +121,31 @@ test('tema süzgeci: başka temada açılan oda yeniden istek doğurmaz, tema s�
   assert.equal(lobbyPageEvent(page, opened('office'), { ...cabin, theme: '' }, fromApi).refetch, true)
   // tema değiştiren oda süzgece girip çıkabilir: sayfada olmasa da yeniden istenir
   assert.equal(lobbyPageEvent(page, { type: 'ROOM_UPDATED', payload: api(B, { theme: 'office' }) }, cabin, fromApi).refetch, true)
+})
+
+test('sahiplik: kişisel olay ve ownerId taşıyan ROOM_UPDATED okunur, bozuk olay yok sayılır', () => {
+  assert.deepEqual(ownerChange({ type: 'ROOM_OWNER_CHANGED', payload: { roomId: A, roomName: 'Gece', ownerId: B } }), { roomId: A, ownerId: B, roomName: 'Gece' })
+  assert.deepEqual(ownerChange({ type: 'ROOM_UPDATED', payload: { roomId: A, ownerId: B } }), { roomId: A, ownerId: B, roomName: '' })
+  assert.equal(ownerChange({ type: 'ROOM_UPDATED', payload: { roomId: A } }), null)
+  assert.equal(ownerChange({ type: 'INVITE_CODE_RENEWED', payload: { roomId: A, ownerId: B } }), null)
+  assert.equal(ownerChange(null), null)
+})
+
+test('sahiplik: eski sahip rolü ve davet kodunu kaybeder, yeni sahip kazanır', () => {
+  const ME = 'me'
+  const rooms = [room(A, { access: 'invite', myRole: 'OWNER', ownerId: ME, code: 'K7MP3QXA' }), room(B, { myRole: 'OWNER', ownerId: ME })]
+  const given = withOwner(rooms, A, 'other', ME)
+  assert.deepEqual([given[0].myRole, given[0].ownerId, given[0].code, given[1].myRole], ['MEMBER', 'other', undefined, 'OWNER'])
+  assert.equal(withOwner(rooms, B, 'other', ME)[1].myRole, null)
+  assert.equal(withOwner(given, A, ME, ME)[0].myRole, 'OWNER')
+  // değişen yoksa ya da oda listede yoksa aynı dizi
+  assert.equal(withOwner(rooms, A, ME, ME), rooms)
+  assert.equal(withOwner(rooms, 'x', 'other', ME), rooms)
+})
+
+test('sahiplik: lobideki ROOM_UPDATED eski sahibin rolünü kaldırır', () => {
+  const rooms = [room(A, { myRole: 'OWNER', ownerId: A })]
+  const withId = (r) => ({ ...fromApi(r), ownerId: r.ownerId })
+  assert.equal(applyLobbyEvent(rooms, { type: 'ROOM_UPDATED', payload: api(A, { ownerId: B }) }, withId)[0].myRole, null)
+  assert.equal(applyLobbyEvent(rooms, { type: 'ROOM_UPDATED', payload: api(A, { ownerId: A }) }, withId)[0].myRole, 'OWNER')
 })

@@ -1,5 +1,5 @@
 // Canlı oda olayları (sözleşme: contracts/stomp-messages.md). Saf işlevler: Site.jsx durumu bunlarla günceller.
-//   /user/queue/rooms   kişisel: REMOVED_FROM_ROOM, INVITE_CODE_RENEWED
+//   /user/queue/rooms   kişisel: REMOVED_FROM_ROOM, INVITE_CODE_RENEWED, ROOM_OWNER_CHANGED
 //   /topic/lobby        herkese açık odalar: ROOM_OPENED, ROOM_UPDATED, ROOM_CLOSED, ROOM_COUNTS
 //   /user/queue/points  kişisel: POINTS_AWARDED (odak bloğu puan kazandırdı)
 
@@ -35,10 +35,32 @@ export function withRenewedCode(rooms, event) {
 }
 
 /**
+ * Sahiplik: ROOM_OWNER_CHANGED (kişisel kuyruk) ya da ownerId taşıyan ROOM_UPDATED (oda kanalı).
+ * { roomId, ownerId, roomName } | null.
+ */
+export function ownerChange(event) {
+  const p = event?.type === 'ROOM_OWNER_CHANGED' || event?.type === 'ROOM_UPDATED' ? event.payload : null
+  return p && isId(p.roomId) && isId(p.ownerId)
+    ? { roomId: p.roomId, ownerId: p.ownerId, roomName: typeof p.roomName === 'string' ? p.roomName : '' }
+    : null
+}
+
+/** Odanın sahibi ownerId: rolün yeniden hesaplanır; sahip değilsen davet kodu da gider. Değişen yoksa aynı dizi. */
+export function withOwner(rooms, roomId, ownerId, meId) {
+  const mine = ownerId === meId
+  if (!rooms.some((r) => r.id === roomId && (r.ownerId !== ownerId || (r.myRole === 'OWNER') !== mine))) return rooms
+  return rooms.map((r) => {
+    if (r.id !== roomId) return r
+    const member = r.access === 'invite' && r.myRole ? 'MEMBER' : null
+    return { ...r, ownerId, myRole: mine ? 'OWNER' : member, code: mine ? r.code : undefined }
+  })
+}
+
+/**
  * Lobi olayını oda listesine uygular (yeni dizi; olay listeyi değiştirmiyorsa aynı dizi döner). fromApi: sunucudaki
  * odayı (RoomResponse) sitenin oda biçimine çevirir (roomStore.fromApi); bu dosya node --test ile denenebilsin diye dışarıdan gelir.
  * ROOM_OPENED: yeni açık oda eklenir (zaten varsa dokunulmaz). ROOM_UPDATED: ad, tema, kapasite ve yarış
- * güncellenir; kendi rolün ve kodun kalır. ROOM_CLOSED: oda çıkar. ROOM_COUNTS: yalnızca değişen odaların
+ * güncellenir; kendi rolün ve kodun kalır (sahip değiştiyse eski sahiplik rolü ve kodu gider). ROOM_CLOSED: oda çıkar. ROOM_COUNTS: yalnızca değişen odaların
  * içerideki kişi sayısı.
  */
 export function applyLobbyEvent(rooms, event, fromApi) {
@@ -52,7 +74,11 @@ export function applyLobbyEvent(rooms, event, fromApi) {
     case 'ROOM_UPDATED': {
       // oda güncelleme olayı oda kanalında da bu biçimde gelir; lobide yalnızca kayıtlı odalar güncellenir
       if (!isId(p.id) || !rooms.some((r) => r.id === p.id)) return rooms
-      return rooms.map((r) => (r.id === p.id ? { ...r, ...fromApi(p), code: r.code, myRole: r.myRole, memberCount: r.memberCount } : r))
+      return rooms.map((r) => {
+        if (r.id !== p.id) return r
+        const lost = r.myRole === 'OWNER' && isId(p.ownerId) && isId(r.ownerId) && p.ownerId !== r.ownerId
+        return { ...r, ...fromApi(p), code: lost ? undefined : r.code, myRole: lost ? null : r.myRole, memberCount: r.memberCount }
+      })
     }
     case 'ROOM_CLOSED':
       return isId(p.roomId) && rooms.some((r) => r.id === p.roomId) ? rooms.filter((r) => r.id !== p.roomId) : rooms

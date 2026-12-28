@@ -28,7 +28,7 @@ export default {
   "Aramana uyan ayar yok.": "Keine Einstellung passt zu deiner Suche.",
   "Aramayı temizle": "Suche leeren",
   "Seçtiğin dil hesabına kaydedilir; başka cihazdan girince de bu dil açılır.": "Deine Sprache wird in deinem Konto gespeichert; auch auf anderen Geräten öffnet sich diese Sprache.",
-  "Hesabımın ve kurduğum odaların kalıcı olarak silineceğini anlıyorum.": "Ich verstehe, dass mein Konto und die von mir erstellten Räume endgültig gelöscht werden.",
+  'Hesabımın ve sahibi olduğum odaların kalıcı olarak silineceğini anlıyorum.': 'Ich verstehe, dass mein Konto und die Räume, die mir gehören, endgültig gelöscht werden.',
   "Test bildirimi": "Testbenachrichtigung",
   "Test bildirimi gönder": "Testbenachrichtigung senden",
   "Bildirimin bu cihazda nasıl göründüğünü dene.": "Probiere aus, wie eine Benachrichtigung auf diesem Gerät aussieht.",

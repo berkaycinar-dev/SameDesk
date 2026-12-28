@@ -17,7 +17,7 @@ export default {
   'Kaydedilemedi. Tekrar dene.': 'No se pudo guardar. Vuelve a intentarlo.',
   'Kayıt ol': 'Registrarse',
   Kazanıldı: 'Conseguidas',
-  'Kendi odandan ayrılamazsın; istersen odayı sil.': 'No puedes salir de tu propia sala; en su lugar puedes borrarla.',
+  'Kendi odandan ayrılamazsın; önce sahipliği devret ya da odayı sil.': 'No puedes salir de tu propia sala; transfiere antes la propiedad o bórrala.',
   'Kendi odanı kur': 'Crea tu propia sala',
   'Kendinden kısaca bahset': 'Cuéntanos un poco sobre ti',
   Kilitli: 'Bloqueada',

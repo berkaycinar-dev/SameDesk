@@ -24,6 +24,8 @@ const PATHS = {
   undo: <path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />,
   redo: <path d="m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />,
   reset: <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" />,
+  // oda sahipliğini devretme
+  transfer: <path d="M4 8h15l-4-4M20 16H5l4 4" />,
   hat: <path d="M5 17c0-5.5 2.2-10 7-10s7 4.5 7 10M2 17.5h20M5.4 13.5h13.2" />,
   hatOff: <path d="M5 17c0-5.5 2.2-10 7-10s7 4.5 7 10M2 17.5h20M5.4 13.5h13.2M3 3l18 18" />,
   // görsel yüklenemezse yer tutucu

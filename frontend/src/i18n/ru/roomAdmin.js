@@ -1,5 +1,17 @@
 // Rusça: oda yönetimi (oda ayarları, üye çıkarma, davet, canlı lobi).
 export default {
+  // oda sahipliğini devretme
+  'Sahipliği devret': 'Передать права владельца',
+  'Sahiplik devredilsin mi?': 'Передать права владельца?',
+  '“{{room}}” odasının sahipliği {{name}} kişisine geçer. Ayarlar, kişiler ve odayı silme onda olur; sen odada kalırsın. Sahipliği sana ancak o geri devredebilir.': 'Комната «{{room}}» перейдёт к {{name}}. Настройки, участники и удаление комнаты будут у этого человека; ты останешься в комнате. Вернуть права может только он.',
+  '“{{room}}” odasının sahipliği {{name}} kişisine devredildi.': 'Права на комнату «{{room}}» переданы: {{name}}.',
+  'Sahiplik devredilemedi.': 'Не удалось передать права.',
+  '“{{name}}” odasının sahibi artık sensin.': 'Теперь комната «{{name}}» твоя.',
+  'Bu oda zaten senin.': 'Эта комната уже твоя.',
+  'Bu hesap silinmiş.': 'Этот аккаунт удалён.',
+  'Bu kişi odadan yasaklı.': 'Этому человеку запрещён вход в комнату.',
+  'Bu kişinin oda sınırı dolu; önce odalarından birini silmesi ya da devretmesi gerekir.': 'У этого человека достигнут лимит комнат; сначала нужно удалить или передать одну из них.',
+  'Davetli oda sınırın dolu; bu odada üye olarak kalabilmek için önce birinden ayrıl.': 'Достигнут лимит комнат по приглашению; сначала выйди из одной, чтобы остаться участником этой.',
   'Commit bonusu (GitHub)': 'Бонус за коммиты (GitHub)',
   'Üyeler': 'Участники',
   'Henüz başka üye yok.': 'Других участников пока нет.',

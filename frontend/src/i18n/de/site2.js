@@ -17,8 +17,7 @@ export default {
   'Kaydedilemedi. Tekrar dene.': 'Speichern fehlgeschlagen. Versuch es erneut.',
   'Kayıt ol': 'Registrieren',
   Kazanıldı: 'Verdient',
-  'Kendi odandan ayrılamazsın; istersen odayı sil.':
-    'Deinen eigenen Raum kannst du nicht verlassen; du kannst ihn stattdessen löschen.',
+  'Kendi odandan ayrılamazsın; önce sahipliği devret ya da odayı sil.': 'Deinen eigenen Raum kannst du nicht verlassen; übertrage zuerst den Besitz oder lösche ihn.',
   'Kendi odanı kur': 'Eigenen Raum erstellen',
   'Kendinden kısaca bahset': 'Erzähl ein bisschen über dich',
   Kilitli: 'Gesperrt',

@@ -28,7 +28,7 @@ export default {
   "Aramana uyan ayar yok.": "No setting matches your search.",
   "Aramayı temizle": "Clear search",
   "Seçtiğin dil hesabına kaydedilir; başka cihazdan girince de bu dil açılır.": "Your chosen language is saved to your account; it opens in this language on other devices too.",
-  "Hesabımın ve kurduğum odaların kalıcı olarak silineceğini anlıyorum.": "I understand that my account and the rooms I created will be deleted permanently.",
+  'Hesabımın ve sahibi olduğum odaların kalıcı olarak silineceğini anlıyorum.': 'I understand that my account and the rooms I own will be deleted permanently.',
   "Test bildirimi": "Test notification",
   "Test bildirimi gönder": "Send test notification",
   "Bildirimin bu cihazda nasıl göründüğünü dene.": "See how a notification looks on this device.",

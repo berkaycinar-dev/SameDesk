@@ -103,7 +103,7 @@ const SETTINGS_COPY = {
   get deleteWarn() { return t('Kurduğun odalar silinir, bütün cihazlardan çıkış yapılır. Geçmiş oda kayıtlarında adın yerine anonim bir ad görünür. İstersen önce verilerini indir.') },
   get deletePassword() { return t('Onaylamak için şifreni yaz') },
   get deletePasswordEmpty() { return t('Şifreni yaz.') },
-  get deleteAgree() { return t('Hesabımın ve kurduğum odaların kalıcı olarak silineceğini anlıyorum.') },
+  get deleteAgree() { return t('Hesabımın ve sahibi olduğum odaların kalıcı olarak silineceğini anlıyorum.') },
   get deleteWrong() { return t('Şifre yanlış.') },
   get deleteYes() { return t('Hesabımı kalıcı olarak sil') },
   get deleteBusy() { return t('Siliniyor…') },

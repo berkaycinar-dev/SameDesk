@@ -17,7 +17,7 @@ export default {
   'Kaydedilemedi. Tekrar dene.': 'Couldn’t save. Try again.',
   'Kayıt ol': 'Sign up',
   Kazanıldı: 'Earned',
-  'Kendi odandan ayrılamazsın; istersen odayı sil.': 'You can’t leave your own room; you can delete it instead.',
+  'Kendi odandan ayrılamazsın; önce sahipliği devret ya da odayı sil.': 'You can’t leave your own room; transfer ownership first or delete it.',
   'Kendi odanı kur': 'Create your own room',
   'Kendinden kısaca bahset': 'Tell us a little about yourself',
   Kilitli: 'Locked',

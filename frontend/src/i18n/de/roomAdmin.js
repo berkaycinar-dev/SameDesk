@@ -1,5 +1,17 @@
 // Almanca: oda yönetimi (oda ayarları, üye çıkarma, davet, canlı lobi).
 export default {
+  // oda sahipliğini devretme
+  'Sahipliği devret': 'Besitz übertragen',
+  'Sahiplik devredilsin mi?': 'Besitz übertragen?',
+  '“{{room}}” odasının sahipliği {{name}} kişisine geçer. Ayarlar, kişiler ve odayı silme onda olur; sen odada kalırsın. Sahipliği sana ancak o geri devredebilir.': '„{{room}}“ geht an {{name}}. Einstellungen, Personen und das Löschen des Raums liegen dann bei dieser Person; du bleibst im Raum. Nur sie kann dir den Raum zurückgeben.',
+  '“{{room}}” odasının sahipliği {{name}} kişisine devredildi.': '„{{room}}“ wurde an {{name}} übertragen.',
+  'Sahiplik devredilemedi.': 'Der Besitz konnte nicht übertragen werden.',
+  '“{{name}}” odasının sahibi artık sensin.': '„{{name}}“ gehört jetzt dir.',
+  'Bu oda zaten senin.': 'Dieser Raum gehört dir bereits.',
+  'Bu hesap silinmiş.': 'Dieses Konto wurde gelöscht.',
+  'Bu kişi odadan yasaklı.': 'Diese Person ist für den Raum gesperrt.',
+  'Bu kişinin oda sınırı dolu; önce odalarından birini silmesi ya da devretmesi gerekir.': 'Diese Person hat die Raumgrenze erreicht; sie muss zuerst einen ihrer Räume löschen oder übertragen.',
+  'Davetli oda sınırın dolu; bu odada üye olarak kalabilmek için önce birinden ayrıl.': 'Du hast die Grenze für Einladungsräume erreicht; verlasse zuerst einen, damit du hier Mitglied bleiben kannst.',
   'Commit bonusu (GitHub)': 'Commit-Bonus (GitHub)',
   'Üyeler': 'Mitglieder',
   'Henüz başka üye yok.': 'Noch keine weiteren Mitglieder.',

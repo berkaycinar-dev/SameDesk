@@ -17,8 +17,7 @@ export default {
   'Kaydedilemedi. Tekrar dene.': 'Enregistrement impossible. Réessaie.',
   'Kayıt ol': 'S’inscrire',
   Kazanıldı: 'Obtenus',
-  'Kendi odandan ayrılamazsın; istersen odayı sil.':
-    'Tu ne peux pas quitter ta propre salle ; tu peux la supprimer à la place.',
+  'Kendi odandan ayrılamazsın; önce sahipliği devret ya da odayı sil.': 'Tu ne peux pas quitter ta propre salle ; transfère d’abord la propriété ou supprime-la.',
   'Kendi odanı kur': 'Crée ta propre salle',
   'Kendinden kısaca bahset': 'Parle un peu de toi',
   Kilitli: 'Verrouillée',

@@ -48,6 +48,13 @@ const CONFIRM_COPY = {
     get yes() { return t('Odadan çık') },
     icon: 'logout',
   },
+  // sahip odayı odadaki birine devreder; ask.member: { name }
+  transfer: {
+    get title() { return t('Sahiplik devredilsin mi?') },
+    body: (ask) => t('“{{room}}” odasının sahipliği {{name}} kişisine geçer. Ayarlar, kişiler ve odayı silme onda olur; sen odada kalırsın. Sahipliği sana ancak o geri devredebilir.', { room: ask.room.name, name: ask.member.name }),
+    get yes() { return t('Sahipliği devret') },
+    icon: 'transfer',
+  },
   // sahip odadaki birini çıkarır (geri dönebilir) ya da yasaklar (sahip kaldırana kadar giremez); ask.member: { name }
   kick: {
     get title() { return t('Odadan çıkarılsın mı?') },
@@ -80,7 +87,7 @@ const CONFIRM_COPY = {
 
 /**
  * Oda silme / ayrılma, davet kodu yenileme ya da sayaç çalışırken çıkış onayı. ask: { kind: 'delete' | 'leave' | 'renewCode', room } |
- * { kind: 'exit', room, reason } | { kind: 'kick' | 'ban', room, member: { userId, name } } | { kind: 'block', member } | { kind: 'signout' } | null. onConfirm: Promise döner; hata metniyle reddedilirse pencerede gösterilir.
+ * { kind: 'exit', room, reason } | { kind: 'transfer' | 'kick' | 'ban', room, member: { userId, name } } | { kind: 'block', member } | { kind: 'signout' } | null. onConfirm: Promise döner; hata metniyle reddedilirse pencerede gösterilir.
  * Odak "Vazgeç"te açılır: Enter'a basmak geri dönüşsüz eylemi yapmaz.
  */
 export function RoomConfirmDialog({ ask, onClose, onConfirm }) {

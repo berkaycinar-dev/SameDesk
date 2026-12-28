@@ -1,5 +1,17 @@
 // İngilizce: oda yönetimi (oda ayarları, üye çıkarma, davet, canlı lobi).
 export default {
+  // oda sahipliğini devretme
+  'Sahipliği devret': 'Transfer ownership',
+  'Sahiplik devredilsin mi?': 'Transfer ownership?',
+  '“{{room}}” odasının sahipliği {{name}} kişisine geçer. Ayarlar, kişiler ve odayı silme onda olur; sen odada kalırsın. Sahipliği sana ancak o geri devredebilir.': 'Ownership of “{{room}}” goes to {{name}}. Settings, people and deleting the room are theirs; you stay in the room. Only they can hand it back to you.',
+  '“{{room}}” odasının sahipliği {{name}} kişisine devredildi.': 'Ownership of “{{room}}” was transferred to {{name}}.',
+  'Sahiplik devredilemedi.': 'Ownership could not be transferred.',
+  '“{{name}}” odasının sahibi artık sensin.': 'You now own “{{name}}”.',
+  'Bu oda zaten senin.': 'You already own this room.',
+  'Bu hesap silinmiş.': 'This account has been deleted.',
+  'Bu kişi odadan yasaklı.': 'This person is banned from the room.',
+  'Bu kişinin oda sınırı dolu; önce odalarından birini silmesi ya da devretmesi gerekir.': 'This person has reached the room limit; they need to delete or hand over one of their rooms first.',
+  'Davetli oda sınırın dolu; bu odada üye olarak kalabilmek için önce birinden ayrıl.': 'You have reached the invite room limit; leave one first so you can stay in this room as a member.',
   'Commit bonusu (GitHub)': 'Commit bonus (GitHub)',
   'Üyeler': 'Members',
   'Henüz başka üye yok.': 'No other members yet.',
