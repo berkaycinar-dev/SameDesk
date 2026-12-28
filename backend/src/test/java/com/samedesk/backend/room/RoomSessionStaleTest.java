@@ -10,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.samedesk.backend.account.EmailVerificationGate;
 import com.samedesk.backend.common.error.NotFoundException;
 import com.samedesk.backend.github.GithubInstallationService;
 import com.samedesk.backend.github.GithubLinkRepository;
@@ -47,8 +48,8 @@ class RoomSessionStaleTest {
     private final FocusDays focusDays = mock(FocusDays.class);
     private final RoomSessionService service = new RoomSessionService(rooms, members, sessions, mock(RoomBanRepository.class),
             mock(UserBlockService.class), race, focusDays,
-            mock(GithubLinkRepository.class), mock(GithubInstallationService.class), Clock.fixed(NOW, ZoneOffset.UTC),
-            60, 240);
+            mock(GithubLinkRepository.class), mock(GithubInstallationService.class),
+            mock(EmailVerificationGate.class), Clock.fixed(NOW, ZoneOffset.UTC), 60, 240);
     private final Room room = room();
 
     // ---------- stale session (heartbeats stopped, sweeper has not run: server asleep or restarting) ----------

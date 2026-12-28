@@ -129,8 +129,8 @@ tags:
       **E-mail verification.** Registering mails a link to `<APP_URL>/eposta-dogrula#token=<token>` (24 hours,
       works once); the page posts the token to `POST /auth/email/verify`. `UserResponse.emailVerified` tells the
       state. `POST /users/me/email/verification` mails a new link (older ones stop working; 3 mails per address
-      per hour, then 429). Until the e-mail is verified, creating a room and linking GitHub answer 409
-      `EMAIL_NOT_VERIFIED`; entering and joining rooms work. When the server does not send e-mail (503
+      per hour, then 429). Until the e-mail is verified, creating, joining and entering a room, reporting someone
+      and linking GitHub answer 409 `EMAIL_NOT_VERIFIED`. When the server does not send e-mail (503
       `MAIL_DISABLED` on these endpoints) nothing is blocked. Resetting the password through a mailed link also
       verifies the e-mail.
 
@@ -245,7 +245,7 @@ tags:
       from the responses.
 
       **Who is eligible.** The user must have been inside a room (any room, one visit or several, see `rooms`)
-      for at least 80% of the block (`app.points.min-block-share`), from its start (end minus focus length)
+      for at least 90% of the block (`app.points.min-block-share`), from its start (end minus focus length)
       to its end: joining a few minutes late still counts, walking in at the last minute does not. Otherwise
       the block earns nothing; the timer still counts it in `completedFocusBlocks`. Eligibility sits behind one interface on the server, so the
       later "at the desk" rule can replace it without changing this contract.
@@ -1557,7 +1557,7 @@ paths:
         "404":
           $ref: "#/components/responses/UserNotFound"
         "409":
-          description: "`ALREADY_REPORTED` or `CANNOT_REPORT_SELF`."
+          description: "`ALREADY_REPORTED`, `CANNOT_REPORT_SELF` or `EMAIL_NOT_VERIFIED`."
           content:
             application/problem+json:
               schema:
@@ -1888,7 +1888,8 @@ paths:
             (`code` is JOIN_LIMIT), or the room has the commit bonus and the caller (owner included) has no
             linked GitHub account (`code` is GITHUB_NOT_LINKED; for a private room checked after the invite code)
             or is linked but the GitHub App is not installed on it and `lateCredit` is false (`code` is GITHUB_APP_NOT_INSTALLED),
-            or the owner banned the caller (`code` is BANNED_FROM_ROOM; for a private room checked after the invite code).
+            or the owner banned the caller (`code` is BANNED_FROM_ROOM; for a private room checked after the invite code),
+            or the caller's e-mail is not verified (`code` is EMAIL_NOT_VERIFIED).
           content:
             application/problem+json:
               schema:
@@ -1939,7 +1940,8 @@ paths:
             (`code` is JOIN_LIMIT), or the room has the commit bonus and the caller (owner included) has no
             linked GitHub account (`code` is GITHUB_NOT_LINKED; for a private room checked after the invite code)
             or is linked but the GitHub App is not installed on it and `lateCredit` is false (`code` is GITHUB_APP_NOT_INSTALLED),
-            or the owner banned the caller (`code` is BANNED_FROM_ROOM; for a private room checked after the invite code).
+            or the owner banned the caller (`code` is BANNED_FROM_ROOM; for a private room checked after the invite code),
+            or the caller's e-mail is not verified (`code` is EMAIL_NOT_VERIFIED).
           content:
             application/problem+json:
               schema:
@@ -2276,7 +2278,7 @@ paths:
             GitHub account (`code` is GITHUB_NOT_LINKED) or the GitHub App is not installed on it (`code` is
             GITHUB_APP_NOT_INSTALLED), or the caller entered another room at the same moment (`code` is
             SESSION_CONFLICT; nothing changed, enter again), or the owner banned the caller (`code` is
-            BANNED_FROM_ROOM).
+            BANNED_FROM_ROOM), or the caller's e-mail is not verified (`code` is EMAIL_NOT_VERIFIED).
           content:
             application/problem+json:
               schema:
@@ -4262,7 +4264,7 @@ components:
           nullable: true
           description: |
             Set when a pomodoro focus block just ran out by itself (not skipped), with the preset it ran on.
-            In a race room it earns the pomodoro bonus only if the server counted at least 80% of the
+            In a race room it earns the pomodoro bonus only if the server counted at least 90% of the
             block's focus time in this visit; otherwise it is ignored (no error). A custom length (not one of the
             three ready-made presets) earns no race bonus and is not counted as a pomodoro.
 

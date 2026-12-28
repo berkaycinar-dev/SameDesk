@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.samedesk.backend.account.EmailVerificationGate;
 import com.samedesk.backend.common.error.BusinessRuleException;
 import com.samedesk.backend.common.error.NotFoundException;
 import com.samedesk.backend.github.GithubInstallationService;
@@ -44,11 +45,23 @@ class RoomSessionServiceTest {
     private final FocusDays focusDays = mock(FocusDays.class);
     private final GithubLinkRepository githubLinks = mock(GithubLinkRepository.class);
     private final GithubInstallationService githubInstallations = mock(GithubInstallationService.class);
+    private final EmailVerificationGate verifiedEmail = mock(EmailVerificationGate.class);
     private final RoomSessionService service =
             new RoomSessionService(rooms, members, sessions, bans, blocks, race, focusDays, githubLinks, githubInstallations,
-                    Clock.fixed(NOW, ZoneOffset.UTC), 86_400, 1_440); // stale and focus-cap rules: RoomSessionStaleTest
+                    verifiedEmail, Clock.fixed(NOW, ZoneOffset.UTC), 86_400, 1_440); // stale and focus-cap rules: RoomSessionStaleTest
 
     // ---------- enter ----------
+
+    @Test
+    void enterNeedsAVerifiedEmail() {
+        stubRoom(RoomVisibility.PUBLIC, true);
+        org.mockito.Mockito.doThrow(new BusinessRuleException(EmailVerificationGate.NOT_VERIFIED, "Verify first."))
+                .when(verifiedEmail).requireVerified(ME);
+
+        assertThatThrownBy(() -> service.enter(ME, ROOM)).isInstanceOf(BusinessRuleException.class)
+                .extracting("code").isEqualTo("EMAIL_NOT_VERIFIED");
+        verify(sessions, never()).save(any(RoomSession.class));
+    }
 
     @Test
     void enterOpensNewSessionForMember() {

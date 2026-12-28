@@ -156,6 +156,44 @@ class PasswordServiceTest {
     }
 
     @Test
+    void aNewPasswordRemovesAGoogleAccountWithAnotherAddress() {
+        ada.linkGoogle("intruder-sub", "intruder@gmail.com");
+        changePassword();
+
+        assertThat(ada.isGoogleLinked()).isFalse();
+    }
+
+    @Test
+    void aNewPasswordKeepsTheGoogleAccountWithTheSameAddress() {
+        ada.linkGoogle("own-sub", "Ada@example.com");
+        changePassword();
+
+        assertThat(ada.isGoogleLinked()).isTrue();
+    }
+
+    @Test
+    void theFirstPasswordOfAGoogleAccountKeepsItsLink() {
+        User grace = User.fromGoogle("grace@example.com", "grace", "grace-sub", "grace.other@gmail.com", NOW);
+        org.springframework.test.util.ReflectionTestUtils.setField(grace, "id", UUID.randomUUID());
+        when(users.findById(grace.getId())).thenReturn(Optional.of(grace));
+        when(links.consume("reauth", AccountTokenPurpose.GOOGLE_REAUTH)).thenReturn(Optional.of(new AccountToken(
+                grace.getId(), AccountTokenPurpose.GOOGLE_REAUTH, "h", "grace@example.com", NOW.plusSeconds(60), NOW)));
+        when(encoder.encode("first-password")).thenReturn("hash:first");
+
+        service.change(grace.getId(), null, "reauth", "first-password");
+
+        assertThat(grace.hasPassword()).isTrue();
+        assertThat(grace.isGoogleLinked()).isTrue();
+    }
+
+    private void changePassword() {
+        when(users.findById(ada.getId())).thenReturn(Optional.of(ada));
+        when(encoder.matches("current", "hash:old")).thenReturn(true);
+        when(encoder.encode("next-password")).thenReturn("hash:new");
+        service.change(ada.getId(), "current", "next-password");
+    }
+
+    @Test
     void aTooLongNewPasswordIsRefusedBeforeAnythingElse() {
         assertThatThrownBy(() -> service.reset("raw", "ş".repeat(40)))
                 .isInstanceOf(BusinessRuleException.class).extracting("code").isEqualTo("PASSWORD_TOO_LONG");

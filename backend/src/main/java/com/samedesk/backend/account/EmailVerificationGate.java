@@ -9,9 +9,10 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * What an account with an unverified e-mail may not do yet: create a room and link GitHub (someone who signed up with
- * another person's address cannot run rooms or collect commit points in their name). Entering and joining rooms
- * stays open. Only while e-mail is on and {@code app.account.require-verified-email} is true; with e-mail off
+ * What an account with an unverified e-mail may not do yet: create, join or enter a room, report someone and link
+ * GitHub. Someone who signed up with another person's address cannot act in their name, and throwaway accounts
+ * cannot fill rooms or walk around a ban at no cost. Only while e-mail is on and
+ * {@code app.account.require-verified-email} is true; with e-mail off
  * (MAIL_PROVIDER=none) nobody could verify, so nothing is blocked.
  */
 @Component

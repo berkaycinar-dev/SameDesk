@@ -1,5 +1,6 @@
 package com.samedesk.backend.room;
 
+import com.samedesk.backend.account.EmailVerificationGate;
 import com.samedesk.backend.common.error.BusinessRuleException;
 import com.samedesk.backend.common.error.NotFoundException;
 import com.samedesk.backend.github.GithubInstallationService;
@@ -54,6 +55,7 @@ public class RoomSessionService {
     private final FocusDays focusDays;
     private final GithubLinkRepository githubLinks;
     private final GithubInstallationService githubInstallations;
+    private final EmailVerificationGate verifiedEmail;
     private final Clock clock;
     private final Duration timeout;
     private final Duration maxFocus;
@@ -62,7 +64,8 @@ public class RoomSessionService {
                               RoomSessionRepository sessions, RoomBanRepository bans, UserBlockService blocks,
                               RaceService race, FocusDays focusDays,
                               GithubLinkRepository githubLinks,
-                              GithubInstallationService githubInstallations, Clock clock,
+                              GithubInstallationService githubInstallations, EmailVerificationGate verifiedEmail,
+                              Clock clock,
                               @Value("${app.room-sessions.timeout-seconds:60}") long timeoutSeconds,
                               @Value("${app.room-sessions.max-focus-minutes:240}") long maxFocusMinutes) {
         this.rooms = rooms;
@@ -74,6 +77,7 @@ public class RoomSessionService {
         this.focusDays = focusDays;
         this.githubLinks = githubLinks;
         this.githubInstallations = githubInstallations;
+        this.verifiedEmail = verifiedEmail;
         this.clock = clock;
         this.timeout = Duration.ofSeconds(timeoutSeconds);
         this.maxFocus = Duration.ofMinutes(maxFocusMinutes);
@@ -97,13 +101,15 @@ public class RoomSessionService {
      * person into different rooms race each other, the one-open-session index (V14) refuses the second:
      * 409 SESSION_CONFLICT, the client enters again.
      *
-     * Someone the owner banned is refused (409 BANNED_FROM_ROOM), in a public room too.
+     * Someone the owner banned is refused (409 BANNED_FROM_ROOM), in a public room too. So is an account whose e-mail
+     * is not verified (409 EMAIL_NOT_VERIFIED, EmailVerificationGate): throwaway accounts cannot fill the rooms.
      */
     @Transactional
     public RoomSessionResponse enter(UUID userId, UUID roomId) {
         Room room = rooms.findByIdForUpdate(roomId).orElseThrow(RoomSessionService::roomNotFound);
         requireNotBanned(bans, roomId, userId);
         RoomMember member = room.getVisibility() == RoomVisibility.PRIVATE ? requireMember(room, userId) : null;
+        verifiedEmail.requireVerified(userId);
         if (room.isCommitBonusEnabled()) {
             if (!githubLinks.existsById(userId)) {
                 throw GithubLinkService.notLinked();

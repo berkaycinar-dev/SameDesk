@@ -159,6 +159,12 @@ public class PasswordService {
     }
 
     private void setPassword(User user, String newPassword) {
+        // Someone who knew the old password may have linked their own Google account, which would still sign them in.
+        // One with the account's own address is the owner's; without a password so far there was nothing to know.
+        if (user.hasPassword() && user.isGoogleLinked() && !user.getEmail().equalsIgnoreCase(user.getGoogleEmail())) {
+            user.unlinkGoogle();
+            log.info("google unlinked with the password change user={}", user.getId());
+        }
         user.changePasswordHash(passwordEncoder.encode(newPassword));
         tokens.signOutEverywhere(user.getId());
         links.useUpOpen(user.getId(), AccountTokenPurpose.PASSWORD_RESET);

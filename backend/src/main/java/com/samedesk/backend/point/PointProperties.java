@@ -18,5 +18,5 @@ public record PointProperties(
         @DefaultValue("1") int perFocusMinute,
         @DefaultValue Map<String, Integer> blockBonus,
         @DefaultValue("Europe/Istanbul") String dayZone,
-        @DefaultValue("0.8") double minBlockShare) {
+        @DefaultValue("0.9") double minBlockShare) {
 }

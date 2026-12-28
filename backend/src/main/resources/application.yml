@@ -245,8 +245,8 @@ app:
       "90-15": 25
     # Time zone that decides where "today" starts in GET /points/me.
     day-zone: Europe/Istanbul
-    # A finished block earns points only if the user was at the desk for at least 80% of it.
-    min-block-share: 0.8
+    # A finished block earns points only if the user was at the desk for at least 90% of it.
+    min-block-share: 0.9
     # At the desk (H8) = inside a room with status IDLE or FOCUS; AWAY and BREAK do not count. false = being inside a
     # room is enough (the rule before V24).
     desk-rule: ${POINTS_DESK_RULE:true}
@@ -263,8 +263,8 @@ app:
     # Every 30 stopwatch minutes in the race period earn 10 extra points (30 minutes = 40 points).
     stopwatch-bonus-minutes: 30
     stopwatch-bonus: 10
-    # A finished pomodoro counts only if the server saw at least 80% of its focus time in the room.
-    min-block-share: 0.8
+    # A finished pomodoro counts only if the server saw at least 90% of its focus time in the room.
+    min-block-share: 0.9
     # Public rooms: points are cleared on exit; after a dropped connection they are kept this long.
     reconnect-grace-seconds: 300
     # Days and weeks (Monday) start in this time zone.
