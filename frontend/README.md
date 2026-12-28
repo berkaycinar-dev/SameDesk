@@ -64,7 +64,7 @@ VITE_API_URL=http://localhost:8080
 - Gizli oda üye olmayana listede görünmez. Davet kodu olan, Lobi'deki kod kutusuna yazarak katılır:
   sunucu odayı koddan bulur ve üye yapar (`POST /api/v1/rooms/join-by-code`).
 - Hesap ayarlarında e-posta, şifre değişikliği ve hesap silme prototipte kapalı.
-- Canlı backend `https://samedesk.vercel.app`, `http://localhost:5173` ve `http://localhost:5174`
+- Canlı backend `https://samedesk.app`, geçiş süresince `https://samedesk.vercel.app`, `http://localhost:5173` ve `http://localhost:5174`
   adreslerine izin verir (CORS). Yani değişikliklerini pushlamadan `npm run dev` ile yerelde açıp canlı
   backend'le deneyebilirsin. Siteyi `127.0.0.1` ile değil `localhost` ile aç. Vercel önizleme
   adreslerinden gelen istekler reddedilir.
