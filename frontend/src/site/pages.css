@@ -8492,3 +8492,59 @@ p.room-settings__empty {
     display: flex;
   }
 }
+
+/* Özel süre: çipin altında iki dakika kutusu ve Uygula; dar panelde sarar */
+.timer-card__presets button[aria-expanded][aria-pressed='true'] {
+  cursor: pointer;
+}
+
+.custom-preset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.custom-preset__field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+
+.custom-preset input {
+  width: 68px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--line-field);
+  border-radius: var(--radius-control-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.custom-preset input[aria-invalid] {
+  border-color: var(--danger);
+}
+
+.custom-preset__unit {
+  color: var(--text-2);
+  font-size: var(--text-label);
+}
+
+.custom-preset__error {
+  flex-basis: 100%;
+  text-align: center;
+}
+
+p.timer-card__race {
+  margin: 0;
+  text-align: center;
+  color: var(--text-2);
+  font-size: var(--text-label);
+}

@@ -22,6 +22,7 @@ import { KEYS_COPY } from './shortcuts'
 import { useSingleKeysPref } from './useShortcut'
 import { ModeChoice } from './SiteChrome'
 import { PRESETS, formatMinutes } from './usePomodoro'
+import CustomPresetForm from './CustomPresetForm'
 import { weekOf } from './weekStats'
 import { t } from '../i18n/index.js'
 import { LanguageOptions } from './LanguagePicker'
@@ -233,6 +234,8 @@ export default function SettingsPage({ start = null, user, onUserChange, onLogou
   const timeMode = useTimeMode()
   // pomodoro süresi yalnızca sayaç baştayken değişir (usePomodoro.setPreset)
   const presetLocked = !timer.fresh
+  const customPreset = timer.presetInfo.custom ? timer.presetInfo : null
+  const [customOpen, setCustomOpen] = useState(false)
   const notify = useNotifyPref()
   const [autoAway, setAutoAway] = useAutoAwayPref()
   const notifyHint =
@@ -271,8 +274,20 @@ export default function SettingsPage({ start = null, user, onUserChange, onLogou
                         {p.label}
                       </button>
                     ))}
+                    <button type="button" aria-pressed={!!customPreset} aria-expanded={customOpen && !presetLocked} disabled={presetLocked && !customPreset} onClick={() => setCustomOpen((v) => !v)}>
+                      {customPreset ? customPreset.label : t('Özel')}
+                    </button>
                   </div>
                 </Row>
+                {customOpen && !presetLocked && (
+                  <CustomPresetForm
+                    current={timer.presetInfo}
+                    onApply={(id) => {
+                      timer.setPreset(id)
+                      setCustomOpen(false)
+                    }}
+                  />
+                )}
                 <Row label={SETTINGS_COPY.autoAway} hint={SETTINGS_COPY.autoAwayHint(AUTO_AWAY_MS / 60_000)} toggle>
                   <Switch on={autoAway} onChange={setAutoAway} label={SETTINGS_COPY.autoAwayGroup} />
                 </Row>

@@ -395,4 +395,6 @@ export default {
   '{{mode}}: {{state}}, {{clock}}. {{room}} odasına dön': '{{mode}}: {{state}}, {{clock}}. Вернуться в {{room}}',
   '{{label}} sesi duraklatıldı. Başlatmak için dokun': 'Звук «{{label}}» на паузе. Нажми, чтобы запустить',
   'Başlatmak için dokun': 'Нажми, чтобы запустить',
+  'Özel sürede yarış bonusu yok; dakikalar sayılır.': 'Для своей длительности бонуса в гонке нет; минуты считаются.',
+  'Odak {{focusMin}}-{{focusMax}}, mola {{breakMin}}-{{breakMax}} dk olmalı.': 'Фокус {{focusMin}}-{{focusMax}} мин, перерыв {{breakMin}}-{{breakMax}} мин.',
 }

@@ -3,6 +3,7 @@ import { PRESETS, formatClock, formatMinutes } from './usePomodoro'
 import useShortcut from './useShortcut'
 import useSpaceToggle from './useSpaceToggle'
 import { SharedTimerLine } from './RoomFormParts'
+import CustomPresetForm from './CustomPresetForm'
 import { t, tJsx } from '../i18n/index.js'
 
 const R = 104
@@ -20,6 +21,9 @@ const TIMER_COPY = {
   // grup adı birimi de söyler; görünürde birim grubun yanında bir kez yazar ("dk")
   get presets() { return t('Süre, dakika: odak / mola') },
   get unit() { return t('dk') },
+  get custom() { return t('Özel') },
+  // yarış odasında özel süre seçiliyken (ya da seçilirken)
+  get noBonus() { return t('Özel sürede yarış bonusu yok; dakikalar sayılır.') },
   // ön ayar düğmesinin ipucu: "25 dk odak · 5 dk mola · Kısayol: 1"
   presetKey: (focus, rest, n) => t('{{focus}} dk odak · {{rest}} dk mola · Kısayol: {{n}}', { focus, rest, n }),
   get ok() { return t('Tamam') },
@@ -69,7 +73,7 @@ const RunIcon = ({ running }) => (
 // Sessiz satır sayacın durumunu izler: odak hiç başlamamışken yalnızca süreler (Sıfırla ve Atla'nın
 // yapacağı iş yok), seans başlayınca süreler kilitlenir ve yerlerini Sıfırla ile Atla alır. Aynı anda
 // ikisi görünmez; 1 / 2 / 3 kısayolu seans sürerken kilit notunu gösterir.
-export default function TimerCard({ timer, title = t('Sayaç'), note, compact = false, showStats = true, hints = false, readOnly = false, shared = null, children }) {
+export default function TimerCard({ timer, title = t('Sayaç'), note, compact = false, showStats = true, hints = false, readOnly = false, shared = null, race = false, children }) {
   const isFocus = timer.phase === 'focus'
   // odak bloku süresi dolarak bitti (completed arttı): halka bir kez "done" nabzı atar, animasyon
   // bitince koşmaya döner. İlk çizimde değil, yalnızca artışta.
@@ -101,6 +105,14 @@ export default function TimerCard({ timer, title = t('Sayaç'), note, compact = 
     if (timer.preset === p.id) return
     if (locked) return showLock()
     timer.setPreset(p.id)
+  }
+  // özel süre kutuları "Özel" çipiyle açılır; sayaç başlayınca kapanır
+  const custom = timer.presetInfo.custom ? timer.presetInfo : null
+  const [editing, setEditing] = useState(false)
+  if (editing && !choosing) setEditing(false)
+  const pickCustom = (id) => {
+    timer.setPreset(id)
+    setEditing(false)
   }
   // 1 / 2 / 3: ön ayarlar (tıklamayla aynı: seans sürerken kilit notu çıkar). Ön ayarlar yalnızca tam
   // kartta görünür; kısayol da yalnızca orada.
@@ -181,7 +193,7 @@ export default function TimerCard({ timer, title = t('Sayaç'), note, compact = 
                 className="segmented timer-card__presets"
                 role="group"
                 aria-label={TIMER_COPY.presets}
-                style={{ '--n': PRESETS.length, '--i': Math.max(0, PRESETS.findIndex((p) => p.id === timer.preset)) }}
+                style={{ '--n': PRESETS.length + 1, '--i': custom ? PRESETS.length : Math.max(0, PRESETS.findIndex((p) => p.id === timer.preset)) }}
               >
                 {PRESETS.map((p, i) => (
                   <button
@@ -195,6 +207,9 @@ export default function TimerCard({ timer, title = t('Sayaç'), note, compact = 
                     {p.label}
                   </button>
                 ))}
+                <button type="button" aria-pressed={!!custom} aria-expanded={editing} onClick={() => setEditing((v) => !v)}>
+                  {custom ? custom.label : TIMER_COPY.custom}
+                </button>
                 {/* seçili çipin altındaki çizgi: çipler arasında kayar */}
                 <span className="timer-card__slide" aria-hidden="true" />
               </span>
@@ -214,6 +229,8 @@ export default function TimerCard({ timer, title = t('Sayaç'), note, compact = 
           )}
         </div>
       )}
+      {!compact && !readOnly && choosing && editing && <CustomPresetForm current={timer.presetInfo} onApply={pickCustom} />}
+      {!compact && race && (custom || editing) && <p className="timer-card__race">{TIMER_COPY.noBonus}</p>}
       {!compact && !readOnly && !choosing && (
         <p id={skipNoteId} className={hints ? 'timer-card__note' : 'sr-only'}>
           {skipNote}

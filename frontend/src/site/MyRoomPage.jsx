@@ -971,7 +971,7 @@ function RoomView({ room, meId, username, avatar, timer, stopwatch, timerMode, o
   // (not "Oda sahibi" der). Liste gelene kadar odada sayılır, "odada değil" notu yanıp sönmesin.
   const ownerOcc = room.ownerId == null ? null : occupants.find((o) => o.id === `user-${room.ownerId}`)
   const sharedOwner = timer.shared && timer.readOnly ? { name: ownerOcc?.name ?? null, here: ownerOcc ? ownerOcc.joinedAt != null : !loaded } : null
-  const timerCard = <TimerArea mode={timerMode} timer={timer} stopwatch={stopwatch} compact={focusMode} hints={hints} owner={sharedOwner} />
+  const timerCard = <TimerArea mode={timerMode} timer={timer} stopwatch={stopwatch} compact={focusMode} hints={hints} owner={sharedOwner} race={!!room.race} />
 
   // Panel tek sütunda: oda (levha, bilgi, ⋯ menüsü), sen (durum çipi ve üzerinde çalıştığın), masanın üç
   // sekmesi (Sayaç, Kişiler, yarış varsa Yarış) ve en altta odak modu, kısayollar ve Odadan çık.

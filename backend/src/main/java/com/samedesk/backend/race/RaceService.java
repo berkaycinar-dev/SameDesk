@@ -83,7 +83,8 @@ public class RaceService {
     /**
      * Credits a pomodoro the client says just ran out by itself, if the server counted enough pomodoro
      * focus time in this visit for it (see {@link RaceRules#requiredBlockSeconds}); the next one then needs
-     * its own time. Call after the session's focus time was taken.
+     * its own time. A custom length uses up that time the same way but earns no bonus and is not counted as a
+     * pomodoro: only its minutes score. Call after the session's focus time was taken.
      *
      * @return true when it was credited
      */
@@ -97,6 +98,9 @@ public class RaceService {
             return false;
         }
         session.pomodoroCredited();
+        if (p.custom()) {
+            return false;
+        }
         LocalDate period = rules.periodStart(RacePeriod.of(room.getVisibility()), now);
         scores.add(room.getId(), session.getUserId(), period, 0, 0, 1, rules.pomodoroBonus(p.id()), clock.instant());
         return true;

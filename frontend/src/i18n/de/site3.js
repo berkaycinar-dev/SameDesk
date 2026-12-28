@@ -351,4 +351,6 @@ export default {
   '{{mode}}: {{state}}, {{clock}}. {{room}} odasına dön': '{{mode}}: {{state}}, {{clock}}. Zurück zu {{room}}',
   '{{label}} sesi duraklatıldı. Başlatmak için dokun': '{{label}} ist pausiert. Zum Starten tippen',
   'Başlatmak için dokun': 'Zum Starten tippen',
+  'Özel sürede yarış bonusu yok; dakikalar sayılır.': 'Kein Wettkampfbonus bei eigener Dauer; die Minuten zählen.',
+  'Odak {{focusMin}}-{{focusMax}}, mola {{breakMin}}-{{breakMax}} dk olmalı.': 'Fokus {{focusMin}}-{{focusMax}}, Pause {{breakMin}}-{{breakMax}} Min.',
 }

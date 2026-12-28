@@ -178,8 +178,10 @@ tags:
 
       **State.** `status` is `IDLE`, `RUNNING` or `PAUSED`. `phase` is `FOCUS` or `BREAK`. `IDLE` always means
       a fresh `FOCUS` block is ready. `remainingSeconds` is the time left now. `endsAt` is set only while
-      `RUNNING`. `serverTime` lets a client correct clock drift. Presets: `25-5`, `50-10`, `90-15`
-      (focus minutes - break minutes).
+      `RUNNING`. `serverTime` lets a client correct clock drift. Ready-made presets: `25-5`, `50-10`, `90-15`
+      (focus minutes - break minutes). `SET_PRESET` also takes a custom `focus-break` length: focus 5-180, break 1-60
+      minutes, without leading zeros (`45-15`). A custom length follows the same rules; it only earns no
+      completion bonus.
 
       **Phases follow each other.** While the user is around, a finished `FOCUS` starts the `BREAK` and a
       finished `BREAK` starts the next `FOCUS`, counted from the exact end time (no drift). If the next phase
@@ -221,7 +223,8 @@ tags:
       next read) or a request is retried.
 
       **How many.** `basePoints` = focus minutes x 1. `bonusPoints` depends on the preset: `25-5` gives 0,
-      `50-10` gives 10, `90-15` gives 25. So one block earns 25, 60 or 115 points. The numbers are server
+      `50-10` gives 10, `90-15` gives 25. So one block earns 25, 60 or 115 points. A custom length (any other
+      `focus-break`) has no bonus: only its focus minutes count. The numbers are server
       settings (`app.points`), not part of the contract; clients read `points`, `basePoints` and `bonusPoints`
       from the responses.
 
@@ -2299,6 +2302,7 @@ paths:
         **Points.** 1 point for every whole minute of focus in the room. A pomodoro that runs out by itself
         (reported with `completedPreset`) adds 10 (25-5), 25 (50-10) or 50 (90-15). Every 30 minutes of
         stopwatch focus in the period add 10. So 25 minutes = 35, 50 = 75, 90 = 140, stopwatch 30 = 40.
+        A custom pomodoro length adds no bonus (only the minute points).
         In a commit-bonus room every counted GitHub commit adds 5 (rules: `integrations` tag).
 
         **Periods.** Public room: daily, among the people inside now; exiting the room clears your
@@ -4000,12 +4004,14 @@ components:
           description: The timer in use while `FOCUS` (race bonus). Default POMODORO. Ignored for the other statuses.
         completedPreset:
           type: string
-          enum: ["25-5", "50-10", "90-15"]
+          pattern: "^([5-9]|[1-9][0-9]|1[0-7][0-9]|180)-([1-9]|[1-5][0-9]|60)$"
+          example: "25-5"
           nullable: true
           description: |
             Set when a pomodoro focus block just ran out by itself (not skipped), with the preset it ran on.
             In a race room it earns the pomodoro bonus only if the server counted at least 80% of the
-            block's focus time in this visit; otherwise it is ignored (no error).
+            block's focus time in this visit; otherwise it is ignored (no error). A custom length (not one of the
+            three ready-made presets) earns no race bonus and is not counted as a pomodoro.
 
     FocusMode:
       type: string
@@ -4125,7 +4131,8 @@ components:
       properties:
         preset:
           type: string
-          enum: ["25-5", "50-10", "90-15"]
+          pattern: "^([5-9]|[1-9][0-9]|1[0-7][0-9]|180)-([1-9]|[1-5][0-9]|60)$"
+          example: "25-5"
         phase:
           $ref: "#/components/schemas/TimerPhase"
         status:
@@ -4213,8 +4220,11 @@ components:
           $ref: "#/components/schemas/TimerCommandType"
         preset:
           type: string
-          enum: ["25-5", "50-10", "90-15"]
-          description: Needed only for SET_PRESET.
+          pattern: "^([5-9]|[1-9][0-9]|1[0-7][0-9]|180)-([1-9]|[1-5][0-9]|60)$"
+          example: "25-5"
+          description: |
+            Needed only for SET_PRESET. `focus-break` minutes: the ready-made `25-5`, `50-10`, `90-15` or a custom
+            length (focus 5-180, break 1-60, no leading zeros). Anything else is 409 `INVALID_PRESET`.
         mode:
           $ref: "#/components/schemas/TimerMode"
 
@@ -4267,7 +4277,8 @@ components:
           description: Length of the focus block.
         preset:
           type: string
-          enum: ["25-5", "50-10", "90-15"]
+          pattern: "^([5-9]|[1-9][0-9]|1[0-7][0-9]|180)-([1-9]|[1-5][0-9]|60)$"
+          example: "25-5"
         earnedAt:
           type: string
           format: date-time

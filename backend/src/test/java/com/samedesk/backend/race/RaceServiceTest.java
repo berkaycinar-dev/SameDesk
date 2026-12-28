@@ -146,6 +146,19 @@ class RaceServiceTest {
         verify(scores).add(ROOM, ME, MONDAY, 0, 0, 1, 10, NOW);
     }
 
+    @Test
+    void aCustomPomodoroEarnsNoBonusAndUsesUpItsFocusTime() {
+        Room room = room(RoomVisibility.PUBLIC, true);
+        RoomSession session = focusedFor(45 * 60);
+
+        assertThat(service.creditPomodoro(room, session, "45-15", NOW)).isFalse();
+        // The same minutes cannot then pay for a ready-made bonus.
+        assertThat(service.creditPomodoro(room, session, "25-5", NOW)).isFalse();
+
+        assertThat(session.getPomodoroSeconds()).isZero();
+        verify(scores, never()).add(any(), any(), any(), anyLong(), anyLong(), anyInt(), anyInt(), any());
+    }
+
     // ---------- clearing ----------
 
     @Test

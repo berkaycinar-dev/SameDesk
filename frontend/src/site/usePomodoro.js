@@ -3,15 +3,12 @@ import { chime } from './ambient'
 import { notifyPhase } from './notify'
 import { pausePomodoroAt, siteLeftAt } from './siteAlive'
 import { pomodoroFromServer, samePomodoro } from './serverTimer'
+import { PRESETS, findPreset, presetOf } from './presets'
 import { t, tk } from '../i18n/index.js'
 
 // Pomodoro sayacı. Bitiş zamanı (endAt) tutulur; sekme arka planda kalsa da süre kaymaz.
 // Durum localStorage'a yazılır: yenileme, sekmenin bellekten atılması ya da başka sekme sayacı silmez.
-export const PRESETS = [
-  { id: '25-5', label: '25 / 5', focus: 25, break: 5 },
-  { id: '50-10', label: '50 / 10', focus: 50, break: 10 },
-  { id: '90-15', label: '90 / 15', focus: 90, break: 15 },
-]
+export { PRESETS }
 
 const STATS_KEY = 'samedesk.focus-stats'
 // Gün gün odak geçmişi (Sayfam'daki haftalık grafik): { 'YYYY-MM-DD': { minutes, pomodoros } }.
@@ -36,7 +33,6 @@ export const localDay = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const today = () => localDay()
 const dayOf = (ms) => localDay(new Date(ms))
-const presetOf = (id) => PRESETS.find((x) => x.id === id) ?? PRESETS[0]
 const phaseSecs = (p, phase) => (phase === 'focus' ? p.focus : p.break) * 60
 const emptyStats = () => ({ day: today(), pomodoros: 0, minutes: 0 })
 const leftOf = (tm, now = Date.now()) => (tm.running ? Math.max(0, Math.ceil((tm.endAt - now) / 1000)) : tm.remaining)
@@ -91,7 +87,7 @@ function parseTimer(raw) {
   try {
     const s = JSON.parse(raw ?? 'null')
     if (!s || s.v !== TIMER_VERSION) return null
-    const p = PRESETS.find((x) => x.id === s.preset)
+    const p = findPreset(s.preset)
     if (!p || (s.phase !== 'focus' && s.phase !== 'break') || typeof s.running !== 'boolean') return null
     const total = phaseSecs(p, s.phase)
     if (s.running) {

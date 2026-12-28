@@ -198,6 +198,10 @@ Sahip davetli odanın davet kodunu yeniledi (`POST /api/v1/rooms/{roomId}/invite
 }
 ```
 
+## Sayaç süresi (`preset`)
+
+Bütün sayaç olaylarında `preset` `"odak-mola"` dakikasıdır: hazır `25-5`, `50-10`, `90-15` ya da kişinin girdiği özel süre (odak 5-180, mola 1-60, ör. `45-15`). İstemci listede olmayan bir değeri ayrıştırarak kullanır.
+
 ## Lobi
 
 Giriş yapmış her kullanıcı `/topic/lobby` adresine abone olur (oda üyeliği gerekmez; token süresi ve iptali diğer kanallar gibi teslim anında da kontrol edilir). Kanalda yalnızca **herkese açık** odalar bulunur; davetli odalar, davet kodu ve üyelik bilgisi hiçbir zaman gitmez. Zarf oda olaylarıyla aynıdır ama `roomId` yoktur: `schemaVersion`, `eventId`, `type`, `occurredAt`, `payload`.
