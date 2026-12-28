@@ -10,6 +10,7 @@ import com.samedesk.backend.google.FakeGoogle;
 import com.samedesk.backend.google.GoogleIdTokenVerifier;
 import com.samedesk.backend.google.GoogleOidcClient;
 import java.time.Clock;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -26,7 +27,7 @@ import org.testcontainers.junit.jupiter.EnabledIfDockerAvailable;
 
 /**
  * Sign in with Google end to end against a stand-in Google ({@link FakeGoogle}: its own signing key, PKCE checked):
- * sign-up, sign-in, one-time state, no silent merge with an existing address, linking only by the signed-in owner,
+ * sign-up, sign-in, one-time state, linking an existing address by itself only when safe (else by the signed-in owner),
  * and the password flows of an account without a password (Google re-authentication instead).
  */
 @EnabledIfDockerAvailable
@@ -200,18 +201,96 @@ class GoogleSignInIntegrationTest extends PostgresIntegrationTest {
                 .getContentAsString()).contains("GOOGLE_SIGNIN_FAILED");
     }
 
-    @Test
-    void anExistingAddressIsNeverMergedSilently() throws Exception {
-        AccountApi api = new AccountApi(mvc);
-        AccountApi.Account ada = api.register();
-        String sub = fresh("g");
+    /** A password account moved to this address, verified or not. */
+    private AccountApi.Account accountAt(AccountApi api, String email, boolean verified) throws Exception {
+        AccountApi.Account account = api.register();
+        jdbc.update("update users set email = ?, email_verified_at = " + (verified ? "now()" : "null")
+                + " where id = ?::uuid", email, account.id());
+        return account;
+    }
 
-        MockHttpServletResponse res = googleLogin(api, sub, ada.email().toUpperCase());
-        assertThat(res.getStatus()).isEqualTo(409);
-        assertThat(res.getContentAsString()).contains("GOOGLE_EMAIL_IN_USE");
-        assertThat(res.getContentAsString()).doesNotContain("accessToken");
-        assertThat(jdbc.queryForObject("select google_sub from users where id = ?::uuid", String.class, ada.id())).isNull();
+    private Map<String, Object> row(String id) {
+        return jdbc.queryForMap("select * from users where id = ?::uuid", id);
+    }
+
+    private int sessions(String id) {
+        return jdbc.queryForObject("select count(*) from auth_sessions where user_id = ?::uuid", Integer.class, id);
+    }
+
+    private static MockHttpServletResponse passwordLogin(AccountApi api, String email) throws Exception {
+        return api.send(post("/api/v1/auth/login"), null,
+                "{\"email\":\"" + email + "\",\"password\":\"" + AccountApi.PASSWORD + "\"}");
+    }
+
+    @Test
+    void aVerifiedGmailAccountIsLinkedAndSignedInByItself() throws Exception {
+        AccountApi api = new AccountApi(mvc);
+        String email = fresh("auto") + "@gmail.com";
+        AccountApi.Account ada = accountAt(api, email, true);
+        String sub = fresh("g");
+        Map<String, Object> before = row(ada.id());
+        int sessionsBefore = sessions(ada.id());
+
+        MockHttpServletResponse res = googleLogin(api, sub, email.toUpperCase(Locale.ROOT));
+        assertThat(res.getStatus()).as(res.getContentAsString()).isEqualTo(200);
+        assertThat(AccountApi.field(res, "id")).isEqualTo(ada.id());
+        assertThat(res.getContentAsString()).contains("\"googleLinked\":true", "\"hasPassword\":true");
+        assertThat(api.send(get("/api/v1/auth/me"), AccountApi.field(res, "accessToken"), null).getStatus())
+                .isEqualTo(200);
+        // only the link changed; the earlier session still works
+        Map<String, Object> after = row(ada.id());
+        assertThat(after).containsEntry("google_sub", sub).containsEntry("google_email", email);
+        before.remove("google_sub");
+        before.remove("google_email");
+        after.remove("google_sub");
+        after.remove("google_email");
+        before.remove("updated_at");
+        after.remove("updated_at");
+        assertThat(after).isEqualTo(before);
+        assertThat(sessions(ada.id())).isEqualTo(sessionsBefore + 1);
+        assertThat(api.send(get("/api/v1/auth/me"), ada.accessToken(), null).getStatus()).isEqualTo(200);
+
+        // the second time the sub finds it, and the password still works
+        MockHttpServletResponse again = googleLogin(api, sub, email);
+        assertThat(AccountApi.field(again, "id")).isEqualTo(ada.id());
+        assertThat(passwordLogin(api, email).getStatus()).isEqualTo(200);
+    }
+
+    private void assertNotLinked(AccountApi api, String id, String email) throws Exception {
+        String sub = fresh("g");
+        Map<String, Object> before = row(id);
+        int sessionsBefore = sessions(id);
+
+        MockHttpServletResponse res = googleLogin(api, sub, email.toUpperCase(Locale.ROOT));
+        assertThat(res.getStatus()).as(email).isEqualTo(409);
+        assertThat(res.getContentAsString()).contains("GOOGLE_EMAIL_IN_USE").doesNotContain("accessToken");
+        assertThat(row(id)).isEqualTo(before);
+        assertThat(sessions(id)).isEqualTo(sessionsBefore);
         assertThat(jdbc.queryForObject("select count(*) from users where google_sub = ?", Integer.class, sub)).isZero();
+    }
+
+    @Test
+    void anExistingAddressIsNotLinkedUnlessItIsSafe() throws Exception {
+        AccountApi api = new AccountApi(mvc);
+
+        String unverified = fresh("unv") + "@gmail.com";
+        assertNotLinked(api, accountAt(api, unverified, false).id(), unverified);
+
+        for (String domain : new String[] {"@example.test", "@gmail.com.evil.com", "@googlemail.com"}) {
+            String email = fresh("dom") + domain;
+            assertNotLinked(api, accountAt(api, email, true).id(), email);
+        }
+
+        String linked = fresh("two") + "@gmail.com";
+        AccountApi.Account two = accountAt(api, linked, true);
+        jdbc.update("update users set google_sub = ?, google_email = ? where id = ?::uuid", fresh("g"), linked, two.id());
+        assertNotLinked(api, two.id(), linked);
+
+        // a real deletion replaces the address; this is the row caught with its address still on it
+        String gone = fresh("gone") + "@gmail.com";
+        AccountApi.Account deleted = accountAt(api, gone, true);
+        jdbc.update("update users set deleted_at = now() where id = ?::uuid", deleted.id());
+        assertNotLinked(api, deleted.id(), gone);
     }
 
     @Test

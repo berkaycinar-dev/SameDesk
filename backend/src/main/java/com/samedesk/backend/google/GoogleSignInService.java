@@ -39,12 +39,13 @@ import org.springframework.web.util.UriUtils;
  *   <li>The state is used up (once, 10 minutes, the same purpose and user), the code swapped for the id_token
  *       with the verifier, the id_token checked ({@link GoogleIdTokenVerifier}, nonce included).</li>
  * </ol>
- * Accounts: a sign-in finds the account only by the linked Google id (sub). There is no silent merge by e-mail:
- * when another account already has the address, the answer is 409 GOOGLE_EMAIL_IN_USE (sign in with the password
- * and link Google in the settings), because e-mail addresses of existing accounts are not proven here. A Google
- * account is linked to an existing account only by its signed-in owner's explicit request (LINK; with the password
- * when the account has one). A new account has no password; it proves itself with Google (REAUTH) where others give
- * their password, and may set a password later.
+ * Accounts: a sign-in finds the account by the linked Google id (sub). When none is linked and another account has
+ * the address, that account is linked and signed in only if it is safe: its e-mail is verified here, the address is
+ * {@code @gmail.com} (Google is the authority for it), the account is not deleted and has no other Google account.
+ * Otherwise the answer is 409 GOOGLE_EMAIL_IN_USE and nothing changes (sign in with the password and link Google in
+ * the settings). Apart from that, a Google account is linked to an existing account only by its signed-in owner's
+ * explicit request (LINK; with the password when the account has one). A new account has no password; it proves
+ * itself with Google (REAUTH) where others give their password, and may set a password later.
  * Sessions and tokens are the usual ones (AuthService); network calls to Google never hold a database transaction.
  */
 @Service
@@ -122,15 +123,16 @@ public class GoogleSignInService {
     }
 
     /**
-     * Finishes a signed-out sign-in: the account linked to this Google account signs in; with none, a new account
-     * is opened (no password, address verified) unless the address belongs to another account (409
-     * GOOGLE_EMAIL_IN_USE, nothing is linked). A new device session and token pair as with a password sign-in.
+     * Finishes a signed-out sign-in: the account linked to this Google account signs in; with none, the account that
+     * has the address is linked and signed in when {@link #autoLink} allows it (else 409 GOOGLE_EMAIL_IN_USE, nothing
+     * is linked); with no such account, a new one is opened (no password, address verified). A new device session and
+     * token pair as with a password sign-in.
      */
     public AuthResponse login(String code, String state) {
         GoogleAuthRequests.Pending pending = take(state, GooglePurpose.LOGIN, null);
         GoogleIdentity identity = identify(code, pending);
-        // A parallel sign-up can win the insert (same Google account, or a user name this one also picked). Each
-        // retry reads everything again: the winner's account is found, or the next free user name is chosen.
+        // A parallel request can win the insert or the link (same Google account, or a user name this one also
+        // picked). Each retry reads everything again: the winner's account is found, or the next free name is chosen.
         for (int attempt = 1; ; attempt++) {
             try {
                 return tx.execute(s -> {
@@ -146,9 +148,9 @@ public class GoogleSignInService {
                         log.info("google sign-in user={}", existing.getId());
                         return auth.tokensFor(existing);
                     }
-                    if (users.existsByEmail(identity.email())) {
-                        throw GoogleErrors.conflict(GoogleErrors.EMAIL_IN_USE,
-                                "An account with this e-mail exists. Sign in with its password, then link Google.");
+                    UUID ownerId = users.findIdByEmail(identity.email()).orElse(null);
+                    if (ownerId != null) {
+                        return auth.tokensFor(autoLink(ownerId, identity));
                     }
                     User created = users.saveAndFlush(User.fromGoogle(identity.email(),
                             freeUsername(identity.email()), identity.sub(), identity.email(), clock.instant()));
@@ -159,9 +161,43 @@ public class GoogleSignInService {
                 if (attempt >= LOGIN_ATTEMPTS) {
                     throw GoogleErrors.failed();
                 }
-                log.info("google sign-up lost an insert race, retrying attempt={}", attempt);
+                log.info("google sign-in lost a write race, retrying attempt={}", attempt);
             }
         }
+    }
+
+    /**
+     * Links the Google account to the account that has its address, inside the caller's transaction. The row is
+     * locked first and read only then, so a parallel e-mail change, deletion or link is seen. 409
+     * GOOGLE_EMAIL_IN_USE, with nothing changed, unless all hold: the account's e-mail is still this address and
+     * verified, the address is {@code @gmail.com}, the account is not deleted and has no other Google account.
+     * Password, other sessions and data stay as they are.
+     */
+    private User autoLink(UUID ownerId, GoogleIdentity identity) {
+        users.lockById(ownerId);
+        User owner = users.findById(ownerId).orElse(null);
+        boolean safe = owner != null
+                && owner.getDeletedAt() == null
+                && identity.email().equals(owner.getEmail())
+                && owner.isEmailVerified()
+                && isGmail(identity.email())
+                && (!owner.isGoogleLinked() || identity.sub().equals(owner.getGoogleSub()));
+        if (!safe) {
+            throw GoogleErrors.conflict(GoogleErrors.EMAIL_IN_USE,
+                    "An account with this e-mail exists. Sign in with its password, then link Google.");
+        }
+        // already linked to this very Google account: a parallel sign-in did it while we waited for the lock
+        if (!owner.isGoogleLinked()) {
+            owner.linkGoogle(identity.sub(), identity.email());
+            users.flush();
+            log.info("google auto-linked user={}", owner.getId());
+        }
+        return owner;
+    }
+
+    /** The whole domain is gmail.com; look-alikes (gmail.com.evil.com) and googlemail.com do not count. */
+    private static boolean isGmail(String email) {
+        return "gmail.com".equals(email.substring(email.lastIndexOf('@') + 1).toLowerCase(Locale.ROOT));
     }
 
     /** Finishes a LINK of the signed-in user. 409 GOOGLE_ACCOUNT_IN_USE when another account has this Google account. */

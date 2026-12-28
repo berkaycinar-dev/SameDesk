@@ -474,9 +474,11 @@ paths:
         Uses the state up, swaps the code for Google's id_token (with the PKCE verifier) and checks it (signature,
         issuer, audience, expiry, nonce, verified e-mail). The account linked to this Google account signs in; with
         none, a new account is opened: no password, e-mail verified, a free user name made from the address
-        (changeable). Accounts are found only by the linked Google account, never merged by e-mail: when another
-        account has the address, 409 GOOGLE_EMAIL_IN_USE and nothing changes (sign in with the password, then link
-        Google in the settings). A new device session and token pair, as with a password sign-in.
+        (changeable). With no linked account but an account that has the address, that account is linked and
+        signed in only if all hold: its e-mail is verified in SameDesk, the address is @gmail.com, the account
+        is not deleted and has no other Google account; its password, other sessions and data stay. Otherwise
+        409 GOOGLE_EMAIL_IN_USE and nothing changes (sign in with the password, then link Google in the
+        settings). A new device session and token pair, as with a password sign-in.
       security: []
       requestBody:
         required: true

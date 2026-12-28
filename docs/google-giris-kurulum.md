@@ -17,10 +17,12 @@ Google uçları `503 GOOGLE_NOT_CONFIGURED` verir.
    Google'ın token ucunda id_token'a çevirir, id_token'ı Google JWKS ile doğrular: imza, `iss`
    (`https://accounts.google.com` / `accounts.google.com`), `aud` = client id, `azp`, `exp`/`iat`, `nonce`,
    `email_verified = true`.
-5. Hesap yalnızca Google `sub` ile bulunur. Aynı e-postalı mevcut hesapla **sessiz birleştirme yok**:
-   e-posta başka hesapta kayıtlıysa `409 GOOGLE_EMAIL_IN_USE`; kullanıcı şifresiyle girip
-   Ayarlar › Hesap'tan "Google'ı bağla" der (şifreli hesapta şifre istenir). Oturum ve token'lar e-posta/şifre
-   girişiyle aynıdır (access + refresh).
+5. Hesap önce Google `sub` ile bulunur. Bağlı hesap yoksa ve e-posta başka hesapta kayıtlıysa, hesap
+   **yalnızca güvenliyse kendiliğinden bağlanır** ve oturum açılır. Koşulların hepsi gerekir: hesabın e-postası
+   SameDesk'te doğrulanmış, Google adresi `@gmail.com` (`googlemail.com` sayılmaz), hesap silinmemiş, hesaba
+   başka bir Google hesabı bağlı değil. Şifre, diğer oturumlar ve veriler değişmez. Biri sağlanmazsa
+   `409 GOOGLE_EMAIL_IN_USE`; kullanıcı şifresiyle girip Ayarlar › Hesap'tan "Google'ı bağla" der (şifreli
+   hesapta şifre istenir). Oturum ve token'lar e-posta/şifre girişiyle aynıdır (access + refresh).
 6. Google ile açılan hesabın şifresi yoktur (`password_hash` boş). Şifre değiştirme/belirleme, e-posta
    değiştirme ve hesap silme bu hesapta Google ile yeniden doğrulamadan gelen 5 dakikalık tek kullanımlık
    `reauthToken` ile çalışır. Şifresiz hesapta Google bağlantısı kaldırılamaz (önce şifre belirlenir).
@@ -70,8 +72,10 @@ Rate limit `application.yml` → `app.rate-limit` altında (start 20, login 10, 
 1. `GET https://<backend>/api/v1/auth/google` → `{"enabled": true}`.
 2. Gizli pencerede giriş sayfası → "Google ile devam et" → hesap seç → `/google-giris` → oturum açık, ana sayfa.
 3. Hesap ayarlarında Google satırı "<adres> olarak bağlı", şifre satırı "Şifre belirle" gösterir.
-4. Şifreli başka bir hesaba aynı Google adresiyle giriş denenince "Bu e-postayla zaten bir SameDesk hesabı var"
-   hatası çıkar (birleştirme olmaz); o hesapla girip Ayarlar › Hesap › "Google'ı bağla" (şifreyle) çalışır.
+4. E-postası doğrulanmış, şifreli bir `@gmail.com` hesabında "Google ile devam et" o hesabı bağlayıp açar;
+   şifreyle giriş de çalışmaya devam eder. E-postası doğrulanmamış ya da `@gmail.com` olmayan hesapta "Bu
+   e-postayla zaten bir SameDesk hesabı var" hatası çıkar (birleştirme olmaz); o hesapla girip
+   Ayarlar › Hesap › "Google'ı bağla" (şifreyle) çalışır.
 5. Şifresiz hesapta hesap silme / e-posta değiştirme "Google ile doğrula" ister ve dönüşte form açık gelir.
 
 ## Bilinen sınırlar
