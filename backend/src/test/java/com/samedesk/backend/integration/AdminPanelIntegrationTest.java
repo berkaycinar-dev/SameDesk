@@ -70,8 +70,11 @@ class AdminPanelIntegrationTest extends PostgresIntegrationTest {
         }
         // Other spellings, a wrong method and a broken body tell nothing either.
         for (String path : List.of(ADMIN, ADMIN + "/", ADMIN + "/users/", "/api/v1/%61dmin/users", ADMIN + ";x=1/users")) {
-            assertThat(call(get(java.net.URI.create(path)), nobody.accessToken(), null, null).getStatus()).as(path)
-                    .isIn(404, 400);
+            MockHttpServletResponse real = call(get(java.net.URI.create(path)), nobody.accessToken(), null, null);
+            MockHttpServletResponse missing = call(get(java.net.URI.create(path.replace("dmin", "dminz"))),
+                    nobody.accessToken(), null, null);
+            assertThat(real.getStatus()).as(path).isIn(404, 400).isEqualTo(missing.getStatus());
+            assertThat(real.getContentAsString()).as(path).isEqualTo(missing.getContentAsString().replace("dminz", "dmin"));
         }
         assertThat(call(put(ADMIN + "/users"), nobody.accessToken(), null, null).getStatus()).isEqualTo(404);
         for (HttpMethod method : List.of(HttpMethod.HEAD, HttpMethod.OPTIONS)) {

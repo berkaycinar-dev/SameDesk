@@ -1,39 +1,38 @@
 package com.samedesk.backend.admin;
 
-import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.Ordered;
 import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerExecutionChain;
 import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
-import org.springframework.web.servlet.resource.ResourceHttpRequestHandler;
 
 /**
- * Leads the requests {@link AdminGateFilter} marked to nowhere, before the controllers are looked up: they fail the way
- * an address without a controller does, in the same place, so the answers cannot differ.
+ * Leads the requests {@link AdminGateFilter} marked past the controllers, straight to the handler every address
+ * without a controller ends at, so the answers cannot differ.
  */
 @Component
 class AdminNowhere implements HandlerMapping, Ordered {
 
-    /** A resource handler, as unknown addresses get: the error handling treats other kinds of handler differently. */
-    private static final class Nowhere extends ResourceHttpRequestHandler {
+    private final HandlerMapping unknownAddresses;
 
-        @Override
-        public void handleRequest(HttpServletRequest request, HttpServletResponse response) throws ServletException {
-            String uri = request.getRequestURI();
-            throw new NoResourceFoundException(HttpMethod.valueOf(request.getMethod()), uri,
-                    uri.startsWith("/") ? uri.substring(1) : uri);
-        }
+    AdminNowhere(@Qualifier("resourceHandlerMapping") HandlerMapping unknownAddresses) {
+        this.unknownAddresses = unknownAddresses;
     }
 
-    private final Nowhere nowhere = new Nowhere();
-
     @Override
-    public HandlerExecutionChain getHandler(HttpServletRequest request) {
-        return request.getAttribute(AdminGateFilter.NOBODY) == null ? null : new HandlerExecutionChain(nowhere);
+    public HandlerExecutionChain getHandler(HttpServletRequest request) throws Exception {
+        if (request.getAttribute(AdminGateFilter.NOBODY) == null) {
+            return null;
+        }
+        HandlerExecutionChain chain = unknownAddresses.getHandler(request);
+        if (chain == null) { // null here would let the controllers be looked up
+            throw new NoResourceFoundException(HttpMethod.valueOf(request.getMethod()), request.getRequestURI(),
+                    request.getRequestURI());
+        }
+        return chain;
     }
 
     @Override
