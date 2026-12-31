@@ -9,13 +9,11 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Set;
 import java.util.UUID;
-import org.springframework.http.HttpMethod;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
-import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * The only door to /api/v1/admin. Runs after sign-in and the rate limits, before any controller, and refuses by
@@ -32,6 +30,8 @@ class AdminGateFilter extends OncePerRequestFilter {
 
     static final String PREFIX = "/api/v1/admin";
     static final String CALLER = "samedesk.admin.caller";
+    /** Marks a request of someone without access; {@link AdminNowhere} answers it. */
+    static final String NOBODY = "samedesk.admin.nobody";
     /** The panel session's token; in a header of its own, never in the address. */
     static final String TOKEN_HEADER = "X-Panel-Session";
     /** The second step itself. */
@@ -57,9 +57,9 @@ class AdminGateFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         AdminCaller caller = caller(request);
         if (caller == null) {
-            String uri = request.getRequestURI();
-            refuse(request, response, new NoResourceFoundException(HttpMethod.valueOf(request.getMethod()), uri,
-                    uri.startsWith("/") ? uri.substring(1) : uri));
+            // Through the servlet, not answered here: it adds things of its own (Allow for OPTIONS).
+            request.setAttribute(NOBODY, true);
+            chain.doFilter(request, response);
             return;
         }
         boolean second = WITHOUT_SESSION.contains(RequestPaths.of(request));

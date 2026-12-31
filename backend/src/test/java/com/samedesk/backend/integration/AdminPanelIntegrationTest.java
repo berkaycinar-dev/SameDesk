@@ -79,6 +79,7 @@ class AdminPanelIntegrationTest extends PostgresIntegrationTest {
             MockHttpServletResponse missing = call(request(method, "/api/v1/nothing/users"), nobody.accessToken(), null, null);
             assertThat(real.getStatus()).as(method.name()).isEqualTo(missing.getStatus());
             assertThat(real.getHeaderNames()).as(method.name()).isEqualTo(missing.getHeaderNames());
+            assertThat(real.getHeader("Allow")).as(method.name()).isEqualTo(missing.getHeader("Allow"));
             assertThat(real.getContentAsString().replace("/admin", "/nothing")).isEqualTo(missing.getContentAsString());
         }
         assertThat(call(post(ADMIN + "/session"), nobody.accessToken(), null, "{broken").getStatus()).isEqualTo(404);
