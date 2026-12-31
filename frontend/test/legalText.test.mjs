@@ -31,5 +31,11 @@ test('privacy text names blocks and reports: what is kept, for how long and that
   const text = allText('gizlilik')
   assert.match(text, /Engellediğin kişiler ve gönderdiğin şikâyetler/)
   assert.match(text, /geri bildirim mesajları ve şikâyetler 365 gün/)
-  assert.match(text, /hakkında gönderilen şikâyetler, oturumlar\) hemen silinir/)
+  assert.match(text, /hakkında gönderilen şikâyetler, kaydolurken nereden geldiğin, oturumlar\) hemen silinir/)
+})
+
+test('privacy text says what is kept about where a new account came from', () => {
+  const text = allText('gizlilik')
+  assert.match(text, /reklam etiketleri \(utm: kaynak, araç, kampanya\) ve seni yönlendiren sitenin yalnızca adı/)
+  assert.match(text, /sekmeyi kapatana kadar nereden geldiğin/)
 })

@@ -5,6 +5,8 @@ import com.samedesk.backend.account.AccountTokenService;
 import com.samedesk.backend.account.PasswordService;
 import com.samedesk.backend.auth.AuthResponse;
 import com.samedesk.backend.auth.AuthService;
+import com.samedesk.backend.auth.SignupSource;
+import com.samedesk.backend.auth.SignupSources;
 import com.samedesk.backend.common.error.UnauthorizedException;
 import com.samedesk.backend.user.User;
 import com.samedesk.backend.user.UsernameRules;
@@ -65,6 +67,7 @@ public class GoogleSignInService {
     private final GoogleIdTokenVerifier verifier;
     private final UserRepository users;
     private final AuthService auth;
+    private final SignupSources sources;
     private final PasswordService passwords;
     private final AccountTokenService links;
     private final TransactionTemplate tx;
@@ -73,7 +76,7 @@ public class GoogleSignInService {
 
     public GoogleSignInService(GoogleProperties properties, GoogleAuthRequests requests, GoogleOidcClient client,
                                GoogleIdTokenVerifier verifier, UserRepository users, AuthService auth,
-                               PasswordService passwords, AccountTokenService links, TransactionTemplate tx,
+                               SignupSources sources, PasswordService passwords, AccountTokenService links, TransactionTemplate tx,
                                Clock clock) {
         this.properties = properties;
         this.requests = requests;
@@ -81,6 +84,7 @@ public class GoogleSignInService {
         this.verifier = verifier;
         this.users = users;
         this.auth = auth;
+        this.sources = sources;
         this.passwords = passwords;
         this.links = links;
         this.tx = tx;
@@ -126,9 +130,9 @@ public class GoogleSignInService {
      * Finishes a signed-out sign-in: the account linked to this Google account signs in; with none, the account that
      * has the address is linked and signed in when {@link #autoLink} allows it (else 409 GOOGLE_EMAIL_IN_USE, nothing
      * is linked); with no such account, a new one is opened (no password, address verified). A new device session and
-     * token pair as with a password sign-in.
+     * token pair as with a password sign-in. The source is kept only for a new account.
      */
-    public AuthResponse login(String code, String state) {
+    public AuthResponse login(String code, String state, SignupSource source) {
         GoogleAuthRequests.Pending pending = take(state, GooglePurpose.LOGIN, null);
         GoogleIdentity identity = identify(code, pending);
         // A parallel request can win the insert or the link (same Google account, or a user name this one also
@@ -154,6 +158,7 @@ public class GoogleSignInService {
                     }
                     User created = users.saveAndFlush(User.fromGoogle(identity.email(),
                             freeUsername(identity.email()), identity.sub(), identity.email(), clock.instant()));
+                    sources.store(created.getId(), source);
                     log.info("google sign-up user={}", created.getId());
                     return auth.tokensFor(created);
                 });

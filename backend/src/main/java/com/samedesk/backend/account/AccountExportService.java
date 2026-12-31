@@ -116,6 +116,9 @@ public class AccountExportService {
         out.put("goals", rows("""
                 select daily_minutes, weekly_minutes, updated_at from user_goals where user_id = ?""", userId)
                 .stream().findFirst().orElse(null));
+        out.put("signupSource", rows("""
+                select utm_source, utm_medium, utm_campaign, referrer_host, created_at
+                from signup_sources where user_id = ?""", userId).stream().findFirst().orElse(null));
         out.put("devices", rows("""
                 select device, created_at, last_used_at, expires_at, revoked_at
                 from auth_sessions where user_id = ? order by created_at""", userId));
