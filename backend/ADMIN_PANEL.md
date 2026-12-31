@@ -1,6 +1,6 @@
 # Yönetim paneli
 
-Adres: `https://<site>/yonetim`. Kurucu ekip içindir; sitede bağlantısı yoktur, yetkisi olmayan herkes (oturumsuz ziyaretçi dahil) sıradan "Sayfa bulunamadı" görür ve API bilinmeyen adresle aynı 404'ü verir. Kod: `admin/` (backend), `frontend/src/admin/`; tablolar: `V40__admin_panel.sql`.
+Adres: `https://<site>/yonetim`. Kurucu ekip içindir; sitede bağlantısı yoktur, yetkisi olmayan herkes (oturumsuz ziyaretçi dahil) sıradan "Sayfa bulunamadı" görür ve API bilinmeyen adresle aynı 404'ü verir. Sitenin JavaScript dosyalarını inceleyen biri `yonetim` adresini bulabilir; bu gizlilik bir güvenlik sınırı değildir, veri ve işlemler sunucuda korunur. Kod: `admin/` (backend), `frontend/src/admin/`; tablolar: `V40__admin_panel.sql`.
 
 ## Kim ne yapabilir
 
@@ -17,7 +17,7 @@ Askıya alınan kişinin bütün oturumları ve oda bağlantıları biter, yenid
 - **Giriş:** site hesabı + telefondaki doğrulama uygulamasının 6 haneli kodu (TOTP). Her kod bir kez geçer. 10 yedek kod vardır, her biri bir kez çalışır.
 - **Yetki** her istekte veritabanından okunur; yetkisi alınan kişi bir sonraki istekte düşer.
 - **Süre:** 30 dakika işlemsizlikte, en geç 12 saatte panel oturumu biter; kod yeniden istenir. Site oturumu kapanınca panel oturumu da biter.
-- **Kilit:** art arda 5 yanlış koddan sonra 15 dakika kod kabul edilmez; süre her yeni kilitte iki katına çıkar (en çok bir gün).
+- **Kilit:** art arda 5 yanlış koddan sonra 15 dakika kod kabul edilmez; süre her yeni kilitte iki katına çıkar (en çok bir gün). Üyenin site şifresini bilen biri yanlış kod girerek onu kilitli tutabilir; `admin_grant` kilidi kaldırır, kişi şifresini de değiştirmelidir.
 - **Saklama:** telefon anahtarı `ADMIN_PANEL_KEY` ile şifreli (AES-GCM), yedek kodlar ve oturumlar yalnız özet olarak durur.
 - **İşlem kaydı** (`admin_audit`) değiştirilemez ve silinemez (veritabanı tetikleyicisi). Kişi adı ya da e-posta değil yalnız kimlik numarası tutar.
 
@@ -38,8 +38,7 @@ Telefon kaybolursa, yedek kod biterse ya da kilit beklenmek istenmezse `admin_gr
 
 1. Render → backend → Environment: `ADMIN_PANEL_KEY` ekle. Değer: `openssl rand -hex 32` çıktısı (en az 32 karakter, `JWT_SECRET`'tan farklı). Boşken panel kapalıdır.
 2. Deploy bitince Neon SQL Editor'de, herkesin kendi site hesabının e-postasıyla:
-   - Berkay: `select admin_grant('<Berkay’ın e-postası>', 'ADMIN');`
-   - Servet, Enes, Arda: `select admin_grant('<e-posta>', 'VIEWER');` (her biri ayrı)
+   - Berkay, Servet, Enes ve Arda, dördü de yönetici (her biri ayrı): `select admin_grant('<e-posta>', 'ADMIN');`
 3. Her kurulum kodunu sahibine site dışından ilet; 24 saat içinde `https://samedesk.app/yonetim` adresinde eşleştirsin.
 4. Denetim: `select u.username, m.role, m.paired_at from admin_members m join users u on u.id = m.user_id;`
 

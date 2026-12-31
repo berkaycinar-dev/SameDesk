@@ -124,6 +124,8 @@ class AdminAccessService {
             jdbc.update("""
                     update admin_members set paired_at = ?, setup_code_hash = null, setup_expires_at = null
                     where user_id = ?""", Timestamp.from(clock.instant()), caller.userId());
+            // A session opened with the phone of an earlier grant must not come alive with this pairing.
+            jdbc.update("delete from admin_sessions where user_id = ?", caller.userId());
             for (int i = 0; i < BACKUP_CODES; i++) {
                 String plain = backupCode();
                 backup.add(plain.replaceAll("(.{4})(?=.)", "$1-"));

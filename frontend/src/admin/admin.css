@@ -85,4 +85,4 @@ button.adm-row:hover { background: var(--surface-2); }
 .adm-message { white-space: pre-line; overflow-wrap: anywhere; }
 .adm-low { margin-top: 20px; }
 /* kod ekranında menü yok: araçlar yine sağda */
-.site-header:not(:has(.site-nav)) .site-header__tools { margin-left: auto; }
+.site-header:not(:has(.site-nav)) .site-header__tools { grid-column: 3; }

@@ -65,6 +65,9 @@ function removeBox() {
 }
 
 async function openDatabase() {
+  // DOCKER_HOST ya da seçili bağlam uzak bir makineyi gösteriyorsa kap orada açılırdı
+  const host = process.env.DOCKER_HOST || docker(['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}']).stdout.trim()
+  if (!/^(npipe|unix):/.test(host)) fail('Docker bu bilgisayardaki Docker değil; yalnız yerel Docker ile çalışır.')
   if (docker(['info', '--format', '{{.ServerVersion}}']).status !== 0) fail('Docker çalışmıyor. Docker Desktop’ı açıp yeniden deneyin.')
   if (docker(['container', 'inspect', BOX]).status === 0) {
     if (docker(['start', BOX]).status !== 0) fail(`Yerel veritabanı açılamadı (${DB_PORT} portu dolu olabilir).`)
@@ -247,11 +250,14 @@ const box = await openDatabase()
 runOnce('Backend derleniyor…', WINDOWS ? '.\\mvnw.cmd' : './mvnw', ['-q', '-DskipTests', 'package'], BACKEND)
 if (!existsSync(resolve(FRONTEND, 'node_modules'))) runOnce('Frontend paketleri kuruluyor…', 'npm', ['ci'], FRONTEND)
 
+// Kabuktaki ayarlar backend'i başka bir veritabanına yöneltemesin: Spring ve Java değişkenleri geçmez.
+const shellEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(SPRING|FLYWAY|LOGGING|MANAGEMENT|SERVER|APP)_|^(JAVA_TOOL_OPTIONS|JDK_JAVA_OPTIONS|_JAVA_OPTIONS)$/i.test(k)))
+const dbUrl = `jdbc:postgresql://127.0.0.1:${DB_PORT}/samedesk`
 const launch = new Date(Date.now() + 3 * 3_600_000 - 3 * 86_400_000).toISOString().slice(0, 10)
 say('Backend açılıyor…')
 start('Backend', 'java', ['-jar', 'target/backend-0.1.0-SNAPSHOT.jar', '--server.address=127.0.0.1'], {
   cwd: BACKEND,
-  env: { ...process.env, SPRING_PROFILES_ACTIVE: '', PORT: '8080', DB_URL: `jdbc:postgresql://127.0.0.1:${DB_PORT}/samedesk`, DB_USER: 'samedesk', DB_PASSWORD: box.POSTGRES_PASSWORD, JWT_SECRET: box.LOCAL_JWT_SECRET, ADMIN_PANEL_KEY: box.LOCAL_PANEL_KEY, ADMIN_LAUNCH_DAY: launch, CORS_ORIGINS: SITE, APP_URL: SITE, MAIL_PROVIDER: 'none', REDIS_URL: '' },
+  env: { ...shellEnv, PORT: '8080', DB_URL: dbUrl, SPRING_DATASOURCE_URL: dbUrl, DB_USER: 'samedesk', DB_PASSWORD: box.POSTGRES_PASSWORD, JWT_SECRET: box.LOCAL_JWT_SECRET, ADMIN_PANEL_KEY: box.LOCAL_PANEL_KEY, ADMIN_LAUNCH_DAY: launch, CORS_ORIGINS: SITE, APP_URL: SITE, MAIL_PROVIDER: 'none', REDIS_URL: '' },
 })
 await waitFor(`${API}/actuator/health/readiness`, 120)
 if (sql("select count(*) from users where username = 'yerel_yonetici'") === '0') {

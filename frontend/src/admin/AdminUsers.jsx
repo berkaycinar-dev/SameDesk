@@ -130,7 +130,9 @@ export default function AdminUsers({ list, view, onView, onOpen }) {
             <div className="account__rows">
               {countSources(data.users).map(([name, n]) => (
                 <div key={name} className="account__row">
-                  <span className="account__row-label">{name}</span>
+                  <div className="account__row-text">
+                    <span className="account__row-label">{name}</span>
+                  </div>
                   <span>{n} kayıt</span>
                 </div>
               ))}
