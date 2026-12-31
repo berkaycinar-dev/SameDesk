@@ -110,7 +110,7 @@ export const isOffline = () => typeof navigator !== 'undefined' && navigator.onL
 // Uyuyan sunucu 1-2 dk sürebilir; zaman aşımı da "uyanıyor" sayılır ve yoklama sürer.
 export const REQUEST_TIMEOUT_MS = 30_000
 
-async function send(path, { method = 'GET', body, token, withHeaders = false } = {}) {
+async function send(path, { method = 'GET', body, token, withHeaders = false, headers } = {}) {
   let res
   let text
   const ctrl = new AbortController()
@@ -122,6 +122,7 @@ async function send(path, { method = 'GET', body, token, withHeaders = false } =
         Accept: 'application/json',
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...headers,
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: ctrl.signal,
@@ -198,16 +199,16 @@ export async function getRealtimeSession({ forceRefresh = false } = {}) {
 
 /**
  * API çağrısı. auth: true ise access token eklenir; süresi dolmuşsa bir kez yenilenip tekrar denenir.
- * withHeaders: true ise dönüş { data, headers }. Hata: ApiError fırlatır.
+ * withHeaders: true ise dönüş { data, headers }. headers: isteğe eklenecek başlıklar. Hata: ApiError fırlatır.
  */
-export async function api(path, { method = 'GET', body, auth = true, withHeaders = false } = {}) {
+export async function api(path, { method = 'GET', body, auth = true, withHeaders = false, headers } = {}) {
   const token = auth ? readSession()?.accessToken : undefined
   try {
-    return await send(path, { method, body, token, withHeaders })
+    return await send(path, { method, body, token, withHeaders, headers })
   } catch (e) {
     if (!(auth && e instanceof ApiError && e.status === 401 && readSession())) throw e
     const fresh = await refresh()
-    return send(path, { method, body, token: fresh, withHeaders })
+    return send(path, { method, body, token: fresh, withHeaders, headers })
   }
 }
 
@@ -239,6 +240,7 @@ export const ERROR_TEXT = {
   get FORBIDDEN() { return t('Bunu yapmaya yetkin yok.') },
   get NOT_FOUND() { return t('Aradığın şey bulunamadı.') },
   get INVALID_CREDENTIALS() { return t('E-posta ya da şifre hatalı.') },
+  get ACCOUNT_SUSPENDED() { return t('Bu hesap askıya alındı; giriş yapılamıyor.') },
   get EMAIL_TAKEN() { return t('Bu e-posta adresiyle zaten bir hesap var.') },
   get USERNAME_TAKEN() { return t('Bu kullanıcı adı alınmış.') },
   get PASSWORD_TOO_LONG() { return t('Şifre çok uzun.') },

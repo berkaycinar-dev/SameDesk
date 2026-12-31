@@ -119,6 +119,9 @@ public class AccountExportService {
         out.put("devices", rows("""
                 select device, created_at, last_used_at, expires_at, revoked_at
                 from auth_sessions where user_id = ? order by created_at""", userId));
+        // Only for a member of the admin panel: nobody else's file says there is one.
+        rows("select role, granted_at, paired_at from admin_members where user_id = ?", userId).stream().findFirst()
+                .ifPresent(row -> out.put("adminPanel", row));
         return out;
     }
 

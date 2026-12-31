@@ -80,8 +80,10 @@ export default {
     'По другим вопросам: {{CONTACT_EMAIL}}',
   'İletişim adresi yakında eklenecek.':
     'Контактный адрес скоро будет добавлен.',
-  'Engellediğin kişiler ve gönderdiğin şikâyetler: şikâyet ettiğin kişi, neden, yazdığın not, oda ve zaman. Karşıdaki kişiye haber verilmez; hakkında gönderilen şikâyetler indirdiğin veri dosyasında yer almaz.':
-    'Люди из твоего чёрного списка и отправленные тобой жалобы: на кого, причина, твой комментарий, комната и время. Другому человеку об этом не сообщается; жалобы на тебя не входят в файл с данными, который ты скачиваешь.',
+  'Engellediğin kişiler ve gönderdiğin şikâyetler: şikâyet ettiğin kişi, o andaki adı ve çalışma satırı, neden, yazdığın not, oda ve zaman. Karşıdaki kişiye haber verilmez; hakkında gönderilen şikâyetler indirdiğin veri dosyasında yer almaz.':
+    'Люди из твоего чёрного списка и отправленные тобой жалобы: на кого, имя и строка о работе этого человека в тот момент, причина, твой комментарий, комната и время. Другому человеку об этом не сообщается; жалобы на тебя не входят в файл с данными, который ты скачиваешь.',
+  'SameDesk ekibi, siteyi geliştirmek ve kullanım kurallarını uygulamak için hesap ve kullanım bilgilerini görebilir (ör. ne zaman kaydolduğun, odaya ilk girişin, toplam odak süren). E-posta adresin ekibe kısaltılmış görünür; tamamını açan kişi kayda geçer.':
+    'Команда SameDesk может видеть данные аккаунта и его использования (например, когда ты зарегистрировался, когда впервые вошёл в комнату, общее время фокуса), чтобы улучшать сайт и следить за соблюдением правил. Адрес электронной почты команда видит в сокращённом виде; кто открыл его полностью, записывается в журнал.',
   'Şikâyetleri yalnızca incelemek ve kullanım kurallarını uygulamak için okuruz.':
     'Мы читаем жалобы только для их рассмотрения и соблюдения правил использования.',
 }

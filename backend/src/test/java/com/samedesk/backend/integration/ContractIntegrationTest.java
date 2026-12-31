@@ -66,7 +66,8 @@ class ContractIntegrationTest extends PostgresIntegrationTest {
         Set<String> inCode = new TreeSet<>();
         mappings.getHandlerMethods().keySet().forEach(info -> {
             for (String path : info.getPatternValues()) {
-                if (!path.startsWith("/api/")) {
+                // The contract file is public; the admin panel's endpoints are described in backend/ADMIN_PANEL.md.
+                if (!path.startsWith("/api/") || path.startsWith("/api/v1/admin/")) {
                     continue;
                 }
                 for (RequestMethod method : info.getMethodsCondition().getMethods()) {

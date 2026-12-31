@@ -30,6 +30,8 @@ test('terms no longer say data lives only in the browser', () => {
 test('privacy text names blocks and reports: what is kept, for how long and that they go with the account', () => {
   const text = allText('gizlilik')
   assert.match(text, /Engellediğin kişiler ve gönderdiğin şikâyetler/)
+  assert.match(text, /o andaki adı ve çalışma satırı/)
+  assert.match(text, /SameDesk ekibi.*hesap ve kullanım bilgilerini görebilir/)
   assert.match(text, /geri bildirim mesajları ve şikâyetler 365 gün/)
   assert.match(text, /hakkında gönderilen şikâyetler, oturumlar\) hemen silinir/)
 })

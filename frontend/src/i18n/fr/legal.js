@@ -80,8 +80,10 @@ export default {
     'Pour toute autre demande : {{CONTACT_EMAIL}}',
   'İletişim adresi yakında eklenecek.':
     'Une adresse de contact sera ajoutée prochainement.',
-  'Engellediğin kişiler ve gönderdiğin şikâyetler: şikâyet ettiğin kişi, neden, yazdığın not, oda ve zaman. Karşıdaki kişiye haber verilmez; hakkında gönderilen şikâyetler indirdiğin veri dosyasında yer almaz.':
-    'Les personnes que tu bloques et les signalements que tu envoies : la personne signalée, le motif, ta note, la salle et l’heure. L’autre personne n’est pas prévenue ; les signalements te concernant ne figurent pas dans le fichier de données que tu télécharges.',
+  'Engellediğin kişiler ve gönderdiğin şikâyetler: şikâyet ettiğin kişi, o andaki adı ve çalışma satırı, neden, yazdığın not, oda ve zaman. Karşıdaki kişiye haber verilmez; hakkında gönderilen şikâyetler indirdiğin veri dosyasında yer almaz.':
+    'Les personnes que tu bloques et les signalements que tu envoies : la personne signalée, son nom et sa ligne de travail à ce moment-là, le motif, ta note, la salle et l’heure. L’autre personne n’est pas prévenue ; les signalements te concernant ne figurent pas dans le fichier de données que tu télécharges.',
+  'SameDesk ekibi, siteyi geliştirmek ve kullanım kurallarını uygulamak için hesap ve kullanım bilgilerini görebilir (ör. ne zaman kaydolduğun, odaya ilk girişin, toplam odak süren). E-posta adresin ekibe kısaltılmış görünür; tamamını açan kişi kayda geçer.':
+    'L’équipe SameDesk peut voir des informations sur le compte et son utilisation (p. ex. la date de ton inscription, ta première entrée dans une salle, ton temps de concentration total) pour améliorer le site et faire respecter les règles d’utilisation. Ton adresse e-mail est affichée en abrégé à l’équipe ; la personne qui l’ouvre en entier est enregistrée.',
   'Şikâyetleri yalnızca incelemek ve kullanım kurallarını uygulamak için okuruz.':
     'Nous lisons les signalements uniquement pour les examiner et faire respecter les règles d’utilisation.',
 }

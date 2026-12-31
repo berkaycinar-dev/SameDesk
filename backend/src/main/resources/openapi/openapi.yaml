@@ -413,7 +413,8 @@ paths:
         "401":
           description: |
             Wrong email or password (`code` is INVALID_CREDENTIALS). The answer is the same for an
-            unknown email and a wrong password, so it does not reveal which accounts exist.
+            unknown email and a wrong password, so it does not reveal which accounts exist. With the right
+            password of a suspended account `code` is ACCOUNT_SUSPENDED.
           content:
             application/problem+json:
               schema:
@@ -495,6 +496,12 @@ paths:
                 $ref: "#/components/schemas/AuthResponse"
         "400":
           $ref: "#/components/responses/ValidationError"
+        "401":
+          description: The account of this Google account is suspended (`code` is ACCOUNT_SUSPENDED).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "409":
           description: |
             `code` is GOOGLE_STATE_INVALID (unknown, used, expired or started for something else),
@@ -547,7 +554,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/AuthResponse"
         "401":
-          description: Refresh token is unknown, expired or already used (`code` is REFRESH_TOKEN_INVALID).
+          description: Refresh token is unknown, expired or already used (`code` is REFRESH_TOKEN_INVALID), or the account is suspended (ACCOUNT_SUSPENDED).
           content:
             application/problem+json:
               schema:

@@ -304,6 +304,18 @@ app:
   moderation:
     # Reports about people one person may send per day (0 = no limit); over it 429 with Retry-After.
     reports-per-day: ${REPORTS_PER_DAY:10}
+  admin:
+    # Admin panel (backend/ADMIN_PANEL.md). Encrypts the phone secrets; at least 32 random bytes, not JWT_SECRET.
+    # Empty = the panel is closed: its addresses answer 404. A secret: only in the environment, never in a file.
+    key: ${ADMIN_PANEL_KEY:}
+    # First day of the panel's "since the launch" period.
+    launch-day: ${ADMIN_LAUNCH_DAY:2026-12-28}
+    # A panel session ends after this long without a request, and after max-session-hours in any case.
+    idle-minutes: 30
+    max-session-hours: 12
+    # Wrong codes in a row before the lock; the first lock is this long, each following one twice the last (a day at most).
+    max-failed-codes: 5
+    lock-minutes: 15
   github:
     # Commit bonus: a GitHub App links accounts (OAuth) and sends push webhooks. See backend/README.md.
     # Empty client id/secret = real linking is off; empty webhook secret = webhooks are refused.

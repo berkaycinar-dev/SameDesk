@@ -24,8 +24,9 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     boolean existsByGoogleSub(String googleSub);
 
-    /** The account's current token version (V17), or empty when the account does not exist or was deleted (V20). */
-    @Query("select u.tokenVersion from User u where u.id = :id and u.deletedAt is null")
+    /** The account's current token version (V17), or empty when the account does not exist or was deleted (V20)
+     *  or is suspended (V40): no token of it is valid. */
+    @Query("select u.tokenVersion from User u where u.id = :id and u.deletedAt is null and u.suspendedAt is null")
     Optional<Integer> findTokenVersion(@Param("id") UUID id);
 
     /**

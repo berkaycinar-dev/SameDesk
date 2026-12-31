@@ -64,13 +64,17 @@ public class UserReportService {
         }
         UUID id = UUID.randomUUID();
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        // The name and line as they are now go with the report (V40): the person can change them before it is read.
         // Two requests at once: the partial unique index lets one in.
         int stored = jdbc.update("""
-                insert into user_reports (id, reporter_id, reported_id, room_id, reason, note, created_at)
-                values (?, ?, ?, (select id from rooms where id = ?), ?, ?, ?)
+                insert into user_reports (id, reporter_id, reported_id, room_id, reason, note, created_at,
+                                          reported_name, reported_working_on)
+                select ?, ?, u.id, (select id from rooms where id = ?), ?, ?, ?, coalesce(u.display_name, u.username),
+                       u.working_on
+                from users u where u.id = ?
                 on conflict (reporter_id, reported_id) where resolved_at is null do nothing""",
-                id, reporterId, reportedId, request.roomId(), request.reason().name(), request.note(),
-                Timestamp.from(now));
+                id, reporterId, request.roomId(), request.reason().name(), request.note(),
+                Timestamp.from(now), reportedId);
         if (stored == 0) {
             throw alreadyReported();
         }

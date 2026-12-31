@@ -66,6 +66,9 @@ services:
         sync: false
       - key: APP_URL
         value: https://samedesk.app
+      # Admin panel (backend/ADMIN_PANEL.md). Empty = closed. At least 32 random characters, e.g. openssl rand -hex 32.
+      - key: ADMIN_PANEL_KEY
+        sync: false
       # Bearer token for GET /actuator/prometheus (metrics). Empty = the path answers 404. See backend/OPERATIONS.md.
       - key: METRICS_TOKEN
         sync: false

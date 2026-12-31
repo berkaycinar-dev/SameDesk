@@ -74,6 +74,11 @@ public class User {
     @Column(name = "working_on", length = 240)
     private String workingOn;
 
+    // Suspended by an admin (V40); null = not. Written with SQL only (AdminActionService): an entity saves all its
+    // columns, so a profile change racing the suspension would otherwise write the old value back.
+    @Column(name = "suspended_at", insertable = false, updatable = false)
+    private Instant suspendedAt;
+
     // Set by the database trigger; the app never writes it.
     @Column(name = "updated_at", insertable = false, updatable = false)
     private Instant updatedAt;
@@ -197,6 +202,11 @@ public class User {
     public void changeEmail(String email, Instant verifiedAt) {
         this.email = email;
         this.emailVerifiedAt = verifiedAt;
+    }
+
+    /** Suspended by an admin (V40): may not sign in, no token of it is valid. */
+    public boolean isSuspended() {
+        return suspendedAt != null;
     }
 
     public Instant getDeletedAt() {

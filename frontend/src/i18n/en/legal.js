@@ -81,8 +81,10 @@ export default {
     'For other requests: {{CONTACT_EMAIL}}',
   'İletişim adresi yakında eklenecek.':
     'A contact address will be added soon.',
-  'Engellediğin kişiler ve gönderdiğin şikâyetler: şikâyet ettiğin kişi, neden, yazdığın not, oda ve zaman. Karşıdaki kişiye haber verilmez; hakkında gönderilen şikâyetler indirdiğin veri dosyasında yer almaz.':
-    'The people you block and the reports you send: the person you report, the reason, your note, the room and the time. The other person is not told; reports sent about you are not in the data file you download.',
+  'Engellediğin kişiler ve gönderdiğin şikâyetler: şikâyet ettiğin kişi, o andaki adı ve çalışma satırı, neden, yazdığın not, oda ve zaman. Karşıdaki kişiye haber verilmez; hakkında gönderilen şikâyetler indirdiğin veri dosyasında yer almaz.':
+    'The people you block and the reports you send: the person you report, their name and working-on line at that moment, the reason, your note, the room and the time. The other person is not told; reports sent about you are not in the data file you download.',
+  'SameDesk ekibi, siteyi geliştirmek ve kullanım kurallarını uygulamak için hesap ve kullanım bilgilerini görebilir (ör. ne zaman kaydolduğun, odaya ilk girişin, toplam odak süren). E-posta adresin ekibe kısaltılmış görünür; tamamını açan kişi kayda geçer.':
+    'The SameDesk team can see account and usage information (e.g. when you signed up, when you first entered a room, your total focus time) to improve the site and enforce the rules of use. Your email address is shown to the team shortened; whoever opens it in full is logged.',
   'Şikâyetleri yalnızca incelemek ve kullanım kurallarını uygulamak için okuruz.':
     'We read reports only to review them and to enforce the rules of use.',
 }

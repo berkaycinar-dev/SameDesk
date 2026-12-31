@@ -1,0 +1,88 @@
+/* Yönetim paneli: yalnız yerleşim. Renk, yazı, köşe, gölge, düğme ve kart sitenin CSS'inden (theme.css, site.css,
+   pages.css, ProfilePage.css) gelir. */
+.adm-tag { padding: 2px 8px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--muted); font-size: var(--text-micro); font-weight: 600; }
+.adm-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.adm-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 6px; padding: 0 5px; border-radius: var(--radius-pill); background: var(--badge-soft); color: var(--badge); font-size: var(--text-micro); font-weight: 700; }
+/* toplanmayan veri: sitenin rozet tonu */
+.adm-missing { display: inline-block; margin-left: 6px; padding: 1px 7px; border: 1px dashed currentColor; border-radius: var(--radius-sm); background: var(--badge-soft); color: var(--badge); font-size: var(--text-micro); font-weight: 600; white-space: nowrap; vertical-align: 1px; }
+
+.adm-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 0 0 20px; }
+.adm-step { display: flex; flex-direction: column; gap: 4px; padding: var(--pad-card); border: 0; border-radius: var(--radius-card); background: var(--grain), var(--surface); box-shadow: inset 0 3px 0 var(--card-rail), var(--card-edge); color: var(--text); font: inherit; text-align: left; }
+button.adm-step { cursor: pointer; }
+button.adm-step:hover { background: var(--grain), var(--surface-2); }
+.adm-step[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--sel-ring), var(--card-edge); }
+.adm-step > span:first-child { font-size: var(--text-label); font-weight: 600; }
+
+.adm-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.adm-tools .lobby-search { max-width: 320px; }
+.adm-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.1fr) 336px; align-items: center; gap: 6px 20px; width: 100%; min-height: 64px; padding: 10px 8px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--text); font: inherit; font-size: var(--text-label); text-align: left; }
+button.adm-row { cursor: pointer; }
+button.adm-row:hover { background: var(--surface-2); }
+.adm-row--head { min-height: 0; padding-block: 6px; border-top: 0; color: var(--muted); font-size: var(--text-meta); font-weight: 600; }
+.adm-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.adm-who > span:last-child, .adm-cell { display: grid; min-width: 0; }
+.adm-who strong, .adm-who .site-muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-days { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; }
+.adm-days i { display: block; height: 20px; border-radius: 4px; font-style: normal; text-align: center; }
+.adm-days i[data-day='empty'] { background: var(--surface-sunken); }
+.adm-days i[data-day='before'] { box-shadow: inset 0 0 0 1px var(--line); opacity: 0.5; }
+.adm-days i[data-day='active'] { background: var(--timer); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.18); }
+.adm-days i[data-day='joined'] { background: var(--surface); box-shadow: inset 0 0 0 3px var(--timer); }
+.adm-row--head .adm-days i { height: auto; box-shadow: none; opacity: 1; font-variant-numeric: tabular-nums; }
+.adm-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 0; }
+.adm-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.adm-legend .adm-days { display: block; width: 14px; }
+.adm-legend i { height: 14px; }
+
+.adm-chip { justify-self: start; padding: 2px 10px; border-radius: var(--radius-pill); background: var(--surface-2); color: var(--text-2); font-size: var(--text-meta); font-weight: 600; }
+.adm-chip[data-tone='good'] { background: var(--success-soft); color: var(--success); }
+.adm-chip[data-tone='stuck'] { background: var(--primary-soft); color: var(--primary); }
+.adm-chip[data-tone='bad'] { background: var(--danger-soft); color: var(--danger); }
+
+.adm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.adm-stack { display: grid; gap: 20px; align-content: start; }
+.adm-back { margin-bottom: 16px; }
+.adm-profile { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.adm-profile .adm-who { gap: 16px; }
+.adm-profile .user-chip__avatar { width: 64px; height: 64px; font-size: var(--text-title); }
+.site .adm-profile h1 { margin: 0; }
+.adm-list { margin: 0; padding: 0; list-style: none; }
+.adm-list li { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: var(--text-label); }
+.adm-list time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.adm-note { margin: 0; padding: 12px 14px; border-radius: var(--radius-control); background: var(--surface-2); overflow-wrap: anywhere; }
+.adm-danger { color: var(--danger); }
+.adm-empty { padding: 24px 0; text-align: center; }
+
+@media (max-width: 1100px) {
+  .adm-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .adm-row > .adm-src { display: none; }
+  .adm-row > .adm-days { grid-column: 1 / -1; }
+  .adm-row--head > :not(.adm-days) { display: none; }
+}
+@media (max-width: 800px) {
+  .adm-grid { grid-template-columns: minmax(0, 1fr); }
+  .adm-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .adm-tools .lobby-search { max-width: none; }
+}
+.adm-who > .user-chip__avatar { flex: none; }
+@media (max-width: 640px) {
+  .adm-tag, .adm-when { display: none; }
+  .adm-step:last-child { grid-column: 1 / -1; }
+}
+/* sitede biten adım "yapıldı" diye çizilir; burada adımlar kayıt geçmişi, okunur kalsın */
+.adm-grid .profile__step[data-done] strong { text-decoration: none; }
+.adm-chip { white-space: nowrap; }
+.adm-profile .adm-who { flex-wrap: wrap; }
+
+/* giriş: eşleştirme ve kod ekranı */
+.adm-gate { display: grid; gap: 16px; max-width: 460px; margin: 24px auto; }
+.site .adm-gate h1, .adm-gate p { margin: 0; }
+.site input.adm-code { font-variant-numeric: tabular-nums; letter-spacing: 0.08em; }
+/* kare kod iki modda da siyah beyaz: okuyucular ters renkte kararsız */
+.adm-qr { width: 208px; margin: 0 auto; border-radius: var(--radius-control); background: #fff; }
+.adm-secret { text-align: center; font-variant-numeric: tabular-nums; letter-spacing: 0.06em; }
+.adm-backup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin: 0; padding: 16px; border-radius: var(--radius-control); background: var(--surface-2); list-style: none; font-variant-numeric: tabular-nums; letter-spacing: 0.06em; text-align: center; }
+.adm-message { white-space: pre-line; overflow-wrap: anywhere; }
+.adm-low { margin-top: 20px; }
+/* kod ekranında menü yok: araçlar yine sağda */
+.site-header:not(:has(.site-nav)) .site-header__tools { margin-left: auto; }

@@ -209,7 +209,11 @@ public class AuthService {
         return pair(user, tokens.startSession(user.getId(), DeviceLabels.fromCurrentRequest()));
     }
 
+    /** Every way in ends here (password, Google, refresh, registration), so this is where a suspended account stops. */
     private AuthResponse pair(User user, UUID sessionId) {
+        if (user.isSuspended()) {
+            throw new UnauthorizedException("ACCOUNT_SUSPENDED", "This account is suspended.");
+        }
         String access = tokens.createAccessToken(user.getId(), user.getUsername(), user.getTokenVersion(), sessionId);
         String refresh = tokens.issueRefreshToken(user.getId(), sessionId);
         return AuthResponse.bearer(UserResponse.from(user), access, refresh, tokens.accessTtlSeconds());

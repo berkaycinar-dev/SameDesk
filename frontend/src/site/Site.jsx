@@ -14,6 +14,7 @@ import { loadAvatar, sameLook, saveAvatar, saveAvatarToServer, syncAvatar } from
 import LobbyPage from './LobbyPage'
 import { LegalPage } from './LegalPages'
 import NotFoundPage from './NotFoundPage'
+import { PANEL_PAGE, usePanelAccess } from './panelAccess'
 import Notice from './Notice'
 import { canonicalProfileParam, isOwnProfile, parsePath, profilePage, roomIdOf, urlOf } from './links'
 import {
@@ -87,6 +88,7 @@ const MyRoomPage = lazy(() => import('./MyRoomPage'))
 const SoloRoomPage = lazy(() => import('./SoloRoomPage'))
 const ProfilePage = lazy(() => import('./ProfilePage'))
 const InvitePage = lazy(() => import('./InvitePage'))
+const AdminPanel = lazy(() => import('../admin/AdminPanel'))
 
 const DELETED_KEY = 'samedesk.account-deleted'
 const DELETED_COPY = { get note() { return t('Hesabın ve bu tarayıcıdaki kayıtların silindi.') } }
@@ -357,7 +359,9 @@ export default function Site() {
   // Site açıkken bunu düzenli yazar; site kapalıyken çalışan sayaçlar sonraki açılışta duraklatılmış gelir.
   useEffect(() => startAliveBeat(), [])
   const route = parsePath(requested)
-  const page = resolvePage(route, user)
+  // Yönetim paneli: üye olmayana (ve oturumsuza) her bilinmeyen adres gibi "bulunamadı"
+  const panel = usePanelAccess(route.page === PANEL_PAGE, user?.id)
+  const page = panel.member ? PANEL_PAGE : resolvePage(route, user)
   // Adresteki oda: /oda/<id>. roomParam yazılan parça, urlRoomId geçerli UUID'si (yoksa null: bulunamadı).
   const roomParam = page === 'oda' ? route.param : null
   const urlRoomId = roomIdOf(roomParam)
@@ -580,7 +584,7 @@ export default function Site() {
   // kimliksiz /oda içinde olduğun odanın adresini alır. Kendi profilin (/profil, /Servet) /profil/<kullanıcı adın> olur. Oturumsuz açılan uygulama adresi girişten sonrası
   // için saklanır.
   useEffect(() => {
-    if (page === NOT_FOUND) return
+    if (page === NOT_FOUND || page === PANEL_PAGE) return
     const asked = parsePath(urlPage()).page
     if (page === 'giris' && APP_PAGES.has(MOVED[asked] ?? asked)) keepReturn(urlPage())
     const profileName = page === 'profil' ? canonicalProfileParam(route.param, user?.username) : null
@@ -595,7 +599,9 @@ export default function Site() {
   // Sekme başlığı sayfanın adı (pageTitle.js); ortak odada odanın adı, oda listesi sonradan gelirse yenilenir.
   // Canlı bölge aynı adı yalnızca bir gezinmeden sonra söyler (yenilemede değil).
   const currentName = roomOnPage?.name
-  useEffect(() => setDocTitle(docTitle(page, currentName)), [page, currentName, lang])
+  useEffect(() => {
+    if (page !== PANEL_PAGE) setDocTitle(docTitle(page, currentName)) // panel kendi başlığını yazar
+  }, [page, currentName, lang])
   const announce = navTarget ? (pageName(page, currentName) ?? '') : ''
   // Gezinmeden sonra odak yeni sayfanın başına taşınır. Tembel sayfada parça inene kadar main izlenir;
   // başlık gelince odak oraya. Açılışta (yenileme) odak tarayıcıda kalır.
@@ -1320,6 +1326,14 @@ export default function Site() {
     }
   })()
 
+  if (page === PANEL_PAGE) {
+    return (
+      <Suspense fallback={<PageLoading />}>
+        <AdminPanel key={user.id} user={user} member={panel.member} param={route.param} onGo={go} onGone={panel.forget} modePref={modePref} onModeChange={setModePref} />
+      </Suspense>
+    )
+  }
+
   return (
     <div className={`site${focusMode ? ' site--focus' : ''}`}>
       {!focusMode && (
@@ -1609,7 +1623,7 @@ export default function Site() {
         )}
         {page === 'yardim' && <HelpPage onGo={go} />}
         {(page === 'kosullar' || page === 'gizlilik') && <LegalPage kind={page} onGo={go} />}
-        {page === NOT_FOUND && <NotFoundPage path={requested} user={user} onGo={go} />}
+        {page === NOT_FOUND && (panel.waiting ? <PageLoading /> : <NotFoundPage path={requested} user={user} onGo={go} />)}
       </main>
 
       {/* Oda sayfalarında alt bilgi yok: oda header'ın altındaki alanın tamamını kaplar, sayfa kaymaz
