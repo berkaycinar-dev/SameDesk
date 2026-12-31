@@ -70,7 +70,7 @@ export const LEGAL_DOCS = {
           t('Google ile giriş yaparsan ya da Google hesabını bağlarsan: Google hesap numaran ve Google e-posta adresin. Google’dan yalnızca kimliğini ve doğrulanmış e-posta adresini alırız; Google şifreni görmeyiz, Google hesabına başka erişim istemeyiz. Google ile açılan hesabın şifresi olmaz; istersen sonradan belirlersin. Bağlantıyı kaldırınca ya da hesabını silince bu bilgiler silinir.'),
           t('Kaydolurken nereden geldiğin: SameDesk’i açtığın bağlantıdaki reklam etiketleri (utm: kaynak, araç, kampanya) ve seni yönlendiren sitenin yalnızca adı (ör. instagram.com). Hesabına bir kez yazılır; hangi duyurunun işe yaradığını görmek için kullanılır, kimseyle paylaşılmaz.'),
           t('Gönderdiğin geri bildirim mesajları ve giriş yaptığın cihazların kısa adı (ör. “Chrome · Windows”). IP adresin yalnızca kısa süreli istek sınırı sayaçlarında kullanılır, hesabına bağlanıp saklanmaz.'),
-          t('Engellediğin kişiler ve gönderdiğin şikâyetler: şikâyet ettiğin kişi, neden, yazdığın not, oda ve zaman. Karşıdaki kişiye haber verilmez; hakkında gönderilen şikâyetler indirdiğin veri dosyasında yer almaz.'),
+          t('Engellediğin kişiler ve gönderdiğin şikâyetler: şikâyet ettiğin kişi, o andaki adı ve çalışma satırı, neden, yazdığın not, oda ve zaman. Karşıdaki kişiye haber verilmez; hakkında gönderilen şikâyetler indirdiğin veri dosyasında yer almaz.'),
           t('Kamera, mikrofon, konum ya da rehber verisi toplamıyoruz. Ortam sesleri cihazında üretilir; ses kaydı yapılmaz.'),
         ] },
       },
@@ -87,6 +87,7 @@ export const LEGAL_DOCS = {
         get body() { return [
           t('Hesabını oluşturmak ve giriş yapmanı sağlamak, odalarda seni kullanıcı adınla ve avatarınla göstermek, puan ve sıralamayı hesaplamak, ayarlarını cihazlar arasında taşımak ve sana odak istatistiklerini göstermek için.'),
           t('Şikâyetleri yalnızca incelemek ve kullanım kurallarını uygulamak için okuruz.'),
+          t('SameDesk ekibi, siteyi geliştirmek ve kullanım kurallarını uygulamak için hesap ve kullanım bilgilerini görebilir (ör. ne zaman kaydolduğun, odaya ilk girişin, toplam odak süren). E-posta adresin ekibe kısaltılmış görünür; tamamını açan kişi kayda geçer.'),
           t('Verilerini reklam, profilleme ya da satış amacıyla kullanmıyoruz. Yalnızca hizmeti çalıştıran altyapı sağlayıcılarla (barındırma, veritabanı, e-posta gönderimi) paylaşılır.'),
         ] },
       },

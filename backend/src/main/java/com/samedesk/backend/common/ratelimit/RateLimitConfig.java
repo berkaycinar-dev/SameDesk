@@ -54,7 +54,8 @@ public class RateLimitConfig {
         FilterRegistrationBean<AuthRateLimitFilter> registration =
                 new FilterRegistrationBean<>(new AuthRateLimitFilter(props, limiter, metrics));
         registration.addUrlPatterns("/api/v1/*");
-        registration.setOrder(Ordered.LOWEST_PRECEDENCE);
+        // Before the panel's door (AdminConfig), so its 404 is counted like that of any unknown address.
+        registration.setOrder(Ordered.LOWEST_PRECEDENCE - 1);
         return registration;
     }
 

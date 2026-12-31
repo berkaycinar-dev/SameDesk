@@ -142,7 +142,7 @@ export async function login(identifier, password, remember = true) {
     return { user: toUser(auth.user) }
   } catch (e) {
     // Hesap yoksa da aynı mesaj: hangi hesapların var olduğu sızmasın (sunucu da aynısını yapar).
-    if (e instanceof ApiError && e.status === 401) return { error: t('E-posta ya da şifre hatalı.') }
+    if (e instanceof ApiError && e.status === 401 && e.code !== 'ACCOUNT_SUSPENDED') return { error: t('E-posta ya da şifre hatalı.') }
     return { error: errorText(e, t('Giriş yapılamadı. Tekrar dene.')) }
   }
 }

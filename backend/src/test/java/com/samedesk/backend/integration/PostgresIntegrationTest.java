@@ -21,7 +21,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
         "app.room-sessions.sweep-interval-ms=3600000",
         // Mail goes to the log here (MAIL_PROVIDER=log), so verification would be required; the room tests make
         // fresh accounts. EmailVerificationGate has its own unit test, the verification flow its own integration test.
-        "app.account.require-verified-email=false"
+        "app.account.require-verified-email=false",
+        // The admin panel is closed without a key; AdminPanelIntegrationTest needs it open.
+        "app.admin.key=integration-test-only-admin-panel-key"
 })
 @AutoConfigureMockMvc
 public abstract class PostgresIntegrationTest {

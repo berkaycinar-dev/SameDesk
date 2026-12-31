@@ -82,8 +82,10 @@ export default {
     'Für andere Anliegen: {{CONTACT_EMAIL}}',
   'İletişim adresi yakında eklenecek.':
     'Eine Kontaktadresse wird in Kürze ergänzt.',
-  'Engellediğin kişiler ve gönderdiğin şikâyetler: şikâyet ettiğin kişi, neden, yazdığın not, oda ve zaman. Karşıdaki kişiye haber verilmez; hakkında gönderilen şikâyetler indirdiğin veri dosyasında yer almaz.':
-    'Die Personen, die du blockierst, und die Meldungen, die du sendest: die gemeldete Person, der Grund, deine Notiz, der Raum und die Zeit. Die andere Person wird nicht benachrichtigt; Meldungen über dich stehen nicht in der Datei mit deinen Daten.',
+  'Engellediğin kişiler ve gönderdiğin şikâyetler: şikâyet ettiğin kişi, o andaki adı ve çalışma satırı, neden, yazdığın not, oda ve zaman. Karşıdaki kişiye haber verilmez; hakkında gönderilen şikâyetler indirdiğin veri dosyasında yer almaz.':
+    'Die Personen, die du blockierst, und die Meldungen, die du sendest: die gemeldete Person, ihr Name und ihre Arbeitszeile in diesem Moment, der Grund, deine Notiz, der Raum und die Zeit. Die andere Person wird nicht benachrichtigt; Meldungen über dich stehen nicht in der Datei mit deinen Daten.',
+  'SameDesk ekibi, siteyi geliştirmek ve kullanım kurallarını uygulamak için hesap ve kullanım bilgilerini görebilir (ör. ne zaman kaydolduğun, odaya ilk girişin, toplam odak süren). E-posta adresin ekibe kısaltılmış görünür; tamamını açan kişi kayda geçer.':
+    'Das SameDesk-Team kann Konto- und Nutzungsdaten sehen (z. B. wann du dich registriert hast, wann du zum ersten Mal einen Raum betreten hast, deine gesamte Fokuszeit), um die Seite zu verbessern und die Nutzungsregeln durchzusetzen. Deine E-Mail-Adresse sieht das Team nur gekürzt; wer sie vollständig öffnet, wird protokolliert.',
   'Şikâyetleri yalnızca incelemek ve kullanım kurallarını uygulamak için okuruz.':
     'Wir lesen Meldungen nur, um sie zu prüfen und die Nutzungsregeln durchzusetzen.',
 }

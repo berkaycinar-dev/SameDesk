@@ -68,7 +68,7 @@ Bağlanacak dış hesap Berkay'ındır: Grafana Cloud (ücretsiz katman; Alloy/A
 
 ## Kullanıcı şikâyetleri
 
-Şikâyetler `user_reports` tablosunda durur; yönetim ekranı yoktur. Açık olanlar, en eskisi başta:
+Şikâyetler yönetim panelinden okunur ve kapatılır ([ADMIN_PANEL.md](ADMIN_PANEL.md)). Panel kapalıysa SQL ile (`user_reports`); açık olanlar, en eskisi başta:
 
 ```sql
 select r.id, r.created_at, r.reason, r.note, reporter.username as sikayet_eden,
@@ -82,7 +82,7 @@ where r.resolved_at is null
 order by r.created_at;
 ```
 
-`display_name` ve `working_on` kişinin şu anki metnidir; şikâyetten sonra değiştirmiş olabilir. İncelenen şikâyeti kapatmak (sonra aynı kişi yeniden şikâyet edilebilir):
+`display_name` ve `working_on` kişinin şu anki metnidir; şikâyet anındaki hâli `reported_name` ve `reported_working_on` sütunlarındadır (V40'tan önceki şikâyetlerde boş). İncelenen şikâyeti kapatmak (sonra aynı kişi yeniden şikâyet edilebilir):
 
 ```sql
 update user_reports set resolved_at = now() where id = '<id>' and resolved_at is null;

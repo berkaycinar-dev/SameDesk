@@ -87,6 +87,7 @@ export default {
   'Bu GitHub hesabı başka bir SameDesk hesabına bağlı.': 'Ce compte GitHub est connecté à un autre compte SameDesk.',
   'Bu commit daha önce sayıldı.': 'Ce commit a déjà été compté.',
   'Bu commit sayılmadı.': 'Ce commit n’a pas été compté.',
+  'Bu hesap askıya alındı; giriş yapılamıyor.': 'Ce compte est suspendu ; la connexion est impossible.',
   'Bu e-posta adresiyle zaten bir hesap var.': 'Un compte existe déjà avec cette adresse e-mail.',
   'Bu e-postayla zaten bir hesap var.': 'Un compte existe déjà avec cet e-mail.',
   'Bu hafta': 'Cette semaine',

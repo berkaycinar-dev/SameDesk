@@ -46,6 +46,17 @@ class TokenVersionsTest {
     }
 
     @Test
+    void aNumberReadWhileItWasBeingRaisedIsNotRemembered() {
+        when(users.findTokenVersion(userId)).thenAnswer(call -> {
+            versions.forget(userId); // the raise commits after this read saw the old number
+            return Optional.of(0);
+        }).thenReturn(Optional.of(1));
+        versions.isCurrent(userId, 0);
+
+        assertThat(versions.isCurrent(userId, 0)).as("the old number was not cached").isFalse();
+    }
+
+    @Test
     void theCacheIsReadAgainAfterItsTimeToLive() {
         when(users.findTokenVersion(userId)).thenReturn(Optional.of(0));
         assertThat(versions.isCurrent(userId, 0)).isTrue();

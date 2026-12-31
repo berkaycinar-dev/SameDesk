@@ -82,8 +82,10 @@ export default {
     'Para otras solicitudes: {{CONTACT_EMAIL}}',
   'İletişim adresi yakında eklenecek.':
     'Pronto se añadirá una dirección de contacto.',
-  'Engellediğin kişiler ve gönderdiğin şikâyetler: şikâyet ettiğin kişi, neden, yazdığın not, oda ve zaman. Karşıdaki kişiye haber verilmez; hakkında gönderilen şikâyetler indirdiğin veri dosyasında yer almaz.':
-    'Las personas que bloqueas y las denuncias que envías: la persona denunciada, el motivo, tu nota, la sala y la hora. A la otra persona no se le avisa; las denuncias sobre ti no aparecen en el archivo de datos que descargas.',
+  'Engellediğin kişiler ve gönderdiğin şikâyetler: şikâyet ettiğin kişi, o andaki adı ve çalışma satırı, neden, yazdığın not, oda ve zaman. Karşıdaki kişiye haber verilmez; hakkında gönderilen şikâyetler indirdiğin veri dosyasında yer almaz.':
+    'Las personas que bloqueas y las denuncias que envías: la persona denunciada, su nombre y su línea de trabajo en ese momento, el motivo, tu nota, la sala y la hora. A la otra persona no se le avisa; las denuncias sobre ti no aparecen en el archivo de datos que descargas.',
+  'SameDesk ekibi, siteyi geliştirmek ve kullanım kurallarını uygulamak için hesap ve kullanım bilgilerini görebilir (ör. ne zaman kaydolduğun, odaya ilk girişin, toplam odak süren). E-posta adresin ekibe kısaltılmış görünür; tamamını açan kişi kayda geçer.':
+    'El equipo de SameDesk puede ver datos de la cuenta y del uso (p. ej., cuándo te registraste, cuándo entraste por primera vez en una sala, tu tiempo total de concentración) para mejorar el sitio y aplicar las normas de uso. El equipo ve tu correo electrónico abreviado; queda registrado quién lo abre completo.',
   'Şikâyetleri yalnızca incelemek ve kullanım kurallarını uygulamak için okuruz.':
     'Leemos las denuncias solo para revisarlas y hacer cumplir las normas de uso.',
 }

@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.atomic.AtomicLong;
 import org.springframework.stereotype.Component;
 
 /**
@@ -31,6 +32,8 @@ public class TokenVersions {
     private final UserRepository users;
     private final Clock clock;
     private final ConcurrentMap<UUID, Cached> cache = new ConcurrentHashMap<>();
+    /** Raised by every {@link #forget}: a number read before it is not remembered after it. */
+    private final AtomicLong forgets = new AtomicLong();
 
     public TokenVersions(UserRepository users, Clock clock) {
         this.users = users;
@@ -45,8 +48,13 @@ public class TokenVersions {
             if (cache.size() >= MAX_ENTRIES) {
                 cache.clear();
             }
+            long seen = forgets.get();
             cached = new Cached(users.findTokenVersion(userId).orElse(MISSING), now);
             cache.put(userId, cached);
+            if (forgets.get() != seen) {
+                // Raised while we asked: the answer may be the old number. Good for this request only.
+                cache.remove(userId, cached);
+            }
         }
         return cached.version() != MISSING && cached.version() == version;
     }
@@ -56,8 +64,13 @@ public class TokenVersions {
      * could otherwise cache the old number for {@link #TTL}). Call it whenever the number is raised.
      */
     public void forget(UUID userId) {
+        drop(userId);
+        AfterCommit.run(() -> drop(userId));
+    }
+
+    private void drop(UUID userId) {
+        forgets.incrementAndGet();
         cache.remove(userId);
-        AfterCommit.run(() -> cache.remove(userId));
     }
 
     private record Cached(int version, Instant readAt) {
