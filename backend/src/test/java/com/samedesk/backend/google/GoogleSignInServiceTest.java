@@ -14,6 +14,7 @@ import com.samedesk.backend.account.AccountTokenService;
 import com.samedesk.backend.account.PasswordService;
 import com.samedesk.backend.auth.AuthResponse;
 import com.samedesk.backend.auth.AuthService;
+import com.samedesk.backend.auth.SignupSources;
 import com.samedesk.backend.common.error.BusinessRuleException;
 import com.samedesk.backend.user.User;
 import com.samedesk.backend.user.UserRepository;
@@ -47,7 +48,7 @@ class GoogleSignInServiceTest {
     private final AuthService auth = mock(AuthService.class);
     private final PlatformTransactionManager tm = mock(PlatformTransactionManager.class);
     private final GoogleSignInService service = new GoogleSignInService(properties, requests, client, verifier, users,
-            auth, mock(PasswordService.class), mock(AccountTokenService.class), new TransactionTemplate(tm), CLOCK);
+            auth, mock(SignupSources.class), mock(PasswordService.class), mock(AccountTokenService.class), new TransactionTemplate(tm), CLOCK);
 
     /** A sign-in as this Google account while {@code owner} has the address. */
     private User ownerOf(String email, String sub) {
@@ -65,7 +66,7 @@ class GoogleSignInServiceTest {
     }
 
     private void assertRefused(User owner, String linkedSub) {
-        assertThatThrownBy(() -> service.login("code", "state"))
+        assertThatThrownBy(() -> service.login("code", "state", null))
                 .isInstanceOfSatisfying(BusinessRuleException.class,
                         e -> assertThat(e.getCode()).isEqualTo(GoogleErrors.EMAIL_IN_USE));
         assertThat(owner.getGoogleSub()).isEqualTo(linkedSub);
@@ -80,7 +81,7 @@ class GoogleSignInServiceTest {
         AuthResponse tokens = mock(AuthResponse.class);
         when(auth.tokensFor(owner)).thenReturn(tokens);
 
-        assertThat(service.login("code", "state")).isSameAs(tokens);
+        assertThat(service.login("code", "state", null)).isSameAs(tokens);
         assertThat(owner.getGoogleSub()).isEqualTo("sub-1");
         assertThat(owner.getGoogleEmail()).isEqualTo("ada@gmail.com");
         assertThat(owner.getPasswordHash()).isEqualTo("hash");
@@ -153,7 +154,7 @@ class GoogleSignInServiceTest {
         AuthResponse tokens = mock(AuthResponse.class);
         when(auth.tokensFor(any(User.class))).thenReturn(tokens);
 
-        assertThat(service.login("code", "state")).isSameAs(tokens);
+        assertThat(service.login("code", "state", null)).isSameAs(tokens);
         verify(users, times(2)).saveAndFlush(any(User.class));
     }
 
@@ -167,7 +168,7 @@ class GoogleSignInServiceTest {
         when(verifier.verify("id-token", "nonce")).thenReturn(new GoogleIdentity("sub-1", "racer@x.test"));
         when(users.saveAndFlush(any(User.class))).thenThrow(new DataIntegrityViolationException("clash"));
 
-        assertThatThrownBy(() -> service.login("code", "state")).isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(() -> service.login("code", "state", null)).isInstanceOf(BusinessRuleException.class);
         verify(users, times(3)).saveAndFlush(any(User.class));
     }
 }

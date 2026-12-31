@@ -9,6 +9,7 @@
 
 import { useEffect, useState } from 'react'
 import { api, writeSession } from './api.js'
+import { signupSource } from './signupSource.js'
 import { t } from '../i18n/index.js'
 
 export const GOOGLE_PAGE = 'google-giris'
@@ -92,7 +93,7 @@ export function clearGooglePending() {
 
 /** Oturumsuz girişi bitirir: oturum yazılır (kalıcı), sunucudaki kullanıcı döner. */
 export async function finishGoogleLogin(code, state) {
-  const auth = await api('/api/v1/auth/google/login', { method: 'POST', auth: false, body: { code, state } })
+  const auth = await api('/api/v1/auth/google/login', { method: 'POST', auth: false, body: { code, state, source: signupSource() } })
   writeSession(auth, true)
   return auth.user
 }

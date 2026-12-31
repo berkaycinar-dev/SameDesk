@@ -39,7 +39,7 @@ public class GoogleController {
     /** Public: finishes a sign-in with what Google sent back. */
     @PostMapping("/auth/google/login")
     public AuthResponse login(@Valid @RequestBody GoogleCallbackRequest request) {
-        return google.login(request.code(), request.state());
+        return google.login(request.code(), request.state(), request.source());
     }
 
     /** Signed in: starts a LINK or a REAUTH. */
