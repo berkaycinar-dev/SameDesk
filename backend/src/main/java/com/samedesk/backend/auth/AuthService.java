@@ -36,6 +36,7 @@ public class AuthService {
     private final LoginAttemptLimiter loginLimiter;
     private final ApplicationEventPublisher events;
     private final SecurityMetrics metrics;
+    private final SignupSources sources;
     /** Hash of a throw-away password. Login compares against it when the email is unknown, so timing stays similar. */
     private final String dummyHash;
     /** app.account.private-registration, only while e-mail is on (R17). */
@@ -43,21 +44,23 @@ public class AuthService {
 
     /** Open registration (tests). */
     public AuthService(UserRepository users, PasswordEncoder passwordEncoder, TokenService tokens, Clock clock,
-            LoginAttemptLimiter loginLimiter, ApplicationEventPublisher events, SecurityMetrics metrics) {
-        this(users, passwordEncoder, tokens, clock, loginLimiter, events, metrics, false);
+            LoginAttemptLimiter loginLimiter, ApplicationEventPublisher events, SecurityMetrics metrics,
+            SignupSources sources) {
+        this(users, passwordEncoder, tokens, clock, loginLimiter, events, metrics, sources, false);
     }
 
     @Autowired
     public AuthService(UserRepository users, PasswordEncoder passwordEncoder, TokenService tokens, Clock clock,
-            LoginAttemptLimiter loginLimiter, ApplicationEventPublisher events, SecurityMetrics metrics, Mailer mailer,
+            LoginAttemptLimiter loginLimiter, ApplicationEventPublisher events, SecurityMetrics metrics,
+            SignupSources sources, Mailer mailer,
             @Value("${app.account.private-registration:false}") boolean privateRegistration) {
-        this(users, passwordEncoder, tokens, clock, loginLimiter, events, metrics,
+        this(users, passwordEncoder, tokens, clock, loginLimiter, events, metrics, sources,
                 privateRegistration && mailer.enabled());
     }
 
     AuthService(UserRepository users, PasswordEncoder passwordEncoder, TokenService tokens, Clock clock,
             LoginAttemptLimiter loginLimiter, ApplicationEventPublisher events, SecurityMetrics metrics,
-            boolean privateRegistration) {
+            SignupSources sources, boolean privateRegistration) {
         this.privateRegistration = privateRegistration;
         this.users = users;
         this.passwordEncoder = passwordEncoder;
@@ -66,6 +69,7 @@ public class AuthService {
         this.loginLimiter = loginLimiter;
         this.events = events;
         this.metrics = metrics;
+        this.sources = sources;
         this.dummyHash = passwordEncoder.encode("not-a-real-password");
     }
 
@@ -92,6 +96,7 @@ public class AuthService {
                     ? new BusinessRuleException("EMAIL_TAKEN", "This email is already registered.")
                     : new BusinessRuleException("USERNAME_TAKEN", "This username is already taken.");
         }
+        sources.store(user.getId(), request.source());
         // The account package mails the verification link (after the commit).
         events.publishEvent(new UserRegisteredEvent(user.getId()));
         return issueTokens(user);
@@ -136,6 +141,7 @@ public class AuthService {
             }
             throw new BusinessRuleException("USERNAME_TAKEN", "This username is already taken.");
         }
+        sources.store(user.getId(), request.source());
         events.publishEvent(new UserRegisteredEvent(user.getId()));
     }
 

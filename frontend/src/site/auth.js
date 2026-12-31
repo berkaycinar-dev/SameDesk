@@ -2,6 +2,7 @@
 // şifre sıfırlama API'den; token'lar api.js'te saklanır. Görünen ad sunucuda (profil, profileStore.js).
 
 import { ApiError, api, clearSession, errorText, readSession, writeSession } from './api'
+import { signupSource } from './signupSource.js'
 import { forgetBlocks } from './blocks'
 import { displayNameProblem, usernameProblem } from './nameRules'
 import { forgetMyProfile, saveMyProfile } from './profileStore'
@@ -105,7 +106,7 @@ export async function register({ displayName, username, email, password }) {
     const auth = await api('/api/v1/auth/register', {
       method: 'POST',
       auth: false,
-      body: { email: email.trim().toLowerCase(), username, password },
+      body: { email: email.trim().toLowerCase(), username, password, source: signupSource() },
     })
     writeSession(auth, true)
     try {

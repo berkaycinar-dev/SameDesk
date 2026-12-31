@@ -3156,6 +3156,31 @@ components:
           minLength: 8
           maxLength: 72
           description: At most 72 characters (the limit of the password hash).
+        source:
+          $ref: "#/components/schemas/SignupSource"
+
+    SignupSource:
+      type: object
+      description: |
+        Optional: where the new account came from. Kept only when an account is opened, and only as a hint: a value
+        that does not fit is dropped, never refused. An empty object means the browser had nothing to tell.
+      properties:
+        utmSource:
+          type: string
+          nullable: true
+          description: Letters, digits, space and `. _ + -`, at most 80; stored in lower case.
+          example: instagram
+        utmMedium:
+          type: string
+          nullable: true
+        utmCampaign:
+          type: string
+          nullable: true
+        referrer:
+          type: string
+          nullable: true
+          description: Host name of the site that linked here, never the whole address.
+          example: instagram.com
 
     RegisterAcceptedResponse:
       type: object
@@ -3475,6 +3500,8 @@ components:
         state:
           type: string
           maxLength: 256
+        source:
+          $ref: "#/components/schemas/SignupSource"
 
     GoogleUnlinkRequest:
       type: object

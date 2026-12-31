@@ -54,14 +54,15 @@ class AuthServiceTest {
         LoginAttemptLimiter loginLimiter = new LoginAttemptLimiter(props, new FixedWindowRateLimiter(clock, 900));
         service = new AuthService(users, encoder, tokens, clock, loginLimiter,
                 mock(org.springframework.context.ApplicationEventPublisher.class),
-                com.samedesk.backend.common.observability.SecurityMetrics.noop());
+                com.samedesk.backend.common.observability.SecurityMetrics.noop(),
+                mock(SignupSources.class));
     }
 
     @Test
     void registerLowercasesEmailHashesPasswordAndReturnsTokens() {
         when(users.saveAndFlush(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        AuthResponse res = service.register(new RegisterRequest("  Ada@Example.COM ", "ada_l", "password123"));
+        AuthResponse res = service.register(new RegisterRequest("  Ada@Example.COM ", "ada_l", "password123", null));
 
         ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
         verify(users).saveAndFlush(saved.capture());
@@ -79,7 +80,7 @@ class AuthServiceTest {
     void registerRejectsTakenEmail() {
         when(users.existsByEmail("ada@example.com")).thenReturn(true);
 
-        assertThatThrownBy(() -> service.register(new RegisterRequest("ada@example.com", "ada_l", "password123")))
+        assertThatThrownBy(() -> service.register(new RegisterRequest("ada@example.com", "ada_l", "password123", null)))
                 .isInstanceOfSatisfying(BusinessRuleException.class,
                         e -> assertThat(e.getCode()).isEqualTo("EMAIL_TAKEN"));
         verify(users, never()).saveAndFlush(any());
@@ -89,14 +90,14 @@ class AuthServiceTest {
     void registerRejectsTakenUsernameIgnoringCase() {
         when(users.existsByUsernameIgnoreCase("ada_l")).thenReturn(true);
 
-        assertThatThrownBy(() -> service.register(new RegisterRequest("new@example.com", "Ada_L", "password123")))
+        assertThatThrownBy(() -> service.register(new RegisterRequest("new@example.com", "Ada_L", "password123", null)))
                 .isInstanceOfSatisfying(BusinessRuleException.class,
                         e -> assertThat(e.getCode()).isEqualTo("USERNAME_TAKEN"));
     }
 
     @Test
     void registerRequestLowercasesTheUsername() {
-        assertThat(new RegisterRequest("a@b.co", " Ada_L ", "password123").username()).isEqualTo("ada_l");
+        assertThat(new RegisterRequest("a@b.co", " Ada_L ", "password123", null).username()).isEqualTo("ada_l");
     }
 
     @Test
@@ -104,7 +105,7 @@ class AuthServiceTest {
         // 40 chars but 80 bytes: passes the 72-char bean validation, must fail the byte check.
         String password = "ş".repeat(40);
 
-        assertThatThrownBy(() -> service.register(new RegisterRequest("a@b.co", "ada_l", password)))
+        assertThatThrownBy(() -> service.register(new RegisterRequest("a@b.co", "ada_l", password, null)))
                 .isInstanceOfSatisfying(BusinessRuleException.class,
                         e -> assertThat(e.getCode()).isEqualTo("PASSWORD_TOO_LONG"));
     }

@@ -68,6 +68,7 @@ export const LEGAL_DOCS = {
           t('Oda ve odak verilerin: girdiğin odalar ve üyeliklerin, oda ziyaretlerin (giriş-çıkış zamanı ve masada olup olmadığın), odak aralıkların, sayaç durumun, kazandığın puanlar ve yarış skorların.'),
           t('Bağlarsan GitHub bilgilerin: GitHub kullanıcı numaran ve adın, sayılan commit’lerin (depo adı ve zamanı) ve erişim anahtarın (şifreli saklanır).'),
           t('Google ile giriş yaparsan ya da Google hesabını bağlarsan: Google hesap numaran ve Google e-posta adresin. Google’dan yalnızca kimliğini ve doğrulanmış e-posta adresini alırız; Google şifreni görmeyiz, Google hesabına başka erişim istemeyiz. Google ile açılan hesabın şifresi olmaz; istersen sonradan belirlersin. Bağlantıyı kaldırınca ya da hesabını silince bu bilgiler silinir.'),
+          t('Kaydolurken nereden geldiğin: SameDesk’i açtığın bağlantıdaki reklam etiketleri (utm: kaynak, araç, kampanya) ve seni yönlendiren sitenin yalnızca adı (ör. instagram.com). Hesabına bir kez yazılır; hangi duyurunun işe yaradığını görmek için kullanılır, kimseyle paylaşılmaz.'),
           t('Gönderdiğin geri bildirim mesajları ve giriş yaptığın cihazların kısa adı (ör. “Chrome · Windows”). IP adresin yalnızca kısa süreli istek sınırı sayaçlarında kullanılır, hesabına bağlanıp saklanmaz.'),
           t('Engellediğin kişiler ve gönderdiğin şikâyetler: şikâyet ettiğin kişi, o andaki adı ve çalışma satırı, neden, yazdığın not, oda ve zaman. Karşıdaki kişiye haber verilmez; hakkında gönderilen şikâyetler indirdiğin veri dosyasında yer almaz.'),
           t('Kamera, mikrofon, konum ya da rehber verisi toplamıyoruz. Ortam sesleri cihazında üretilir; ses kaydı yapılmaz.'),
@@ -76,9 +77,9 @@ export const LEGAL_DOCS = {
       {
         get heading() { return t('Verileri nerede saklıyoruz') },
         get body() { return [
-          t('Verilerin SameDesk sunucusunda ve veritabanında (Render ve Neon, Frankfurt bölgesi) saklanır. Tarayıcında yalnızca oturum bilgin ve ayarlarının bir önbelleği (localStorage) bulunur.'),
+          t('Verilerin SameDesk sunucusunda ve veritabanında (Render ve Neon, Frankfurt bölgesi) saklanır. Tarayıcında yalnızca oturum bilgin, ayarlarının bir önbelleği (localStorage) ve sekmeyi kapatana kadar nereden geldiğin (sessionStorage) bulunur.'),
           t('Saklama süreleri: puan olayları 730 gün, kapanmış oda ziyaretleri 365 gün, günlük sıralama satırları 400 gün, oda yarış skorları ve sayılan commit’ler 400 gün, geri bildirim mesajları ve şikâyetler 365 gün, oda dışı odak aralıkları 400 gün sonra silinir. Toplam puanların ve haftalık, aylık, tüm zamanlar sıralaması silinmez. Odak aralıkları 2 gün, giriş oturumları ve e-posta bağlantıları süreleri dolunca silinir.'),
-          t('Hesabını silersen kişisel verilerin (puanlar, odak geçmişi, tercihler, GitHub bağlantısı, geri bildirimler, engellemeler, gönderdiğin ve hakkında gönderilen şikâyetler, oturumlar) hemen silinir; odalardaki geçmiş ziyaretler ve yarış skorları adın olmadan (anonim) kalır. Verilerini Hesap ayarlarından indirebilirsin.'),
+          t('Hesabını silersen kişisel verilerin (puanlar, odak geçmişi, tercihler, GitHub bağlantısı, geri bildirimler, engellemeler, gönderdiğin ve hakkında gönderilen şikâyetler, kaydolurken nereden geldiğin, oturumlar) hemen silinir; odalardaki geçmiş ziyaretler ve yarış skorları adın olmadan (anonim) kalır. Verilerini Hesap ayarlarından indirebilirsin.'),
         ] },
       },
       {
@@ -93,7 +94,7 @@ export const LEGAL_DOCS = {
       {
         get heading() { return t('Üçüncü taraf hizmetler') },
         get body() { return [
-          t('Sitenin yazı tipleri Google Fonts üzerinden yüklenir. Bu sırada tarayıcın Google sunucularına bağlanır ve IP adresin gibi teknik bilgiler Google’a iletilebilir. Bunun dışında analiz, reklam ya da takip aracı kullanmıyoruz.'),
+          t('Sitenin yazı tipleri Google Fonts üzerinden yüklenir. Bu sırada tarayıcın Google sunucularına bağlanır ve IP adresin gibi teknik bilgiler Google’a iletilebilir. Bunun dışında üçüncü taraf analiz, reklam ya da takip aracı kullanmıyoruz.'),
           t('Doğrulama ve şifre sıfırlama e-postaları bir e-posta hizmeti üzerinden gönderilir; bu sırada e-posta adresin o hizmete iletilir.'),
           t('Google ile giriş seçersen tarayıcın Google’ın giriş sayfasına gider ve Google bu adımda kendi gizlilik politikasına göre veri işler. Bu düğmeyi kullanmazsan Google’a giriş için hiçbir bilgi gitmez.'),
         ] },
